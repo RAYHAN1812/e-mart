@@ -1,0 +1,303 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AlertTriangle, Phone } from "lucide-react";
+import { OrderStatusBadge } from "@/components/admin/order-status-badge";
+import { getAdminOrder, paymentLabel } from "@/lib/admin/orders";
+import { can } from "@/lib/auth/permissions";
+import { requirePermission } from "@/lib/auth/session";
+import { mediaUrl } from "@/lib/media";
+import { formatBDT } from "@/lib/money";
+import { nextStatuses, orderStatusLabel, type OrderStatus } from "@/lib/order-status";
+import { NoteForm, StatusActions } from "./order-actions";
+
+export const metadata: Metadata = { title: "Order" };
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Dhaka",
+  });
+
+type Item = {
+  id: string;
+  product_name: string;
+  variant_title: string;
+  sku: string;
+  image_path: string | null;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+  discount_allocated: number;
+};
+
+export default function AdminOrderPage({ params }: PageProps<"/admin/orders/[number]">) {
+  return (
+    <Suspense fallback={<Skeleton className="h-[70vh]" />}>
+      <AdminOrder params={params} />
+    </Suspense>
+  );
+}
+
+async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, "params">) {
+  const ctx = await requirePermission("orders.read");
+  const { number } = await params;
+  const o = await getAdminOrder(number);
+  if (!o) notFound();
+  const status = o.status as OrderStatus;
+  const items = o.items as Item[];
+  const history = [
+    ...(o.history as {
+      id: number;
+      from_status: OrderStatus | null;
+      to_status: OrderStatus;
+      note: string | null;
+      created_at: string;
+    }[]),
+  ].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const notes = [...(o.notes as { id: string; body: string; created_at: string }[])].sort((a, b) =>
+    b.created_at.localeCompare(a.created_at),
+  );
+  const customer = o.customer as {
+    id: string;
+    full_name: string;
+    order_count: number;
+    delivered_count: number;
+    total_spent: number;
+    is_blocked: boolean;
+  } | null;
+  const cancelledBefore = customer ? customer.order_count - customer.delivered_count - 1 : 0;
+  const totals: [string, number][] = [
+    ["Subtotal", o.subtotal],
+    ...(o.discount_total
+      ? [[`Discount${o.coupon_code ? ` (${o.coupon_code})` : ""}`, -o.discount_total] as [string, number]]
+      : []),
+    ["Delivery", o.delivery_fee],
+    ...(o.tax_total ? [[o.tax_included ? "VAT included" : "VAT", o.tax_total] as [string, number]] : []),
+  ];
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <Link href="/admin/orders" className="text-sm text-primary hover:underline">
+            Orders
+          </Link>
+          <h1 className="mt-0.5 flex items-center gap-3 text-xl font-semibold">
+            {o.number} <OrderStatusBadge status={status} />
+          </h1>
+          <p className="text-sm text-muted-foreground">Placed {when(o.placed_at)}</p>
+        </div>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+        <div className="space-y-5">
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-3 text-sm font-medium">Next step</h2>
+            {can(ctx, "orders.write") ? (
+              <StatusActions orderId={o.id} number={o.number} next={nextStatuses(status)} />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                You can view this order. Ask an order manager to change its status.
+              </p>
+            )}
+          </section>
+
+          <section className="rounded-lg border bg-card">
+            <h2 className="p-4 pb-2 text-sm font-medium">Items</h2>
+            <ul className="divide-y border-t">
+              {items.map((i) => (
+                <li key={i.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                  <span className="relative size-12 shrink-0 overflow-hidden rounded bg-secondary">
+                    {i.image_path ? (
+                      <Image src={mediaUrl(i.image_path)!} alt="" fill sizes="48px" className="object-cover" />
+                    ) : null}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{i.product_name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {i.variant_title !== "Default" ? `${i.variant_title}, ` : ""}SKU {i.sku}
+                    </p>
+                  </div>
+                  <span className="tabular text-muted-foreground">
+                    {i.quantity} × {formatBDT(i.unit_price)}
+                  </span>
+                  <span className="tabular w-24 text-right">{formatBDT(i.line_total)}</span>
+                </li>
+              ))}
+            </ul>
+            <dl className="grid grid-cols-[1fr_auto] gap-y-1 border-t p-4 text-sm">
+              {totals.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="tabular text-right">{v < 0 ? `−${formatBDT(-v)}` : formatBDT(v)}</dd>
+                </div>
+              ))}
+              <dt className="mt-1 border-t pt-2 font-medium">Total</dt>
+              <dd className="tabular mt-1 border-t pt-2 text-right font-medium">{formatBDT(o.grand_total)}</dd>
+            </dl>
+          </section>
+
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-3 text-sm font-medium">Timeline</h2>
+            <ol className="space-y-3 text-sm">
+              {history.map((h) => (
+                <li key={h.id} className="flex gap-3">
+                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                  <div>
+                    <p>
+                      {h.from_status
+                        ? `${orderStatusLabel[h.from_status]} to ${orderStatusLabel[h.to_status]}`
+                        : `Placed as ${orderStatusLabel[h.to_status].toLowerCase()}`}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {when(h.created_at)}
+                      {h.note ? `. ${h.note}` : ""}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-3 text-sm font-medium">Internal notes</h2>
+            <NoteForm orderId={o.id} number={o.number} />
+            {notes.length ? (
+              <ul className="mt-4 space-y-3 text-sm">
+                {notes.map((n) => (
+                  <li key={n.id} className="rounded-md bg-secondary p-3">
+                    <p className="whitespace-pre-line">{n.body}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{when(n.created_at)}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        </div>
+
+        <aside className="space-y-5">
+          <section className="rounded-lg border bg-card p-4 text-sm">
+            <h2 className="mb-2 font-medium">Customer</h2>
+            <p>{o.customer_name}</p>
+            <a href={`tel:${o.phone}`} className="mt-1 inline-flex items-center gap-1.5 text-primary hover:underline">
+              <Phone className="size-3.5" aria-hidden="true" /> {o.phone}
+            </a>
+            {o.email ? <p className="text-muted-foreground">{o.email}</p> : null}
+            {customer ? (
+              <p className="mt-3 text-muted-foreground">
+                {customer.order_count} {customer.order_count === 1 ? "order" : "orders"}, {customer.delivered_count}{" "}
+                delivered, {formatBDT(customer.total_spent)} spent
+                {can(ctx, "customers.read") ? (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <Link href={`/admin/customers/${customer.id}`} className="text-primary hover:underline">
+                      Profile
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+            {customer?.is_blocked ? (
+              <p className="mt-2 flex items-center gap-1.5 text-destructive">
+                <AlertTriangle className="size-4" aria-hidden="true" /> This customer is blocked
+              </p>
+            ) : cancelledBefore >= 2 ? (
+              <p className="mt-2 flex items-center gap-1.5 text-warning">
+                <AlertTriangle className="size-4" aria-hidden="true" /> {cancelledBefore} earlier orders were not
+                delivered. Call to confirm.
+              </p>
+            ) : null}
+          </section>
+          <section className="rounded-lg border bg-card p-4 text-sm">
+            <h2 className="mb-2 font-medium">Delivery address</h2>
+            <p>{o.address_line}</p>
+            <p>
+              {o.area}, {o.district}, {o.division}
+              {o.postcode ? ` ${o.postcode}` : ""}
+            </p>
+            <p className="mt-2 text-muted-foreground">
+              Promised in {o.delivery_min_days} to {o.delivery_max_days} days
+            </p>
+            {o.customer_note ? (
+              <p className="mt-3 rounded-md bg-accent/15 p-2.5">Customer note: {o.customer_note}</p>
+            ) : null}
+          </section>
+          <section className="rounded-lg border bg-card p-4 text-sm">
+            <h2 className="mb-2 font-medium">Payment</h2>
+            <p>
+              {paymentLabel[o.payment_method] ?? o.payment_method},{" "}
+              <span className="capitalize">{o.payment_status}</span>
+            </p>
+            {(
+              o.payments as {
+                id: string;
+                provider: string;
+                amount: number;
+                status: string;
+                provider_payment_id: string | null;
+              }[]
+            ).map((p) => (
+              <p key={p.id} className="mt-1 text-muted-foreground">
+                {paymentLabel[p.provider] ?? p.provider}: {formatBDT(p.amount)}, {p.status}
+                {p.provider_payment_id ? `, ref ${p.provider_payment_id}` : ""}
+              </p>
+            ))}
+          </section>
+          <section className="rounded-lg border bg-card p-4 text-sm">
+            <h2 className="mb-2 font-medium">Shipment</h2>
+            {(
+              o.shipments as {
+                id: string;
+                courier: string;
+                tracking_code: string | null;
+                status: string;
+                cod_amount: number;
+              }[]
+            ).length ? (
+              (
+                o.shipments as {
+                  id: string;
+                  courier: string;
+                  tracking_code: string | null;
+                  status: string;
+                  cod_amount: number;
+                }[]
+              ).map((s) => (
+                <p key={s.id}>
+                  <span className="capitalize">{s.courier}</span>, {s.status}
+                  {s.tracking_code ? `, ${s.tracking_code}` : ""}, collect {formatBDT(s.cod_amount)}
+                </p>
+              ))
+            ) : (
+              <p className="text-muted-foreground">
+                Not booked yet. Courier booking arrives with the Steadfast, Pathao and RedX integrations.
+              </p>
+            )}
+          </section>
+          {Object.keys(o.attribution ?? {}).length ? (
+            <section className="rounded-lg border bg-card p-4 text-sm">
+              <h2 className="mb-2 font-medium">Source</h2>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+                {Object.entries(o.attribution as Record<string, string>).map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-muted-foreground">{k}</dt>
+                    <dd className="truncate">{String(v)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
+        </aside>
+      </div>
+    </div>
+  );
+}

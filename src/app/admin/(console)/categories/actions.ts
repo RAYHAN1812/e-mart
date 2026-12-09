@@ -1,0 +1,101 @@
+"use server";
+import { revalidatePath, updateTag } from "next/cache";
+import { z } from "zod";
+import { requirePermission } from "@/lib/auth/session";
+import { CATALOG_TAG } from "@/lib/catalog/queries";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export type FormState = { ok?: string; error?: string };
+const slug = z
+  .string()
+  .trim()
+  .min(2)
+  .max(80)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Slugs use lowercase letters, numbers and single dashes");
+const opt = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => v || null);
+const bool = z.preprocess((v) => v === "on" || v === "true", z.boolean());
+
+const categorySchema = z.object({
+  id: z
+    .string()
+    .uuid()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  name: z.string().trim().min(1, "Give the category a name").max(80),
+  slug,
+  parent_id: z
+    .string()
+    .uuid()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  position: z.coerce.number().int().min(0).max(10000),
+  is_active: bool,
+  description: opt(1000),
+  seo_title: opt(70),
+  seo_description: opt(170),
+});
+
+const dbError = (msg: string) =>
+  msg.includes("slug")
+    ? "That slug is already used."
+    : msg.includes("foreign key")
+      ? "Move or delete what's inside it first."
+      : "Couldn't save. Please try again.";
+
+export async function saveCategory(_: FormState, form: FormData): Promise<FormState> {
+  await requirePermission("products.write");
+  const parsed = categorySchema.safeParse({ ...Object.fromEntries(form), is_active: form.get("is_active") ?? "false" });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const { id, parent_id, ...row } = parsed.data;
+  if (id && parent_id === id) return { error: "A category can't be inside itself." };
+  const db = await createSupabaseServerClient();
+  const { error } = id
+    ? await db
+        .from("categories")
+        .update({ ...row, parent_id: parent_id ?? null })
+        .eq("id", id)
+    : await db.from("categories").insert({ ...row, parent_id: parent_id ?? null });
+  if (error) return { error: dbError(error.message) };
+  updateTag(CATALOG_TAG);
+  revalidatePath("/admin/categories");
+  return { ok: id ? "Category saved." : "Category added." };
+}
+
+export async function deleteCategory(form: FormData) {
+  await requirePermission("products.write");
+  const id = z.string().uuid().parse(form.get("id"));
+  const db = await createSupabaseServerClient();
+  await db.from("categories").delete().eq("id", id);
+  updateTag(CATALOG_TAG);
+  revalidatePath("/admin/categories");
+}
+
+const brandSchema = z.object({
+  id: z
+    .string()
+    .uuid()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  name: z.string().trim().min(1, "Give the brand a name").max(80),
+  slug,
+  is_active: bool,
+});
+
+export async function saveBrand(_: FormState, form: FormData): Promise<FormState> {
+  await requirePermission("products.write");
+  const parsed = brandSchema.safeParse({ ...Object.fromEntries(form), is_active: form.get("is_active") ?? "false" });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const { id, ...row } = parsed.data;
+  const db = await createSupabaseServerClient();
+  const { error } = id ? await db.from("brands").update(row).eq("id", id) : await db.from("brands").insert(row);
+  if (error)
+    return { error: error.message.includes("name") ? "A brand with that name exists." : dbError(error.message) };
+  updateTag(CATALOG_TAG);
+  revalidatePath("/admin/categories");
+  return { ok: id ? "Brand saved." : "Brand added." };
+}

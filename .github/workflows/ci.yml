@@ -21,6 +21,7 @@ jobs:
     env:
       LOCAL_DB_URL: postgresql://postgres@localhost:54322
       E2E_DATA: "1"
+      E2E_AUTH: "1"
       E2E_DB_URL: postgresql://postgres@localhost:54322/pasara_dev
     steps:
       - uses: actions/checkout@v4

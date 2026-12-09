@@ -6,8 +6,9 @@
 | 2. Project setup and design system | Done locally; waiting for GitHub to push |
 | 3. Database, auth, permissions     | Done locally; needs a Supabase account   |
 | 4. Customer storefront             | Done locally                             |
-| 5. Admin dashboard                 | Next                                     |
-| 6 to 11                            | Not started                              |
+| 5. Admin dashboard                 | Done locally                             |
+| 6. Cart and checkout               | Next                                     |
+| 7 to 11                            | Not started                              |
 
 ## Phase 2 checklist
 
@@ -51,3 +52,20 @@ Notes:
 
 - Browser tests with data run with `E2E_DATA=1` (and `E2E_DB_URL` for order tracking) against the local stack or a staging project.
 - Missing products and categories stream a not-found page with `noindex` and HTTP 200, which is how Next.js streaming works; unknown static pages return 404.
+
+## Phase 5 checklist
+
+- [x] Admin shell with a sidebar that shows only what each role may use; every page and action checks the permission again, and the database checks it a third time
+- [x] Dashboard: orders and revenue today and for 14 days with change against the previous period, daily chart with a table view, order queue, low stock, reviews waiting, recent orders, best sellers
+- [x] Orders: status tabs with counts, search by number, name or phone, payment and date filters; order page with next-step buttons along allowed transitions, cancel with a reason, timeline, internal notes, customer history and a warning for repeated undelivered orders
+- [x] Products: list with stock and filters; editor for details, images (upload or path), variants with prices, private cost, opening stock and low-stock level, specifications, delivery, warranty and search engine fields
+- [x] Categories (tree) and brands, inventory with stock changes and history
+- [x] Customers with order history, notes, support log and blocking; review moderation with public replies; coupons; homepage layout, banners and announcement bar; page editor (policy templates are flagged until reviewed)
+- [x] Staff: add by email (invites new people through Supabase), change roles below your own, remove access; settings for store details and colours (with contrast checks), delivery charges, payment methods (online ones stay off until credentials exist), VAT, cash on delivery limit and staff notification emails; audit log
+- [x] 37 database tests, 24 unit tests, 29 browser tests passing (admin tests sign in through the local auth stand-in)
+- [ ] Image upload needs Supabase Storage; until then images can be added by path
+- [ ] Inviting new staff by email needs the Supabase service key and email sending
+
+Notes:
+
+- `scripts/local-stack.mjs` now also serves a minimal `/auth/v1` for development: every local account signs in with `LOCAL_DEV_PASSWORD` (default `local-dev-password`). It is never deployed.

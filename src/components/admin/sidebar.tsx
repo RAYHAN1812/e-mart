@@ -1,0 +1,80 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Suspense } from "react";
+import {
+  Boxes,
+  ClipboardList,
+  FileText,
+  FolderTree,
+  History,
+  LayoutDashboard,
+  MessageSquareText,
+  Package,
+  Settings,
+  ShieldCheck,
+  TicketPercent,
+  Users,
+} from "lucide-react";
+import type { NavGroup } from "@/lib/admin/nav";
+import { cn } from "@/lib/utils";
+
+const icons = {
+  home: LayoutDashboard,
+  orders: ClipboardList,
+  customers: Users,
+  products: Package,
+  categories: FolderTree,
+  inventory: Boxes,
+  reviews: MessageSquareText,
+  coupons: TicketPercent,
+  content: FileText,
+  staff: ShieldCheck,
+  settings: Settings,
+  audit: History,
+} as const;
+
+export function AdminSidebarNav({ groups }: { groups: NavGroup[] }) {
+  return (
+    <Suspense fallback={<Nav groups={groups} path={null} />}>
+      <ActiveNav groups={groups} />
+    </Suspense>
+  );
+}
+
+function ActiveNav({ groups }: { groups: NavGroup[] }) {
+  return <Nav groups={groups} path={usePathname()} />;
+}
+
+function Nav({ groups, path }: { groups: NavGroup[]; path: string | null }) {
+  return (
+    <nav aria-label="Admin" className="space-y-5">
+      {groups.map((g) => (
+        <div key={g.label}>
+          <p className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">{g.label}</p>
+          <ul className="space-y-0.5">
+            {g.items.map((i) => {
+              const Icon = icons[i.icon as keyof typeof icons] ?? LayoutDashboard;
+              const active = !!path && (i.href === "/admin" ? path === "/admin" : path.startsWith(i.href));
+              return (
+                <li key={i.href}>
+                  <Link
+                    href={i.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm",
+                      active ? "bg-primary text-primary-foreground" : "text-foreground/80 hover:bg-secondary",
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden="true" />
+                    {i.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}

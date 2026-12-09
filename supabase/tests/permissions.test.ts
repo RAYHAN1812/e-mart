@@ -225,3 +225,88 @@ describe("reviews", () => {
     expect(rows[0]).toEqual({ r: 5, n: 1 });
   });
 });
+
+describe("admin functions", () => {
+  const product = (over: Record<string, unknown> = {}) => ({
+    name: "Test lamp",
+    slug: "test-lamp",
+    category_id: ids.audioCategory,
+    status: "draft",
+    variants: [
+      { sku: "TEST-LAMP-1", title: "Default", price: 99900, cost_price: 50000, is_default: true, initial_stock: 7 },
+    ],
+    images: [{ storage_path: "/samples/lamp.jpg", alt: "Lamp" }],
+    specs: [{ group_name: "General", label: "Bulb", value: "LED" }],
+    ...over,
+  });
+
+  it("product managers save a product with variants, stock, images and specs in one call", async () => {
+    await as(c, user("products"), async () => {
+      const { rows } = await c.query("select public.admin_save_product($1::jsonb) id", [JSON.stringify(product())]);
+      const id = rows[0].id;
+      expect(await count("select count(*) n from public.product_variants where product_id = $1", [id])).toBe(1);
+      expect(
+        await count(
+          "select on_hand n from public.inventory_levels il join public.product_variants v on v.id = il.variant_id where v.product_id = $1",
+          [id],
+        ),
+      ).toBe(7);
+      expect(await count("select count(*) n from public.product_images where product_id = $1", [id])).toBe(1);
+      expect(await count("select count(*) n from public.product_specs where product_id = $1", [id])).toBe(1);
+    });
+  });
+
+  it("rejects products without exactly one default variant", async () => {
+    const p = product({ variants: [{ sku: "A-1", price: 100, is_default: false }] });
+    await as(c, user("products"), () =>
+      expect(c.query("select public.admin_save_product($1::jsonb)", [JSON.stringify(p)])).rejects.toThrow(/default/),
+    );
+  });
+
+  it("support agents and order managers cannot edit products", async () => {
+    for (const k of ["support", "orders"]) {
+      await as(c, user(k), () =>
+        expect(c.query("select public.admin_save_product($1::jsonb)", [JSON.stringify(product())])).rejects.toThrow(
+          /Not allowed/,
+        ),
+      );
+    }
+  });
+
+  it("dashboard figures need order or report access, and money needs reports", async () => {
+    await as(c, user("customerA"), () =>
+      expect(c.query("select public.admin_dashboard(7)")).rejects.toThrow(/permission denied/),
+    );
+    const support = await as(
+      c,
+      user("support"),
+      async () => (await c.query("select public.admin_dashboard(7) d")).rows[0].d,
+    );
+    expect(support.money).toBe(false);
+    expect(support.period.revenue).toBeNull();
+    const products = await as(
+      c,
+      user("products"),
+      async () => (await c.query("select public.admin_dashboard(7) d")).rows[0].d,
+    );
+    expect(products.recent).toEqual([]);
+    const owner = await as(
+      c,
+      user("super"),
+      async () => (await c.query("select public.admin_dashboard(7) d")).rows[0].d,
+    );
+    expect(owner.money).toBe(true);
+    expect(owner.recent.length).toBeGreaterThan(0);
+  });
+
+  it("only staff managers can list staff or look up accounts by email", async () => {
+    const list = (k: string) =>
+      as(c, user(k), async () => (await c.query("select * from public.admin_staff_list()")).rows.length);
+    expect(await list("admin")).toBeGreaterThan(0);
+    expect(await list("orders")).toBe(0);
+    const find = (k: string) =>
+      as(c, user(k), async () => (await c.query("select public.admin_find_user('a@example.com') id")).rows[0].id);
+    expect(await find("admin")).toBe(u.customerA);
+    expect(await find("support")).toBeNull();
+  });
+});

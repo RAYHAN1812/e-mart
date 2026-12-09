@@ -15,9 +15,12 @@ Supabase Postgres with SQL migrations in `supabase/migrations`. All money is int
 | `..0700_storage`            | Storage buckets and upload policies                                                                                                                        |
 | `..0800_staff_context`      | `my_staff_context()` for the admin app                                                                                                                     |
 | `..0900_storefront_views`   | `product_cards` view, `trending_product_ids`, `bought_together_ids`, `search_suggest`                                                                      |
+| `..1100_admin_dashboard`    | `admin_dashboard()`: sales, order queue, low stock, best sellers (money only with `reports.read`)                                                          |
+| `..1200_admin_catalog`      | `admin_save_product()` saves a product, variants, opening stock, images and specs in one transaction; `admin_product_rows` view                            |
+| `..1300_admin_staff`        | `admin_staff_list()` and `admin_find_user()` for staff managers                                                                                            |
 | `..1000_protect_costs`      | Column grants that hide supplier costs from shoppers and staff; `variant_costs()` for catalog and report staff                                             |
 
-`supabase/seed.sql` holds required configuration (roles, permissions, delivery zones, settings, templates, homepage sections, policy page stubs). `supabase/seed-sample-catalog.sql` is development data only and every item is named "Sample".
+`supabase/seed.sql` holds required configuration (roles, permissions, delivery zones, settings, templates, homepage sections, policy page stubs). `supabase/seed-sample-orders.sql` (`WITH_ORDERS=1`) adds about 50 sample orders over two weeks for the admin. `supabase/seed-sample-catalog.sql` is development data only and every item is named "Sample".
 
 ## Key rules enforced in the database
 

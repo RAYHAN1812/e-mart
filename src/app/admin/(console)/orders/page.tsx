@@ -1,0 +1,184 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { OrderStatusBadge } from "@/components/admin/order-status-badge";
+import { Pagination } from "@/components/store/pagination";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  getStatusCounts,
+  listOrders,
+  parseOrderFilters,
+  paymentLabel,
+  paymentMethods,
+  PER_PAGE,
+} from "@/lib/admin/orders";
+import { requirePermission } from "@/lib/auth/session";
+import { formatBDT } from "@/lib/money";
+import { orderStatuses, orderStatusLabel } from "@/lib/order-status";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Orders" };
+
+export default function OrdersPage({ searchParams }: PageProps<"/admin/orders">) {
+  return (
+    <div className="mx-auto max-w-7xl space-y-4">
+      <h1 className="text-xl font-semibold">Orders</h1>
+      <Suspense fallback={<Skeleton className="h-[60vh]" />}>
+        <Orders searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Dhaka",
+  });
+
+async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "searchParams">) {
+  await requirePermission("orders.read");
+  const sp = await searchParams;
+  const f = parseOrderFilters(sp);
+  const [{ rows, total, error }, counts] = await Promise.all([listOrders(f), getStatusCounts()]);
+  const all = Object.values(counts).reduce((a, b) => a + b, 0);
+  const tab = (status?: string) => {
+    const q = new URLSearchParams(
+      Object.entries({ ...sp, status, page: undefined }).filter(([, v]) => typeof v === "string") as [string, string][],
+    );
+    return `/admin/orders${q.size ? `?${q}` : ""}`;
+  };
+
+  return (
+    <>
+      <nav aria-label="Order status" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
+        {[undefined, ...orderStatuses].map((s) => (
+          <Link
+            key={s ?? "all"}
+            href={tab(s)}
+            aria-current={f.status === s ? "page" : undefined}
+            className={cn(
+              "shrink-0 rounded-md px-3 py-1.5 text-sm",
+              f.status === s ? "bg-primary text-primary-foreground" : "hover:bg-secondary",
+            )}
+          >
+            {s ? orderStatusLabel[s] : "All"} <span className="tabular opacity-70">{s ? counts[s] : all}</span>
+          </Link>
+        ))}
+      </nav>
+
+      <form className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm" role="search">
+        {f.status ? <input type="hidden" name="status" value={f.status} /> : null}
+        <label className="grid gap-1">
+          <span className="text-xs text-muted-foreground">Search</span>
+          <input
+            name="q"
+            defaultValue={f.q}
+            placeholder="Order number, name or phone"
+            className="h-9 w-64 rounded-md border border-input bg-background px-3"
+          />
+        </label>
+        <label className="grid gap-1">
+          <span className="text-xs text-muted-foreground">Payment</span>
+          <select
+            name="method"
+            defaultValue={f.method ?? ""}
+            className="h-9 rounded-md border border-input bg-background px-2"
+          >
+            <option value="">Any</option>
+            {paymentMethods.map((m) => (
+              <option key={m} value={m}>
+                {paymentLabel[m]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1">
+          <span className="text-xs text-muted-foreground">From</span>
+          <input
+            type="date"
+            name="from"
+            defaultValue={f.from}
+            className="h-9 rounded-md border border-input bg-background px-2"
+          />
+        </label>
+        <label className="grid gap-1">
+          <span className="text-xs text-muted-foreground">To</span>
+          <input
+            type="date"
+            name="to"
+            defaultValue={f.to}
+            className="h-9 rounded-md border border-input bg-background px-2"
+          />
+        </label>
+        <button type="submit" className="h-9 rounded-md bg-primary px-4 text-primary-foreground">
+          Apply
+        </button>
+        {f.q || f.method || f.from || f.to ? (
+          <Link href={tab(f.status)} className="h-9 px-2 leading-9 text-muted-foreground hover:text-foreground">
+            Clear
+          </Link>
+        ) : null}
+      </form>
+
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          Orders couldn&apos;t load: {error}
+        </p>
+      ) : null}
+
+      <div className="overflow-x-auto rounded-lg border bg-card">
+        <table className="w-full min-w-[820px] text-sm">
+          <thead className="border-b text-left text-xs text-muted-foreground">
+            <tr>
+              <th className="px-4 py-2.5 font-normal">Order</th>
+              <th className="px-4 py-2.5 font-normal">Placed</th>
+              <th className="px-4 py-2.5 font-normal">Customer</th>
+              <th className="px-4 py-2.5 font-normal">Payment</th>
+              <th className="px-4 py-2.5 font-normal">Status</th>
+              <th className="px-4 py-2.5 text-right font-normal">Total</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.map((o) => (
+              <tr key={o.id} className="hover:bg-secondary/60">
+                <td className="px-4 py-2.5">
+                  <Link href={`/admin/orders/${o.number}`} className="font-medium hover:underline">
+                    {o.number}
+                  </Link>
+                </td>
+                <td className="px-4 py-2.5 text-muted-foreground">{when(o.placed_at)}</td>
+                <td className="px-4 py-2.5">
+                  {o.customer_name}
+                  <span className="block text-xs text-muted-foreground">
+                    {o.phone}, {o.district}
+                  </span>
+                </td>
+                <td className="px-4 py-2.5">
+                  {paymentLabel[o.payment_method] ?? o.payment_method}
+                  <span className="block text-xs text-muted-foreground capitalize">{o.payment_status}</span>
+                </td>
+                <td className="px-4 py-2.5">
+                  <OrderStatusBadge status={o.status} />
+                </td>
+                <td className="tabular px-4 py-2.5 text-right">{formatBDT(o.grand_total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length === 0 ? (
+          <p className="p-8 text-center text-sm text-muted-foreground">No orders match these filters.</p>
+        ) : null}
+      </div>
+      <div className="flex items-center justify-between text-sm text-muted-foreground">
+        <span>
+          {total} {total === 1 ? "order" : "orders"}
+        </span>
+        <Pagination page={f.page} total={total} perPage={PER_PAGE} basePath="/admin/orders" params={sp} />
+      </div>
+    </>
+  );
+}
