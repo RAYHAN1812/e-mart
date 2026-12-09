@@ -66,7 +66,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
         <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
         <h1 className="mt-3 font-display text-2xl font-bold">ধন্যবাদ, আপনার অর্ডার নেওয়া হয়েছে!</h1>
         <p className="mt-2 text-muted-foreground">
-          অর্ডার নম্বর <strong className="text-foreground">{o.number}</strong>। অর্ডার নিশ্চিত করতে আমরা শিগগিরই {o.phone}{" "}
+          অর্ডার নম্বর <strong className="text-foreground">{o.number}</strong>। অর্ডার নিশ্চিত করতে আমরা শিগগিরই {bnDigits(o.phone)}{" "}
           নম্বরে কল করব।
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
