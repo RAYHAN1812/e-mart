@@ -8,7 +8,12 @@ import {
   FileText,
   FolderTree,
   History,
+  ChartColumn,
+  FileSpreadsheet,
   Megaphone,
+  Tags,
+  Truck,
+  Undo2,
   PhoneCall,
   LayoutDashboard,
   MessageSquareText,
@@ -36,6 +41,11 @@ const icons = {
   audit: History,
   incomplete: PhoneCall,
   landing: Megaphone,
+  refunds: Undo2,
+  brands: Tags,
+  suppliers: Truck,
+  campaigns: ChartColumn,
+  importexport: FileSpreadsheet,
 } as const;
 
 export function AdminSidebarNav({ groups }: { groups: NavGroup[] }) {

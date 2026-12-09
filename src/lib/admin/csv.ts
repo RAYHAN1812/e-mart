@@ -1,0 +1,83 @@
+/** Small CSV helpers for admin import and export. Handles quotes, commas and newlines in fields. */
+
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  const src = text.replace(/^﻿/, "");
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c === '"' && src[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell);
+      if (row.some((x) => x.trim() !== "")) rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += c;
+  }
+  row.push(cell);
+  if (row.some((x) => x.trim() !== "")) rows.push(row);
+  return rows;
+}
+
+/** Escapes a value; a leading = + - @ is prefixed so spreadsheets don't run it as a formula. */
+function escapeCell(v: unknown): string {
+  let s = v == null ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+}
+
+export function toCsv(header: string[], rows: unknown[][]): string {
+  return "﻿" + [header, ...rows].map((r) => r.map(escapeCell).join(",")).join("\r\n") + "\r\n";
+}
+
+export type PriceStockRow = { line: number; sku: string; price?: number; compareAt?: number | null; stock?: number };
+
+/** Reads rows of sku, price, compare_at_price, stock (taka). Blank cells leave a value unchanged; compare_at_price 0 clears it. */
+export function parsePriceStock(text: string): { rows: PriceStockRow[]; errors: string[] } {
+  const all = parseCsv(text);
+  const errors: string[] = [];
+  if (!all.length) return { rows: [], errors: ["ফাইল খালি।"] };
+  const header = all[0].map((h) => h.trim().toLowerCase());
+  const col = (name: string) => header.indexOf(name);
+  const iSku = col("sku");
+  if (iSku < 0) return { rows: [], errors: ["প্রথম লাইনে sku কলাম থাকতে হবে।"] };
+  const iPrice = col("price");
+  const iCompare = col("compare_at_price");
+  const iStock = col("stock");
+  const num = (s: string | undefined) =>
+    s == null || s.trim() === "" ? undefined : Number(s.trim().replaceAll(",", ""));
+  const rows: PriceStockRow[] = [];
+  all.slice(1).forEach((r, idx) => {
+    const line = idx + 2;
+    const sku = (r[iSku] ?? "").trim();
+    if (!sku) return errors.push(`লাইন ${line}: SKU নেই`);
+    const price = iPrice >= 0 ? num(r[iPrice]) : undefined;
+    const compare = iCompare >= 0 ? num(r[iCompare]) : undefined;
+    const stock = iStock >= 0 ? num(r[iStock]) : undefined;
+    if (price !== undefined && !(Number.isFinite(price) && price >= 0)) return errors.push(`লাইন ${line}: দাম ঠিক নেই`);
+    if (compare !== undefined && !(Number.isFinite(compare) && compare >= 0))
+      return errors.push(`লাইন ${line}: আগের দাম ঠিক নেই`);
+    if (stock !== undefined && !(Number.isInteger(stock) && stock >= 0))
+      return errors.push(`লাইন ${line}: স্টক ঠিক নেই`);
+    rows.push({
+      line,
+      sku,
+      price: price === undefined ? undefined : Math.round(price * 100),
+      compareAt: compare === undefined ? undefined : compare === 0 ? null : Math.round(compare * 100),
+      stock,
+    });
+  });
+  return { rows, errors };
+}

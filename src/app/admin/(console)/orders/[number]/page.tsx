@@ -14,6 +14,7 @@ import { formatBDT } from "@/lib/money";
 import { nextStatuses, orderStatusLabel, type OrderStatus } from "@/lib/order-status";
 import { pathaoConfigured } from "@/lib/couriers/pathao";
 import { steadfastConfigured } from "@/lib/couriers/steadfast";
+import { OrderRefunds } from "../../refunds/order-refunds";
 import { CourierBooking, NoteForm, RefreshShipment, StatusActions } from "./order-actions";
 
 export const metadata: Metadata = { title: "Order" };
@@ -97,6 +98,13 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             {o.number} <OrderStatusBadge status={status} />
           </h1>
           <p className="text-sm text-muted-foreground">Placed {when(o.placed_at)}</p>
+          <Link
+            href={`/admin/invoice/${o.number}`}
+            target="_blank"
+            className="mt-1 inline-block text-sm text-primary hover:underline"
+          >
+            ইনভয়েস প্রিন্ট করুন
+          </Link>
         </div>
       </div>
 
@@ -255,6 +263,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
               </p>
             ))}
           </section>
+          <OrderRefunds ctx={ctx} orderId={o.id} total={o.grand_total} />
           <section className="rounded-lg border bg-card p-4 text-sm">
             <h2 className="mb-2 font-medium">Shipment</h2>
             {(() => {

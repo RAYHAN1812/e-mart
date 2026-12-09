@@ -12,6 +12,7 @@ export const adminNav: NavGroup[] = [
       { href: "/admin/orders", label: "Orders", icon: "orders", perm: "orders.read" },
       { href: "/admin/incomplete-orders", label: "Incomplete orders", icon: "incomplete", perm: "orders.read" },
       { href: "/admin/customers", label: "Customers", icon: "customers", perm: "customers.read" },
+      { href: "/admin/refunds", label: "Returns & refunds", icon: "refunds", perm: "orders.read" },
     ],
   },
   {
@@ -19,7 +20,9 @@ export const adminNav: NavGroup[] = [
     items: [
       { href: "/admin/products", label: "Products", icon: "products", perm: "products.read" },
       { href: "/admin/categories", label: "Categories", icon: "categories", perm: "products.read" },
+      { href: "/admin/brands", label: "Brands", icon: "brands", perm: "products.read" },
       { href: "/admin/inventory", label: "Inventory", icon: "inventory", perm: "inventory.read" },
+      { href: "/admin/suppliers", label: "Suppliers & purchases", icon: "suppliers", perm: "inventory.read" },
       { href: "/admin/reviews", label: "Reviews", icon: "reviews", perm: "reviews.moderate" },
     ],
   },
@@ -28,6 +31,7 @@ export const adminNav: NavGroup[] = [
     items: [
       { href: "/admin/coupons", label: "Coupons", icon: "coupons", perm: "marketing.read" },
       { href: "/admin/landing-pages", label: "Landing pages", icon: "landing", perm: "marketing.read" },
+      { href: "/admin/campaigns", label: "Campaigns", icon: "campaigns", perm: "marketing.read" },
       { href: "/admin/content", label: "Storefront content", icon: "content", perm: "content.write" },
     ],
   },
@@ -36,6 +40,7 @@ export const adminNav: NavGroup[] = [
     items: [
       { href: "/admin/staff", label: "Staff", icon: "staff", perm: "staff.manage" },
       { href: "/admin/settings", label: "Settings", icon: "settings", perm: "settings.read" },
+      { href: "/admin/import-export", label: "Import & export", icon: "importexport", perm: "products.read" },
       { href: "/admin/audit", label: "Audit log", icon: "audit", perm: "audit.read" },
     ],
   },
