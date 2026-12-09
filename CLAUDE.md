@@ -1,0 +1,52 @@
+# Sadid Mart: working rules
+
+Sadid Mart (sadidmartbd.com) is a Bangla-first online shop for Bangladesh. Tagline "Shop Smart, Live Better."
+Next.js 16 (App Router, cache components) on Vercel, Supabase Postgres with RLS, Tailwind 4.
+
+@AGENTS.md
+
+## Ground rules
+
+- The storefront is **Bangla only**. Every customer-facing string is Bangla; numbers, dates and money use `bn-BD`
+  (`formatBDT`, `bnNum`, `bnDate` in `src/lib`). The admin may stay English until it is translated.
+- Brand: Deep Green `#006B43`, Orange `#FF7900`, White. Orange buttons use dark text (`#1A1A1A`) for contrast.
+  Colours come from `src/config/brand.ts` and the `settings.brand` row, never hard-coded in components.
+- Money is integer paisa everywhere (1 taka = 100). Never use floats for money.
+- Totals, delivery fees, coupons and stock are decided in the database (`compute_quote`, `place_order`).
+  The browser only displays them. Never trust a price, total or payment result sent by the browser.
+- Payments are confirmed only by server-side verification with the gateway (IPN/validation API).
+- Secrets live only in server environment variables. Never import `src/lib/supabase/admin.ts`,
+  `env.server.ts` or `src/lib/couriers/*` from client components. Nothing secret gets a `NEXT_PUBLIC_` prefix.
+- Delivery fees come from one place: the `delivery_zones` / `delivery_areas` tables via `compute_quote`.
+  Never auto-select the most expensive zone; the shopper picks their district and area.
+- Deleted, draft or unknown products must return 404. Product text is rendered as plain text, never raw Markdown.
+
+## Approval required (ask the owner first)
+
+Production deploys, DNS changes for sadidmartbd.com, destructive migrations or data deletes, buying any
+plan/domain/add-on, creating or spending on ads, and connecting ad or Google accounts. Never claim an
+integration is connected without checking it live.
+
+## Commands
+
+| Task | Command |
+| --- | --- |
+| Run everything locally (Docker) | `pnpm local` (reset data: `pnpm local:reset`) |
+| Unit tests | `pnpm test` |
+| Type check, lint, format | `pnpm typecheck`, `pnpm lint`, `pnpm format:check` |
+| Browser tests | `pnpm test:e2e` (see docs/TESTING.md for env vars) |
+| All checks | `pnpm check` |
+
+## Where things are
+
+- `src/app/(store)`: storefront pages. `src/app/admin`: staff console. `src/app/api`: route handlers and webhooks.
+- `src/lib/couriers`: Steadfast and Pathao clients and booking. `src/lib/catalog`: listing filters and queries.
+- `supabase/migrations`: additive SQL migrations, applied in filename order. Never edit an applied migration;
+  add a new one.
+- Docs: `docs/PROJECT_PLAN.md`, `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `SEO_STRATEGY.md`,
+  `MARKETING_INTEGRATION.md`, `DEPLOYMENT.md`, `TESTING.md`, `run-locally.md`.
+
+## Before you commit
+
+Run `pnpm check`. For UI changes, also run the affected browser tests and look at a screenshot on a 390px
+and a 1366px viewport.
