@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { Check, GitCompare, Minus, Plus } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Banknote, Check, GitCompare, Minus, Plus, ShoppingBag } from "lucide-react";
 import { Price } from "@/components/store/price";
 import { WishlistButton } from "@/components/store/wishlist-button";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,8 @@ import type { ProductVariant } from "@/lib/catalog/types";
 import type { Paisa } from "@/lib/money";
 import { addToCart } from "@/lib/stores/cart";
 import { compareStore, rememberViewed, toggleCompare } from "@/lib/stores/lists";
+import { showToast } from "@/lib/stores/toast";
+import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 type Flash = { variant_id: string; sale_price: Paisa; ends_at: string };
@@ -18,11 +20,13 @@ export function PurchasePanel({
   name,
   variants,
   flash,
+  image,
 }: {
   productId: string;
   name: string;
   variants: ProductVariant[];
   flash: Flash[];
+  image?: string;
 }) {
   const router = useRouter();
   const optionKeys = useMemo(() => [...new Set(variants.flatMap((v) => Object.keys(v.options)))], [variants]);
@@ -33,6 +37,16 @@ export function PurchasePanel({
   const [added, setAdded] = useState(false);
   const [compareMsg, setCompareMsg] = useState<string | null>(null);
   const comparing = compareStore.use().includes(productId);
+  const buttons = useRef<HTMLDivElement>(null);
+  const [showBar, setShowBar] = useState(false);
+  useEffect(() => {
+    const el = buttons.current;
+    if (!el || !("IntersectionObserver" in window)) return;
+    // The mobile buy bar appears once the main buttons have scrolled up out of view.
+    const io = new IntersectionObserver(([e]) => setShowBar(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => rememberViewed(productId), [productId]);
 
@@ -52,6 +66,14 @@ export function PurchasePanel({
     else {
       setAdded(true);
       setTimeout(() => setAdded(false), 2500);
+      const opts = Object.values(variant.options).join(", ");
+      showToast({
+        title: qty > 1 ? `${qty} added to cart` : "Added to cart",
+        body: opts ? `${name} (${opts})` : name,
+        image,
+        href: "/cart",
+        action: "View cart",
+      });
     }
   };
 
@@ -79,10 +101,10 @@ export function PurchasePanel({
                     onClick={() => setSelected((s) => ({ ...s, [key]: val }))}
                     aria-pressed={selected[key] === val}
                     className={cn(
-                      "min-w-12 rounded-md border px-3 py-2 text-sm",
+                      "min-w-12 rounded-full border px-4 py-2 text-sm transition-all duration-200 active:scale-95",
                       selected[key] === val
-                        ? "border-primary bg-primary/5 font-medium text-primary"
-                        : "border-input hover:border-foreground",
+                        ? "border-primary bg-primary font-medium text-primary-foreground shadow-[0_8px_18px_-10px_rgb(15_61_62/0.8)]"
+                        : "border-input hover:-translate-y-0.5 hover:border-foreground",
                       out && "text-muted-foreground line-through decoration-1",
                     )}
                   >
@@ -112,8 +134,8 @@ export function PurchasePanel({
         {variant ? <span className="ml-2 font-normal text-muted-foreground">SKU {variant.sku}</span> : null}
       </p>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex h-12 items-center rounded-md border border-input">
+      <div ref={buttons} className="flex flex-wrap items-center gap-3">
+        <div className="flex h-12 items-center rounded-full border border-input">
           <button
             type="button"
             onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -123,8 +145,10 @@ export function PurchasePanel({
           >
             <Minus className="size-4" />
           </button>
-          <output className="tabular w-8 text-center" aria-label="Quantity">
-            {qty}
+          <output className="tabular w-8 overflow-hidden text-center" aria-label="Quantity">
+            <span key={qty} className="block animate-in duration-200 fade-in-0 zoom-in-75">
+              {qty}
+            </span>
           </output>
           <button
             type="button"
@@ -136,19 +160,26 @@ export function PurchasePanel({
             <Plus className="size-4" />
           </button>
         </div>
-        <Button size="lg" className="flex-1" disabled={!variant || available <= 0} onClick={() => add(false)}>
+        <Button
+          size="lg"
+          className="flex-1 rounded-full transition-transform active:scale-[0.98]"
+          disabled={!variant || available <= 0}
+          onClick={() => add(false)}
+        >
           {added ? (
             <>
-              <Check /> Added to cart
+              <Check className="animate-pop" /> Added to cart
             </>
           ) : (
-            "Add to cart"
+            <>
+              <ShoppingBag /> Add to cart
+            </>
           )}
         </Button>
         <Button
           size="lg"
           variant="accent"
-          className="flex-1"
+          className="shine flex-1 rounded-full transition-transform active:scale-[0.98]"
           disabled={!variant || available <= 0}
           onClick={() => add(true)}
         >
@@ -165,7 +196,7 @@ export function PurchasePanel({
             setCompareMsg(toggleCompare(productId) ? null : "You can compare up to 4 products. Remove one first.")
           }
           className={cn(
-            "inline-flex h-12 items-center gap-2 rounded-full border border-input px-5 text-sm font-medium hover:bg-secondary",
+            "inline-flex h-12 items-center gap-2 rounded-full border border-input px-5 text-sm font-medium transition-colors hover:bg-secondary",
             comparing && "border-primary text-primary",
           )}
         >
@@ -173,11 +204,39 @@ export function PurchasePanel({
           {comparing ? "Added to compare" : "Compare"}
         </button>
       </div>
+      <p className="flex items-center gap-2 rounded-2xl bg-success/[0.07] px-4 py-3 text-sm text-success">
+        <Banknote className="size-4 shrink-0" aria-hidden="true" />
+        Cash on delivery available. You can also pay with bKash, Nagad, Rocket or card.
+      </p>
+
       {compareMsg ? (
         <p role="status" className="text-sm text-warning">
           {compareMsg}
         </p>
       ) : null}
+      <div
+        className={cn(
+          "fixed inset-x-0 bottom-16 z-30 border-t bg-background/95 px-4 py-3 shadow-[0_-12px_30px_-18px_rgb(15_61_62/0.5)] backdrop-blur transition-transform duration-300 md:bottom-0 lg:hidden",
+          showBar ? "translate-y-0" : "pointer-events-none translate-y-[150%]",
+        )}
+        aria-hidden={!showBar}
+      >
+        <div className="mx-auto flex max-w-xl items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{name}</p>
+            <p className="tabular text-sm font-semibold">{formatBDT(price)}</p>
+          </div>
+          <Button
+            size="lg"
+            className="rounded-full"
+            disabled={!variant || available <= 0}
+            tabIndex={showBar ? 0 : -1}
+            onClick={() => add(false)}
+          >
+            <ShoppingBag /> Add to cart
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

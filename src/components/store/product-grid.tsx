@@ -10,8 +10,8 @@ export function ProductGrid({ products, className }: { products: ProductCardRow[
         className,
       )}
     >
-      {products.map((p) => (
-        <li key={p.id}>
+      {products.map((p, i) => (
+        <li key={p.id} data-reveal="" style={{ "--i": i % 10 } as React.CSSProperties}>
           <ProductCard product={toCardData(p)} />
         </li>
       ))}
@@ -23,8 +23,13 @@ export function ProductGrid({ products, className }: { products: ProductCardRow[
 export function ProductRail({ products }: { products: ProductCardRow[] }) {
   return (
     <ul className="-mx-4 flex snap-x snap-mandatory [scrollbar-width:none] gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-5 lg:[&>li:nth-child(n+6)]:hidden sm:[&>li:nth-child(n+7)]:hidden">
-      {products.map((p) => (
-        <li key={p.id} className="w-[44vw] shrink-0 snap-start sm:w-auto">
+      {products.map((p, i) => (
+        <li
+          key={p.id}
+          data-reveal=""
+          style={{ "--i": i + 1 } as React.CSSProperties}
+          className="w-[44vw] shrink-0 snap-start sm:w-auto"
+        >
           <ProductCard product={toCardData(p)} />
         </li>
       ))}

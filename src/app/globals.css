@@ -129,3 +129,140 @@
       0 / calc(2 * var(--scallop)) 100%,
     linear-gradient(#000 0 0) top / 100% calc(100% - var(--scallop)) no-repeat;
 }
+
+/*
+ * Motion. One vocabulary for the whole storefront:
+ * reveal (content arriving as you scroll), marquee (the announcement and value bands),
+ * lift (cards answering the pointer) and pop (feedback when something is saved or added).
+ * Everything here is switched off by the reduced-motion rule above.
+ */
+@keyframes pasara-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pasara-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes pasara-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes pasara-kenburns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+@keyframes pasara-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes pasara-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(2deg);
+  }
+}
+@keyframes pasara-shine {
+  from {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+@keyframes pasara-spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Inside a Reveal root, elements marked data-reveal rise in once it enters the viewport. --i staggers siblings. */
+.js [data-reveal-root]:not([data-shown]) [data-reveal],
+.js [data-reveal-root][data-reveal]:not([data-shown]) {
+  opacity: 0;
+}
+.js [data-shown] [data-reveal],
+.js [data-reveal][data-shown] {
+  animation: pasara-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal-root] [data-reveal],
+  .js [data-reveal-root][data-reveal] {
+    opacity: 1 !important;
+  }
+}
+
+@utility marquee-track {
+  display: flex;
+  width: max-content;
+  animation: pasara-marquee var(--marquee-speed, 40s) linear infinite;
+  &:hover {
+    animation-play-state: paused;
+  }
+}
+@utility animate-pop {
+  animation: pasara-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@utility animate-kenburns {
+  animation: pasara-kenburns 9s ease-out both;
+}
+@utility animate-fill {
+  transform-origin: left;
+  animation: pasara-fill var(--fill-duration, 6s) linear both;
+}
+@utility animate-float {
+  animation: pasara-float 6s ease-in-out infinite;
+}
+@utility animate-spin-slow {
+  animation: pasara-spin-slow 40s linear infinite;
+}
+@utility animate-rise {
+  animation: pasara-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+/* A light sweep across a call to action on hover. */
+@utility shine {
+  position: relative;
+  overflow: hidden;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+    transform: translateX(-120%) skewX(-20deg);
+    pointer-events: none;
+  }
+  &:hover::after {
+    animation: pasara-shine 0.9s ease-out;
+  }
+}
+/* Fades a horizontal scroller's edges. */
+@utility fade-x {
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}

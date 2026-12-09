@@ -23,7 +23,16 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const brand = await getBrand();
   return (
-    <html lang="en" className={fontVariables} style={brandCssVariables(brand) as React.CSSProperties}>
+    <html
+      lang="en"
+      className={fontVariables}
+      style={brandCssVariables(brand) as React.CSSProperties}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Lets scroll animations hide content only when JavaScript is there to reveal it. */}
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+      </head>
       <body className="min-h-dvh">{children}</body>
     </html>
   );

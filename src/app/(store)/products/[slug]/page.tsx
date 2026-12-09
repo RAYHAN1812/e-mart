@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BadgeCheck, RotateCcw, ShieldCheck, Truck } from "lucide-react";
+import { BadgeCheck, RotateCcw, ShieldCheck, Star, Truck, Zap } from "lucide-react";
+import { Reveal } from "@/components/motion/reveal";
+import { Countdown } from "@/components/store/countdown";
 import { BoughtTogether } from "@/components/product/bought-together";
 import { ProductGallery } from "@/components/product/gallery";
 import { PurchasePanel } from "@/components/product/purchase-panel";
@@ -93,6 +95,12 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
   const prices = product.variants.map((v) => product.flash.find((f) => f.variant_id === v.id)?.sale_price ?? v.price);
   const inStock = product.variants.some((v) => v.available > 0);
   const url = new URL(`/products/${product.slug}`, publicEnv.NEXT_PUBLIC_SITE_URL).toString();
+  const flashEnds = product.flash.map((f) => f.ends_at).sort()[0];
+  // The star breakdown is only drawn when every review behind the average is on the page.
+  const breakdown =
+    reviews.length > 0 && reviews.length === product.rating_count
+      ? [5, 4, 3, 2, 1].map((n) => ({ n, count: reviews.filter((r) => r.rating === n).length }))
+      : null;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -131,10 +139,31 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
         ]}
       />
       <div className="mt-5 grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
-        <ProductGallery images={images} videos={product.videos} name={product.name} />
-        <div>
-          {product.brand ? <p className="text-sm text-muted-foreground">{product.brand.name}</p> : null}
-          <h1 className="mt-1 font-display text-3xl leading-tight font-medium tracking-[-0.015em] text-balance sm:text-4xl">
+        <div className="animate-rise lg:sticky lg:top-36 lg:self-start">
+          <ProductGallery images={images} videos={product.videos} name={product.name} />
+        </div>
+        <div className="animate-rise [animation-delay:120ms]">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/c/${product.category.slug}`}
+              className="rounded-full bg-surface px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              {product.category.name}
+            </Link>
+            {product.brand ? (
+              <span className="rounded-full border px-3 py-1 text-xs font-medium">{product.brand.name}</span>
+            ) : null}
+          </div>
+          {flashEnds ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-sale to-[#8f3424] px-4 py-3 text-white">
+              <span className="flex items-center gap-2 text-sm font-medium">
+                <Zap className="size-4 fill-accent text-accent" aria-hidden="true" />
+                Flash sale price
+              </span>
+              <Countdown endsAt={flashEnds} tone="light" />
+            </div>
+          ) : null}
+          <h1 className="mt-4 font-display text-3xl leading-[1.08] font-medium tracking-[-0.02em] text-balance sm:text-[2.75rem]">
             {product.name}
           </h1>
           {product.rating_count > 0 ? (
@@ -149,11 +178,14 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
               name={product.name}
               variants={product.variants}
               flash={product.flash}
+              image={images[0]?.url}
             />
           </div>
-          <ul className="mt-8 divide-y rounded-xl border text-sm">
-            <li className="flex gap-3 p-4">
-              <Truck className="size-5 shrink-0 text-primary" aria-hidden="true" />
+          <ul className="mt-8 grid gap-3 text-sm">
+            <li className="flex gap-4 rounded-2xl border p-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/[0.07] text-primary">
+                <Truck className="size-5" aria-hidden="true" />
+              </span>
               <div>
                 <p className="font-medium">Delivery</p>
                 <ul className="mt-1 space-y-0.5 text-muted-foreground">
@@ -171,16 +203,20 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
               </div>
             </li>
             {product.warranty ? (
-              <li className="flex gap-3 p-4">
-                <ShieldCheck className="size-5 shrink-0 text-primary" aria-hidden="true" />
+              <li className="flex gap-4 rounded-2xl border p-4">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/[0.07] text-primary">
+                  <ShieldCheck className="size-5" aria-hidden="true" />
+                </span>
                 <div>
                   <p className="font-medium">Warranty</p>
                   <p className="mt-1 text-muted-foreground">{product.warranty}</p>
                 </div>
               </li>
             ) : null}
-            <li className="flex gap-3 p-4">
-              <RotateCcw className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <li className="flex gap-4 rounded-2xl border p-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/[0.07] text-primary">
+                <RotateCcw className="size-5" aria-hidden="true" />
+              </span>
               <div>
                 <p className="font-medium">Returns</p>
                 <p className="mt-1 text-muted-foreground">
@@ -197,7 +233,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
       </div>
 
       {together.length ? (
-        <section className="mt-16">
+        <Reveal as="section" className="mt-20">
           <SectionHeading title="Frequently bought together" />
           <BoughtTogether
             items={[
@@ -216,19 +252,19 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
               ...together.map((t) => ({ ...t, image: mediaUrl(t.image_path) })),
             ]}
           />
-        </section>
+        </Reveal>
       ) : null}
 
-      <div className="mt-16 grid gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
-        <section>
-          <h2 className="font-display text-2xl font-medium">Description</h2>
+      <Reveal className="mt-20 grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-8">
+        <section data-reveal="" className="rounded-3xl bg-surface p-6 sm:p-8">
+          <h2 className="font-display text-2xl font-medium sm:text-3xl">About this product</h2>
           <div className="mt-4 max-w-prose leading-relaxed whitespace-pre-line text-foreground/90">
             {product.description ?? product.short_description}
           </div>
         </section>
         {product.specs.length ? (
-          <section>
-            <h2 className="font-display text-2xl font-medium">Specifications</h2>
+          <section data-reveal="" style={{ "--i": 1 } as React.CSSProperties} className="rounded-3xl border p-6 sm:p-8">
+            <h2 className="font-display text-2xl font-medium sm:text-3xl">Specifications</h2>
             {groups.map((g) => (
               <table key={g} className="mt-4 w-full text-sm">
                 {groups.length > 1 ? <caption className="mb-2 text-left font-medium">{g}</caption> : null}
@@ -254,16 +290,40 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
             ))}
           </section>
         ) : null}
-      </div>
+      </Reveal>
 
-      <section id="reviews" className="mt-16 scroll-mt-24">
+      <Reveal as="section" id="reviews" className="mt-20 scroll-mt-36">
         <SectionHeading title="Ratings and reviews" />
         <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr]">
           <div className="space-y-5">
             {product.rating_count > 0 ? (
-              <div>
-                <p className="font-display text-5xl">{Number(product.rating_avg).toFixed(1)}</p>
-                <Rating value={Number(product.rating_avg)} count={product.rating_count} className="mt-1" />
+              <div data-reveal="" className="rounded-3xl bg-surface p-6">
+                <div className="flex items-end gap-3">
+                  <p className="font-display text-6xl leading-none">{Number(product.rating_avg).toFixed(1)}</p>
+                  <div className="pb-1">
+                    <Rating value={Number(product.rating_avg)} count={product.rating_count} />
+                    <p className="mt-0.5 text-xs text-muted-foreground">out of 5</p>
+                  </div>
+                </div>
+                {breakdown ? (
+                  <ul className="mt-5 space-y-1.5" aria-label="Ratings by stars">
+                    {breakdown.map(({ n, count }) => (
+                      <li key={n} className="flex items-center gap-3 text-xs">
+                        <span className="tabular flex w-7 items-center gap-0.5">
+                          {n}
+                          <Star className="size-3 fill-accent stroke-accent" aria-hidden="true" />
+                        </span>
+                        <span className="h-2 flex-1 overflow-hidden rounded-full bg-background">
+                          <span
+                            className="block h-full rounded-full bg-accent"
+                            style={{ width: `${(count / reviews.length) * 100}%` }}
+                          />
+                        </span>
+                        <span className="tabular w-6 text-right text-muted-foreground">{count}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
             ) : (
               <p className="text-muted-foreground">
@@ -273,9 +333,14 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
             <ReviewForm productId={product.id} />
           </div>
           {reviews.length ? (
-            <ul className="divide-y">
-              {reviews.map((r) => (
-                <li key={r.id} className="py-5 first:pt-0">
+            <ul className="space-y-3">
+              {reviews.map((r, i) => (
+                <li
+                  key={r.id}
+                  data-reveal=""
+                  style={{ "--i": i } as React.CSSProperties}
+                  className="rounded-3xl border p-5"
+                >
                   <div className="flex items-center gap-3">
                     <Rating value={r.rating} count={0} className="[&>span:last-child]:hidden" />
                     {r.is_verified ? (
@@ -304,17 +369,17 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
             </ul>
           ) : null}
         </div>
-      </section>
+      </Reveal>
 
       {related.length ? (
-        <section className="mt-16">
+        <Reveal as="section" className="mt-20">
           <SectionHeading
             title="You may also like"
             href={`/c/${product.category.slug}`}
             linkLabel={`More in ${product.category.name}`}
           />
           <ProductRail products={related} />
-        </section>
+        </Reveal>
       ) : null}
 
       <script

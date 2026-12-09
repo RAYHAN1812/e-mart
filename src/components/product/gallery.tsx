@@ -1,8 +1,8 @@
 "use client";
 import Image from "next/image";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Dialog } from "radix-ui";
-import { Play, X, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, X, ZoomIn } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type GalleryImage = { url: string; alt: string };
@@ -28,11 +28,13 @@ export function ProductGallery({
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
   const [open, setOpen] = useState(false);
+  const touch = useRef<number | null>(null);
   const media = [
     ...images.map((i) => ({ kind: "image" as const, ...i })),
     ...videos.map((v) => ({ kind: "video" as const, ...v, alt: v.title ?? `${name} video` })),
   ];
   const current = media[index];
+  const step = (d: number) => setIndex((i) => (i + d + media.length) % media.length);
   if (!current) return <div className="aspect-[4/5] rounded-xl bg-surface" />;
 
   return (
@@ -47,8 +49,8 @@ export function ProductGallery({
                 aria-label={m.kind === "video" ? `Play video: ${m.alt}` : `Show image ${i + 1}`}
                 aria-current={i === index}
                 className={cn(
-                  "relative block size-16 overflow-hidden rounded-md border-2 bg-surface md:size-20",
-                  i === index ? "border-primary" : "border-transparent",
+                  "relative block size-16 overflow-hidden rounded-xl bg-surface ring-2 ring-offset-2 transition-all duration-300 md:size-20",
+                  i === index ? "ring-primary" : "opacity-70 ring-transparent hover:opacity-100",
                 )}
               >
                 {m.kind === "image" ? (
@@ -65,7 +67,14 @@ export function ProductGallery({
         {current.kind === "image" ? (
           <>
             <div
-              className="relative aspect-[4/5] cursor-zoom-in overflow-hidden rounded-xl bg-surface"
+              className="relative aspect-[4/5] cursor-zoom-in overflow-hidden rounded-3xl bg-surface"
+              onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+              onTouchEnd={(e) => {
+                if (touch.current === null) return;
+                const dx = e.changedTouches[0].clientX - touch.current;
+                if (Math.abs(dx) > 40 && media.length > 1) step(dx < 0 ? 1 : -1);
+                touch.current = null;
+              }}
               onMouseMove={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
                 setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
@@ -74,19 +83,43 @@ export function ProductGallery({
               onClick={() => setOpen(true)}
             >
               <Image
+                key={current.url}
                 src={current.url}
                 alt={current.alt}
                 fill
                 priority
                 sizes="(min-width: 1024px) 45vw, 100vw"
-                className="object-cover transition-transform duration-200 motion-reduce:transition-none"
+                className="animate-in object-cover transition-transform duration-200 fade-in-0 zoom-in-[1.02] motion-reduce:transition-none"
                 style={zoom ? { transform: "scale(2)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
               />
             </div>
+            {media.length > 1 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => step(-1)}
+                  aria-label="Previous image"
+                  className="absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
+                >
+                  <ChevronLeft className="size-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => step(1)}
+                  aria-label="Next image"
+                  className="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
+                >
+                  <ChevronRight className="size-5" />
+                </button>
+                <span className="tabular absolute bottom-3 left-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur">
+                  {index + 1} / {media.length}
+                </span>
+              </>
+            ) : null}
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="absolute right-3 bottom-3 grid size-10 place-items-center rounded-full bg-white/90 shadow-sm"
+              className="absolute right-3 bottom-3 grid size-10 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
               aria-label="View full size"
             >
               <ZoomIn className="size-5" />
