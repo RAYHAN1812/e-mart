@@ -73,7 +73,7 @@ test("owner creates a draft product with opening stock", async ({ page, isMobile
   await page.goto("/admin/products/new");
   const sku = `E2E-${Date.now()}`;
   await page.getByLabel("Name", { exact: true }).first().fill("E2E test lamp");
-  await page.getByLabel("Category").selectOption({ label: "  Sample Decor" });
+  await page.getByLabel("Category").selectOption({ label: "  নমুনা ঘর সাজানো" });
   await page.getByLabel("SKU").fill(sku);
   await page.getByLabel("Price (৳)", { exact: true }).fill("999");
   await page.getByLabel("Opening stock").fill("12");
