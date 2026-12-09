@@ -35,7 +35,17 @@ async function Editor({ params }: Pick<PageProps<"/admin/products/[id]">, "param
   if (!product) notFound();
   return (
     <>
-      <h1 className="text-xl font-semibold">{product.name}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">{product.name}</h1>
+        {can(ctx, "marketing.write") ? (
+          <Link
+            href={`/admin/landing-pages/new?product=${product.id}`}
+            className="rounded-md border px-3 py-1.5 text-sm hover:bg-secondary"
+          >
+            ল্যান্ডিং পেজ তৈরি করুন
+          </Link>
+        ) : null}
+      </div>
       {can(ctx, "products.write") ? (
         <ProductEditor
           product={product}

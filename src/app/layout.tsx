@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: brand.seo.defaultTitle, template: brand.seo.titleTemplate },
     description: brand.seo.defaultDescription,
     applicationName: brand.name,
-    openGraph: { siteName: brand.name, type: "website", locale: "en_BD" },
+    openGraph: { siteName: brand.name, type: "website", locale: "bn_BD" },
   };
 }
 
