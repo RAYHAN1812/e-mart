@@ -48,16 +48,14 @@ describe("Steadfast", () => {
   it("sends keys in headers and returns the consignment", async () => {
     vi.stubEnv("STEADFAST_API_KEY", "k");
     vi.stubEnv("STEADFAST_SECRET_KEY", "s");
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            status: 200,
-            consignment: { consignment_id: 9, invoice: "A1", tracking_code: "T9", status: "in_review", cod_amount: 10 },
-          }),
-        ),
-      );
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: 200,
+          consignment: { consignment_id: 9, invoice: "A1", tracking_code: "T9", status: "in_review", cod_amount: 10 },
+        }),
+      ),
+    );
     vi.stubGlobal("fetch", fetchMock);
     const c = await createSteadfastOrder({
       invoice: "A1",
@@ -77,13 +75,11 @@ describe("Steadfast", () => {
     vi.stubEnv("STEADFAST_SECRET_KEY", "s");
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response(JSON.stringify({ status: 400, errors: { invoice: ["The invoice has already been taken."] } }), {
-            status: 200,
-          }),
-        ),
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ status: 400, errors: { invoice: ["The invoice has already been taken."] } }), {
+          status: 200,
+        }),
+      ),
     );
     await expect(
       createSteadfastOrder({ invoice: "A1", name: "x", phone: "01712345678", address: "Dhaka", codPaisa: 0 }),
