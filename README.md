@@ -6,6 +6,11 @@ Stack: Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4, sh
 
 ## Getting started
 
+To try the whole shop and admin with sample data on your own computer, follow
+[docs/run-locally.md](docs/run-locally.md) (`pnpm install`, then `pnpm local`).
+
+For a bare dev server without data:
+
 ```bash
 pnpm install
 cp .env.example .env.local   # fill in what you have; nothing is required for Phase 2

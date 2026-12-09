@@ -10,6 +10,8 @@
 | 6. Cart and checkout               | Next                                     |
 | 7 to 11                            | Not started                              |
 
+Run it on your own computer with sample data: see [run-locally.md](run-locally.md).
+
 ## Phase 2 checklist
 
 - [x] Next.js 16 + TypeScript + Tailwind 4 scaffold (Cache Components on)

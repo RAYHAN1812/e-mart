@@ -26,18 +26,22 @@ const sign = (payload) => {
   return `${head}.${body}.${createHmac("sha256", secret).update(`${head}.${body}`).digest("base64url")}`;
 };
 
-const rest = spawn(process.env.POSTGREST_BIN ?? "postgrest", [], {
-  env: {
-    ...process.env,
-    PGRST_DB_URI: db,
-    PGRST_DB_SCHEMAS: "public",
-    PGRST_DB_ANON_ROLE: "anon",
-    PGRST_JWT_SECRET: secret,
-    PGRST_SERVER_PORT: String(restPort),
-    PGRST_DB_EXTRA_SEARCH_PATH: "public,extensions",
-  },
-  stdio: "inherit",
-});
+// LOCAL_REST_EXTERNAL=1 means PostgREST already runs on restPort (the Docker setup); otherwise start the binary.
+const rest =
+  process.env.LOCAL_REST_EXTERNAL === "1"
+    ? null
+    : spawn(process.env.POSTGREST_BIN ?? "postgrest", [], {
+        env: {
+          ...process.env,
+          PGRST_DB_URI: db,
+          PGRST_DB_SCHEMAS: "public",
+          PGRST_DB_ANON_ROLE: "anon",
+          PGRST_JWT_SECRET: secret,
+          PGRST_SERVER_PORT: String(restPort),
+          PGRST_DB_EXTRA_SEARCH_PATH: "public,extensions",
+        },
+        stdio: "inherit",
+      });
 
 const verify = (token) => {
   const [h, b, sig] = String(token ?? "").split(".");
@@ -182,5 +186,5 @@ http
   });
 
 console.log(`Local accounts sign in with password: ${devPassword}`);
-process.on("SIGTERM", () => rest.kill());
-process.on("SIGINT", () => rest.kill());
+process.on("SIGTERM", () => (rest?.kill(), process.exit(0)));
+process.on("SIGINT", () => (rest?.kill(), process.exit(0)));

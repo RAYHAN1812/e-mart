@@ -1,0 +1,40 @@
+# Local development only: a throwaway Postgres with sample data and PostgREST.
+# Start everything with `pnpm local` (see docs/run-locally.md). Never use this in production.
+name: pasara-local
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports: ["54322:5432"]
+    volumes: [pasara-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  seed:
+    image: postgres:16-alpine
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      RESET: ${RESET:-0}
+    volumes:
+      - ./supabase:/work/supabase:ro
+      - ./docker/seed.sh:/seed.sh:ro
+    entrypoint: ["sh", "/seed.sh"]
+    restart: "no"
+  rest:
+    image: postgrest/postgrest:v12.2.3
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    environment:
+      PGRST_DB_URI: postgresql://authenticator@db:5432/pasara_dev
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_JWT_SECRET: local-dev-only-jwt-secret-change-me-0123456789
+      PGRST_SERVER_PORT: "3000"
+    ports: ["54331:3000"]
+volumes:
+  pasara-db:

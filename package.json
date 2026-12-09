@@ -15,7 +15,10 @@
     "test:e2e": "playwright test",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "test:db": "vitest run --config vitest.db.config.mts",
-    "db:local:reset": "scripts/db-local-reset.sh"
+    "db:local:reset": "scripts/db-local-reset.sh",
+    "local": "node scripts/local.mjs start",
+    "local:reset": "node scripts/local.mjs reset",
+    "local:stop": "node scripts/local.mjs stop"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
