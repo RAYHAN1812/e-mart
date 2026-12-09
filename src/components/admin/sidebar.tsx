@@ -8,6 +8,8 @@ import {
   FileText,
   FolderTree,
   History,
+  Megaphone,
+  PhoneCall,
   LayoutDashboard,
   MessageSquareText,
   Package,
@@ -32,6 +34,8 @@ const icons = {
   staff: ShieldCheck,
   settings: Settings,
   audit: History,
+  incomplete: PhoneCall,
+  landing: Megaphone,
 } as const;
 
 export function AdminSidebarNav({ groups }: { groups: NavGroup[] }) {

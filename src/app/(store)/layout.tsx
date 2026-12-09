@@ -2,6 +2,7 @@ import { MobileTabBar } from "@/components/store/mobile-tab-bar";
 import { SiteFooter } from "@/components/store/site-footer";
 import { SiteHeader } from "@/components/store/site-header";
 import { Toaster } from "@/components/store/toaster";
+import { AttributionCapture } from "@/components/checkout/attribution-capture";
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -19,6 +20,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       <SiteFooter />
       <MobileTabBar />
       <Toaster />
+      <AttributionCapture />
     </div>
   );
 }

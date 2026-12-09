@@ -10,6 +10,7 @@ export const adminNav: NavGroup[] = [
     items: [
       { href: "/admin", label: "Dashboard", icon: "home", perm: null },
       { href: "/admin/orders", label: "Orders", icon: "orders", perm: "orders.read" },
+      { href: "/admin/incomplete-orders", label: "Incomplete orders", icon: "incomplete", perm: "orders.read" },
       { href: "/admin/customers", label: "Customers", icon: "customers", perm: "customers.read" },
     ],
   },
@@ -26,6 +27,7 @@ export const adminNav: NavGroup[] = [
     label: "Grow",
     items: [
       { href: "/admin/coupons", label: "Coupons", icon: "coupons", perm: "marketing.read" },
+      { href: "/admin/landing-pages", label: "Landing pages", icon: "landing", perm: "marketing.read" },
       { href: "/admin/content", label: "Storefront content", icon: "content", perm: "content.write" },
     ],
   },
