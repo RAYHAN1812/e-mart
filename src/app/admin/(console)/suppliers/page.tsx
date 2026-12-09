@@ -105,7 +105,7 @@ async function Suppliers() {
   ]);
   const active = (suppliers ?? []).filter((s) => s.is_active);
   return (
-    <div className="grid gap-4 xl:grid-cols-[1fr_1fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section className="space-y-3">
         <h2 className="font-medium">ক্রয় অর্ডার</h2>
         {canWrite && active.length ? (

@@ -86,7 +86,7 @@ async function Dashboard() {
           label={`অর্ডার, গত ${bnNum(d.days)} দিন`}
           value={bnNum(d.period.orders)}
           trend={change(d.period.orders, d.previous.orders)}
-          detail={d.previous.orders ? "vs previous period" : undefined}
+          detail={d.previous.orders ? "আগের সময়ের তুলনায়" : undefined}
         />
         {d.money ? (
           <>

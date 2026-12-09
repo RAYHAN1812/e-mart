@@ -148,15 +148,15 @@ export function SectionsForm({
     <form action={action} className="space-y-2 text-sm">
       <ol className="divide-y rounded-md border">
         {list.map((sec, i) => (
-          <li key={sec.id} className="flex items-center gap-3 px-3 py-2">
+          <li key={sec.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
             <input type="hidden" name="id" value={sec.id} />
-            <span className="w-48">{sectionLabel[sec.kind] ?? sec.kind}</span>
+            <span className="w-full sm:w-48">{sectionLabel[sec.kind] ?? sec.kind}</span>
             <input
               name={`title-${sec.id}`}
               defaultValue={sec.title ?? ""}
               placeholder="ডিফল্ট শিরোনাম"
               aria-label={`${sectionLabel[sec.kind] ?? sec.kind}-এর শিরোনাম`}
-              className="h-8 flex-1 rounded-md border border-input bg-background px-2"
+              className="h-8 min-w-0 flex-1 basis-40 rounded-md border border-input bg-background px-2"
             />
             <label className="flex items-center gap-1.5">
               <input type="checkbox" name={`active-${sec.id}`} defaultChecked={sec.is_active} /> দেখান
@@ -164,7 +164,7 @@ export function SectionsForm({
             <button
               type="submit"
               formAction={deleteSection.bind(null, sec.id)}
-              className="rounded border p-1 text-destructive"
+              className="rounded border p-2 text-destructive sm:p-1"
               aria-label={`${sec.title || sectionLabel[sec.kind] || sec.kind} অংশটি মুছুন`}
               onClick={(e) => {
                 if (!window.confirm("এই অংশটি হোমপেজ থেকে মুছে ফেলবেন?")) e.preventDefault();
@@ -176,7 +176,7 @@ export function SectionsForm({
               type="button"
               onClick={() => move(i, -1)}
               disabled={i === 0}
-              className="rounded border p-1 disabled:opacity-30"
+              className="rounded border p-2 disabled:opacity-30 sm:p-1"
               aria-label="ওপরে নিন"
             >
               <ArrowUp className="size-3.5" />
@@ -185,7 +185,7 @@ export function SectionsForm({
               type="button"
               onClick={() => move(i, 1)}
               disabled={i === list.length - 1}
-              className="rounded border p-1 disabled:opacity-30"
+              className="rounded border p-2 disabled:opacity-30 sm:p-1"
               aria-label="নিচে নিন"
             >
               <ArrowDown className="size-3.5" />

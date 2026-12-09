@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { formatBDT } from "@/lib/money";
+import { bnNum } from "@/lib/bn";
 
 export type DailyPoint = { day: string; orders: number; revenue: number | null };
 
@@ -16,7 +17,7 @@ export function DailyChart({ series, measure }: { series: DailyPoint[]; measure:
   const [table, setTable] = useState(false);
   const values = series.map((p) => (measure === "revenue" ? (p.revenue ?? 0) : p.orders));
   const max = Math.max(...values, 1);
-  const fmt = (v: number) => (measure === "revenue" ? formatBDT(v) : `${v} ${v === 1 ? "order" : "orders"}`);
+  const fmt = (v: number) => (measure === "revenue" ? formatBDT(v) : `${bnNum(v)}টি অর্ডার`);
   const W = 640;
   const H = 180;
   const slot = W / series.length;
@@ -132,7 +133,7 @@ export function DailyChart({ series, measure }: { series: DailyPoint[]; measure:
             >
               <p className="font-medium">{dayLabel(series[hover].day)}</p>
               <p className="tabular">
-                {series[hover].orders} {series[hover].orders === 1 ? "order" : "orders"}
+                {bnNum(series[hover].orders)}টি অর্ডার
               </p>
               {measure === "revenue" ? <p className="tabular">{formatBDT(series[hover].revenue ?? 0)}</p> : null}
             </div>

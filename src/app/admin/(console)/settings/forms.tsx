@@ -98,8 +98,8 @@ export function ZonesForm({ zones, readOnly }: { zones: Zone[]; readOnly: boolea
   const small = "h-8 w-24 rounded-md border border-input bg-background px-2 text-sm";
   return (
     <form action={action} className="space-y-3">
-      <fieldset disabled={readOnly}>
-        <table className="w-full text-sm">
+      <fieldset disabled={readOnly} className="-mx-1 min-w-0 overflow-x-auto px-1">
+        <table className="w-full min-w-[34rem] text-sm">
           <thead className="text-left text-xs text-muted-foreground">
             <tr>
               <th className="py-1.5 font-normal">জোন</th>

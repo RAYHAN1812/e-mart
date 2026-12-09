@@ -109,7 +109,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
           />
         </label>
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">To</span>
+          <span className="text-xs text-muted-foreground">পর্যন্ত</span>
           <input
             type="date"
             name="to"
@@ -129,11 +129,36 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
-          Orders couldn&apos;t load: {error}
+          অর্ডার লোড করা যায়নি: {error}
         </p>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <ul className="divide-y rounded-lg border bg-card text-sm md:hidden">
+        {rows.map((o) => (
+          <li key={o.id}>
+            <Link href={`/admin/orders/${o.number}`} className="block space-y-1.5 p-3 active:bg-secondary/60">
+              <span className="flex items-center justify-between gap-2">
+                <span className="font-medium">{o.number}</span>
+                <OrderStatusBadge status={o.status} />
+              </span>
+              <span className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate">{o.customer_name}</span>
+                <span className="tabular shrink-0 font-medium">{formatBDT(o.grand_total)}</span>
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {o.phone}, {o.district}, {paymentLabel[o.payment_method] ?? o.payment_method},{" "}
+                {paymentStatusLabel[o.payment_status] ?? o.payment_status}
+              </span>
+              <span className="block text-xs text-muted-foreground">{when(o.placed_at)}</span>
+            </Link>
+          </li>
+        ))}
+        {rows.length === 0 ? (
+          <li className="p-8 text-center text-muted-foreground">এই ফিল্টারে কোনো অর্ডার নেই।</li>
+        ) : null}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
         <table className="w-full min-w-[820px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
@@ -180,7 +205,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
       </div>
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>
-          {total} {total === 1 ? "order" : "orders"}
+          মোট {bnNum(total)}টি অর্ডার
         </span>
         <Pagination page={f.page} total={total} perPage={PER_PAGE} basePath="/admin/orders" params={sp} />
       </div>

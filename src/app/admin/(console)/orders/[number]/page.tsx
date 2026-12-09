@@ -110,8 +110,8 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-        <div className="space-y-5">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5">
           <section className="rounded-lg border bg-card p-4">
             <h2 className="mb-3 text-sm font-medium">পরের ধাপ</h2>
             {can(ctx, "orders.write") ? (

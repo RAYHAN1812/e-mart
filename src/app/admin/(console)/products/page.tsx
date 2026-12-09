@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { bnNum } from "@/lib/bn";
 import { Suspense } from "react";
 import { Plus } from "lucide-react";
 import { Pagination } from "@/components/store/pagination";
@@ -108,7 +109,35 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
           প্রয়োগ করুন
         </button>
       </form>
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <ul className="divide-y rounded-lg border bg-card text-sm md:hidden">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <Link href={`/admin/products/${r.id}`} className="flex items-center gap-3 p-3 active:bg-secondary/60">
+              <span className="relative size-12 shrink-0 overflow-hidden rounded bg-secondary">
+                {r.image_path ? (
+                  <Image src={mediaUrl(r.image_path)!} alt="" fill sizes="48px" className="object-cover" />
+                ) : null}
+              </span>
+              <span className="min-w-0 flex-1 space-y-1">
+                <span className="block truncate font-medium">{r.name}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <Badge tone={tone[r.status]}>{productStatusLabel[r.status]}</Badge>
+                  <span className="tabular text-foreground">
+                    {r.min_price == null ? "–" : formatBDT(r.min_price)}
+                  </span>
+                  <span className={r.available <= 0 ? "text-destructive" : r.low_stock ? "text-warning" : ""}>
+                    স্টক {bnNum(r.available)}
+                  </span>
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+        {rows.length === 0 ? (
+          <li className="p-8 text-center text-muted-foreground">এই ফিল্টারে কোনো পণ্য নেই।</li>
+        ) : null}
+      </ul>
+      <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
@@ -132,8 +161,7 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
                     <span>
                       <span className="font-medium hover:underline">{r.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {r.brand_name ?? "ব্র্যান্ড নেই"}, {r.variant_count}{" "}
-                        {r.variant_count === 1 ? "variant" : "variants"}
+                        {r.brand_name ?? "ব্র্যান্ড নেই"}, {bnNum(r.variant_count)}টি ভ্যারিয়েন্ট
                       </span>
                     </span>
                   </Link>
@@ -147,7 +175,7 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
                     ? "–"
                     : r.min_price === r.max_price
                       ? formatBDT(r.min_price)
-                      : `${formatBDT(r.min_price)} to ${formatBDT(r.max_price!)}`}
+                      : `${formatBDT(r.min_price)} থেকে ${formatBDT(r.max_price!)}`}
                 </td>
                 <td
                   className={`tabular px-4 py-2 text-right ${r.available <= 0 ? "text-destructive" : r.low_stock ? "text-warning" : ""}`}
@@ -164,7 +192,7 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
       </div>
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>
-          {total} {total === 1 ? "product" : "products"}
+          মোট {bnNum(total)}টি পণ্য
         </span>
         <Pagination page={f.page} total={total} perPage={PRODUCTS_PER_PAGE} basePath="/admin/products" params={sp} />
       </div>
