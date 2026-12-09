@@ -1,7 +1,14 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
-import { checkoutSchema, couponErrorText, draftSchema, quoteErrorText, type CheckoutInput, type DraftInput } from "./schema";
+import {
+  checkoutSchema,
+  couponErrorText,
+  draftSchema,
+  quoteErrorText,
+  type CheckoutInput,
+  type DraftInput,
+} from "./schema";
 import type { Quote } from "./types";
 
 export type PlaceResult =
@@ -9,7 +16,12 @@ export type PlaceResult =
   | { ok: false; error: string; field?: string; quote?: Quote };
 
 /** The one delivery and price calculation, used by cart, checkout and landing pages. */
-export async function getQuote(items: { variant_id: string; quantity: number }[], district = "", area = "", coupon?: string) {
+export async function getQuote(
+  items: { variant_id: string; quantity: number }[],
+  district = "",
+  area = "",
+  coupon?: string,
+) {
   const db = createSupabasePublicClient();
   if (!db) return null;
   const { data, error } = await db.rpc("compute_quote", {
@@ -58,12 +70,18 @@ export async function placeOrder(raw: CheckoutInput, userId: string | null): Pro
     .eq("attribution->>checkout_key", v.checkoutKey)
     .maybeSingle();
   if (existing.data) {
-    return { ok: true, number: existing.data.number, token: existing.data.tracking_token, total: existing.data.grand_total };
+    return {
+      ok: true,
+      number: existing.data.number,
+      token: existing.data.tracking_token,
+      total: existing.data.grand_total,
+    };
   }
 
   const { methods, maxCod } = await paymentSettings();
   if (!methods[v.payment]) return { ok: false, error: quoteErrorText.method_unavailable, field: "payment" };
-  if (v.payment === "cod" && v.expectedTotal > maxCod) return { ok: false, error: quoteErrorText.cod_limit, field: "payment" };
+  if (v.payment === "cod" && v.expectedTotal > maxCod)
+    return { ok: false, error: quoteErrorText.cod_limit, field: "payment" };
 
   const attribution: Record<string, string> = { ...(v.attribution ?? {}), checkout_key: v.checkoutKey };
   if (v.draftKey) attribution.draft_key = v.draftKey;
@@ -91,7 +109,8 @@ export async function placeOrder(raw: CheckoutInput, userId: string | null): Pro
         .select("number, tracking_token, grand_total")
         .eq("attribution->>checkout_key", v.checkoutKey)
         .maybeSingle();
-      if (again.data) return { ok: true, number: again.data.number, token: again.data.tracking_token, total: again.data.grand_total };
+      if (again.data)
+        return { ok: true, number: again.data.number, token: again.data.tracking_token, total: again.data.grand_total };
     }
     const quote = (await getQuote(v.items, v.district, v.area, v.coupon)) ?? undefined;
     if (error.message.includes("total_changed")) return { ok: false, error: quoteErrorText.price_changed, quote };
@@ -109,7 +128,8 @@ export async function placeOrder(raw: CheckoutInput, userId: string | null): Pro
     for (const k of ["invalid_phone", "invalid_name", "invalid_address"]) {
       if (error.message.includes(k)) return { ok: false, error: quoteErrorText[k] };
     }
-    if (error.message.includes("customer_blocked")) return { ok: false, error: "এই নম্বর থেকে অর্ডার নেওয়া যাচ্ছে না। আমাদের সাথে যোগাযোগ করুন।" };
+    if (error.message.includes("customer_blocked"))
+      return { ok: false, error: "এই নম্বর থেকে অর্ডার নেওয়া যাচ্ছে না। আমাদের সাথে যোগাযোগ করুন।" };
     console.error("place_order failed", error.code, error.message);
     return { ok: false, error: "অর্ডার নেওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।" };
   }
@@ -130,7 +150,11 @@ export async function saveDraft(raw: DraftInput) {
   if (phoneDigits.length < 6 && !(v.name && v.name.length >= 2)) return;
 
   const admin = createSupabaseAdminClient();
-  const { data: current } = await admin.from("checkout_drafts").select("status").eq("session_key", v.draftKey).maybeSingle();
+  const { data: current } = await admin
+    .from("checkout_drafts")
+    .select("status")
+    .eq("session_key", v.draftKey)
+    .maybeSingle();
   if (current && current.status !== "open") return;
   // A save that lands after the order was placed must not reopen it as incomplete.
   const { data: placed } = await admin

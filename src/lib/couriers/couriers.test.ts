@@ -37,18 +37,35 @@ describe("Steadfast", () => {
 
   it("rejects bad phones, invoices and negative amounts", () => {
     expect(() => toLocalPhone("01212345678")).toThrow(SteadfastError);
-    expect(() => buildCreatePayload({ invoice: "a b", name: "x", phone: "01712345678", address: "x", codPaisa: 0 })).toThrow();
-    expect(() => buildCreatePayload({ invoice: "A1", name: "x", phone: "01712345678", address: "x", codPaisa: -1 })).toThrow();
+    expect(() =>
+      buildCreatePayload({ invoice: "a b", name: "x", phone: "01712345678", address: "x", codPaisa: 0 }),
+    ).toThrow();
+    expect(() =>
+      buildCreatePayload({ invoice: "A1", name: "x", phone: "01712345678", address: "x", codPaisa: -1 }),
+    ).toThrow();
   });
 
   it("sends keys in headers and returns the consignment", async () => {
     vi.stubEnv("STEADFAST_API_KEY", "k");
     vi.stubEnv("STEADFAST_SECRET_KEY", "s");
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ status: 200, consignment: { consignment_id: 9, invoice: "A1", tracking_code: "T9", status: "in_review", cod_amount: 10 } })),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            status: 200,
+            consignment: { consignment_id: 9, invoice: "A1", tracking_code: "T9", status: "in_review", cod_amount: 10 },
+          }),
+        ),
+      );
     vi.stubGlobal("fetch", fetchMock);
-    const c = await createSteadfastOrder({ invoice: "A1", name: "x", phone: "01712345678", address: "Dhaka", codPaisa: 1000 });
+    const c = await createSteadfastOrder({
+      invoice: "A1",
+      name: "x",
+      phone: "01712345678",
+      address: "Dhaka",
+      codPaisa: 1000,
+    });
     expect(c.tracking_code).toBe("T9");
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://portal.packzy.com/api/v1/create_order");
@@ -60,7 +77,13 @@ describe("Steadfast", () => {
     vi.stubEnv("STEADFAST_SECRET_KEY", "s");
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 400, errors: { invoice: ["The invoice has already been taken."] } }), { status: 200 })),
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ status: 400, errors: { invoice: ["The invoice has already been taken."] } }), {
+            status: 200,
+          }),
+        ),
     );
     await expect(
       createSteadfastOrder({ invoice: "A1", name: "x", phone: "01712345678", address: "Dhaka", codPaisa: 0 }),
@@ -81,10 +104,25 @@ describe("Steadfast", () => {
 describe("Pathao", () => {
   it("builds a payload and clamps weight and quantity", () => {
     const p = buildPathaoPayload(
-      { invoice: "SM-1", name: "করিম", phone: "01812345678", address: "House 3, Road 4, Mirpur, Dhaka", codPaisa: 50000, quantity: 0, weightKg: 0.1 },
+      {
+        invoice: "SM-1",
+        name: "করিম",
+        phone: "01812345678",
+        address: "House 3, Road 4, Mirpur, Dhaka",
+        codPaisa: 50000,
+        quantity: 0,
+        weightKg: 0.1,
+      },
       123,
     );
-    expect(p).toMatchObject({ store_id: 123, amount_to_collect: 500, item_quantity: 1, item_weight: 0.5, delivery_type: 48, item_type: 2 });
+    expect(p).toMatchObject({
+      store_id: 123,
+      amount_to_collect: 500,
+      item_quantity: 1,
+      item_weight: 0.5,
+      delivery_type: 48,
+      item_type: 2,
+    });
   });
 
   it("maps events and checks the signature", () => {

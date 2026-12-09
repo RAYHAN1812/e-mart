@@ -12,14 +12,14 @@ GTM Consent Mode v2 defaults are `denied`.
 
 ## Meta Pixel + Conversions API
 
-| Event | Browser (Pixel) | Server (CAPI) |
-| --- | --- | --- |
-| PageView | every page | — |
-| ViewContent | product page | yes |
-| AddToCart | add to cart | yes |
-| InitiateCheckout | checkout opened | yes |
-| AddPaymentInfo | payment method chosen | yes |
-| Purchase | confirmation page | yes, from the server after the order is placed (COD) or payment verified |
+| Event            | Browser (Pixel)       | Server (CAPI)                                                            |
+| ---------------- | --------------------- | ------------------------------------------------------------------------ |
+| PageView         | every page            | —                                                                        |
+| ViewContent      | product page          | yes                                                                      |
+| AddToCart        | add to cart           | yes                                                                      |
+| InitiateCheckout | checkout opened       | yes                                                                      |
+| AddPaymentInfo   | payment method chosen | yes                                                                      |
+| Purchase         | confirmation page     | yes, from the server after the order is placed (COD) or payment verified |
 
 - Both sides send the same `event_id` (`{order number}` for Purchase, a UUID otherwise), so Meta deduplicates.
 - Server events include hashed (SHA-256) phone and email, `fbp`/`fbc` cookies, IP and user agent. No raw personal data.

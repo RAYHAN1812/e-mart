@@ -29,13 +29,13 @@ integration is connected without checking it live.
 
 ## Commands
 
-| Task | Command |
-| --- | --- |
-| Run everything locally (Docker) | `pnpm local` (reset data: `pnpm local:reset`) |
-| Unit tests | `pnpm test` |
-| Type check, lint, format | `pnpm typecheck`, `pnpm lint`, `pnpm format:check` |
-| Browser tests | `pnpm test:e2e` (see docs/TESTING.md for env vars) |
-| All checks | `pnpm check` |
+| Task                            | Command                                            |
+| ------------------------------- | -------------------------------------------------- |
+| Run everything locally (Docker) | `pnpm local` (reset data: `pnpm local:reset`)      |
+| Unit tests                      | `pnpm test`                                        |
+| Type check, lint, format        | `pnpm typecheck`, `pnpm lint`, `pnpm format:check` |
+| Browser tests                   | `pnpm test:e2e` (see docs/TESTING.md for env vars) |
+| All checks                      | `pnpm check`                                       |
 
 ## Where things are
 

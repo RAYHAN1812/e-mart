@@ -42,11 +42,14 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     if (e instanceof SteadfastError) throw e;
     throw new SteadfastError("Couldn't reach Steadfast. Try again in a minute.");
   }
-  const body = (await res.json().catch(() => null)) as (T & { status?: number; message?: string; errors?: unknown }) | null;
+  const body = (await res.json().catch(() => null)) as
+    (T & { status?: number; message?: string; errors?: unknown }) | null;
   if (!res.ok || !body || (typeof body.status === "number" && body.status >= 400)) {
     const detail =
       body?.errors && typeof body.errors === "object"
-        ? Object.values(body.errors as Record<string, string[]>).flat().join(" ")
+        ? Object.values(body.errors as Record<string, string[]>)
+            .flat()
+            .join(" ")
         : body?.message;
     throw new SteadfastError(detail || `Steadfast returned ${res.status}.`, res.status);
   }
@@ -57,7 +60,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export function toLocalPhone(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   const local = digits.startsWith("880") ? digits.slice(2) : digits;
-  if (!/^01[3-9]\d{8}$/.test(local)) throw new SteadfastError("The customer's phone number isn't a valid Bangladeshi mobile number.");
+  if (!/^01[3-9]\d{8}$/.test(local))
+    throw new SteadfastError("The customer's phone number isn't a valid Bangladeshi mobile number.");
   return local;
 }
 

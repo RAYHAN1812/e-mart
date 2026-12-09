@@ -37,7 +37,9 @@ export function BrandLogo({
         {/mart$/i.test(brand.name) ? (
           <>
             {" "}
-            <span className="inline-block rounded-md bg-accent px-2 py-1 text-[0.85em] leading-[0.9] text-accent-foreground">Mart</span>
+            <span className="inline-block rounded-md bg-accent px-2 py-1 text-[0.85em] leading-[0.9] text-accent-foreground">
+              Mart
+            </span>
           </>
         ) : null}
       </span>

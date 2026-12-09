@@ -273,7 +273,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                   {shipments.map((s) => (
                     <div key={s.id} className="space-y-1">
                       <p>
-                        <span className="capitalize font-medium">{s.courier}</span>, {s.status}
+                        <span className="font-medium capitalize">{s.courier}</span>, {s.status}
                         {s.consignment_id ? `, ID ${s.consignment_id}` : ""}, collect {formatBDT(s.cod_amount)}
                       </p>
                       {s.tracking_url ? (

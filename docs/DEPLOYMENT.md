@@ -7,14 +7,14 @@ Nothing is deployed to production and no DNS record changes without the owner's 
 
 Prices checked December 2026; confirm on each provider's pricing page before buying.
 
-| | Vercel + Supabase (recommended) | Other managed (Netlify / Cloudflare + Supabase) | Singapore VPS (DigitalOcean, Vultr, Linode) |
-| --- | --- | --- | --- |
-| Monthly cost to start | Vercel Pro $20 + Supabase Pro $25 = about $45. (Vercel Hobby is free but for non-commercial use only; Supabase Free pauses after 7 idle days) | Similar: about $19–25 hosting + Supabase | $6–24 for the server; database on the same box or Supabase |
-| Next.js 16 support | Native, all features (cache components, image optimisation, ISR) | Adapters; some features lag or need work | Full, but you run `next start` behind Nginx/Caddy yourself |
-| Latency to Bangladesh | Edge network + functions in Singapore (`sin1`), database in Singapore | Good edge; functions region varies | Singapore is about 40–60 ms from Dhaka |
-| Operations | None: deploy on push, previews per branch, rollbacks in one click | Low | You patch the OS, run backups, renew TLS, monitor uptime |
-| Scaling for sale days | Automatic | Automatic | Manual resize |
-| Backups | Supabase daily backups on Pro, point-in-time as an add-on | Same (Supabase) | Your own scripts |
+|                       | Vercel + Supabase (recommended)                                                                                                               | Other managed (Netlify / Cloudflare + Supabase) | Singapore VPS (DigitalOcean, Vultr, Linode)                |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
+| Monthly cost to start | Vercel Pro $20 + Supabase Pro $25 = about $45. (Vercel Hobby is free but for non-commercial use only; Supabase Free pauses after 7 idle days) | Similar: about $19–25 hosting + Supabase        | $6–24 for the server; database on the same box or Supabase |
+| Next.js 16 support    | Native, all features (cache components, image optimisation, ISR)                                                                              | Adapters; some features lag or need work        | Full, but you run `next start` behind Nginx/Caddy yourself |
+| Latency to Bangladesh | Edge network + functions in Singapore (`sin1`), database in Singapore                                                                         | Good edge; functions region varies              | Singapore is about 40–60 ms from Dhaka                     |
+| Operations            | None: deploy on push, previews per branch, rollbacks in one click                                                                             | Low                                             | You patch the OS, run backups, renew TLS, monitor uptime   |
+| Scaling for sale days | Automatic                                                                                                                                     | Automatic                                       | Manual resize                                              |
+| Backups               | Supabase daily backups on Pro, point-in-time as an add-on                                                                                     | Same (Supabase)                                 | Your own scripts                                           |
 
 **Recommendation:** Vercel Pro + Supabase Pro in Singapore (`ap-southeast-1`). It fits Next.js 16 best, has
 staging previews built in, and needs no server maintenance. Start on free tiers for staging; move to paid
@@ -22,11 +22,11 @@ plans just before launch, with the owner's approval.
 
 ## Environments
 
-| Environment | URL | Database |
-| --- | --- | --- |
-| Local | http://localhost:3000 | Docker (`pnpm local`) |
-| Staging | `e-mart-git-staging-…vercel.app` (Vercel preview of the `staging` branch) | Supabase project `sadid-mart-staging` |
-| Production | https://sadidmartbd.com | Supabase project `sadid-mart-prod` |
+| Environment | URL                                                                       | Database                              |
+| ----------- | ------------------------------------------------------------------------- | ------------------------------------- |
+| Local       | http://localhost:3000                                                     | Docker (`pnpm local`)                 |
+| Staging     | `e-mart-git-staging-…vercel.app` (Vercel preview of the `staging` branch) | Supabase project `sadid-mart-staging` |
+| Production  | https://sadidmartbd.com                                                   | Supabase project `sadid-mart-prod`    |
 
 ## First deployment steps
 

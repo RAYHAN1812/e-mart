@@ -69,7 +69,7 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
         {
           type: "faq",
           question: "অর্ডার কীভাবে ট্র্যাক করব?",
-          answer: "\"অর্ডার ট্র্যাক করুন\" পাতায় অর্ডার নম্বর ও অর্ডারে দেওয়া মোবাইল নম্বর দিন।",
+          answer: '"অর্ডার ট্র্যাক করুন" পাতায় অর্ডার নম্বর ও অর্ডারে দেওয়া মোবাইল নম্বর দিন।',
         },
         {
           type: "faq",

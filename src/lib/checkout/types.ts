@@ -19,7 +19,14 @@ export type Quote = {
   tax: number;
   tax_included: boolean;
   total: number;
-  zone: { id: string; code: string; name: string; min_days: number; max_days: number; free_shipping_threshold: number | null } | null;
+  zone: {
+    id: string;
+    code: string;
+    name: string;
+    min_days: number;
+    max_days: number;
+    free_shipping_threshold: number | null;
+  } | null;
   coupon: { id: string; code: string } | null;
   coupon_error: string | null;
   errors: { code: string; variant_id?: string; available?: number }[];

@@ -97,7 +97,6 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
-    
   }
   .theme-admin {
     font-size: 0.875rem;

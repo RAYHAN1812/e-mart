@@ -64,7 +64,10 @@ test("an abandoned checkout is saved as an incomplete order", async ({ page }) =
   await page.waitForTimeout(2500);
   const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
   await db.connect();
-  const { rows } = await db.query("select status, jsonb_array_length(items) as n from checkout_drafts where phone = $1", [p]);
+  const { rows } = await db.query(
+    "select status, jsonb_array_length(items) as n from checkout_drafts where phone = $1",
+    [p],
+  );
   await db.end();
   expect(rows[0]).toMatchObject({ status: "open", n: 1 });
 });

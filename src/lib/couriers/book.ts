@@ -7,7 +7,12 @@ import { createSteadfastOrder, orderStatusForSteadfast, SteadfastError, steadfas
 
 export const bookableCouriers = ["steadfast", "pathao"] as const;
 export type BookableCourier = (typeof bookableCouriers)[number];
-export const courierName: Record<string, string> = { steadfast: "Steadfast", pathao: "Pathao", redx: "RedX", manual: "নিজস্ব ডেলিভারি" };
+export const courierName: Record<string, string> = {
+  steadfast: "Steadfast",
+  pathao: "Pathao",
+  redx: "RedX",
+  manual: "নিজস্ব ডেলিভারি",
+};
 
 const bookableFrom: OrderStatus[] = ["confirmed", "processing", "packed"];
 
@@ -73,7 +78,8 @@ export async function bookCourier(orderId: string, courier: BookableCourier): Pr
     .single();
   if (holdError || !placeholder) {
     return {
-      error: holdError?.code === "23505" ? "This order is already booked with a courier." : "Couldn't start the booking.",
+      error:
+        holdError?.code === "23505" ? "This order is already booked with a courier." : "Couldn't start the booking.",
     };
   }
 
@@ -121,7 +127,8 @@ export async function bookCourier(orderId: string, courier: BookableCourier): Pr
       };
     }
     const { error: saveError } = await db.from("shipments").update(update).eq("id", placeholder.id);
-    if (saveError) return { error: `Booked with the courier (${update.consignment_id}) but couldn't save it. Note this ID.` };
+    if (saveError)
+      return { error: `Booked with the courier (${update.consignment_id}) but couldn't save it. Note this ID.` };
   } catch (e) {
     await db.from("shipments").delete().eq("id", placeholder.id);
     const message = e instanceof SteadfastError || e instanceof PathaoError ? e.message : "The courier booking failed.";
@@ -129,7 +136,8 @@ export async function bookCourier(orderId: string, courier: BookableCourier): Pr
   }
 
   const statusError = await walkStatus(
-    async (to) => db.rpc("set_order_status", { p_order_id: order.id, p_to: to, p_note: `Booked with ${courierName[courier]}` }),
+    async (to) =>
+      db.rpc("set_order_status", { p_order_id: order.id, p_to: to, p_note: `Booked with ${courierName[courier]}` }),
     order.status,
     ["processing", "packed", "shipped"],
   );
@@ -142,7 +150,12 @@ export async function bookCourier(orderId: string, courier: BookableCourier): Pr
  * Applies a delivery update from a courier webhook or a manual refresh. Runs with the service
  * client because webhooks have no signed-in user; callers must have verified the request.
  */
-export async function applyCourierUpdate(courier: BookableCourier, consignmentId: string, status: string, raw: unknown) {
+export async function applyCourierUpdate(
+  courier: BookableCourier,
+  consignmentId: string,
+  status: string,
+  raw: unknown,
+) {
   const admin = createSupabaseAdminClient();
   const { data: shipment } = await admin
     .from("shipments")
@@ -167,7 +180,11 @@ export async function applyCourierUpdate(courier: BookableCourier, consignmentId
     const path: OrderStatus[] = target === "delivered" ? ["out_for_delivery", "delivered"] : ["returned"];
     await walkStatus(
       async (to) =>
-        admin.rpc("set_order_status", { p_order_id: shipment.order_id, p_to: to, p_note: `${courierName[courier]}: ${status}` }),
+        admin.rpc("set_order_status", {
+          p_order_id: shipment.order_id,
+          p_to: to,
+          p_note: `${courierName[courier]}: ${status}`,
+        }),
       from,
       path,
     );

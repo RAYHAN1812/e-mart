@@ -1,11 +1,11 @@
 # Testing
 
-| Layer | Tool | Command | What it covers |
-| --- | --- | --- | --- |
-| Unit | Vitest + Testing Library | `pnpm test` | Money and Bangla formatting, order status rules, brand settings, product card, courier payloads, status mapping, webhook auth |
-| Database | Vitest against local Postgres | `pnpm test:db` | Quotes, place_order (including two concurrent checkouts for the last unit), RLS, cost-price hiding, staff ranks |
-| Browser | Playwright, desktop + mobile | `pnpm test:e2e` | Storefront browsing, search, product page, cart, wishlist and compare, tracking, admin sign-in, order handling, product creation, role limits |
-| Static | TypeScript, ESLint, Prettier | `pnpm check` | Types, lint rules, formatting |
+| Layer    | Tool                          | Command         | What it covers                                                                                                                                |
+| -------- | ----------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit     | Vitest + Testing Library      | `pnpm test`     | Money and Bangla formatting, order status rules, brand settings, product card, courier payloads, status mapping, webhook auth                 |
+| Database | Vitest against local Postgres | `pnpm test:db`  | Quotes, place_order (including two concurrent checkouts for the last unit), RLS, cost-price hiding, staff ranks                               |
+| Browser  | Playwright, desktop + mobile  | `pnpm test:e2e` | Storefront browsing, search, product page, cart, wishlist and compare, tracking, admin sign-in, order handling, product creation, role limits |
+| Static   | TypeScript, ESLint, Prettier  | `pnpm check`    | Types, lint rules, formatting                                                                                                                 |
 
 ## Running browser tests against the local stack
 

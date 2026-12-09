@@ -8,22 +8,22 @@ Bangla fonts: Anek Bangla (headings) and Hind Siliguri (body).
 
 ## Phases
 
-| # | Phase | Status |
-| --- | --- | --- |
-| 1 | Research, brand, architecture | Done |
-| 2 | Project setup, design system, CI | Done |
-| 3 | Database, auth, six staff roles, RLS | Done (local); needs the Supabase project |
-| 4 | Storefront (homepage, listing, product, account, tracking, policies) | Done, Bangla only |
-| 5 | Admin dashboard (orders, products, stock, customers, content, staff, settings) | Done |
-| 6 | Marketplace-style UI, search and listing upgrades, offers and collections | In progress |
-| 7 | Cart and checkout: division/district/area, one delivery calculator, incomplete orders | Next |
-| 8 | Payments: COD, bKash, Nagad, Rocket, SSLCommerz (server-verified) | Waiting on merchant keys |
-| 9 | Couriers: Steadfast and Pathao booking + webhooks (done), RedX | Steadfast and Pathao built; keys needed |
-| 10 | Admin additions: brands, CSV import/export, invoices, suppliers and purchase orders, returns and refunds, campaigns and UTM, abandoned carts | Planned |
-| 11 | Marketing: Meta Pixel + Conversions API, GA4, GTM, Search Console, Merchant Center, consent | Planned; needs account IDs |
-| 12 | Notifications: email, SMS, WhatsApp | Planned; needs provider keys |
-| 13 | SEO, security headers (CSP, HSTS), performance (Lighthouse 90+), accessibility, full tests | Planned |
-| 14 | Staging on a preview URL, then production on sadidmartbd.com | Needs owner approval |
+| #   | Phase                                                                                                                                        | Status                                   |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| 1   | Research, brand, architecture                                                                                                                | Done                                     |
+| 2   | Project setup, design system, CI                                                                                                             | Done                                     |
+| 3   | Database, auth, six staff roles, RLS                                                                                                         | Done (local); needs the Supabase project |
+| 4   | Storefront (homepage, listing, product, account, tracking, policies)                                                                         | Done, Bangla only                        |
+| 5   | Admin dashboard (orders, products, stock, customers, content, staff, settings)                                                               | Done                                     |
+| 6   | Marketplace-style UI, search and listing upgrades, offers and collections                                                                    | In progress                              |
+| 7   | Cart and checkout: division/district/area, one delivery calculator, incomplete orders                                                        | Next                                     |
+| 8   | Payments: COD, bKash, Nagad, Rocket, SSLCommerz (server-verified)                                                                            | Waiting on merchant keys                 |
+| 9   | Couriers: Steadfast and Pathao booking + webhooks (done), RedX                                                                               | Steadfast and Pathao built; keys needed  |
+| 10  | Admin additions: brands, CSV import/export, invoices, suppliers and purchase orders, returns and refunds, campaigns and UTM, abandoned carts | Planned                                  |
+| 11  | Marketing: Meta Pixel + Conversions API, GA4, GTM, Search Console, Merchant Center, consent                                                  | Planned; needs account IDs               |
+| 12  | Notifications: email, SMS, WhatsApp                                                                                                          | Planned; needs provider keys             |
+| 13  | SEO, security headers (CSP, HSTS), performance (Lighthouse 90+), accessibility, full tests                                                   | Planned                                  |
+| 14  | Staging on a preview URL, then production on sadidmartbd.com                                                                                 | Needs owner approval                     |
 
 ## What the owner provides
 

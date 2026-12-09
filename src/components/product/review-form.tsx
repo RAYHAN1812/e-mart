@@ -9,9 +9,7 @@ export function ReviewForm({ productId }: { productId: string }) {
   const [state, action, pending] = useActionState<ReviewState, FormData>(submitReview, {});
   const [rating, setRating] = useState(0);
   if (state.ok)
-    return (
-      <p className="rounded-lg bg-success/10 p-4 text-success">ধন্যবাদ। যাচাইয়ের পর আপনার রিভিউ দেখা যাবে।</p>
-    );
+    return <p className="rounded-lg bg-success/10 p-4 text-success">ধন্যবাদ। যাচাইয়ের পর আপনার রিভিউ দেখা যাবে।</p>;
   return (
     <form action={action} className="grid gap-4 rounded-xl border p-5">
       <h3 className="font-medium">রিভিউ লিখুন</h3>

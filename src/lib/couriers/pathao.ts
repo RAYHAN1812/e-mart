@@ -32,7 +32,12 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
   if (init.auth !== false) headers.Authorization = `Bearer ${await accessToken()}`;
   let res: Response;
   try {
-    res = await fetch(`${baseUrl()}${path}`, { ...init, headers, cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    res = await fetch(`${baseUrl()}${path}`, {
+      ...init,
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
   } catch {
     throw new PathaoError("Couldn't reach Pathao. Try again in a minute.");
   }
@@ -41,7 +46,9 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
     if (res.status === 401) token = null;
     const detail =
       body?.errors && typeof body.errors === "object"
-        ? Object.values(body.errors as Record<string, string[]>).flat().join(" ")
+        ? Object.values(body.errors as Record<string, string[]>)
+            .flat()
+            .join(" ")
         : body?.message;
     throw new PathaoError(detail || `Pathao returned ${res.status}.`, res.status);
   }
@@ -101,10 +108,9 @@ export function buildPathaoPayload(o: PathaoOrderInput, storeId = Number(process
 }
 
 export async function createPathaoOrder(o: PathaoOrderInput) {
-  const body = await request<{ data?: { consignment_id: string; merchant_order_id: string; order_status: string; delivery_fee?: number } }>(
-    "/aladdin/api/v1/orders",
-    { method: "POST", body: JSON.stringify(buildPathaoPayload(o)) },
-  );
+  const body = await request<{
+    data?: { consignment_id: string; merchant_order_id: string; order_status: string; delivery_fee?: number };
+  }>("/aladdin/api/v1/orders", { method: "POST", body: JSON.stringify(buildPathaoPayload(o)) });
   if (!body.data?.consignment_id) throw new PathaoError("Pathao didn't return a consignment.");
   return body.data;
 }
@@ -119,7 +125,11 @@ export async function pathaoStatus(consignmentId: string) {
 export const pathaoTrackingUrl = (consignmentId: string, phone: string) =>
   `https://merchant.pathao.com/tracking?consignment_id=${encodeURIComponent(consignmentId)}&phone=${encodeURIComponent(phone)}`;
 
-const normalise = (s: string) => s.toLowerCase().replace(/^order\./, "").replace(/[\s_]+/g, "-");
+const normalise = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/^order\./, "")
+    .replace(/[\s_]+/g, "-");
 
 /** Where a Pathao status or webhook event should move our order. */
 export function orderStatusForPathao(status: string): OrderStatus | null {

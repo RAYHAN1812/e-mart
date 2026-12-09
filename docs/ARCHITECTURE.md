@@ -28,13 +28,13 @@ Browser ──► Vercel (Next.js 16, App Router, cache components)
 
 ## Integrations
 
-| Area | Module | How it is trusted |
-| --- | --- | --- |
-| Steadfast | `src/lib/couriers/steadfast.ts`, `/api/webhooks/steadfast` | Api-Key/Secret-Key headers; webhook Bearer token compared in constant time |
-| Pathao | `src/lib/couriers/pathao.ts`, `/api/webhooks/pathao` | OAuth token issued server-side; webhook `X-PATHAO-Signature` compared in constant time |
-| Booking | `src/lib/couriers/book.ts` | Placeholder row + unique index stop double booking; order moves to shipped through `set_order_status` |
-| Payments | planned `src/lib/payments/*` | Order is marked paid only after the gateway's validation API confirms amount and transaction ID |
-| Marketing | planned `src/lib/analytics/*` | Browser Pixel and server Conversions API share an `event_id` for deduplication; consent gates both |
+| Area      | Module                                                     | How it is trusted                                                                                     |
+| --------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Steadfast | `src/lib/couriers/steadfast.ts`, `/api/webhooks/steadfast` | Api-Key/Secret-Key headers; webhook Bearer token compared in constant time                            |
+| Pathao    | `src/lib/couriers/pathao.ts`, `/api/webhooks/pathao`       | OAuth token issued server-side; webhook `X-PATHAO-Signature` compared in constant time                |
+| Booking   | `src/lib/couriers/book.ts`                                 | Placeholder row + unique index stop double booking; order moves to shipped through `set_order_status` |
+| Payments  | planned `src/lib/payments/*`                               | Order is marked paid only after the gateway's validation API confirms amount and transaction ID       |
+| Marketing | planned `src/lib/analytics/*`                              | Browser Pixel and server Conversions API share an `event_id` for deduplication; consent gates both    |
 
 ## Directory map
 

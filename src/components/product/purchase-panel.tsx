@@ -193,9 +193,7 @@ export function PurchasePanel({
         <button
           type="button"
           aria-pressed={comparing}
-          onClick={() =>
-            setCompareMsg(toggleCompare(productId) ? null : "সর্বোচ্চ ৪টি পণ্য তুলনা করা যায়। আগে একটি সরান।")
-          }
+          onClick={() => setCompareMsg(toggleCompare(productId) ? null : "সর্বোচ্চ ৪টি পণ্য তুলনা করা যায়। আগে একটি সরান।")}
           className={cn(
             "inline-flex h-12 items-center gap-2 rounded-full border border-input px-5 text-sm font-medium transition-colors hover:bg-secondary",
             comparing && "border-primary text-primary",
