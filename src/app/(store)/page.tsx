@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Banknote, RotateCcw, ShieldCheck, Sparkles, Truck } from "lucide-react";
@@ -13,6 +14,8 @@ import { getBrand } from "@/lib/brand/get-brand";
 import { descendantIds, getCategories, getDeliveryZones, getTrending, listProducts } from "@/lib/catalog/queries";
 import { getBanners, getHomeSections, getTestimonials, type HomeSection } from "@/lib/content/queries";
 import { mediaUrl } from "@/lib/media";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 import { formatBDT } from "@/lib/money";
 
 const defaultLayout: HomeSection[] = [

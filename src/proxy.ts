@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { lookupFor, slugExists } from "@/lib/seo/not-found";
 
 /**
  * Refreshes the Supabase session cookie on each request and sends signed-out visitors
@@ -22,7 +23,19 @@ function loginFor(request: NextRequest): URL | null {
   return to;
 }
 
+/** Answers 404 for catalog URLs that don't exist, rendering the store's not-found page. */
+async function notFoundResponse(request: NextRequest): Promise<NextResponse | null> {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  if (request.headers.get("rsc") || request.headers.get("next-action")) return null;
+  const lookup = lookupFor(request.nextUrl.pathname);
+  if (!lookup) return null;
+  if (lookup !== "missing" && (await slugExists(lookup.table, lookup.slug))) return null;
+  return NextResponse.rewrite(new URL("/__not-found", request.url), { status: 404 });
+}
+
 export async function proxy(request: NextRequest) {
+  const missing = await notFoundResponse(request);
+  if (missing) return missing;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const login = loginFor(request);

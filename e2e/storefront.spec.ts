@@ -71,8 +71,10 @@ test("policy pages render and unknown pages are not found", async ({ page }) => 
   await page.goto("/faq");
   const faq = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(faq.some((b) => JSON.parse(b)["@type"] === "FAQPage")).toBe(true);
-  await page.goto("/no-such-page");
+  const res = await page.goto("/no-such-page");
+  expect(res?.status()).toBe(404);
   await expect(page.getByText(/পাওয়া যায়নি/).first()).toBeVisible();
+  expect((await page.goto("/products/no-such-product"))?.status()).toBe(404);
 });
 
 test("account pages send signed-out visitors to sign in", async ({ page }) => {
