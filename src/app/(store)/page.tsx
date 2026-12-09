@@ -60,7 +60,7 @@ async function Hero() {
             href="/flash-sale"
             className="group relative isolate flex min-h-40 flex-col overflow-hidden rounded-lg bg-sale p-5 text-white sm:p-6"
           >
-            <span className="flex items-center gap-2 text-sm font-medium text-white/85">
+            <span className="flex items-center gap-2 text-sm font-medium text-white">
               <span className="relative flex size-2">
                 <span className="relative inline-flex size-2 rounded-full bg-accent" />
               </span>

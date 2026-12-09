@@ -14,10 +14,12 @@ export function SearchBox({
   className,
   autoFocus,
   categories,
+  label = "পণ্য খুঁজুন",
 }: {
   className?: string;
   autoFocus?: boolean;
   categories?: { slug: string; name: string }[];
+  label?: string;
 }) {
   const router = useRouter();
   const listId = useId();
@@ -72,6 +74,7 @@ export function SearchBox({
     <form
       ref={box}
       role="search"
+      aria-label={label}
       action="/search"
       className={cn("relative", className)}
       onSubmit={(e) => {

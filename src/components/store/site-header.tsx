@@ -26,7 +26,7 @@ export async function SiteHeader() {
   const promoLine = promo[0];
   return (
     <>
-      <div className="border-b bg-surface text-xs text-muted-foreground">
+      <aside aria-label="ঘোষণা" className="border-b bg-surface text-xs text-muted-foreground">
         <div className="mx-auto flex h-8 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
           <p className="flex min-w-0 items-center gap-1.5 truncate">
             <Truck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
@@ -60,7 +60,7 @@ export async function SiteHeader() {
             ) : null}
           </ul>
         </div>
-      </div>
+      </aside>
       <StickyHeader>
         <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5 sm:gap-5 sm:px-6">
           <MobileMenu categories={categories} brandName={brand.name} />
@@ -73,14 +73,17 @@ export async function SiteHeader() {
           </div>
         </div>
         <div className="px-4 pb-2.5 md:hidden">
-          <SearchBox />
+          <SearchBox label="মোবাইলে পণ্য খুঁজুন" />
         </div>
         <nav aria-label="প্রধান মেনু" className="hidden bg-primary text-primary-foreground lg:block">
           <div className="mx-auto flex h-10 max-w-[1440px] items-center gap-6 px-6 text-sm">
             <CategoryMenu categories={categories} />
             <ul className="flex min-w-0 items-center gap-5 overflow-hidden">
               <li>
-                <Link href="/offers" className="font-semibold whitespace-nowrap text-accent hover:underline">
+                <Link
+                  href="/offers"
+                  className="rounded bg-accent px-2 py-0.5 font-semibold whitespace-nowrap text-accent-foreground hover:bg-accent/90"
+                >
                   আজকের অফার
                 </Link>
               </li>

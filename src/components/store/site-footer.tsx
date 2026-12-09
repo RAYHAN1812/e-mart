@@ -81,7 +81,7 @@ export async function SiteFooter() {
             if (!items.length) return null;
             return (
               <nav key={menu} aria-label={title}>
-                <h2 className="mb-4 text-sm font-semibold text-accent">{title}</h2>
+                <h2 className="mb-4 text-sm font-semibold text-white">{title}</h2>
                 <ul className="space-y-3 text-[15px] text-primary-foreground/80">
                   {items.map((n) => (
                     <li key={n.id}>

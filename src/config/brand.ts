@@ -72,7 +72,7 @@ export const defaultBrand: Brand = {
     surface: "#F4F7F5",
     ink: "#15201B",
     // A deeper orange for discount text and sale badges, readable on white.
-    sale: "#C24E00",
+    sale: "#A84300",
   },
   fonts: { display: "anek-bangla", body: "hind-siliguri", bangla: "hind-siliguri" },
   contact: {

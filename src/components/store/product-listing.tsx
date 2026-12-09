@@ -33,6 +33,7 @@ async function Results({
       <p className="mb-5 text-sm text-muted-foreground" aria-live="polite">
         {total === 0 ? "এই ফিল্টারে কোনো পণ্য নেই।" : `${bnNum(total)}টি পণ্য`}
       </p>
+      <h2 className="sr-only">পণ্যের তালিকা</h2>
       {items.length ? <ProductGrid products={items} className="xl:grid-cols-4 2xl:grid-cols-5" /> : <EmptyState />}
       <Pagination page={page} total={total} perPage={PER_PAGE} basePath={basePath} params={params} />
     </>

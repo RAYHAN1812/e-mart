@@ -21,7 +21,7 @@ export default function SearchPage({ searchParams }: PageProps<"/search">) {
       <Suspense fallback={<h1 className="font-display text-4xl">খুঁজুন</h1>}>
         <Heading searchParams={searchParams} />
       </Suspense>
-      <SearchBox className="mt-5 mb-8 max-w-xl md:hidden" />
+      <SearchBox className="mt-5 mb-8 max-w-xl md:hidden" label="আবার খুঁজুন" />
       <ProductListing base={{}} searchParams={searchParams} basePath="/search" />
     </div>
   );

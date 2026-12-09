@@ -31,10 +31,11 @@ export function Countdown({ endsAt, tone = "sale" }: { endsAt: string; tone?: "s
   ] as const;
   return (
     <p
+      role="timer"
       className={cn("tabular flex items-center gap-1.5 text-sm", tone === "sale" ? "text-sale" : "text-white")}
       aria-label={`শেষ হবে ${d ? `${bnNum(d)} দিন ` : ""}${bnNum(h)} ঘণ্টা ${bnNum(m)} মিনিটে`}
     >
-      <span className={cn("mr-0.5", tone === "sale" ? "text-muted-foreground" : "text-white/80")} aria-hidden="true">
+      <span className={cn("mr-0.5", tone === "sale" ? "text-muted-foreground" : "text-white")} aria-hidden="true">
         শেষ হবে
       </span>
       {units.map(([v, short, label], i) => (
@@ -50,7 +51,7 @@ export function Countdown({ endsAt, tone = "sale" }: { endsAt: string; tone?: "s
           >
             <span key={v} className="block animate-in duration-300 fade-in-0 slide-in-from-top-2">
               {short === "দিন" ? bnNum(v) : bnDigits(pad(v))}
-              <span className="ml-px text-[10px] font-medium opacity-75">{short}</span>
+              <span className="ml-px text-[10px] font-medium">{short}</span>
             </span>
           </span>
         </span>
