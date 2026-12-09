@@ -1,0 +1,99 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import { buildPathaoPayload, orderStatusForPathao, verifyPathaoWebhook } from "./pathao";
+import {
+  buildCreatePayload,
+  createSteadfastOrder,
+  orderStatusForSteadfast,
+  SteadfastError,
+  toLocalPhone,
+  verifySteadfastWebhook,
+} from "./steadfast";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("Steadfast", () => {
+  it("builds a payload in whole taka with a local phone number", () => {
+    const p = buildCreatePayload({
+      invoice: "SM-20261209-0001",
+      name: " রহিম ",
+      phone: "+8801712345678",
+      address: "বাড়ি ১২,   ধানমন্ডি, ঢাকা",
+      codPaisa: 106050,
+    });
+    expect(p).toMatchObject({
+      recipient_name: "রহিম",
+      recipient_phone: "01712345678",
+      recipient_address: "বাড়ি ১২, ধানমন্ডি, ঢাকা",
+      cod_amount: 1061,
+      delivery_type: 0,
+    });
+  });
+
+  it("rejects bad phones, invoices and negative amounts", () => {
+    expect(() => toLocalPhone("01212345678")).toThrow(SteadfastError);
+    expect(() => buildCreatePayload({ invoice: "a b", name: "x", phone: "01712345678", address: "x", codPaisa: 0 })).toThrow();
+    expect(() => buildCreatePayload({ invoice: "A1", name: "x", phone: "01712345678", address: "x", codPaisa: -1 })).toThrow();
+  });
+
+  it("sends keys in headers and returns the consignment", async () => {
+    vi.stubEnv("STEADFAST_API_KEY", "k");
+    vi.stubEnv("STEADFAST_SECRET_KEY", "s");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ status: 200, consignment: { consignment_id: 9, invoice: "A1", tracking_code: "T9", status: "in_review", cod_amount: 10 } })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const c = await createSteadfastOrder({ invoice: "A1", name: "x", phone: "01712345678", address: "Dhaka", codPaisa: 1000 });
+    expect(c.tracking_code).toBe("T9");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://portal.packzy.com/api/v1/create_order");
+    expect(init.headers).toMatchObject({ "Api-Key": "k", "Secret-Key": "s" });
+  });
+
+  it("surfaces validation errors from Steadfast", async () => {
+    vi.stubEnv("STEADFAST_API_KEY", "k");
+    vi.stubEnv("STEADFAST_SECRET_KEY", "s");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 400, errors: { invoice: ["The invoice has already been taken."] } }), { status: 200 })),
+    );
+    await expect(
+      createSteadfastOrder({ invoice: "A1", name: "x", phone: "01712345678", address: "Dhaka", codPaisa: 0 }),
+    ).rejects.toThrow("already been taken");
+  });
+
+  it("maps statuses and checks the webhook token", () => {
+    expect(orderStatusForSteadfast("delivered")).toBe("delivered");
+    expect(orderStatusForSteadfast("cancelled")).toBe("returned");
+    expect(orderStatusForSteadfast("in_review")).toBeNull();
+    expect(verifySteadfastWebhook("Bearer x")).toBe(false);
+    vi.stubEnv("STEADFAST_WEBHOOK_TOKEN", "secret-token");
+    expect(verifySteadfastWebhook("Bearer secret-token")).toBe(true);
+    expect(verifySteadfastWebhook("Bearer wrong-token!")).toBe(false);
+  });
+});
+
+describe("Pathao", () => {
+  it("builds a payload and clamps weight and quantity", () => {
+    const p = buildPathaoPayload(
+      { invoice: "SM-1", name: "করিম", phone: "01812345678", address: "House 3, Road 4, Mirpur, Dhaka", codPaisa: 50000, quantity: 0, weightKg: 0.1 },
+      123,
+    );
+    expect(p).toMatchObject({ store_id: 123, amount_to_collect: 500, item_quantity: 1, item_weight: 0.5, delivery_type: 48, item_type: 2 });
+  });
+
+  it("maps events and checks the signature", () => {
+    expect(orderStatusForPathao("order.delivered")).toBe("delivered");
+    expect(orderStatusForPathao("Partial Delivery")).toBe("delivered");
+    expect(orderStatusForPathao("order.returned")).toBe("returned");
+    expect(orderStatusForPathao("order.picked")).toBeNull();
+    vi.stubEnv("PATHAO_WEBHOOK_SECRET", "abc");
+    expect(verifyPathaoWebhook("abc")).toBe(true);
+    expect(verifyPathaoWebhook("abd")).toBe(false);
+  });
+});

@@ -19,7 +19,7 @@ export function integrationStatus() {
     },
     couriers: {
       steadfast: has("STEADFAST_API_KEY", "STEADFAST_SECRET_KEY"),
-      pathao: has("PATHAO_CLIENT_ID", "PATHAO_CLIENT_SECRET"),
+      pathao: has("PATHAO_CLIENT_ID", "PATHAO_CLIENT_SECRET", "PATHAO_USERNAME", "PATHAO_PASSWORD", "PATHAO_STORE_ID"),
       redx: has("REDX_API_TOKEN"),
     },
   };

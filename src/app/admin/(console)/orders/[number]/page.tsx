@@ -12,7 +12,9 @@ import { requirePermission } from "@/lib/auth/session";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { nextStatuses, orderStatusLabel, type OrderStatus } from "@/lib/order-status";
-import { NoteForm, StatusActions } from "./order-actions";
+import { pathaoConfigured } from "@/lib/couriers/pathao";
+import { steadfastConfigured } from "@/lib/couriers/steadfast";
+import { CourierBooking, NoteForm, RefreshShipment, StatusActions } from "./order-actions";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -52,6 +54,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
   const o = await getAdminOrder(number);
   if (!o) notFound();
   const status = o.status as OrderStatus;
+  const canWrite = can(ctx, "orders.write");
   const items = o.items as Item[];
   const history = [
     ...(o.history as {
@@ -254,34 +257,50 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
           </section>
           <section className="rounded-lg border bg-card p-4 text-sm">
             <h2 className="mb-2 font-medium">Shipment</h2>
-            {(
-              o.shipments as {
+            {(() => {
+              const shipments = o.shipments as {
                 id: string;
                 courier: string;
+                consignment_id: string | null;
                 tracking_code: string | null;
+                tracking_url: string | null;
                 status: string;
                 cod_amount: number;
-              }[]
-            ).length ? (
-              (
-                o.shipments as {
-                  id: string;
-                  courier: string;
-                  tracking_code: string | null;
-                  status: string;
-                  cod_amount: number;
-                }[]
-              ).map((s) => (
-                <p key={s.id}>
-                  <span className="capitalize">{s.courier}</span>, {s.status}
-                  {s.tracking_code ? `, ${s.tracking_code}` : ""}, collect {formatBDT(s.cod_amount)}
-                </p>
-              ))
-            ) : (
-              <p className="text-muted-foreground">
-                Not booked yet. Courier booking arrives with the Steadfast, Pathao and RedX integrations.
-              </p>
-            )}
+              }[];
+              const live = shipments.filter((s) => !["cancelled", "failed", "returned"].includes(s.status));
+              return (
+                <div className="space-y-3">
+                  {shipments.map((s) => (
+                    <div key={s.id} className="space-y-1">
+                      <p>
+                        <span className="capitalize font-medium">{s.courier}</span>, {s.status}
+                        {s.consignment_id ? `, ID ${s.consignment_id}` : ""}, collect {formatBDT(s.cod_amount)}
+                      </p>
+                      {s.tracking_url ? (
+                        <a href={s.tracking_url} target="_blank" rel="noreferrer" className="text-primary underline">
+                          Tracking {s.tracking_code}
+                        </a>
+                      ) : null}
+                      {canWrite && s.consignment_id && (s.courier === "steadfast" || s.courier === "pathao") ? (
+                        <RefreshShipment shipmentId={s.id} number={o.number} />
+                      ) : null}
+                    </div>
+                  ))}
+                  {canWrite && !live.length && ["confirmed", "processing", "packed"].includes(status) ? (
+                    <CourierBooking
+                      orderId={o.id}
+                      number={o.number}
+                      couriers={[
+                        { id: "steadfast", name: "Steadfast", ready: steadfastConfigured() },
+                        { id: "pathao", name: "Pathao", ready: pathaoConfigured() },
+                      ]}
+                    />
+                  ) : !shipments.length ? (
+                    <p className="text-muted-foreground">Not booked yet. Confirm the order to book a courier.</p>
+                  ) : null}
+                </div>
+              );
+            })()}
           </section>
           {Object.keys(o.attribution ?? {}).length ? (
             <section className="rounded-lg border bg-card p-4 text-sm">

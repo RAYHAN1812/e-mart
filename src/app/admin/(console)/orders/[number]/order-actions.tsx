@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { orderStatusLabel, type OrderStatus } from "@/lib/order-status";
-import { addOrderNote, changeOrderStatus, type ActionState } from "../actions";
+import { addOrderNote, bookShipment, changeOrderStatus, refreshShipment, type ActionState } from "../actions";
 
 function Result({ state }: { state: ActionState }) {
   if (state.error)
@@ -124,6 +124,53 @@ export function NoteForm({ orderId, number }: { orderId: string; number: string 
         </Button>
         <Result state={state} />
       </div>
+    </form>
+  );
+}
+
+export function CourierBooking({
+  orderId,
+  number,
+  couriers,
+}: {
+  orderId: string;
+  number: string;
+  couriers: { id: "steadfast" | "pathao"; name: string; ready: boolean }[];
+}) {
+  const [state, action, pending] = useActionState(bookShipment, {});
+  const ready = couriers.filter((c) => c.ready);
+  return (
+    <div className="space-y-2">
+      {ready.length ? (
+        <form action={action} className="flex flex-wrap gap-2">
+          <input type="hidden" name="orderId" value={orderId} />
+          <input type="hidden" name="number" value={number} />
+          {ready.map((c) => (
+            <Button key={c.id} type="submit" name="courier" value={c.id} size="sm" disabled={pending}>
+              {pending ? "Booking…" : `Book with ${c.name}`}
+            </Button>
+          ))}
+        </form>
+      ) : (
+        <p className="text-muted-foreground">
+          Add the Steadfast or Pathao keys to the server environment to book couriers from here.
+        </p>
+      )}
+      <Result state={state} />
+    </div>
+  );
+}
+
+export function RefreshShipment({ shipmentId, number }: { shipmentId: string; number: string }) {
+  const [state, action, pending] = useActionState(refreshShipment, {});
+  return (
+    <form action={action} className="inline-flex items-center gap-2">
+      <input type="hidden" name="shipmentId" value={shipmentId} />
+      <input type="hidden" name="number" value={number} />
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+        {pending ? "Checking…" : "Check status"}
+      </Button>
+      <Result state={state} />
     </form>
   );
 }
