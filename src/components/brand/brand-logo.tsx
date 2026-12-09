@@ -26,15 +26,20 @@ export function BrandLogo({
   }
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <BrandMark title={brand.logo.alt} />
+      <BrandMark title="" src={brand.logo.markUrl} />
       <span
         className={cn(
           "font-display text-[1.6rem] leading-none font-bold tracking-[-0.02em]",
           inverted ? "text-primary-foreground" : "text-primary",
         )}
-        aria-hidden="true"
       >
-        {brand.name}
+        {brand.name.replace(/\s*Mart$/i, "")}
+        {/mart$/i.test(brand.name) ? (
+          <>
+            {" "}
+            <span className="inline-block rounded-md bg-accent px-2 py-1 text-[0.85em] leading-[0.9] text-accent-foreground">Mart</span>
+          </>
+        ) : null}
       </span>
     </span>
   );
