@@ -9,8 +9,13 @@ Canonical site: **https://sadidmartbd.com** (set `NEXT_PUBLIC_SITE_URL`). `www` 
 - Canonical URLs on every page; filtered and sorted listing URLs canonicalise to the unfiltered category,
   and `?page=N` keeps its own canonical.
 - `sitemap.xml` lists the homepage, categories, active products and policy pages, with `lastModified`.
-  Draft, archived and deleted products are excluded and return **404**.
-- `robots.txt` blocks `/admin`, `/account`, `/cart`, `/checkout`, `/api` and search-result pages.
+  Draft, archived and deleted products are excluded and return **404**. The proxy (`src/proxy.ts` with
+  `src/lib/seo/not-found.ts`) checks product, category and landing page slugs before rendering, so a missing
+  URL gets a real 404 status rather than a streamed 200 with `noindex`.
+- `robots.txt` blocks `/admin`, `/account`, `/cart`, `/checkout`, `/api` and search-result pages. On any domain
+  other than sadidmartbd.com (staging, previews) it blocks everything.
+- Security headers (`next.config.ts`): CSP, `X-Frame-Options: DENY`, `nosniff`, referrer and permissions policy;
+  HSTS and `upgrade-insecure-requests` only when `NEXT_PUBLIC_SITE_URL` is https.
 - Structured data: `Organization` and `WebSite` (with `SearchAction`) on the homepage, `Product` with `Offer`
   (price in BDT, availability) and `AggregateRating` only when real reviews exist, `BreadcrumbList`, `FAQPage`.
 - Images: `next/image`, descriptive Bangla `alt`, AVIF/WebP, explicit sizes. Core Web Vitals target: LCP < 2.5s
