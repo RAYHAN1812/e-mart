@@ -1,3 +1,4 @@
+import { bnDate } from "@/lib/bn";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -42,11 +43,10 @@ async function Content({ params }: Pick<PageProps<"/[page]">, "params">) {
   const isTemplate = blocks.length === 0;
   return (
     <article>
-      <h1 className="font-display text-4xl font-medium tracking-[-0.015em]">{stored?.title ?? pageTitles[page]}</h1>
+      <h1 className="font-display text-3xl font-bold sm:text-4xl">{stored?.title ?? pageTitles[page]}</h1>
       {stored && !isTemplate ? (
         <p className="mt-2 text-sm text-muted-foreground">
-          Last updated{" "}
-          {new Date(stored.updated_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
+          সর্বশেষ হালনাগাদ {bnDate(stored.updated_at)}
         </p>
       ) : null}
       <div className="mt-8">

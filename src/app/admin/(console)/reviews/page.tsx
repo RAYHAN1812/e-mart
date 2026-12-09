@@ -85,7 +85,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/reviews">, "sear
                 <span className="text-xs text-muted-foreground">Not a verified purchase</span>
               )}
               <span className="ml-auto text-xs text-muted-foreground">
-                {new Date(r.created_at).toLocaleDateString("en-GB", {
+                {new Date(r.created_at).toLocaleDateString("bn-BD", {
                   day: "numeric",
                   month: "short",
                   year: "numeric",

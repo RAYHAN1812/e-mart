@@ -167,7 +167,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/inventory">, "se
           ).map((m) => (
             <li key={m.id} className="flex flex-wrap gap-x-4 py-1.5">
               <span className="w-40 text-muted-foreground">
-                {new Date(m.created_at).toLocaleString("en-GB", {
+                {new Date(m.created_at).toLocaleString("bn-BD", {
                   day: "numeric",
                   month: "short",
                   hour: "numeric",

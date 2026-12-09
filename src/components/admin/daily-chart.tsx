@@ -8,7 +8,7 @@ export type DailyPoint = { day: string; orders: number; revenue: number | null }
 // (lightness band, chroma floor, 3:1 against the card surface).
 const BAR = "#0A8F84";
 const dayLabel = (d: string) =>
-  new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  new Date(`${d}T00:00:00`).toLocaleDateString("bn-BD", { day: "numeric", month: "short" });
 
 /** Daily bars for one measure (revenue when the viewer may see money, otherwise orders), with hover and a table view. */
 export function DailyChart({ series, measure }: { series: DailyPoint[]; measure: "revenue" | "orders" }) {

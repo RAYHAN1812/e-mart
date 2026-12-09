@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AuthPanel } from "../auth-forms";
 
-export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
+export const metadata: Metadata = { title: "সাইন ইন", robots: { index: false } };
 
 export default function LoginPage({ searchParams }: PageProps<"/account/login">) {
   return (
@@ -11,7 +11,7 @@ export default function LoginPage({ searchParams }: PageProps<"/account/login">)
       <div>
         <h1 className="font-display text-3xl font-medium">Your account</h1>
         <p className="mt-1 text-muted-foreground">
-          Track orders, save addresses and check out faster. You can also order as a guest.
+          অর্ডার ট্র্যাক করুন, ঠিকানা সংরক্ষণ করুন এবং দ্রুত চেকআউট করুন। অ্যাকাউন্ট ছাড়াও অর্ডার করা যায়।
         </p>
       </div>
       <Suspense fallback={<AuthPanel />}>
@@ -20,7 +20,7 @@ export default function LoginPage({ searchParams }: PageProps<"/account/login">)
       <p className="text-center text-sm text-muted-foreground">
         Ordered as a guest?{" "}
         <Link href="/track-order" className="text-primary hover:underline">
-          Track your order
+          অর্ডার ট্র্যাক করুন
         </Link>
       </p>
     </div>

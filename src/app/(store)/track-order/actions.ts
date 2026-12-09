@@ -17,12 +17,12 @@ export type TrackedOrder = {
 export type TrackState = { order?: TrackedOrder; error?: string; values?: { number: string; phone: string } };
 
 const schema = z.object({
-  number: z.string().trim().min(6, "Enter your order number").max(32),
+  number: z.string().trim().min(6, "অর্ডার নম্বর দিন").max(32),
   phone: z
     .string()
     .trim()
     .transform((v) => v.replace(/[\s-]/g, "").replace(/^\+?88/, ""))
-    .pipe(z.string().regex(/^01[3-9]\d{8}$/, "Enter the 11-digit mobile number used for the order")),
+    .pipe(z.string().regex(/^01[3-9]\d{8}$/, "অর্ডারে দেওয়া ১১ সংখ্যার মোবাইল নম্বর দিন")),
 });
 
 /** Looks up an order by number and phone. Both must match, so order numbers alone reveal nothing. */
@@ -31,9 +31,9 @@ export async function trackOrder(_: TrackState, form: FormData): Promise<TrackSt
   const parsed = schema.safeParse(values);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message, values };
   const db = createSupabasePublicClient();
-  if (!db) return { error: "Order tracking is not available yet.", values };
+  if (!db) return { error: "অর্ডার ট্র্যাকিং এখনো চালু হয়নি।", values };
   const { data, error } = await db.rpc("track_order", { p_number: parsed.data.number, p_phone: parsed.data.phone });
-  if (error) return { error: "We couldn't check that order right now. Please try again.", values };
-  if (!data) return { error: "No order matches that number and phone. Check both and try again.", values };
+  if (error) return { error: "এই মুহূর্তে অর্ডারটি দেখা যাচ্ছে না। আবার চেষ্টা করুন।", values };
+  if (!data) return { error: "এই নম্বর ও ফোনে কোনো অর্ডার পাওয়া যায়নি। দুটোই মিলিয়ে আবার চেষ্টা করুন।", values };
   return { order: data as TrackedOrder, values };
 }

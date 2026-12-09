@@ -44,9 +44,9 @@ select r.id, unnest(g.perms) from grants g join public.roles r on r.key = g.role
 on conflict do nothing;
 
 insert into public.delivery_zones (code, name, base_fee, free_shipping_threshold, min_days, max_days, is_default, position) values
-  ('dhaka_city', 'Inside Dhaka city', 7000, 150000, 1, 2, false, 1),
-  ('dhaka_suburbs', 'Dhaka suburbs', 10000, null, 2, 3, false, 2),
-  ('outside_dhaka', 'Outside Dhaka', 13000, null, 3, 5, true, 3)
+  ('dhaka_city', 'ঢাকা সিটির ভেতরে', 7000, 150000, 1, 2, false, 1),
+  ('dhaka_suburbs', 'ঢাকার আশপাশ', 10000, null, 2, 3, false, 2),
+  ('outside_dhaka', 'ঢাকার বাইরে', 13000, null, 3, 5, true, 3)
 on conflict (code) do nothing;
 
 insert into public.delivery_areas (division, district, area, zone_id)
@@ -58,7 +58,7 @@ union all select 'Dhaka', d, '', (select id from public.delivery_zones where cod
 on conflict (district, area) do nothing;
 
 insert into public.settings (key, value, is_public) values
-  ('brand', '{"name":"Pasara","orderNumberPrefix":"PS"}', true),
+  ('brand', '{"name":"Sadid Mart","orderNumberPrefix":"SM"}', true),
   ('checkout.tax', '{"rate_bps":0,"inclusive":true}', true),
   ('checkout.payment_methods', '{"cod":true,"sslcommerz":false,"bkash":false,"nagad":false,"rocket":false}', true),
   ('checkout.rules', '{"min_order_total":0,"max_cod_total":5000000,"allow_guest_checkout":true}', true),
@@ -66,28 +66,28 @@ insert into public.settings (key, value, is_public) values
 on conflict (key) do nothing;
 
 insert into public.notification_templates (key, channel, audience, subject, body) values
-  ('order.placed.sms', 'sms', 'customer', null, '{{brand}}: Order {{number}} received. Total {{total}}. Track: {{tracking_url}}'),
-  ('order.placed.email', 'email', 'customer', 'Order {{number}} received', 'Thanks {{name}}, we received your order {{number}}.'),
-  ('order.status.sms', 'sms', 'customer', null, '{{brand}}: Order {{number}} is now {{status}}.'),
-  ('order.shipped.sms', 'sms', 'customer', null, '{{brand}}: Order {{number}} shipped with {{courier}}. Tracking: {{tracking_code}}'),
-  ('order.delivered.feedback.sms', 'sms', 'customer', null, '{{brand}}: How was order {{number}}? Rate it: {{review_url}}'),
-  ('cart.abandoned.email', 'email', 'customer', 'You left something in your cart', 'Your cart is saved: {{cart_url}}'),
-  ('staff.order.new.email', 'email', 'staff', 'New order {{number}}', 'New order {{number}} for {{total}}.'),
-  ('staff.stock.low.email', 'email', 'staff', 'Low stock: {{count}} items', 'These items are at or below their threshold: {{items}}'),
-  ('staff.report.daily.email', 'email', 'staff', 'Daily sales report {{date}}', '{{report}}'),
-  ('staff.report.weekly.email', 'email', 'staff', 'Weekly business report {{week}}', '{{report}}'),
-  ('staff.coupon.expiring.email', 'email', 'staff', 'Coupons expiring soon', '{{coupons}}')
+  ('order.placed.sms', 'sms', 'customer', null, '{{brand}}: আপনার অর্ডার {{number}} পেয়েছি। মোট {{total}}। ট্র্যাক করুন: {{tracking_url}}'),
+  ('order.placed.email', 'email', 'customer', 'অর্ডার {{number}} পেয়েছি', 'ধন্যবাদ {{name}}, আপনার অর্ডার {{number}} আমরা পেয়েছি।'),
+  ('order.status.sms', 'sms', 'customer', null, '{{brand}}: অর্ডার {{number}} এখন {{status}}।'),
+  ('order.shipped.sms', 'sms', 'customer', null, '{{brand}}: অর্ডার {{number}} {{courier}}-এ পাঠানো হয়েছে। ট্র্যাকিং: {{tracking_code}}'),
+  ('order.delivered.feedback.sms', 'sms', 'customer', null, '{{brand}}: অর্ডার {{number}} কেমন লাগল? রিভিউ দিন: {{review_url}}'),
+  ('cart.abandoned.email', 'email', 'customer', 'আপনার কার্টে পণ্য রয়ে গেছে', 'আপনার কার্ট সংরক্ষিত আছে: {{cart_url}}'),
+  ('staff.order.new.email', 'email', 'staff', 'নতুন অর্ডার {{number}}', 'নতুন অর্ডার {{number}}, মোট {{total}}।'),
+  ('staff.stock.low.email', 'email', 'staff', 'স্টক কম: {{count}}টি পণ্য', 'এই পণ্যগুলোর স্টক সীমার নিচে নেমেছে: {{items}}'),
+  ('staff.report.daily.email', 'email', 'staff', 'দৈনিক বিক্রির রিপোর্ট {{date}}', '{{report}}'),
+  ('staff.report.weekly.email', 'email', 'staff', 'সাপ্তাহিক রিপোর্ট {{week}}', '{{report}}'),
+  ('staff.coupon.expiring.email', 'email', 'staff', 'শিগগির মেয়াদ শেষ হবে এমন কুপন', '{{coupons}}')
 on conflict (key) do nothing;
 
 insert into public.homepage_sections (kind, title, position) values
-  ('hero', null, 1), ('categories', 'Shop by category', 2), ('flash_sale', 'Flash sale', 3),
-  ('featured', 'Featured', 4), ('best_sellers', 'Best sellers', 5), ('new_arrivals', 'New arrivals', 6),
-  ('trending', 'Trending now', 7), ('promo', null, 8), ('recommended', 'Recommended for you', 9),
-  ('testimonials', 'What customers say', 10), ('trust', null, 11), ('newsletter', null, 12)
+  ('hero', null, 1), ('categories', 'ক্যাটাগরি', 2), ('flash_sale', 'ফ্ল্যাশ সেল', 3),
+  ('featured', 'বাছাই করা পণ্য', 4), ('best_sellers', 'বেস্ট সেলার', 5), ('new_arrivals', 'নতুন এসেছে', 6),
+  ('trending', 'এখন জনপ্রিয়', 7), ('promo', null, 8), ('recommended', 'আপনার জন্য', 9),
+  ('testimonials', 'গ্রাহকদের মতামত', 10), ('trust', null, 11), ('newsletter', null, 12)
 on conflict do nothing;
 
 insert into public.pages (slug, kind, title, is_published) values
-  ('about', 'static', 'About us', false), ('contact', 'static', 'Contact', false), ('faq', 'static', 'FAQ', false),
-  ('shipping-policy', 'policy', 'Shipping policy', false), ('return-refund-policy', 'policy', 'Return and refund policy', false),
-  ('privacy-policy', 'policy', 'Privacy policy', false), ('terms', 'policy', 'Terms and conditions', false)
+  ('about', 'static', 'আমাদের সম্পর্কে', false), ('contact', 'static', 'যোগাযোগ', false), ('faq', 'static', 'সাধারণ জিজ্ঞাসা', false),
+  ('shipping-policy', 'policy', 'ডেলিভারি নীতি', false), ('return-refund-policy', 'policy', 'রিটার্ন ও রিফান্ড নীতি', false),
+  ('privacy-policy', 'policy', 'গোপনীয়তা নীতি', false), ('terms', 'policy', 'শর্তাবলি', false)
 on conflict (slug) do nothing;

@@ -1,4 +1,5 @@
 "use client";
+import { bnNum } from "@/lib/bn";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -37,7 +38,7 @@ export function BoughtTogether({ items }: { items: Item[] }) {
       </ul>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         <p>
-          Total for {buyable.length} items: <span className="tabular font-semibold">{formatBDT(total)}</span>
+          {bnNum(buyable.length)}টি পণ্যের মোট দাম: <span className="tabular font-semibold">{formatBDT(total)}</span>
         </p>
         <Button
           onClick={() => {
@@ -45,7 +46,7 @@ export function BoughtTogether({ items }: { items: Item[] }) {
             setDone(true);
           }}
         >
-          {done ? "Added to cart" : `Add all ${buyable.length} to cart`}
+          {done ? "কার্টে যোগ হয়েছে" : `${bnNum(buyable.length)}টিই কার্টে যোগ করুন`}
         </Button>
       </div>
     </div>

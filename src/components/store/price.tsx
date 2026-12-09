@@ -1,5 +1,6 @@
 import { discountPercent, formatBDT, type Paisa } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { bnNum } from "@/lib/bn";
 
 export function Price({
   price,
@@ -26,7 +27,7 @@ export function Price({
       {off > 0 && compareAt ? (
         <>
           <s className="text-sm text-muted-foreground">{formatBDT(compareAt)}</s>
-          <span className="text-sm font-medium text-sale">{off}% off</span>
+          <span className="text-sm font-medium text-sale">{bnNum(off)}% ছাড়</span>
         </>
       ) : null}
     </div>

@@ -1,3 +1,4 @@
+import { bnNum } from "@/lib/bn";
 import { Suspense } from "react";
 import { getBrands, listProducts } from "@/lib/catalog/queries";
 import { parseFilters } from "@/lib/catalog/filters";
@@ -27,7 +28,7 @@ async function Results({
   return (
     <>
       <p className="mb-5 text-sm text-muted-foreground" aria-live="polite">
-        {total === 0 ? "No products match these filters." : `${total} ${total === 1 ? "product" : "products"}`}
+        {total === 0 ? "এই ফিল্টারে কোনো পণ্য নেই।" : `${bnNum(total)}টি পণ্য`}
       </p>
       {items.length ? <ProductGrid products={items} className="xl:grid-cols-4" /> : <EmptyState />}
       <Pagination page={page} total={total} perPage={PER_PAGE} basePath={basePath} params={params} />
@@ -38,8 +39,8 @@ async function Results({
 function EmptyState() {
   return (
     <div className="rounded-xl bg-surface px-6 py-16 text-center">
-      <p className="font-display text-2xl">Nothing here yet</p>
-      <p className="mt-2 text-muted-foreground">Try removing a filter or searching for something else.</p>
+      <p className="font-display text-2xl">এখানে এখনো কিছু নেই</p>
+      <p className="mt-2 text-muted-foreground">একটি ফিল্টার সরিয়ে দেখুন, অথবা অন্য কিছু খুঁজুন।</p>
     </div>
   );
 }

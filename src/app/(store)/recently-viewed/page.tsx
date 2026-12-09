@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RecentGrid } from "@/components/store/saved-lists";
 
-export const metadata: Metadata = { title: "Recently viewed", robots: { index: false } };
+export const metadata: Metadata = { title: "সম্প্রতি দেখা পণ্য", robots: { index: false } };
 
 export default function RecentPage() {
   return (

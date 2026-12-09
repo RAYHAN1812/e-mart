@@ -7,11 +7,11 @@ import { useCartCount } from "@/lib/stores/cart";
 import { cn } from "@/lib/utils";
 
 const tabs = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/categories", label: "Categories", icon: LayoutGrid },
-  { href: "/search", label: "Search", icon: Search },
-  { href: "/cart", label: "Cart", icon: ShoppingBag },
-  { href: "/account", label: "Account", icon: User },
+  { href: "/", label: "হোম", icon: Home },
+  { href: "/categories", label: "ক্যাটাগরি", icon: LayoutGrid },
+  { href: "/search", label: "খুঁজুন", icon: Search },
+  { href: "/cart", label: "কার্ট", icon: ShoppingBag },
+  { href: "/account", label: "অ্যাকাউন্ট", icon: User },
 ];
 
 /** The active tab depends on the URL, which dynamic routes only know at request time, so it streams in. */
@@ -32,7 +32,7 @@ function TabBar({ path }: { path: string | null }) {
   if (path?.startsWith("/checkout")) return null;
   return (
     <nav
-      aria-label="Quick links"
+      aria-label="দ্রুত লিংক"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
       <ul className="grid grid-cols-5">

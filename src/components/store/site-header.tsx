@@ -6,10 +6,10 @@ import { getCategories } from "@/lib/catalog/queries";
 import { getBanners, getNavigation } from "@/lib/content/queries";
 import { CategoryMenu } from "./category-menu";
 import { HeaderActions } from "./header-actions";
-import { Marquee } from "./marquee";
 import { MobileMenu } from "./mobile-menu";
 import { SearchBox } from "./search-box";
 import { StickyHeader } from "./sticky-header";
+import { cn } from "@/lib/utils";
 
 export async function SiteHeader() {
   const [brand, categories, nav, promo] = await Promise.all([
@@ -29,35 +29,36 @@ export async function SiteHeader() {
         p.title
       ),
     ),
-    "Cash on delivery in all 64 districts",
-    "Pay with bKash, Nagad, Rocket or card",
-    "Easy returns on eligible items",
+    "৬৪ জেলায় ক্যাশ অন ডেলিভারি",
+    "বিকাশ, নগদ, রকেট বা কার্ডে পেমেন্ট",
+    "যোগ্য পণ্যে সহজ রিটার্ন",
   ];
   const icons = [Truck, Banknote, CreditCard, RotateCcw];
   return (
     <>
-      <div className="relative z-50 bg-primary pb-3 text-primary-foreground awning-edge">
-        <Marquee
-          speed={45}
-          className="mx-auto max-w-7xl py-2 text-[13px] sm:text-sm"
-          items={messages.map((m, i) => {
+      <div className="relative z-50 bg-primary text-primary-foreground">
+        <ul className="mx-auto flex max-w-7xl items-center justify-center gap-8 px-4 py-2 text-[13px] sm:px-6 lg:justify-between">
+          {messages.slice(0, 4).map((m, i) => {
             // Promo messages take the truck; the fixed service lines follow in order.
             const Icon = i < promo.length ? Truck : (icons[i - promo.length + 1] ?? Truck);
             return (
-              <span key={i} className="flex items-center gap-2 text-primary-foreground/90">
+              <li
+                key={i}
+                className={cn("items-center gap-2 text-primary-foreground/90", i === 0 ? "flex" : "hidden lg:flex")}
+              >
                 <Icon className="size-4 shrink-0 text-accent" aria-hidden="true" />
                 {m}
-              </span>
+              </li>
             );
           })}
-        />
+        </ul>
       </div>
       <StickyHeader>
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 transition-[padding] duration-300 group-data-[scrolled]/header:py-2 sm:gap-6 sm:px-6 lg:py-4">
           <MobileMenu categories={categories} brandName={brand.name} />
           <Link
             href="/"
-            aria-label={`${brand.name} home`}
+            aria-label={`${brand.name} হোম`}
             className="shrink-0 transition-transform duration-300 hover:-rotate-2"
           >
             <BrandLogo brand={brand} />
@@ -70,7 +71,7 @@ export async function SiteHeader() {
         <div className="px-4 pb-3 md:hidden">
           <SearchBox />
         </div>
-        <nav aria-label="Main" className="hidden lg:block">
+        <nav aria-label="প্রধান মেনু" className="hidden lg:block">
           <div className="mx-auto flex max-w-7xl items-center gap-7 px-6 pb-3 text-sm transition-[padding] duration-300 group-data-[scrolled]/header:pb-2">
             <CategoryMenu categories={categories} />
             <ul className="flex items-center gap-6">
@@ -87,7 +88,7 @@ export async function SiteHeader() {
             </ul>
             <div className="ml-auto flex items-center gap-5 text-muted-foreground">
               <Link href="/track-order" className="transition-colors hover:text-foreground">
-                Track your order
+                অর্ডার ট্র্যাক করুন
               </Link>
               {brand.contact.phone ? (
                 <a href={`tel:${brand.contact.phone}`} className="flex items-center gap-2 hover:text-foreground">

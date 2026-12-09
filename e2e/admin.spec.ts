@@ -61,7 +61,7 @@ test("owner sees the dashboard and moves an order forward", async ({ page, isMob
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(number) })).toBeVisible();
   await page.getByRole("button", { name: "Confirm order" }).click();
   await expect(page.getByRole("button", { name: "Start processing" })).toBeVisible();
-  await expect(page.getByText("Pending to Confirmed")).toBeVisible();
+  await expect(page.getByText("অপেক্ষমাণ to নিশ্চিত")).toBeVisible();
   await page.getByLabel("Internal note").fill("Called the customer, confirmed address.");
   await page.getByRole("button", { name: "Add note" }).click();
   await expect(page.getByText("Called the customer, confirmed address.").last()).toBeVisible();

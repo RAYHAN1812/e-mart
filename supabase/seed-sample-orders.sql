@@ -1,5 +1,5 @@
 -- Development only: sample orders spread over the last 14 days so the admin has something to show.
--- Every customer is named "Sample customer"; none of this is real business data.
+-- Every customer is named "নমুনা গ্রাহক"; none of this is real business data.
 set role service_role;
 do $$
 declare
@@ -17,7 +17,7 @@ begin
   for i in 1..48 loop
     v_k := 1 + floor(random() * 5)::int;
     v_out := public.place_order(jsonb_build_object(
-      'customer', jsonb_build_object('name', 'Sample customer ' || i, 'phone', '0171' || lpad((1000000 + i)::text, 7, '0')),
+      'customer', jsonb_build_object('name', 'নমুনা গ্রাহক ' || i, 'phone', '0171' || lpad((1000000 + i)::text, 7, '0')),
       'address', jsonb_build_object('division', 'Dhaka', 'district', v_districts[v_k], 'area', v_areas[v_k], 'address_line', 'House ' || i || ', Road ' || (i % 12 + 1)),
       'payment_method', 'cod',
       'items', jsonb_build_array(jsonb_build_object('variant_id', v_variants[1 + floor(random() * array_length(v_variants, 1))::int], 'quantity', 1 + floor(random() * 2)::int))

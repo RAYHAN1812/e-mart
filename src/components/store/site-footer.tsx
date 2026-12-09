@@ -6,22 +6,22 @@ import { getNavigation } from "@/lib/content/queries";
 import { BackToTop } from "./back-to-top";
 
 const groups = [
-  ["footer_shop", "Shop"],
-  ["footer_help", "Help"],
-  ["footer_company", "Company"],
+  ["footer_shop", "কেনাকাটা"],
+  ["footer_help", "সহায়তা"],
+  ["footer_company", "প্রতিষ্ঠান"],
 ] as const;
 
-const paymentMarks = ["Cash on delivery", "bKash", "Nagad", "Rocket", "Visa", "Mastercard"];
+const paymentMarks = ["ক্যাশ অন ডেলিভারি", "বিকাশ", "নগদ", "রকেট", "ভিসা", "মাস্টারকার্ড"];
 
 export async function SiteFooter() {
   const [brand, nav] = await Promise.all([getBrand(), getNavigation()]);
   const year = 2026;
   const socials = (
     [
-      ["Facebook", brand.social.facebook],
-      ["Instagram", brand.social.instagram],
-      ["YouTube", brand.social.youtube],
-      ["TikTok", brand.social.tiktok],
+      ["ফেসবুক", brand.social.facebook],
+      ["ইনস্টাগ্রাম", brand.social.instagram],
+      ["ইউটিউব", brand.social.youtube],
+      ["টিকটক", brand.social.tiktok],
     ] as const
   ).filter(([, url]) => url);
   const contact = [
@@ -29,7 +29,7 @@ export async function SiteFooter() {
     brand.contact.whatsapp
       ? {
           icon: MessageCircle,
-          text: `WhatsApp ${brand.contact.whatsapp}`,
+          text: `হোয়াটসঅ্যাপ ${brand.contact.whatsapp}`,
           href: `https://wa.me/${brand.contact.whatsapp.replace(/\D/g, "")}`,
         }
       : null,
@@ -59,7 +59,7 @@ export async function SiteFooter() {
             ))}
           </ul>
           {socials.length ? (
-            <ul className="flex flex-wrap gap-2" aria-label="Follow us">
+            <ul className="flex flex-wrap gap-2" aria-label="আমাদের ফলো করুন">
               {socials.map(([label, url]) => (
                 <li key={label}>
                   <a
@@ -102,7 +102,7 @@ export async function SiteFooter() {
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="flex flex-col gap-4 border-t border-primary-foreground/15 py-6 sm:flex-row sm:items-center sm:justify-between">
-          <ul className="flex flex-wrap gap-2" aria-label="Payment methods">
+          <ul className="flex flex-wrap gap-2" aria-label="পেমেন্টের উপায়">
             {paymentMarks.map((m) => (
               <li
                 key={m}
@@ -116,19 +116,12 @@ export async function SiteFooter() {
         </div>
       </div>
 
-      {/* Oversized wordmark: outlined, filling with the accent colour on hover. */}
-      <div className="pointer-events-none mx-auto max-w-7xl px-4 select-none sm:px-6" aria-hidden="true">
-        <p className="pointer-events-auto -mb-[0.22em] font-display text-[26vw] leading-none font-medium tracking-[-0.05em] text-transparent transition-colors duration-700 [-webkit-text-stroke:1px_rgb(255_255_255/0.22)] hover:text-accent/90 lg:text-[19rem]">
-          {brand.name}
-        </p>
-      </div>
-
       <div className="relative bg-black/20">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-4 text-xs text-primary-foreground/70 sm:flex-row sm:justify-between sm:px-6">
           <p>
-            © {year} {brand.legalName}. All rights reserved.
+            © {year} {brand.legalName}. সর্বস্বত্ব সংরক্ষিত।
           </p>
-          <p>All prices in Bangladeshi taka (৳)</p>
+          <p>সব দাম বাংলাদেশি টাকায় (৳)</p>
         </div>
       </div>
     </footer>

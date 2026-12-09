@@ -12,7 +12,7 @@ export function MobileMenu({ categories, brandName }: { categories: Category[]; 
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger
         className="grid size-10 place-items-center rounded-full hover:bg-secondary lg:hidden"
-        aria-label="Open menu"
+        aria-label="মেনু খুলুন"
       >
         <Menu className="size-5" />
       </Dialog.Trigger>
@@ -23,13 +23,13 @@ export function MobileMenu({ categories, brandName }: { categories: Category[]; 
             <Dialog.Title className="font-display text-lg font-medium">{brandName}</Dialog.Title>
             <Dialog.Close
               className="grid size-9 place-items-center rounded-full hover:bg-secondary"
-              aria-label="Close menu"
+              aria-label="মেনু বন্ধ করুন"
             >
               <X className="size-5" />
             </Dialog.Close>
           </div>
-          <Dialog.Description className="sr-only">Browse categories and account pages</Dialog.Description>
-          <nav className="flex-1 overflow-y-auto px-2 py-3" aria-label="Categories">
+          <Dialog.Description className="sr-only">ক্যাটাগরি ও অ্যাকাউন্টের পাতা</Dialog.Description>
+          <nav className="flex-1 overflow-y-auto px-2 py-3" aria-label="ক্যাটাগরি">
             {roots.map((root) => (
               <div key={root.id} className="py-1">
                 <Link
@@ -56,10 +56,10 @@ export function MobileMenu({ categories, brandName }: { categories: Category[]; 
           </nav>
           <div className="grid grid-cols-2 gap-2 border-t p-3 text-sm">
             {[
-              ["/account", "My account"],
-              ["/track-order", "Track order"],
-              ["/wishlist", "Wishlist"],
-              ["/contact", "Help and contact"],
+              ["/account", "আমার অ্যাকাউন্ট"],
+              ["/track-order", "অর্ডার ট্র্যাক"],
+              ["/wishlist", "উইশলিস্ট"],
+              ["/contact", "সহায়তা ও যোগাযোগ"],
             ].map(([href, label]) => (
               <Link
                 key={href}

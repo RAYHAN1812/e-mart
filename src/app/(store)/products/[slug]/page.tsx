@@ -28,6 +28,7 @@ import {
 import { publicEnv } from "@/lib/env";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
+import { bnDate, bnDigits, bnNum } from "@/lib/bn";
 
 export async function generateStaticParams() {
   const { items } = await listProducts({ sort: "best", perPage: 48 });
@@ -37,10 +38,10 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const p = await getProductBySlug(slug);
-  if (!p) return { title: "Product not found" };
+  if (!p) return { title: "পণ্যটি পাওয়া যায়নি" };
   const image = mediaUrl(p.images[0]?.storage_path);
   const description =
-    p.seo_description ?? p.short_description ?? `Buy ${p.name} online in Bangladesh with cash on delivery.`;
+    p.seo_description ?? p.short_description ?? `${p.name} অনলাইনে কিনুন। সারা বাংলাদেশে ক্যাশ অন ডেলিভারি।`;
   return {
     title: p.seo_title ?? p.name,
     description,
@@ -155,10 +156,10 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
             ) : null}
           </div>
           {flashEnds ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-sale to-[#8f3424] px-4 py-3 text-white">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-sale to-[#9a3d00] px-4 py-3 text-white">
               <span className="flex items-center gap-2 text-sm font-medium">
                 <Zap className="size-4 fill-accent text-accent" aria-hidden="true" />
-                Flash sale price
+                ফ্ল্যাশ সেলের দাম
               </span>
               <Countdown endsAt={flashEnds} tone="light" />
             </div>
@@ -187,16 +188,16 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                 <Truck className="size-5" aria-hidden="true" />
               </span>
               <div>
-                <p className="font-medium">Delivery</p>
+                <p className="font-medium">ডেলিভারি</p>
                 <ul className="mt-1 space-y-0.5 text-muted-foreground">
                   {zones.map((z) => (
                     <li key={z.code}>
-                      {z.name}: {formatBDT(z.base_fee)}, {z.min_days} to {z.max_days} days
-                      {z.free_shipping_threshold ? `, free over ${formatBDT(z.free_shipping_threshold)}` : ""}
+                      {z.name}: {formatBDT(z.base_fee)}, {bnNum(z.min_days)}-{bnNum(z.max_days)} দিন
+                      {z.free_shipping_threshold ? `, ${formatBDT(z.free_shipping_threshold)}-এর বেশি কেনাকাটায় ফ্রি` : ""}
                     </li>
                   ))}
                   {product.extra_delivery_fee > 0 ? (
-                    <li>Large item: add {formatBDT(product.extra_delivery_fee)} to delivery</li>
+                    <li>বড় পণ্য: ডেলিভারি চার্জের সাথে {formatBDT(product.extra_delivery_fee)} যোগ হবে</li>
                   ) : null}
                   {product.delivery_note ? <li>{product.delivery_note}</li> : null}
                 </ul>
@@ -208,7 +209,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                   <ShieldCheck className="size-5" aria-hidden="true" />
                 </span>
                 <div>
-                  <p className="font-medium">Warranty</p>
+                  <p className="font-medium">ওয়ারেন্টি</p>
                   <p className="mt-1 text-muted-foreground">{product.warranty}</p>
                 </div>
               </li>
@@ -218,13 +219,13 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                 <RotateCcw className="size-5" aria-hidden="true" />
               </span>
               <div>
-                <p className="font-medium">Returns</p>
+                <p className="font-medium">রিটার্ন</p>
                 <p className="mt-1 text-muted-foreground">
-                  See our{" "}
+                  বিস্তারিত দেখুন{" "}
                   <Link href="/return-refund-policy" className="text-primary underline-offset-4 hover:underline">
-                    return and refund policy
+                    রিটার্ন ও রিফান্ড নীতিতে
                   </Link>
-                  .
+                  ।
                 </p>
               </div>
             </li>
@@ -234,7 +235,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
 
       {together.length ? (
         <Reveal as="section" className="mt-20">
-          <SectionHeading title="Frequently bought together" />
+          <SectionHeading title="একসাথে কেনা হয়" />
           <BoughtTogether
             items={[
               ...[
@@ -257,14 +258,14 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
 
       <Reveal className="mt-20 grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-8">
         <section data-reveal="" className="rounded-3xl bg-surface p-6 sm:p-8">
-          <h2 className="font-display text-2xl font-medium sm:text-3xl">About this product</h2>
+          <h2 className="font-display text-2xl font-medium sm:text-3xl">পণ্যের বিবরণ</h2>
           <div className="mt-4 max-w-prose leading-relaxed whitespace-pre-line text-foreground/90">
             {product.description ?? product.short_description}
           </div>
         </section>
         {product.specs.length ? (
           <section data-reveal="" style={{ "--i": 1 } as React.CSSProperties} className="rounded-3xl border p-6 sm:p-8">
-            <h2 className="font-display text-2xl font-medium sm:text-3xl">Specifications</h2>
+            <h2 className="font-display text-2xl font-medium sm:text-3xl">স্পেসিফিকেশন</h2>
             {groups.map((g) => (
               <table key={g} className="mt-4 w-full text-sm">
                 {groups.length > 1 ? <caption className="mb-2 text-left font-medium">{g}</caption> : null}
@@ -281,7 +282,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                     ))}
                   <tr>
                     <th scope="row" className="py-2.5 pr-4 text-left font-normal text-muted-foreground">
-                      SKU
+                      পণ্য কোড
                     </th>
                     <td className="py-2.5">{product.variants.map((v) => v.sku).join(", ")}</td>
                   </tr>
@@ -293,24 +294,24 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
       </Reveal>
 
       <Reveal as="section" id="reviews" className="mt-20 scroll-mt-36">
-        <SectionHeading title="Ratings and reviews" />
+        <SectionHeading title="রেটিং ও রিভিউ" />
         <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr]">
           <div className="space-y-5">
             {product.rating_count > 0 ? (
               <div data-reveal="" className="rounded-3xl bg-surface p-6">
                 <div className="flex items-end gap-3">
-                  <p className="font-display text-6xl leading-none">{Number(product.rating_avg).toFixed(1)}</p>
+                  <p className="font-display text-6xl leading-none">{bnDigits(Number(product.rating_avg).toFixed(1))}</p>
                   <div className="pb-1">
                     <Rating value={Number(product.rating_avg)} count={product.rating_count} />
-                    <p className="mt-0.5 text-xs text-muted-foreground">out of 5</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">৫-এর মধ্যে</p>
                   </div>
                 </div>
                 {breakdown ? (
-                  <ul className="mt-5 space-y-1.5" aria-label="Ratings by stars">
+                  <ul className="mt-5 space-y-1.5" aria-label="স্টার অনুযায়ী রেটিং">
                     {breakdown.map(({ n, count }) => (
                       <li key={n} className="flex items-center gap-3 text-xs">
                         <span className="tabular flex w-7 items-center gap-0.5">
-                          {n}
+                          {bnNum(n)}
                           <Star className="size-3 fill-accent stroke-accent" aria-hidden="true" />
                         </span>
                         <span className="h-2 flex-1 overflow-hidden rounded-full bg-background">
@@ -319,7 +320,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                             style={{ width: `${(count / reviews.length) * 100}%` }}
                           />
                         </span>
-                        <span className="tabular w-6 text-right text-muted-foreground">{count}</span>
+                        <span className="tabular w-6 text-right text-muted-foreground">{bnNum(count)}</span>
                       </li>
                     ))}
                   </ul>
@@ -327,7 +328,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
               </div>
             ) : (
               <p className="text-muted-foreground">
-                No reviews yet. Customers who buy this product can review it after delivery.
+                এখনো কোনো রিভিউ নেই। পণ্যটি কিনে ডেলিভারি পাওয়ার পর রিভিউ দেওয়া যাবে।
               </p>
             )}
             <ReviewForm productId={product.id} />
@@ -345,7 +346,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                     <Rating value={r.rating} count={0} className="[&>span:last-child]:hidden" />
                     {r.is_verified ? (
                       <span className="inline-flex items-center gap-1 text-xs text-success">
-                        <BadgeCheck className="size-3.5" aria-hidden="true" /> Verified purchase
+                        <BadgeCheck className="size-3.5" aria-hidden="true" /> যাচাই করা ক্রেতা
                       </span>
                     ) : null}
                   </div>
@@ -353,15 +354,11 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                   {r.body ? <p className="mt-1 text-foreground/90">{r.body}</p> : null}
                   <p className="mt-2 text-xs text-muted-foreground">
                     {r.author},{" "}
-                    {new Date(r.created_at).toLocaleDateString("en-GB", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
+                    {bnDate(r.created_at)}
                   </p>
                   {r.reply ? (
                     <p className="mt-3 rounded-md bg-surface p-3 text-sm">
-                      <span className="font-medium">{brand.name} replied:</span> {r.reply}
+                      <span className="font-medium">{brand.name}-এর উত্তর:</span> {r.reply}
                     </p>
                   ) : null}
                 </li>
@@ -374,9 +371,9 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
       {related.length ? (
         <Reveal as="section" className="mt-20">
           <SectionHeading
-            title="You may also like"
+            title="আরও দেখতে পারেন"
             href={`/c/${product.category.slug}`}
-            linkLabel={`More in ${product.category.name}`}
+            linkLabel={`আরও ${product.category.name}`}
           />
           <ProductRail products={related} />
         </Reveal>

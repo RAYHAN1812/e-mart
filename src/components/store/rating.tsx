@@ -1,5 +1,6 @@
 import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { bnNum } from "@/lib/bn";
 
 export function Rating({ value, count, className }: { value: number; count: number; className?: string }) {
   const rounded = Math.round(value * 2) / 2;
@@ -13,8 +14,8 @@ export function Rating({ value, count, className }: { value: number; count: numb
           />
         ))}
       </span>
-      <span className="sr-only">{value.toFixed(1)} out of 5,</span>
-      <span className="tabular">({count})</span>
+      <span className="sr-only">৫-এর মধ্যে {bnNum(Number(value.toFixed(1)))},</span>
+      <span className="tabular">({bnNum(count)})</span>
     </div>
   );
 }

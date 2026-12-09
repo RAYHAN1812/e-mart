@@ -24,7 +24,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const brand = await getBrand();
   return (
     <html
-      lang="en"
+      lang="bn"
       className={fontVariables}
       style={brandCssVariables(brand) as React.CSSProperties}
       suppressHydrationWarning

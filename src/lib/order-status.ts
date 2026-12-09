@@ -13,16 +13,16 @@ export const orderStatuses = [
 export type OrderStatus = (typeof orderStatuses)[number];
 
 export const orderStatusLabel: Record<OrderStatus, string> = {
-  pending: "Pending",
-  confirmed: "Confirmed",
-  processing: "Processing",
-  packed: "Packed",
-  shipped: "Shipped",
-  out_for_delivery: "Out for delivery",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
-  returned: "Returned",
-  refunded: "Refunded",
+  pending: "অপেক্ষমাণ",
+  confirmed: "নিশ্চিত",
+  processing: "প্রস্তুত হচ্ছে",
+  packed: "প্যাক করা হয়েছে",
+  shipped: "কুরিয়ারে পাঠানো হয়েছে",
+  out_for_delivery: "ডেলিভারির পথে",
+  delivered: "ডেলিভারি হয়েছে",
+  cancelled: "বাতিল",
+  returned: "ফেরত এসেছে",
+  refunded: "রিফান্ড হয়েছে",
 };
 
 /** Allowed transitions. The database enforces the same table in Phase 3. */

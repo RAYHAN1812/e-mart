@@ -3,14 +3,14 @@ import { Suspense } from "react";
 import { ProductListing } from "@/components/store/product-listing";
 import { SearchBox } from "@/components/store/search-box";
 
-export const metadata: Metadata = { title: "Search", robots: { index: false, follow: true } };
+export const metadata: Metadata = { title: "খুঁজুন", robots: { index: false, follow: true } };
 
 async function Heading({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { q } = await searchParams;
   const term = typeof q === "string" ? q.trim() : "";
   return (
     <h1 className="font-display text-3xl font-medium tracking-[-0.02em] sm:text-4xl">
-      {term ? <>Results for “{term}”</> : "Search"}
+      {term ? <>“{term}” এর ফলাফল</> : "খুঁজুন"}
     </h1>
   );
 }

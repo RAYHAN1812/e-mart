@@ -15,15 +15,15 @@ const base = {
 describe("ProductCard", () => {
   it("shows sale price, original price and discount", () => {
     render(<ProductCard product={{ ...base, compareAt: 199000 }} />);
-    expect(screen.getByText("৳1,650")).toBeInTheDocument();
-    expect(screen.getByText("৳1,990")).toBeInTheDocument();
-    expect(screen.getByText("17% off")).toBeInTheDocument();
+    expect(screen.getByText("৳১,৬৫০")).toBeInTheDocument();
+    expect(screen.getByText("৳১,৯৯০")).toBeInTheDocument();
+    expect(screen.getByText("১৭% ছাড়")).toBeInTheDocument();
   });
   it("flags out of stock and low stock", () => {
     const { rerender } = render(<ProductCard product={{ ...base, stock: 0 }} />);
-    expect(screen.getByText("Out of stock")).toBeInTheDocument();
+    expect(screen.getByText("স্টক শেষ")).toBeInTheDocument();
     rerender(<ProductCard product={{ ...base, stock: 2 }} />);
-    expect(screen.getByText("Only 2 left")).toBeInTheDocument();
+    expect(screen.getByText("মাত্র ২টি বাকি")).toBeInTheDocument();
   });
   it("links to the product page", () => {
     render(<ProductCard product={base} />);

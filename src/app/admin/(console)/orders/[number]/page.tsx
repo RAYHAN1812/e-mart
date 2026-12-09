@@ -17,7 +17,7 @@ import { NoteForm, StatusActions } from "./order-actions";
 export const metadata: Metadata = { title: "Order" };
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-GB", {
+  new Date(iso).toLocaleString("bn-BD", {
     day: "numeric",
     month: "short",
     year: "numeric",

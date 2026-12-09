@@ -97,25 +97,25 @@ export function SearchBox({ className, autoFocus }: { className?: string; autoFo
         }}
         autoFocus={autoFocus}
         autoComplete="off"
-        placeholder="Search products, brands and categories"
-        aria-label="Search products"
+        placeholder="পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"
+        aria-label="পণ্য খুঁজুন"
         role="combobox"
         aria-expanded={open && items.length > 0}
         aria-controls={listId}
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-        className="h-11 w-full rounded-full border border-input bg-surface pr-24 pl-10 text-base transition-[background-color,border-color,box-shadow] duration-300 outline-none placeholder:text-muted-foreground hover:border-primary/40 focus-visible:border-primary focus-visible:bg-background focus-visible:shadow-[0_10px_30px_-12px_rgb(15_61_62/0.35)] focus-visible:ring-4 focus-visible:ring-primary/10 md:text-sm"
+        className="h-11 w-full rounded-full border border-input bg-surface pr-24 pl-10 text-base transition-[background-color,border-color,box-shadow] duration-300 outline-none placeholder:text-muted-foreground hover:border-primary/40 focus-visible:border-primary focus-visible:bg-background focus-visible:shadow-[0_10px_30px_-12px_rgb(0_60_38/0.35)] focus-visible:ring-4 focus-visible:ring-primary/10 md:text-sm"
       />
       <button
         type="submit"
         className="shine absolute top-1 right-1 bottom-1 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
       >
-        Search
+        খুঁজুন
       </button>
       {open && items.length > 0 ? (
         <ul
           id={listId}
           role="listbox"
-          className="absolute inset-x-0 top-full z-50 mt-2 animate-in overflow-hidden rounded-xl border bg-popover py-1 shadow-[0_24px_60px_-20px_rgb(15_61_62/0.35)] fade-in-0 slide-in-from-top-1"
+          className="absolute inset-x-0 top-full z-50 mt-2 animate-in overflow-hidden rounded-xl border bg-popover py-1 shadow-[0_24px_60px_-20px_rgb(0_60_38/0.35)] fade-in-0 slide-in-from-top-1"
         >
           {items.map((s, i) => (
             <li
@@ -144,13 +144,13 @@ export function SearchBox({ className, autoFocus }: { className?: string; autoFo
                     <Search className="size-4" aria-hidden="true" />
                   </span>
                   <span className="flex-1">
-                    {s.name} <span className="text-muted-foreground">in categories</span>
+                    {s.name} <span className="text-muted-foreground">ক্যাটাগরিতে</span>
                   </span>
                 </>
               )}
             </li>
           ))}
-          <li className="border-t px-3 pt-2 pb-1 text-xs text-muted-foreground">Press Enter to see all results</li>
+          <li className="border-t px-3 pt-2 pb-1 text-xs text-muted-foreground">সব ফলাফল দেখতে এন্টার চাপুন</li>
         </ul>
       ) : null}
     </form>

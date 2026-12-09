@@ -56,7 +56,7 @@ async function Content() {
                 {!b.is_active ? <Badge tone="neutral">Hidden</Badge> : null}
                 {b.ends_at ? (
                   <span className="text-xs text-muted-foreground">
-                    until {new Date(b.ends_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                    until {new Date(b.ends_at).toLocaleDateString("bn-BD", { day: "numeric", month: "short" })}
                   </span>
                 ) : null}
                 <form action={deleteBanner} className="ml-auto">

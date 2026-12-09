@@ -3,12 +3,12 @@ import { toPaisa } from "@/lib/money";
 import type { ProductFilters, ProductSort } from "./types";
 
 export const sortOptions: { value: ProductSort; label: string }[] = [
-  { value: "relevance", label: "Recommended" },
-  { value: "newest", label: "Newest" },
-  { value: "best", label: "Best selling" },
-  { value: "price_asc", label: "Price: low to high" },
-  { value: "price_desc", label: "Price: high to low" },
-  { value: "rating", label: "Top rated" },
+  { value: "relevance", label: "প্রস্তাবিত" },
+  { value: "newest", label: "নতুন আগে" },
+  { value: "best", label: "বেশি বিক্রিত" },
+  { value: "price_asc", label: "দাম: কম থেকে বেশি" },
+  { value: "price_desc", label: "দাম: বেশি থেকে কম" },
+  { value: "rating", label: "সেরা রেটিং" },
 ];
 
 const num = z.coerce.number().finite().nonnegative().optional().catch(undefined);

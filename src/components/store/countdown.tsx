@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { bnDigits, bnNum } from "@/lib/bn";
 
 function parts(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -23,18 +24,18 @@ export function Countdown({ endsAt, tone = "sale" }: { endsAt: string; tone?: "s
   const { d, h, m, s } = parts(Date.parse(endsAt) - now);
   const pad = (n: number) => String(n).padStart(2, "0");
   const units = [
-    ...(d > 0 ? [[d, "d", "days"] as const] : []),
-    [h, "h", "hours"],
-    [m, "m", "minutes"],
-    [s, "s", "seconds"],
+    ...(d > 0 ? [[d, "দিন", "days"] as const] : []),
+    [h, "ঘ", "hours"],
+    [m, "মি", "minutes"],
+    [s, "সে", "seconds"],
   ] as const;
   return (
     <p
       className={cn("tabular flex items-center gap-1.5 text-sm", tone === "sale" ? "text-sale" : "text-white")}
-      aria-label={`Ends in ${d ? `${d} days ` : ""}${h} hours ${m} minutes`}
+      aria-label={`শেষ হবে ${d ? `${bnNum(d)} দিন ` : ""}${bnNum(h)} ঘণ্টা ${bnNum(m)} মিনিটে`}
     >
       <span className={cn("mr-0.5", tone === "sale" ? "text-muted-foreground" : "text-white/80")} aria-hidden="true">
-        Ends in
+        শেষ হবে
       </span>
       {units.map(([v, short, label], i) => (
         <span key={label} className="flex items-center gap-1.5" aria-hidden="true">
@@ -48,7 +49,7 @@ export function Countdown({ endsAt, tone = "sale" }: { endsAt: string; tone?: "s
             )}
           >
             <span key={v} className="block animate-in duration-300 fade-in-0 slide-in-from-top-2">
-              {short === "d" ? v : pad(v)}
+              {short === "দিন" ? bnNum(v) : bnDigits(pad(v))}
               <span className="ml-px text-[10px] font-medium opacity-75">{short}</span>
             </span>
           </span>

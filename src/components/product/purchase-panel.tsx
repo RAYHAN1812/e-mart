@@ -11,6 +11,7 @@ import { addToCart } from "@/lib/stores/cart";
 import { compareStore, rememberViewed, toggleCompare } from "@/lib/stores/lists";
 import { showToast } from "@/lib/stores/toast";
 import { formatBDT } from "@/lib/money";
+import { bnNum } from "@/lib/bn";
 import { cn } from "@/lib/utils";
 
 type Flash = { variant_id: string; sale_price: Paisa; ends_at: string };
@@ -68,11 +69,11 @@ export function PurchasePanel({
       setTimeout(() => setAdded(false), 2500);
       const opts = Object.values(variant.options).join(", ");
       showToast({
-        title: qty > 1 ? `${qty} added to cart` : "Added to cart",
+        title: qty > 1 ? `${bnNum(qty)}টি কার্টে যোগ হয়েছে` : "কার্টে যোগ হয়েছে",
         body: opts ? `${name} (${opts})` : name,
         image,
         href: "/cart",
-        action: "View cart",
+        action: "কার্ট দেখুন",
       });
     }
   };
@@ -103,7 +104,7 @@ export function PurchasePanel({
                     className={cn(
                       "min-w-12 rounded-full border px-4 py-2 text-sm transition-all duration-200 active:scale-95",
                       selected[key] === val
-                        ? "border-primary bg-primary font-medium text-primary-foreground shadow-[0_8px_18px_-10px_rgb(15_61_62/0.8)]"
+                        ? "border-primary bg-primary font-medium text-primary-foreground shadow-[0_8px_18px_-10px_rgb(0_60_38/0.8)]"
                         : "border-input hover:-translate-y-0.5 hover:border-foreground",
                       out && "text-muted-foreground line-through decoration-1",
                     )}
@@ -125,13 +126,13 @@ export function PurchasePanel({
         aria-live="polite"
       >
         {!variant
-          ? "This combination isn't available"
+          ? "এই কম্বিনেশনটি পাওয়া যাচ্ছে না"
           : available <= 0
-            ? "Out of stock"
+            ? "স্টক শেষ"
             : available <= 5
-              ? `Only ${available} left in stock`
-              : "In stock"}
-        {variant ? <span className="ml-2 font-normal text-muted-foreground">SKU {variant.sku}</span> : null}
+              ? `স্টকে মাত্র ${bnNum(available)}টি বাকি`
+              : "স্টকে আছে"}
+        {variant ? <span className="ml-2 font-normal text-muted-foreground">পণ্য কোড {variant.sku}</span> : null}
       </p>
 
       <div ref={buttons} className="flex flex-wrap items-center gap-3">
@@ -141,11 +142,11 @@ export function PurchasePanel({
             onClick={() => setQty((q) => Math.max(1, q - 1))}
             disabled={qty <= 1}
             className="grid h-full w-11 place-items-center disabled:opacity-40"
-            aria-label="Decrease quantity"
+            aria-label="পরিমাণ কমান"
           >
             <Minus className="size-4" />
           </button>
-          <output className="tabular w-8 overflow-hidden text-center" aria-label="Quantity">
+          <output className="tabular w-8 overflow-hidden text-center" aria-label="পরিমাণ">
             <span key={qty} className="block animate-in duration-200 fade-in-0 zoom-in-75">
               {qty}
             </span>
@@ -155,7 +156,7 @@ export function PurchasePanel({
             onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
             disabled={qty >= maxQty}
             className="grid h-full w-11 place-items-center disabled:opacity-40"
-            aria-label="Increase quantity"
+            aria-label="পরিমাণ বাড়ান"
           >
             <Plus className="size-4" />
           </button>
@@ -168,11 +169,11 @@ export function PurchasePanel({
         >
           {added ? (
             <>
-              <Check className="animate-pop" /> Added to cart
+              <Check className="animate-pop" /> কার্টে যোগ হয়েছে
             </>
           ) : (
             <>
-              <ShoppingBag /> Add to cart
+              <ShoppingBag /> কার্টে যোগ করুন
             </>
           )}
         </Button>
@@ -183,7 +184,7 @@ export function PurchasePanel({
           disabled={!variant || available <= 0}
           onClick={() => add(true)}
         >
-          Buy now
+          এখনই কিনুন
         </Button>
       </div>
 
@@ -193,7 +194,7 @@ export function PurchasePanel({
           type="button"
           aria-pressed={comparing}
           onClick={() =>
-            setCompareMsg(toggleCompare(productId) ? null : "You can compare up to 4 products. Remove one first.")
+            setCompareMsg(toggleCompare(productId) ? null : "সর্বোচ্চ ৪টি পণ্য তুলনা করা যায়। আগে একটি সরান।")
           }
           className={cn(
             "inline-flex h-12 items-center gap-2 rounded-full border border-input px-5 text-sm font-medium transition-colors hover:bg-secondary",
@@ -201,12 +202,12 @@ export function PurchasePanel({
           )}
         >
           <GitCompare className="size-4" aria-hidden="true" />
-          {comparing ? "Added to compare" : "Compare"}
+          {comparing ? "তুলনায় যোগ হয়েছে" : "তুলনা করুন"}
         </button>
       </div>
       <p className="flex items-center gap-2 rounded-2xl bg-success/[0.07] px-4 py-3 text-sm text-success">
         <Banknote className="size-4 shrink-0" aria-hidden="true" />
-        Cash on delivery available. You can also pay with bKash, Nagad, Rocket or card.
+        ক্যাশ অন ডেলিভারি আছে। বিকাশ, নগদ, রকেট বা কার্ডেও পেমেন্ট করা যাবে।
       </p>
 
       {compareMsg ? (
@@ -216,7 +217,7 @@ export function PurchasePanel({
       ) : null}
       <div
         className={cn(
-          "fixed inset-x-0 bottom-16 z-30 border-t bg-background/95 px-4 py-3 shadow-[0_-12px_30px_-18px_rgb(15_61_62/0.5)] backdrop-blur transition-transform duration-300 md:bottom-0 lg:hidden",
+          "fixed inset-x-0 bottom-16 z-30 border-t bg-background/95 px-4 py-3 shadow-[0_-12px_30px_-18px_rgb(0_60_38/0.5)] backdrop-blur transition-transform duration-300 md:bottom-0 lg:hidden",
           showBar ? "translate-y-0" : "pointer-events-none translate-y-[150%]",
         )}
         aria-hidden={!showBar}
@@ -233,7 +234,7 @@ export function PurchasePanel({
             tabIndex={showBar ? 0 : -1}
             onClick={() => add(false)}
           >
-            <ShoppingBag /> Add to cart
+            <ShoppingBag /> কার্টে যোগ করুন
           </Button>
         </div>
       </div>

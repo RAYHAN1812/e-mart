@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Prom
     description:
       category.seo_description ??
       category.description ??
-      `Shop ${category.name} online with delivery across Bangladesh.`,
+      `${category.name} অনলাইনে কিনুন। সারা বাংলাদেশে ডেলিভারি।`,
     alternates: { canonical: `/c/${category.slug}` },
   };
 }

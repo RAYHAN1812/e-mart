@@ -10,6 +10,7 @@ import { WishlistButton } from "./wishlist-button";
 import { QuickAdd } from "./quick-add";
 import { discountPercent } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { bnNum } from "@/lib/bn";
 
 export type ProductCardData = {
   id: string;
@@ -57,7 +58,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const off = product.compareAt ? discountPercent(product.compareAt, product.price) : 0;
   return (
     <article className="group relative flex flex-col" data-price={product.price}>
-      <div className="relative z-[1] aspect-[4/5] overflow-hidden rounded-2xl bg-surface ring-1 ring-black/[0.03] transition-[box-shadow,transform] duration-500 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_22px_40px_-18px_rgb(15_61_62/0.45)] motion-reduce:group-hover:translate-y-0">
+      <div className="relative z-[1] aspect-[4/5] overflow-hidden rounded-2xl bg-surface ring-1 ring-black/[0.03] transition-[box-shadow,transform] duration-500 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_22px_40px_-18px_rgb(0_60_38/0.45)] motion-reduce:group-hover:translate-y-0">
         <Image
           src={product.imageUrl}
           alt={product.imageAlt}
@@ -72,20 +73,20 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         <Link href={`/products/${product.slug}`} tabIndex={-1} aria-hidden="true" className="absolute inset-0" />
         <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1.5">
           {product.badge === "flash" ? (
-            <Badge tone="sale">Flash sale</Badge>
+            <Badge tone="sale">ফ্ল্যাশ সেল</Badge>
           ) : product.badge === "new" ? (
-            <Badge tone="accent">New</Badge>
+            <Badge tone="accent">নতুন</Badge>
           ) : null}
           {off >= 5 ? (
             <span className="tabular rounded-full bg-foreground px-2 py-0.5 text-[11px] font-semibold text-background">
-              −{off}%
+              −{bnNum(off)}%
             </span>
           ) : null}
         </div>
         <WishlistButton productId={product.id} name={product.name} className="absolute top-2 right-2" />
         {soldOut ? (
           <span className="absolute inset-x-3 bottom-3 rounded-full bg-background/90 py-2 text-center text-xs font-medium">
-            Out of stock
+            স্টক শেষ
           </span>
         ) : (
           <div className="absolute inset-x-3 bottom-3 hidden translate-y-3 opacity-0 transition-all duration-300 ease-out group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 sm:block">
@@ -122,11 +123,11 @@ export function ProductCard({ product }: { product: ProductCardData }) {
               />
             </div>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              {lowStock ? `Only ${product.stock} left` : `${Math.round(product.soldShare * 100)}% claimed`}
+              {lowStock ? `মাত্র ${bnNum(product.stock)}টি বাকি` : `${bnNum(Math.round(product.soldShare * 100))}% বিক্রি হয়েছে`}
             </p>
           </div>
         ) : lowStock ? (
-          <p className="text-xs font-medium text-warning">Only {product.stock} left</p>
+          <p className="text-xs font-medium text-warning">মাত্র {bnNum(product.stock)}টি বাকি</p>
         ) : null}
       </div>
     </article>

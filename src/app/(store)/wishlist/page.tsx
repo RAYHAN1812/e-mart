@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { WishlistGrid } from "@/components/store/saved-lists";
 
-export const metadata: Metadata = { title: "Wishlist", robots: { index: false } };
+export const metadata: Metadata = { title: "উইশলিস্ট", robots: { index: false } };
 
 export default function WishlistPage() {
   return (

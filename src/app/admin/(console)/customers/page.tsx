@@ -111,7 +111,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/customers">, "se
                 <td className="tabular px-4 py-2 text-right">{formatBDT(c.total_spent)}</td>
                 <td className="px-4 py-2 text-muted-foreground">
                   {c.last_order_at
-                    ? new Date(c.last_order_at).toLocaleDateString("en-GB", {
+                    ? new Date(c.last_order_at).toLocaleDateString("bn-BD", {
                         day: "numeric",
                         month: "short",
                         year: "numeric",

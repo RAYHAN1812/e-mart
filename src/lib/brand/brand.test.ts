@@ -18,7 +18,7 @@ describe("brand settings", () => {
     expect(b).toEqual(defaultBrand);
   });
   it("exposes colours as CSS variables", () => {
-    expect(brandCssVariables(defaultBrand)["--brand-primary"]).toBe("#0F3D3E");
+    expect(brandCssVariables(defaultBrand)["--brand-primary"]).toBe("#006B43");
   });
   it("default text and button colours meet WCAG AA contrast", () => {
     const c = defaultBrand.colors;

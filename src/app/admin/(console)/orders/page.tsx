@@ -31,7 +31,7 @@ export default function OrdersPage({ searchParams }: PageProps<"/admin/orders">)
 }
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-GB", {
+  new Date(iso).toLocaleString("bn-BD", {
     day: "numeric",
     month: "short",
     hour: "numeric",

@@ -5,9 +5,9 @@ import { z } from "zod";
  * the database `settings` row exists. Every page, email, invoice and social
  * image reads the brand through `getBrand()`, never from this file directly.
  */
-const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex colour like #0F3D3E");
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex colour like #006B43");
 
-export const fontKeys = ["fraunces", "inter", "anek-bangla"] as const;
+export const fontKeys = ["anek-bangla", "hind-siliguri"] as const;
 export type FontKey = (typeof fontKeys)[number];
 
 export const brandSchema = z.object({
@@ -59,35 +59,37 @@ export const brandSchema = z.object({
 export type Brand = z.infer<typeof brandSchema>;
 
 export const defaultBrand: Brand = {
-  name: "Pasara",
-  legalName: "Pasara",
-  tagline: "Everything you need, laid out with care.",
-  logo: { wordmarkUrl: null, markUrl: null, alt: "Pasara" },
+  name: "Sadid Mart",
+  legalName: "Sadid Mart",
+  tagline: "Shop Smart, Live Better.",
+  logo: { wordmarkUrl: null, markUrl: null, alt: "Sadid Mart" },
   colors: {
-    primary: "#0F3D3E",
+    primary: "#006B43",
     primaryForeground: "#FFFFFF",
-    accent: "#E3A335",
+    // Brand orange. White text on it is too faint to read, so buttons use dark text.
+    accent: "#FF7900",
     accentForeground: "#1A1A1A",
-    surface: "#FAF6EE",
-    ink: "#1A1A1A",
-    sale: "#BD5038",
+    surface: "#F4F7F5",
+    ink: "#15201B",
+    // A deeper orange for discount text and sale badges, readable on white.
+    sale: "#C24E00",
   },
-  fonts: { display: "fraunces", body: "inter", bangla: "anek-bangla" },
+  fonts: { display: "anek-bangla", body: "hind-siliguri", bangla: "hind-siliguri" },
   contact: {
     phone: "",
     whatsapp: "",
     email: "support@example.com",
-    address: "Dhaka, Bangladesh",
-    hours: "Every day, 10 AM to 10 PM",
+    address: "ঢাকা, বাংলাদেশ",
+    hours: "প্রতিদিন সকাল ১০টা থেকে রাত ১০টা",
   },
   social: { facebook: null, instagram: null, youtube: null, tiktok: null },
   seo: {
-    titleTemplate: "%s | Pasara",
-    defaultTitle: "Pasara: shop online in Bangladesh",
+    titleTemplate: "%s | Sadid Mart",
+    defaultTitle: "Sadid Mart: বাংলাদেশে অনলাইন কেনাকাটা",
     defaultDescription:
-      "Shop electronics, fashion, home and lifestyle products with cash on delivery and fast delivery across Bangladesh.",
+      "ইলেকট্রনিক্স, ফ্যাশন, ঘর ও লাইফস্টাইল পণ্য অনলাইনে কিনুন। ৬৪ জেলায় ডেলিভারি আর ক্যাশ অন ডেলিভারি সুবিধা।",
     ogImageUrl: null,
   },
   currency: { code: "BDT", symbol: "৳" },
-  orderNumberPrefix: "PS",
+  orderNumberPrefix: "SM",
 };

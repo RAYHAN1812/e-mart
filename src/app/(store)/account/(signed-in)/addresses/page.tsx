@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { getMyAddresses, requireCustomer } from "@/lib/account/queries";
 import { deleteAddress } from "./actions";
 
-export const metadata: Metadata = { title: "Addresses" };
+export const metadata: Metadata = { title: "ঠিকানা" };
 
 export default async function AddressesPage() {
   await requireCustomer("/account/addresses");
@@ -13,7 +13,7 @@ export default async function AddressesPage() {
       <h2 className="mb-4 text-lg font-medium">Saved addresses</h2>
       {addresses.length === 0 ? (
         <p className="rounded-xl border border-dashed p-10 text-center text-muted-foreground">
-          Addresses you use at checkout are saved here for next time.
+          চেকআউটে ব্যবহার করা ঠিকানা পরের বারের জন্য এখানে সংরক্ষিত থাকে।
         </p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
@@ -21,7 +21,7 @@ export default async function AddressesPage() {
             <li key={a.id} className="rounded-xl border p-4 text-sm">
               <div className="flex items-center justify-between">
                 <p className="font-medium">{a.label}</p>
-                {a.is_default ? <Badge tone="success">Default</Badge> : null}
+                {a.is_default ? <Badge tone="success">প্রধান</Badge> : null}
               </div>
               <p className="mt-2 text-muted-foreground">
                 {a.recipient_name}, {a.phone}
@@ -31,7 +31,7 @@ export default async function AddressesPage() {
               <form action={deleteAddress} className="mt-3">
                 <input type="hidden" name="id" value={a.id} />
                 <button type="submit" className="text-destructive hover:underline">
-                  Remove
+                  সরান
                 </button>
               </form>
             </li>

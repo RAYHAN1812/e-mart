@@ -16,7 +16,7 @@ export function StickyHeader({ children }: { children: ReactNode }) {
       data-scrolled={scrolled || undefined}
       className={cn(
         "group/header sticky top-0 z-40 border-b border-transparent bg-background/95 transition-[box-shadow,background-color,border-color] duration-300 supports-[backdrop-filter]:bg-background/80 supports-[backdrop-filter]:backdrop-blur-xl",
-        scrolled && "border-border/70 shadow-[0_8px_30px_-12px_rgb(15_61_62/0.18)]",
+        scrolled && "border-border/70 shadow-[0_8px_30px_-12px_rgb(0_60_38/0.18)]",
       )}
     >
       {children}

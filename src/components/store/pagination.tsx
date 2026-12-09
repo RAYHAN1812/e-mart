@@ -29,7 +29,7 @@ export function Pagination({
     (a, b) => a - b,
   );
   return (
-    <nav aria-label="Pagination" className="mt-12 flex items-center justify-center gap-1 text-sm">
+    <nav aria-label="পাতা" className="mt-12 flex items-center justify-center gap-1 text-sm">
       {page > 1 ? (
         <Link href={href(page - 1)} className="rounded-md px-3 py-2 hover:bg-secondary">
           Previous

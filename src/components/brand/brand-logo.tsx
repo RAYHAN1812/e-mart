@@ -29,10 +29,9 @@ export function BrandLogo({
       <BrandMark title={brand.logo.alt} />
       <span
         className={cn(
-          "font-display text-[1.65rem] leading-none font-semibold tracking-[-0.01em]",
+          "font-display text-[1.6rem] leading-none font-bold tracking-[-0.02em]",
           inverted ? "text-primary-foreground" : "text-primary",
         )}
-        style={{ fontVariationSettings: '"SOFT" 60, "opsz" 72' }}
         aria-hidden="true"
       >
         {brand.name}

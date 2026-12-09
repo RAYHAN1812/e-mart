@@ -16,7 +16,7 @@ import { CustomerNoteForm } from "./note-form";
 
 export const metadata: Metadata = { title: "Customer" };
 const day = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", {
+  new Date(iso).toLocaleDateString("bn-BD", {
     day: "numeric",
     month: "short",
     year: "numeric",

@@ -15,7 +15,7 @@ export function Toaster() {
         <div
           key={t.id}
           role="status"
-          className="pointer-events-auto flex w-full max-w-sm animate-in items-center gap-3 rounded-2xl border bg-background p-3 pr-2 shadow-[0_24px_60px_-20px_rgb(15_61_62/0.45)] duration-300 fade-in-0 slide-in-from-bottom-4"
+          className="pointer-events-auto flex w-full max-w-sm animate-in items-center gap-3 rounded-2xl border bg-background p-3 pr-2 shadow-[0_24px_60px_-20px_rgb(0_60_38/0.45)] duration-300 fade-in-0 slide-in-from-bottom-4"
         >
           {t.image ? (
             <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-surface">
@@ -34,13 +34,13 @@ export function Toaster() {
               onClick={() => dismissToast(t.id)}
               className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
             >
-              {t.action ?? "View"}
+              {t.action ?? "দেখুন"}
             </Link>
           ) : null}
           <button
             type="button"
             onClick={() => dismissToast(t.id)}
-            aria-label="Dismiss"
+            aria-label="বন্ধ করুন"
             className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary"
           >
             <X className="size-4" />

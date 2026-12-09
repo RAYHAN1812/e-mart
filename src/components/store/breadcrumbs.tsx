@@ -6,7 +6,7 @@ export type Crumb = { name: string; href: string };
 
 /** Visible breadcrumb trail plus BreadcrumbList structured data. */
 export function Breadcrumbs({ items }: { items: Crumb[] }) {
-  const all = [{ name: "Home", href: "/" }, ...items];
+  const all = [{ name: "হোম", href: "/" }, ...items];
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -18,7 +18,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
     })),
   };
   return (
-    <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+    <nav aria-label="আপনি এখানে আছেন" className="text-sm text-muted-foreground">
       <ol className="flex flex-wrap items-center gap-1">
         {all.map((c, i) => (
           <li key={c.href} className="flex items-center gap-1">

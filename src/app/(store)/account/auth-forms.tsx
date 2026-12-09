@@ -40,7 +40,7 @@ export function AuthPanel({ next, linkError }: { next?: string; linkError?: bool
       {mode !== "forgot" ? (
         <div
           role="tablist"
-          aria-label="Account"
+          aria-label="অ্যাকাউন্ট"
           className="mb-6 grid grid-cols-2 rounded-full bg-secondary p-1 text-sm font-medium"
         >
           {(["signin", "signup"] as const).map((m) => (
@@ -52,14 +52,14 @@ export function AuthPanel({ next, linkError }: { next?: string; linkError?: bool
               onClick={() => setMode(m)}
               className={cn("rounded-full py-2", mode === m ? "bg-background shadow-sm" : "text-muted-foreground")}
             >
-              {m === "signin" ? "Sign in" : "Create account"}
+              {m === "signin" ? "সাইন ইন" : "অ্যাকাউন্ট খুলুন"}
             </button>
           ))}
         </div>
       ) : null}
       {linkError && mode === "signin" ? (
         <p role="alert" className="mb-4 text-sm text-destructive">
-          That link has expired or was already used. Sign in or request a new one.
+          লিংকটির মেয়াদ শেষ বা আগেই ব্যবহার হয়েছে। সাইন ইন করুন বা নতুন লিংক চান।
         </p>
       ) : null}
       {mode === "signin" ? (
@@ -78,14 +78,14 @@ function SignInForm({ next, onForgot }: { next?: string; onForgot: () => void })
   return (
     <form action={action} className="grid gap-4">
       <input type="hidden" name="next" value={next ?? ""} />
-      <Field id="email" name="email" label="Email" type="email" autoComplete="email" required />
-      <Field id="password" name="password" label="Password" type="password" autoComplete="current-password" required />
+      <Field id="email" name="email" label="ইমেইল" type="email" autoComplete="email" required />
+      <Field id="password" name="password" label="পাসওয়ার্ড" type="password" autoComplete="current-password" required />
       <button type="button" onClick={onForgot} className="-mt-2 w-fit text-sm text-primary hover:underline">
-        Forgot password?
+        পাসওয়ার্ড ভুলে গেছেন?
       </button>
       <Feedback state={state} />
       <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Signing in…" : "Sign in"}
+        {pending ? "সাইন ইন হচ্ছে…" : "সাইন ইন"}
       </Button>
     </form>
   );
@@ -97,12 +97,12 @@ function SignUpForm({ next }: { next?: string }) {
   return (
     <form action={action} className="grid gap-4">
       <input type="hidden" name="next" value={next ?? ""} />
-      <Field id="full_name" name="full_name" label="Full name" autoComplete="name" required />
-      <Field id="su-email" name="email" label="Email" type="email" autoComplete="email" required />
+      <Field id="full_name" name="full_name" label="পুরো নাম" autoComplete="name" required />
+      <Field id="su-email" name="email" label="ইমেইল" type="email" autoComplete="email" required />
       <Field
         id="su-password"
         name="password"
-        label="Password"
+        label="পাসওয়ার্ড"
         type="password"
         autoComplete="new-password"
         minLength={8}
@@ -110,11 +110,11 @@ function SignUpForm({ next }: { next?: string }) {
         aria-describedby="pw-hint"
       />
       <p id="pw-hint" className="-mt-2 text-xs text-muted-foreground">
-        At least 8 characters.
+        অন্তত ৮ অক্ষর।
       </p>
       <Feedback state={state} />
       <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Creating account…" : "Create account"}
+        {pending ? "অ্যাকাউন্ট খোলা হচ্ছে…" : "অ্যাকাউন্ট খুলুন"}
       </Button>
     </form>
   );
@@ -128,13 +128,13 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
       <p className="text-sm text-muted-foreground">
         Enter your email and we&apos;ll send you a link to choose a new password.
       </p>
-      <Field id="fp-email" name="email" label="Email" type="email" autoComplete="email" required />
+      <Field id="fp-email" name="email" label="ইমেইল" type="email" autoComplete="email" required />
       <Feedback state={state} />
       <Button type="submit" size="lg" disabled={pending}>
-        {pending ? "Sending…" : "Send reset link"}
+        {pending ? "পাঠানো হচ্ছে…" : "রিসেট লিংক পাঠান"}
       </Button>
       <button type="button" onClick={onBack} className="text-sm text-primary hover:underline">
-        Back to sign in
+        সাইন ইনে ফিরে যান
       </button>
     </form>
   );
@@ -147,7 +147,7 @@ export function NewPasswordForm() {
       <Field
         id="password"
         name="password"
-        label="New password"
+        label="নতুন পাসওয়ার্ড"
         type="password"
         autoComplete="new-password"
         minLength={8}
@@ -155,7 +155,7 @@ export function NewPasswordForm() {
       />
       <Feedback state={state} />
       <Button type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Save new password"}
+        {pending ? "সংরক্ষণ হচ্ছে…" : "নতুন পাসওয়ার্ড সংরক্ষণ করুন"}
       </Button>
     </form>
   );
@@ -165,12 +165,12 @@ export function ProfileForm({ fullName, phone, email }: { fullName: string; phon
   const [state, action, pending] = useActionState(updateProfile, {});
   return (
     <form action={action} className="grid max-w-md gap-4">
-      <Field id="email-ro" label="Email" value={email} readOnly disabled />
-      <Field id="full_name" name="full_name" label="Full name" defaultValue={fullName} autoComplete="name" required />
+      <Field id="email-ro" label="ইমেইল" value={email} readOnly disabled />
+      <Field id="full_name" name="full_name" label="পুরো নাম" defaultValue={fullName} autoComplete="name" required />
       <Field
         id="phone"
         name="phone"
-        label="Mobile number"
+        label="মোবাইল নম্বর"
         type="tel"
         defaultValue={phone}
         autoComplete="tel"
@@ -178,7 +178,7 @@ export function ProfileForm({ fullName, phone, email }: { fullName: string; phon
       />
       <Feedback state={state} />
       <Button type="submit" disabled={pending} className="w-fit">
-        {pending ? "Saving…" : "Save details"}
+        {pending ? "সংরক্ষণ হচ্ছে…" : "তথ্য সংরক্ষণ করুন"}
       </Button>
     </form>
   );

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { bnNum } from "@/lib/bn";
 
 export type Slide = {
   id: string;
@@ -17,8 +18,8 @@ export type Slide = {
 const INTERVAL = 6500;
 
 /**
- * Crossfading hero. The active picture drifts slowly (Ken Burns), its words rise in line by line,
- * and each indicator fills over the slide's time on screen. Hover, focus or reduced motion stop it.
+ * Compact crossfading hero. Each indicator fills over the slide's time on screen.
+ * Hover, focus or reduced motion stop it.
  */
 export function HeroSlider({ slides, className }: { slides: Slide[]; className?: string }) {
   const [index, setIndex] = useState(0);
@@ -49,8 +50,8 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
   return (
     <section
       aria-roledescription="carousel"
-      aria-label="Promotions"
-      className={cn("relative isolate overflow-hidden rounded-3xl bg-primary text-white", className)}
+      aria-label="অফার"
+      className={cn("relative isolate overflow-hidden rounded-2xl bg-primary text-white", className)}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -63,7 +64,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
         touch.current = null;
       }}
     >
-      <div className="relative aspect-[1/1.05] sm:aspect-[16/9] lg:aspect-auto lg:h-full lg:min-h-[480px]">
+      <div className="relative aspect-[16/9] sm:aspect-[21/9] lg:aspect-auto lg:h-full lg:min-h-[340px]">
         {slides.map((s, i) => {
           const active = i === index;
           return (
@@ -71,7 +72,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
               key={s.id}
               role="group"
               aria-roledescription="slide"
-              aria-label={`${i + 1} of ${count}`}
+              aria-label={`${bnNum(i + 1)}/${bnNum(count)}`}
               aria-hidden={!active}
               className={cn(
                 "absolute inset-0 transition-opacity duration-1000 ease-out",
@@ -80,7 +81,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
             >
               <div
                 key={active ? `on-${index}` : "off"}
-                className={cn("absolute inset-0", active && "animate-kenburns")}
+                className="absolute inset-0"
               >
                 <Image
                   src={s.image}
@@ -95,17 +96,17 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
               {active ? (
                 <div
                   key={index}
-                  className="absolute inset-x-0 bottom-0 p-6 pb-16 sm:top-0 sm:flex sm:max-w-xl sm:flex-col sm:justify-center sm:p-12"
+                  className="absolute inset-x-0 bottom-0 p-4 pb-10 sm:top-0 sm:flex sm:max-w-lg sm:flex-col sm:justify-center sm:p-10"
                 >
                   <h2
-                    className="animate-rise font-display text-4xl leading-[1.02] font-medium tracking-[-0.025em] text-balance sm:text-5xl lg:text-6xl"
-                    style={{ fontVariationSettings: '"SOFT" 50, "opsz" 144' }}
+                    className="animate-rise font-display text-2xl leading-tight font-bold text-balance sm:text-4xl lg:text-[2.75rem]"
+                   
                   >
                     {s.title}
                   </h2>
                   {s.subtitle ? (
                     <p
-                      className="mt-4 max-w-md animate-rise text-base text-white/85 sm:text-lg"
+                      className="mt-2 hidden max-w-md animate-rise text-base text-white/90 sm:block"
                       style={{ animationDelay: "120ms" }}
                     >
                       {s.subtitle}
@@ -114,10 +115,10 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
                   {s.href ? (
                     <Link
                       href={s.href}
-                      className="shine mt-7 inline-flex h-12 w-fit animate-rise items-center rounded-full bg-accent px-7 font-medium text-accent-foreground shadow-[0_12px_30px_-10px_rgb(227_163_53/0.8)] transition-transform hover:-translate-y-0.5"
+                      className="mt-3 inline-flex h-10 w-fit animate-rise items-center rounded-full bg-accent px-5 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent/90 sm:mt-6 sm:h-12 sm:px-7 sm:text-base"
                       style={{ animationDelay: "240ms" }}
                     >
-                      {s.cta ?? "Shop now"}
+                      {s.cta ?? "এখনই কিনুন"}
                     </Link>
                   ) : null}
                 </div>
@@ -125,28 +126,17 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
             </div>
           );
         })}
-
-        {/* Decorative orbit, echoing the Pasara mark. */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 200 200"
-          className="pointer-events-none absolute -top-24 -right-24 z-20 size-80 animate-spin-slow text-accent/40"
-        >
-          <circle cx="100" cy="100" r="96" fill="none" stroke="currentColor" strokeWidth="0.6" strokeDasharray="2 6" />
-          <circle cx="100" cy="100" r="70" fill="none" stroke="currentColor" strokeWidth="0.6" />
-          <circle cx="100" cy="4" r="3" fill="currentColor" />
-        </svg>
       </div>
 
       {count > 1 ? (
-        <div className="absolute inset-x-6 bottom-5 z-30 flex items-center gap-4 sm:inset-x-12 sm:bottom-8">
+        <div className="absolute inset-x-4 bottom-1 z-30 flex items-center gap-4 sm:inset-x-10 sm:bottom-4">
           <div className="flex flex-1 gap-2">
             {slides.map((s, i) => (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => go(i)}
-                aria-label={`Show slide ${i + 1}`}
+                aria-label={`${bnNum(i + 1)} নম্বর স্লাইড দেখুন`}
                 aria-current={i === index}
                 className="group/dot relative h-6 flex-1 sm:max-w-20"
               >
@@ -168,16 +158,16 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
             <button
               type="button"
               onClick={() => go(index - 1)}
-              aria-label="Previous slide"
-              className="grid size-10 place-items-center rounded-full border border-white/30 bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground"
+              aria-label="আগের স্লাইড"
+              className="hidden size-10 place-items-center rounded-full border border-white/30 sm:grid bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground"
             >
               <ChevronLeft className="size-5" />
             </button>
             <button
               type="button"
               onClick={() => go(index + 1)}
-              aria-label="Next slide"
-              className="grid size-10 place-items-center rounded-full border border-white/30 bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground"
+              aria-label="পরের স্লাইড"
+              className="hidden size-10 place-items-center rounded-full border border-white/30 sm:grid bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground"
             >
               <ChevronRight className="size-5" />
             </button>

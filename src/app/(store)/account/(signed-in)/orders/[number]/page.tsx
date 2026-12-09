@@ -1,3 +1,4 @@
+import { payMethod, payStatus } from "@/lib/payment-labels";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -7,7 +8,7 @@ import { getMyOrder, requireCustomer } from "@/lib/account/queries";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 
-export const metadata: Metadata = { title: "Order details" };
+export const metadata: Metadata = { title: "অর্ডারের বিস্তারিত" };
 
 export default async function OrderPage({ params }: PageProps<"/account/orders/[number]">) {
   const { number } = await params;
@@ -15,25 +16,25 @@ export default async function OrderPage({ params }: PageProps<"/account/orders/[
   const order = await getMyOrder(number);
   if (!order) notFound();
   const rows: [string, number][] = [
-    ["Subtotal", order.subtotal],
+    ["পণ্যের দাম", order.subtotal],
     ...(order.discount_total
-      ? [[`Discount${order.coupon_code ? ` (${order.coupon_code})` : ""}`, -order.discount_total] as [string, number]]
+      ? [[`ছাড়${order.coupon_code ? ` (${order.coupon_code})` : ""}`, -order.discount_total] as [string, number]]
       : []),
-    ["Delivery", order.delivery_fee],
+    ["ডেলিভারি চার্জ", order.delivery_fee],
   ];
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link href="/account" className="text-sm text-primary hover:underline">
-            All orders
+            সব অর্ডার
           </Link>
           <h2 className="mt-1 font-display text-2xl">Order {order.number}</h2>
         </div>
         <div className="flex items-center gap-3">
           <OrderStatusBadge status={order.status} />
           <Link href={`/track-order?order=${order.number}`} className="text-sm text-primary hover:underline">
-            Track
+            ট্র্যাক করুন
           </Link>
         </div>
       </div>
@@ -76,7 +77,7 @@ export default async function OrderPage({ params }: PageProps<"/account/orders/[
           <dd className="tabular border-t pt-2 text-right font-medium">{formatBDT(order.grand_total)}</dd>
           <dt className="text-muted-foreground">Payment</dt>
           <dd className="text-right capitalize">
-            {order.payment_method === "cod" ? "Cash on delivery" : order.payment_method}, {order.payment_status}
+            {payMethod(order.payment_method)}, {payStatus(order.payment_status)}
           </dd>
         </dl>
       </div>

@@ -3,7 +3,7 @@ import { getMyProfile, requireCustomer } from "@/lib/account/queries";
 import { ProfileForm } from "../../auth-forms";
 import { signOut } from "../../auth-actions";
 
-export const metadata: Metadata = { title: "Profile" };
+export const metadata: Metadata = { title: "প্রোফাইল" };
 
 export default async function ProfilePage() {
   const user = await requireCustomer("/account/profile");
@@ -16,7 +16,7 @@ export default async function ProfilePage() {
       </div>
       <form action={signOut} className="md:hidden">
         <button type="submit" className="text-sm text-destructive">
-          Sign out
+          সাইন আউট
         </button>
       </form>
     </section>

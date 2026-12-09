@@ -14,7 +14,7 @@ export function BackToTop() {
       className="group inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 px-4 py-2 text-sm transition-colors hover:bg-primary-foreground hover:text-primary"
     >
       <ArrowUp className="size-4 transition-transform group-hover:-translate-y-0.5" aria-hidden="true" />
-      Back to top
+      উপরে যান
     </button>
   );
 }

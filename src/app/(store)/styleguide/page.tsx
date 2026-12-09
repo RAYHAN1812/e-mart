@@ -105,7 +105,7 @@ export default async function StoreStyleguide() {
           <div>
             <h1
               className="font-display text-5xl leading-[1.05] font-medium tracking-[-0.02em] text-balance sm:text-6xl"
-              style={{ fontVariationSettings: '"SOFT" 50, "opsz" 144' }}
+             
             >
               Shop design system
             </h1>

@@ -1,25 +1,25 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Fallback monogram used until an admin uploads a logo: a P whose bowl is a
- * scalloped market awning. Colours come from the brand CSS variables.
+ * Fallback mark used until an admin uploads the Sadid Mart logo: a shopping bag in brand green
+ * with an orange handle and a white S. Colours come from the brand CSS variables.
  */
 export function BrandMark({ className, title }: { className?: string; title: string }) {
   return (
     <svg viewBox="0 0 40 40" role="img" aria-label={title} className={cn("size-9", className)}>
-      <rect width="40" height="40" rx="10" fill="var(--brand-primary)" />
       <path
-        d="M12 31V9h10.5a7.5 7.5 0 0 1 0 15H12"
-        fill="none"
-        stroke="var(--brand-primary-foreground)"
-        strokeWidth="3.2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M12 24h3.75a1.9 1.9 0 0 0 3.75 0a1.9 1.9 0 0 0 3.75 0a1.9 1.9 0 0 0 3.75 0"
+        d="M14 13.5v-2a6 6 0 0 1 12 0v2"
         fill="none"
         stroke="var(--brand-accent)"
-        strokeWidth="2.4"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <rect x="5" y="12" width="30" height="26" rx="7" fill="var(--brand-primary)" />
+      <path
+        d="M24.6 19.2c-.9-1.2-2.5-1.9-4.4-1.9-2.6 0-4.4 1.4-4.4 3.4 0 4.6 9 2.6 9 7.2 0 2.1-1.9 3.6-4.7 3.6-2.1 0-3.9-.9-4.9-2.3"
+        fill="none"
+        stroke="var(--brand-primary-foreground)"
+        strokeWidth="2.6"
         strokeLinecap="round"
       />
     </svg>

@@ -34,7 +34,7 @@ export function QuickAdd({
   if (hasOptions || !variantId)
     return (
       <Link href={`/products/${slug}`} className={cn(base, "bg-background/95 text-foreground hover:bg-background")}>
-        Choose options
+        অপশন বাছুন
       </Link>
     );
   return (
@@ -44,17 +44,17 @@ export function QuickAdd({
         addToCart({ productId, variantId, quantity: 1 });
         setDone(true);
         setTimeout(() => setDone(false), 1600);
-        showToast({ title: "Added to cart", body: name, image, href: "/cart", action: "View cart" });
+        showToast({ title: "কার্টে যোগ হয়েছে", body: name, image, href: "/cart", action: "কার্ট দেখুন" });
       }}
       className={cn(base, "bg-primary text-primary-foreground hover:bg-primary/90")}
-      aria-label={`Add ${name} to cart`}
+      aria-label={`${name} কার্টে যোগ করুন`}
     >
       {done ? (
         <Check className="size-4 animate-pop" aria-hidden="true" />
       ) : (
         <>
           <ShoppingBag className="size-4" aria-hidden="true" />
-          <span>Add to cart</span>
+          <span>কার্টে যোগ করুন</span>
           <Plus className="size-3.5 opacity-70" aria-hidden="true" />
         </>
       )}
