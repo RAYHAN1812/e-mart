@@ -1,4 +1,11 @@
+import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
+
+/** This computer's network (Wi-Fi/LAN) IPv4 addresses, so a phone on the same network can open the dev server. */
+const lanAddresses = Object.values(networkInterfaces())
+  .flat()
+  .filter((a) => a && a.family === "IPv4" && !a.internal)
+  .map((a) => a!.address);
 
 const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const dev = process.env.NODE_ENV !== "production";
@@ -34,6 +41,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Development only: lets a phone on the same Wi-Fi load the dev server's scripts and fonts.
+  allowedDevOrigins: lanAddresses,
   cacheComponents: true,
   partialPrefetching: true,
   experimental: { authInterrupts: true },
