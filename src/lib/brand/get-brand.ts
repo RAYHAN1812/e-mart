@@ -1,15 +1,20 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { brandSchema, defaultBrand, type Brand } from "@/config/brand";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 
 export const BRAND_CACHE_TAG = "settings:brand";
 
 /**
- * Loads brand settings. Phase 3 replaces `loadStoredBrand` with a read of the
- * `settings` table; admins edit it and the cache tag is revalidated on save.
+ * Reads the public `brand` row from the settings table. Admins edit it and the
+ * cache tag is revalidated on save. Without Supabase configured, defaults apply.
  */
 async function loadStoredBrand(): Promise<Partial<Brand> | null> {
-  return null;
+  const supabase = createSupabasePublicClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase.from("settings").select("value").eq("key", "brand").maybeSingle();
+  if (error || !data) return null;
+  return data.value as Partial<Brand>;
 }
 
 export async function getBrand(): Promise<Brand> {

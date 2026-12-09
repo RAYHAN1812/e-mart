@@ -1,0 +1,61 @@
+# Database
+
+Supabase Postgres with SQL migrations in `supabase/migrations`. All money is integer paisa (`bigint`, 1 taka = 100). Every table in `public` has Row Level Security on.
+
+## Migrations
+
+| File                        | Contents                                                                                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `..0100_foundation`         | Extensions, profiles, roles, permissions, staff members, settings, audit log, permission helpers                                                           |
+| `..0200_catalog_inventory`  | Categories (tree), brands, products, variants, images, videos, specs, relations, stock levels and movements, suppliers, purchase orders                    |
+| `..0300_commerce`           | Customers, addresses, delivery zones and areas, carts, wishlists, flash sales, coupons, orders, items, status history, notes, payments, refunds, shipments |
+| `..0400_content_marketing`  | Banners, pages, navigation, homepage sections, testimonials, reviews, campaigns, UTM sessions, tracking events, newsletter, consents, notifications, jobs  |
+| `..0500_commerce_functions` | `compute_quote`, `place_order`, `set_order_status`, `track_order`, review verification and rating triggers                                                 |
+| `..0600_rls`                | All RLS policies                                                                                                                                           |
+| `..0700_storage`            | Storage buckets and upload policies                                                                                                                        |
+| `..0800_staff_context`      | `my_staff_context()` for the admin app                                                                                                                     |
+
+`supabase/seed.sql` holds required configuration (roles, permissions, delivery zones, settings, templates, homepage sections, policy page stubs). `supabase/seed-sample-catalog.sql` is development data only and every item is named "Sample".
+
+## Key rules enforced in the database
+
+- **Checkout totals** come only from `compute_quote`: database prices, active flash sales, coupon rules, delivery zone fee, free-shipping threshold, the largest product surcharge, and VAT from `settings.checkout.tax`. `place_order` re-prices inside the transaction and rejects a request whose `expected_total` differs from what would be charged.
+- **No overselling:** `place_order` locks stock rows in a fixed order, then reserves stock. A check constraint keeps `reserved <= on_hand`. Tested with two concurrent checkouts for the last units.
+- **Stock lifecycle:** reserve on order, deduct on `shipped`, release on `cancelled`, restock on `returned`. Each change writes a `stock_movements` row.
+- **Order status** changes only along allowed transitions (`order_transition_allowed`), through `set_order_status`, which requires `orders.write` or the service role.
+- **Order numbers** are `PREFIX-YYMMDD-NNNNN`, sequential per Dhaka calendar day, prefix from the brand settings.
+- **Coupons:** percent (with cap), fixed, free shipping; category scope including subcategories, minimum subtotal, start and end, total and per-customer limits, first-order only. Cancelling an order frees the coupon use.
+- **Reviews** are always saved as pending; `is_verified` is set only when the reviewer has a delivered order with that product. Product rating averages use approved reviews only.
+- **Audit log** records the acting user for staff writes to products, variants, categories, orders, coupons, delivery zones, refunds, banners, pages, campaigns, staff and settings.
+
+## Roles
+
+| Role                   | Rank | Permissions                                                                     |
+| ---------------------- | ---- | ------------------------------------------------------------------------------- |
+| Super Admin            | 100  | All                                                                             |
+| Administrator          | 90   | All; can manage only staff ranked below 90                                      |
+| Order Manager          | 50   | Orders (read, write, refund), customers, products read, inventory read, reports |
+| Product Manager        | 50   | Products, inventory, reviews, reports                                           |
+| Marketing Manager      | 50   | Marketing, content, reviews, customers read, products read, reports             |
+| Customer Support Agent | 30   | Orders read, customers read and notes, products read                            |
+
+## Local testing
+
+The test suite runs on plain Postgres 16 with a small shim (`supabase/tests/supabase-shim.sql`) that mimics Supabase's `auth.uid()`, `auth.jwt()` and the `anon`, `authenticated`, `service_role` roles.
+
+```bash
+# start any Postgres 16 on port 54322, then:
+pnpm db:local:reset   # rebuilds pasara_test: shim + migrations + seeds
+pnpm test:db          # 28 tests: checkout totals, coupons, flash sales, stock, concurrency, RLS by role, reviews, audit
+```
+
+## Deploying to Supabase
+
+Once the Supabase projects exist: `supabase link --project-ref <ref>` then `supabase db push`, and run `supabase/seed.sql` once in the SQL editor. Do not run the shim or the sample catalog against Supabase.
+
+To make the first Super Admin, after that person signs up:
+
+```sql
+insert into public.staff_members (user_id, role_id)
+select id, (select id from public.roles where key = 'super_admin') from auth.users where email = 'owner@example.com';
+```

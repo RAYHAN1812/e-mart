@@ -15,7 +15,7 @@ test("shop styleguide shows product cards with BDT prices and stock states", asy
 });
 
 test("admin styleguide is not indexable and lists every order status", async ({ page }) => {
-  await page.goto("/admin/styleguide");
+  await page.goto("/styleguide/admin");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   for (const label of ["Pending", "Out for delivery", "Refunded"]) {
     await expect(page.getByText(label, { exact: true }).last()).toBeVisible();
@@ -28,4 +28,10 @@ test("brand colours are applied from settings as CSS variables", async ({ page }
     getComputedStyle(document.documentElement).getPropertyValue("--brand-primary").trim(),
   );
   expect(primary.toLowerCase()).toBe("#0f3d3e");
+});
+
+test("signed-out visitors are sent from the admin to staff sign in", async ({ page }) => {
+  await page.goto("/admin/orders");
+  await expect(page).toHaveURL(/\/admin\/login/);
+  await expect(page.getByRole("heading", { name: /staff sign in/ })).toBeVisible();
 });

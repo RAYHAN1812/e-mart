@@ -17,7 +17,7 @@ export default async function HomePage() {
           <Link href="/styleguide">View shop design system</Link>
         </Button>
         <Button asChild size="lg" variant="outline">
-          <Link href="/admin/styleguide">View admin design system</Link>
+          <Link href="/styleguide/admin">View admin design system</Link>
         </Button>
       </div>
     </main>

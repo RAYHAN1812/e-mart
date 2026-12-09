@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: { authInterrupts: true },
+  poweredByHeader: false,
   turbopack: {
     rules: {
       "*.css": {

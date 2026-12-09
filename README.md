@@ -12,7 +12,7 @@ cp .env.example .env.local   # fill in what you have; nothing is required for Ph
 pnpm dev                     # http://localhost:3000
 ```
 
-Preview pages: `/styleguide` (shop design system) and `/admin/styleguide` (admin design system).
+Preview pages: `/styleguide` (shop design system) and `/styleguide/admin` (admin design system).
 
 ## Scripts
 

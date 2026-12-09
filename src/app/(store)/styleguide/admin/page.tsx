@@ -9,7 +9,7 @@ import { getBrand } from "@/lib/brand/get-brand";
 import { formatBDT, toPaisa } from "@/lib/money";
 import { orderStatuses, type OrderStatus } from "@/lib/order-status";
 
-export const metadata = { title: "Admin design system" };
+export const metadata = { title: "Admin design system", robots: { index: false } };
 
 const nav = [
   ["Overview", LayoutDashboard],
@@ -55,7 +55,7 @@ const rows: { no: string; customer: string; area: string; total: number; status:
 export default async function AdminStyleguide() {
   const brand = await getBrand();
   return (
-    <div className="flex min-h-dvh">
+    <div className="theme-admin flex min-h-dvh bg-background">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-card px-3 py-4 lg:flex">
         <div className="flex items-center gap-2 px-2 pb-6">
           <BrandMark title={brand.name} className="size-7" />
