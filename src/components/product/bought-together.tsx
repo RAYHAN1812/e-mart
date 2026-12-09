@@ -1,0 +1,53 @@
+"use client";
+import Image from "next/image";
+import Link from "next/link";
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { ProductCardRow } from "@/lib/catalog/types";
+import { formatBDT } from "@/lib/money";
+import { addToCart } from "@/lib/stores/cart";
+
+type Item = Pick<ProductCardRow, "id" | "slug" | "name" | "price" | "variant_id" | "available" | "variant_count"> & {
+  image: string | null;
+};
+
+export function BoughtTogether({ items }: { items: Item[] }) {
+  const buyable = items.filter((i) => i.available > 0 && i.variant_count === 1);
+  const [done, setDone] = useState(false);
+  if (buyable.length < 2) return null;
+  const total = buyable.reduce((s, i) => s + i.price, 0);
+  return (
+    <div className="rounded-xl border p-5">
+      <ul className="flex flex-wrap items-center gap-3">
+        {buyable.map((i, n) => (
+          <li key={i.id} className="flex items-center gap-3">
+            {n > 0 ? <Plus className="size-4 text-muted-foreground" aria-hidden="true" /> : null}
+            <Link href={`/products/${i.slug}`} className="flex items-center gap-3">
+              <span className="relative size-16 overflow-hidden rounded-md bg-surface">
+                {i.image ? <Image src={i.image} alt="" fill sizes="64px" className="object-cover" /> : null}
+              </span>
+              <span className="max-w-40 text-sm">
+                <span className="line-clamp-2">{i.name}</span>
+                <span className="tabular text-muted-foreground">{formatBDT(i.price)}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <p>
+          Total for {buyable.length} items: <span className="tabular font-semibold">{formatBDT(total)}</span>
+        </p>
+        <Button
+          onClick={() => {
+            buyable.forEach((i) => addToCart({ variantId: i.variant_id, productId: i.id, quantity: 1 }));
+            setDone(true);
+          }}
+        >
+          {done ? "Added to cart" : `Add all ${buyable.length} to cart`}
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -75,7 +75,7 @@ export default async function AdminStyleguide() {
           ))}
         </nav>
       </aside>
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-8">
+      <div className="min-w-0 flex-1 px-4 py-6 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-semibold tracking-tight">Admin design system</h1>
@@ -146,7 +146,7 @@ export default async function AdminStyleguide() {
             ))}
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

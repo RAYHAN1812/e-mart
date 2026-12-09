@@ -14,6 +14,8 @@ Supabase Postgres with SQL migrations in `supabase/migrations`. All money is int
 | `..0600_rls`                | All RLS policies                                                                                                                                           |
 | `..0700_storage`            | Storage buckets and upload policies                                                                                                                        |
 | `..0800_staff_context`      | `my_staff_context()` for the admin app                                                                                                                     |
+| `..0900_storefront_views`   | `product_cards` view, `trending_product_ids`, `bought_together_ids`, `search_suggest`                                                                      |
+| `..1000_protect_costs`      | Column grants that hide supplier costs from shoppers and staff; `variant_costs()` for catalog and report staff                                             |
 
 `supabase/seed.sql` holds required configuration (roles, permissions, delivery zones, settings, templates, homepage sections, policy page stubs). `supabase/seed-sample-catalog.sql` is development data only and every item is named "Sample".
 
@@ -26,6 +28,7 @@ Supabase Postgres with SQL migrations in `supabase/migrations`. All money is int
 - **Order numbers** are `PREFIX-YYMMDD-NNNNN`, sequential per Dhaka calendar day, prefix from the brand settings.
 - **Coupons:** percent (with cap), fixed, free shipping; category scope including subcategories, minimum subtotal, start and end, total and per-customer limits, first-order only. Cancelling an order frees the coupon use.
 - **Reviews** are always saved as pending; `is_verified` is set only when the reviewer has a delivered order with that product. Product rating averages use approved reviews only.
+- **Supplier costs** (`product_variants.cost_price`, `order_items.unit_cost`) can't be selected through the API. The public `compute_quote` strips unit costs; `place_order` uses the internal `quote_internal`. Staff with `products.write` or `reports.read` read costs with `variant_costs(ids)`. Admin updates to variants must not ask for `cost_price` back in `returning`.
 - **Audit log** records the acting user for staff writes to products, variants, categories, orders, coupons, delivery zones, refunds, banners, pages, campaigns, staff and settings.
 
 ## Roles

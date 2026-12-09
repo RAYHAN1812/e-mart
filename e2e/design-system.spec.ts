@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-test("home renders the configured brand and links to both design systems", async ({ page }) => {
+test("home renders the configured brand", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("img", { name: "Pasara" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "View shop design system" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Pasara" }).first()).toBeVisible();
+  await expect(page).toHaveTitle(/Pasara/);
 });
 
 test("shop styleguide shows product cards with BDT prices and stock states", async ({ page }) => {

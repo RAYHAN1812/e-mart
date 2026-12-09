@@ -27,6 +27,49 @@ afterAll(async () => c?.end());
 const count = async (sql: string, params: unknown[] = []) => Number((await c.query(sql, params)).rows[0].n);
 const user = (k: string) => ({ role: "authenticated" as const, userId: u[k] });
 
+describe("supplier costs", () => {
+  it("shoppers and customers cannot read cost columns", async () => {
+    await as(c, { role: "anon" }, async () => {
+      await expect(c.query("select cost_price from public.product_variants")).rejects.toThrow(/permission denied/);
+    });
+    await as(c, user("customerA"), async () => {
+      expect(await count("select count(*) n from public.order_items")).toBe(1);
+      await expect(c.query("select unit_cost from public.order_items")).rejects.toThrow(/permission denied/);
+    });
+  });
+  it("storefront views and search still work for shoppers", async () => {
+    await as(c, { role: "anon" }, async () => {
+      expect(await count("select count(*) n from public.product_cards")).toBe(3);
+      const { rows } = await c.query("select public.search_suggest('kettle') r");
+      expect(rows[0].r.products.length).toBeGreaterThan(0);
+    });
+  });
+  it("public quotes leave out unit costs", async () => {
+    const q = await as(c, { role: "anon" }, async () => {
+      const { rows } = await c.query("select public.compute_quote($1::jsonb, 'Dhaka', 'dhanmondi') q", [
+        JSON.stringify([{ variant_id: ids.kettle, quantity: 1 }]),
+      ]);
+      return rows[0].q;
+    });
+    expect(q.lines).toHaveLength(1);
+    expect(q.lines[0]).not.toHaveProperty("unit_cost");
+    await as(c, { role: "anon" }, () =>
+      expect(c.query("select public.quote_internal('[]'::jsonb, 'Dhaka', 'x')")).rejects.toThrow(/permission denied/),
+    );
+  });
+  it("only catalog or report staff read costs through variant_costs", async () => {
+    const read = (k: string) =>
+      as(
+        c,
+        user(k),
+        async () => (await c.query("select * from public.variant_costs($1::uuid[])", [[ids.kettle]])).rows.length,
+      );
+    expect(await read("products")).toBe(1);
+    expect(await read("customerA")).toBe(0);
+    expect(await read("support")).toBe(0);
+  });
+});
+
 describe("shoppers", () => {
   it("anonymous visitors see only published catalog data", async () => {
     await as(c, { role: "anon" }, async () => {

@@ -52,7 +52,7 @@ $$;
       the zone's free-shipping threshold) + the largest product-specific surcharge in the cart
     - tax from settings 'checkout.tax' {rate_bps, inclusive}; inclusive tax is reported but not added
 */
-create or replace function public.compute_quote(
+create or replace function public.quote_internal(
   p_items jsonb, p_district text, p_area text, p_coupon text default null, p_customer_id uuid default null
 ) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -211,7 +211,15 @@ begin
     'errors', v_errors
   );
 end $$;
--- Quotes expose only public prices, so shoppers may call it; the server still rate-limits.
+revoke execute on function public.quote_internal from public, anon, authenticated;
+
+-- Public wrapper: same quote with unit costs removed, so shoppers never see supplier prices.
+-- Customer-specific coupon limits are checked only by place_order, so the wrapper takes no customer id.
+create or replace function public.compute_quote(p_items jsonb, p_district text, p_area text, p_coupon text default null)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select q || jsonb_build_object('lines', coalesce((select jsonb_agg(l - 'unit_cost') from jsonb_array_elements(q -> 'lines') l), '[]'::jsonb))
+  from (select public.quote_internal(p_items, p_district, p_area, p_coupon, null) as q) s
+$$;
 grant execute on function public.compute_quote to anon, authenticated;
 
 /*
@@ -275,7 +283,7 @@ begin
     perform 1 from public.coupons where lower(code::text) = lower(trim(p ->> 'coupon_code')) for update;
   end if;
 
-  v_quote := public.compute_quote(p -> 'items', v_addr ->> 'district', v_addr ->> 'area', p ->> 'coupon_code', v_customer.id);
+  v_quote := public.quote_internal(p -> 'items', v_addr ->> 'district', v_addr ->> 'area', p ->> 'coupon_code', v_customer.id);
   if jsonb_array_length(v_quote -> 'errors') > 0 then
     raise exception 'checkout_invalid' using errcode = 'P0001', detail = (v_quote -> 'errors')::text;
   end if;

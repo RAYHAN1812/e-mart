@@ -11,6 +11,17 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["54322:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      LOCAL_DB_URL: postgresql://postgres@localhost:54322
+      E2E_DATA: "1"
+      E2E_DB_URL: postgresql://postgres@localhost:54322/pasara_dev
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,6 +31,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # Browser tests run against sample data served by PostgREST, standing in for Supabase.
+      - run: sudo apt-get install -y postgresql-client
+      - run: WITH_SAMPLE=0 WITH_STOREFRONT=1 scripts/db-local-reset.sh pasara_dev
+      - name: Start local REST stack
+        run: |
+          curl -fsSL https://github.com/PostgREST/postgrest/releases/download/v12.2.3/postgrest-v12.2.3-linux-static-x64.tar.xz | sudo tar -xJ -C /usr/local/bin
+          nohup node scripts/local-stack.mjs > stack.log 2>&1 &
+          sleep 3
+          grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|SUPABASE_SECRET_KEY)=' stack.log > .env.local
+          echo "NEXT_PUBLIC_SITE_URL=http://localhost:3100" >> .env.local
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4

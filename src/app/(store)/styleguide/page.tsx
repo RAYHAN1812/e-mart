@@ -13,6 +13,8 @@ export const metadata: Metadata = { title: "Shop design system", robots: { index
 
 const samples: ProductCardData[] = [
   {
+    id: "00000000-0000-4000-8000-000000000001",
+
     slug: "sample-headphones",
     name: "Sample over-ear wireless headphones",
     brand: "Sample brand",
@@ -25,6 +27,8 @@ const samples: ProductCardData[] = [
     badge: "flash",
   },
   {
+    id: "00000000-0000-4000-8000-000000000002",
+
     slug: "sample-watch",
     name: "Sample analogue watch with leather strap",
     brand: "Sample brand",
@@ -36,6 +40,8 @@ const samples: ProductCardData[] = [
     badge: "new",
   },
   {
+    id: "00000000-0000-4000-8000-000000000003",
+
     slug: "sample-kettle",
     name: "Sample 1.7 L electric kettle",
     brand: null,
@@ -46,6 +52,8 @@ const samples: ProductCardData[] = [
     stock: 0,
   },
   {
+    id: "00000000-0000-4000-8000-000000000004",
+
     slug: "sample-tote",
     name: "Sample jute tote bag",
     brand: "Sample brand",
@@ -92,7 +100,7 @@ export default async function StoreStyleguide() {
         </Button>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl space-y-20 px-4 pt-8 pb-24 sm:px-6">
+      <div className="mx-auto w-full max-w-7xl space-y-20 px-4 pt-8 pb-24 sm:px-6">
         <section className="grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-end">
           <div>
             <h1
@@ -198,7 +206,7 @@ export default async function StoreStyleguide() {
             </div>
           </form>
         </section>
-      </main>
+      </div>
     </>
   );
 }

@@ -1,0 +1,78 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { notFound } from "next/navigation";
+import { Breadcrumbs } from "@/components/store/breadcrumbs";
+import { ProductListing } from "@/components/store/product-listing";
+import { categoryTrail, descendantIds, getCategories } from "@/lib/catalog/queries";
+
+export async function generateStaticParams() {
+  const categories = await getCategories();
+  return categories.length ? categories.map((c) => ({ slug: c.slug })) : [{ slug: "__none" }];
+}
+
+export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const category = (await getCategories()).find((c) => c.slug === slug);
+  if (!category) return {};
+  return {
+    title: category.seo_title ?? category.name,
+    description:
+      category.seo_description ??
+      category.description ??
+      `Shop ${category.name} online with delivery across Bangladesh.`,
+    alternates: { canonical: `/c/${category.slug}` },
+  };
+}
+
+export default function CategoryPage({ params, searchParams }: PageProps<"/c/[slug]">) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+          <Skeleton className="h-4 w-48" />
+          <Skeleton className="mt-4 h-10 w-72" />
+        </div>
+      }
+    >
+      <CategoryContent params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function CategoryContent({ params, searchParams }: Pick<PageProps<"/c/[slug]">, "params" | "searchParams">) {
+  const { slug } = await params;
+  const categories = await getCategories();
+  const category = categories.find((c) => c.slug === slug);
+  if (!category) notFound();
+  const trail = categoryTrail(categories, category.id);
+  const children = categories.filter((c) => c.parent_id === category.id);
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <Breadcrumbs items={trail.map((c) => ({ name: c.name, href: `/c/${c.slug}` }))} />
+      <h1 className="mt-3 font-display text-4xl font-medium tracking-[-0.02em]">{category.name}</h1>
+      {category.description ? <p className="mt-2 max-w-2xl text-muted-foreground">{category.description}</p> : null}
+      {children.length ? (
+        <nav aria-label="Subcategories" className="mt-5 flex flex-wrap gap-2">
+          {children.map((c) => (
+            <Link
+              key={c.id}
+              href={`/c/${c.slug}`}
+              className="rounded-full border px-4 py-1.5 text-sm hover:border-primary hover:text-primary"
+            >
+              {c.name}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+      <div className="mt-8">
+        <ProductListing
+          base={{ categoryIds: descendantIds(categories, category.id) }}
+          searchParams={searchParams}
+          basePath={`/c/${category.slug}`}
+        />
+      </div>
+    </div>
+  );
+}

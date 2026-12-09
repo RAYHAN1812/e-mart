@@ -1,0 +1,33 @@
+import type { ProductCardRow } from "@/lib/catalog/types";
+import { cn } from "@/lib/utils";
+import { ProductCard, toCardData } from "./product-card";
+
+export function ProductGrid({ products, className }: { products: ProductCardRow[]; className?: string }) {
+  return (
+    <ul
+      className={cn(
+        "grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5",
+        className,
+      )}
+    >
+      {products.map((p) => (
+        <li key={p.id}>
+          <ProductCard product={toCardData(p)} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Horizontal scroller on mobile, grid from small screens up. */
+export function ProductRail({ products }: { products: ProductCardRow[] }) {
+  return (
+    <ul className="-mx-4 flex snap-x snap-mandatory [scrollbar-width:none] gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-5 lg:[&>li:nth-child(n+6)]:hidden sm:[&>li:nth-child(n+7)]:hidden">
+      {products.map((p) => (
+        <li key={p.id} className="w-[44vw] shrink-0 snap-start sm:w-auto">
+          <ProductCard product={toCardData(p)} />
+        </li>
+      ))}
+    </ul>
+  );
+}

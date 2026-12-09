@@ -11,4 +11,5 @@ psql "$URL" -q -v ON_ERROR_STOP=1 -f supabase/tests/supabase-shim.sql
 for f in supabase/migrations/*.sql; do psql "$URL" -q -v ON_ERROR_STOP=1 -f "$f"; done
 psql "$URL" -q -v ON_ERROR_STOP=1 -f supabase/seed.sql
 if [ "${WITH_SAMPLE:-1}" = "1" ]; then psql "$URL" -q -v ON_ERROR_STOP=1 -f supabase/seed-sample-catalog.sql; fi
+if [ "${WITH_STOREFRONT:-0}" = "1" ]; then psql "$URL" -q -v ON_ERROR_STOP=1 -f supabase/seed-sample-storefront.sql; fi
 echo "Local database $DB ready at $URL"

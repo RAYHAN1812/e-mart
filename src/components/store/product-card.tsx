@@ -1,12 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Heart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Price } from "./price";
 import { Rating } from "./rating";
 import type { Paisa } from "@/lib/money";
+import type { ProductCardRow } from "@/lib/catalog/types";
+import { mediaUrl } from "@/lib/media";
+import { WishlistButton } from "./wishlist-button";
 
 export type ProductCardData = {
+  id: string;
   slug: string;
   name: string;
   brand?: string | null;
@@ -19,11 +22,27 @@ export type ProductCardData = {
   badge?: "new" | "flash" | null;
 };
 
+export function toCardData(row: ProductCardRow): ProductCardData {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    brand: row.brand_name,
+    imageUrl: mediaUrl(row.image_path) ?? "/samples/tote.jpg",
+    imageAlt: row.image_alt || row.name,
+    price: row.price,
+    compareAt: row.compare_at_price,
+    rating: row.rating_count > 0 ? { value: Number(row.rating_avg), count: row.rating_count } : null,
+    stock: row.available,
+    badge: row.flash_ends_at ? "flash" : row.is_new ? "new" : null,
+  };
+}
+
 export function ProductCard({ product }: { product: ProductCardData }) {
   const soldOut = product.stock <= 0;
   const lowStock = !soldOut && product.stock <= 5;
   return (
-    <article className="group relative flex flex-col">
+    <article className="group relative flex flex-col" data-price={product.price}>
       <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-surface">
         <Image
           src={product.imageUrl}
@@ -41,13 +60,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             New
           </Badge>
         ) : null}
-        <button
-          type="button"
-          aria-label={`Save ${product.name} to wishlist`}
-          className="absolute top-2 right-2 grid size-9 place-items-center rounded-full bg-white/90 text-foreground shadow-sm hover:text-sale"
-        >
-          <Heart className="size-4" />
-        </button>
+        <WishlistButton productId={product.id} name={product.name} className="absolute top-2 right-2" />
       </div>
       <div className="flex flex-1 flex-col gap-1 pt-3">
         {product.brand ? <p className="text-xs text-muted-foreground">{product.brand}</p> : null}

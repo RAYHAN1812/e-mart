@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ProductCard } from "./product-card";
 
 const base = {
+  id: "00000000-0000-4000-8000-000000000001",
   slug: "x",
   name: "Test kettle",
   imageUrl: "/samples/kettle.jpg",

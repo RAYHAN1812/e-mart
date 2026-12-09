@@ -1,3 +1,22 @@
+import { MobileTabBar } from "@/components/store/mobile-tab-bar";
+import { SiteFooter } from "@/components/store/site-footer";
+import { SiteHeader } from "@/components/store/site-header";
+
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
-  return <div className="theme-store flex min-h-dvh flex-col">{children}</div>;
+  return (
+    <div className="theme-store flex min-h-dvh flex-col pb-16 md:pb-0">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
+      <SiteHeader />
+      <main id="main" className="flex-1">
+        {children}
+      </main>
+      <SiteFooter />
+      <MobileTabBar />
+    </div>
+  );
 }
