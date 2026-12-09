@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pasara
 
-## Getting Started
+A multi-category e-commerce platform for Bangladesh: customer storefront, a separate staff admin at `/admin`, and server-side integrations for payments, couriers, marketing and notifications.
 
-First, run the development server:
+Stack: Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4, shadcn/ui-style components on Radix, Supabase (Postgres, Auth, Storage), Vercel.
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env.local   # fill in what you have; nothing is required for Phase 2
+pnpm dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Preview pages: `/styleguide` (shop design system) and `/admin/styleguide` (admin design system).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command         | What it does                                                                |
+| --------------- | --------------------------------------------------------------------------- |
+| `pnpm check`    | Type check, lint, format check and unit tests                               |
+| `pnpm test`     | Unit and component tests (Vitest)                                           |
+| `pnpm test:e2e` | Browser tests on desktop and mobile (Playwright); builds and starts the app |
+| `pnpm format`   | Format the codebase with Prettier                                           |
 
-## Learn More
+If Playwright's own browser download is blocked, point it at an installed Chromium: `PW_CHROMIUM_PATH=/path/to/chrome pnpm test:e2e`.
 
-To learn more about Next.js, take a look at the following resources:
+## Brand system
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Branding is data, not code. `src/config/brand.ts` defines the schema and the first-run defaults; every page reads the brand through `getBrand()` (`src/lib/brand/get-brand.ts`), which will read the `settings` table from Phase 3 onward. Colours become CSS variables on `<html>`, so changing them in the admin restyles the shop, admin, emails and invoices without a deploy.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project docs
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `docs/progress.md`: phase checklist and status
+- `docs/design-system.md`: tokens and component rules for both design systems

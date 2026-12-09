@@ -1,0 +1,93 @@
+import { z } from "zod";
+
+/**
+ * Brand settings schema. The values below are only the defaults used before
+ * the database `settings` row exists. Every page, email, invoice and social
+ * image reads the brand through `getBrand()`, never from this file directly.
+ */
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex colour like #0F3D3E");
+
+export const fontKeys = ["fraunces", "inter", "anek-bangla"] as const;
+export type FontKey = (typeof fontKeys)[number];
+
+export const brandSchema = z.object({
+  name: z.string().min(1).max(60),
+  legalName: z.string().min(1).max(120),
+  tagline: z.string().max(140),
+  logo: z.object({
+    wordmarkUrl: z.string().nullable(),
+    markUrl: z.string().nullable(),
+    alt: z.string().min(1),
+  }),
+  colors: z.object({
+    primary: hex,
+    primaryForeground: hex,
+    accent: hex,
+    accentForeground: hex,
+    surface: hex,
+    ink: hex,
+    sale: hex,
+  }),
+  fonts: z.object({
+    display: z.enum(fontKeys),
+    body: z.enum(fontKeys),
+    bangla: z.enum(fontKeys),
+  }),
+  contact: z.object({
+    phone: z.string(),
+    whatsapp: z.string(),
+    email: z.string().email(),
+    address: z.string(),
+    hours: z.string(),
+  }),
+  social: z.object({
+    facebook: z.string().url().nullable(),
+    instagram: z.string().url().nullable(),
+    youtube: z.string().url().nullable(),
+    tiktok: z.string().url().nullable(),
+  }),
+  seo: z.object({
+    titleTemplate: z.string().includes("%s"),
+    defaultTitle: z.string(),
+    defaultDescription: z.string().max(200),
+    ogImageUrl: z.string().nullable(),
+  }),
+  currency: z.object({ code: z.literal("BDT"), symbol: z.string() }),
+  orderNumberPrefix: z.string().regex(/^[A-Z]{2,4}$/),
+});
+
+export type Brand = z.infer<typeof brandSchema>;
+
+export const defaultBrand: Brand = {
+  name: "Pasara",
+  legalName: "Pasara",
+  tagline: "Everything you need, laid out with care.",
+  logo: { wordmarkUrl: null, markUrl: null, alt: "Pasara" },
+  colors: {
+    primary: "#0F3D3E",
+    primaryForeground: "#FFFFFF",
+    accent: "#E3A335",
+    accentForeground: "#1A1A1A",
+    surface: "#FAF6EE",
+    ink: "#1A1A1A",
+    sale: "#BD5038",
+  },
+  fonts: { display: "fraunces", body: "inter", bangla: "anek-bangla" },
+  contact: {
+    phone: "",
+    whatsapp: "",
+    email: "support@example.com",
+    address: "Dhaka, Bangladesh",
+    hours: "Every day, 10 AM to 10 PM",
+  },
+  social: { facebook: null, instagram: null, youtube: null, tiktok: null },
+  seo: {
+    titleTemplate: "%s | Pasara",
+    defaultTitle: "Pasara: shop online in Bangladesh",
+    defaultDescription:
+      "Shop electronics, fashion, home and lifestyle products with cash on delivery and fast delivery across Bangladesh.",
+    ogImageUrl: null,
+  },
+  currency: { code: "BDT", symbol: "৳" },
+  orderNumberPrefix: "PS",
+};
