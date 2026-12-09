@@ -32,16 +32,16 @@ export function DailyChart({ series, measure }: { series: DailyPoint[]; measure:
           className="text-xs text-muted-foreground hover:text-foreground"
           aria-pressed={table}
         >
-          {table ? "Show chart" : "Show table"}
+          {table ? "চার্ট দেখুন" : "টেবিল দেখুন"}
         </button>
       </div>
       {table ? (
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-muted-foreground">
-              <th className="py-1 font-normal">Day</th>
-              <th className="py-1 text-right font-normal">Orders</th>
-              {measure === "revenue" ? <th className="py-1 text-right font-normal">Revenue</th> : null}
+              <th className="py-1 font-normal">দিন</th>
+              <th className="py-1 text-right font-normal">অর্ডার</th>
+              {measure === "revenue" ? <th className="py-1 text-right font-normal">বিক্রি</th> : null}
             </tr>
           </thead>
           <tbody className="tabular divide-y">
@@ -60,7 +60,7 @@ export function DailyChart({ series, measure }: { series: DailyPoint[]; measure:
             viewBox={`0 0 ${W} ${H + 22}`}
             className="w-full"
             role="img"
-            aria-label={`Daily ${measure} for the last ${series.length} days. Use Show table for values.`}
+            aria-label={`গত ${series.length} দিনের দৈনিক ${measure}। সংখ্যা দেখতে টেবিল দেখুন।`}
             onMouseLeave={() => setHover(null)}
           >
             {[0.5, 1].map((f) => (

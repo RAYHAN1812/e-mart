@@ -8,12 +8,12 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deleteCategory } from "./actions";
 import { BrandForm, CategoryForm, EditToggle, type BrandRow, type CategoryRow } from "./forms";
 
-export const metadata: Metadata = { title: "Categories and brands" };
+export const metadata: Metadata = { title: "ক্যাটাগরি ও ব্র্যান্ড" };
 
 export default function CategoriesPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <h1 className="text-xl font-semibold">Categories and brands</h1>
+      <h1 className="text-xl font-semibold">ক্যাটাগরি ও ব্র্যান্ড</h1>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Content />
       </Suspense>
@@ -49,14 +49,14 @@ async function Content() {
   return (
     <>
       <section className="rounded-lg border bg-card">
-        <h2 className="p-4 pb-2 text-sm font-medium">Categories</h2>
+        <h2 className="p-4 pb-2 text-sm font-medium">ক্যাটাগরি</h2>
         <ul className="divide-y border-t">
           {flat.map((c) => (
             <li key={c.id} className="px-4 py-2.5" style={{ paddingLeft: `${1 + c.depth * 1.5}rem` }}>
               <div className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="font-medium">{c.name}</span>
                 <span className="text-muted-foreground">/{c.slug}</span>
-                {!c.is_active ? <Badge tone="neutral">Hidden</Badge> : null}
+                {!c.is_active ? <Badge tone="neutral">লুকানো</Badge> : null}
                 <span className="ml-auto text-muted-foreground">
                   {c.product_count} {c.product_count === 1 ? "product" : "products"}
                 </span>
@@ -67,15 +67,15 @@ async function Content() {
                       type="submit"
                       disabled={c.product_count > 0 || flat.some((x) => x.parent_id === c.id)}
                       className="text-destructive hover:underline disabled:cursor-not-allowed disabled:opacity-40"
-                      title={c.product_count ? "Move its products first" : undefined}
+                      title={c.product_count ? "আগে এর পণ্যগুলো সরান" : undefined}
                     >
-                      Delete
+                      মুছুন
                     </button>
                   </form>
                 ) : null}
               </div>
               {write ? (
-                <EditToggle label="Edit">
+                <EditToggle label="সম্পাদনা">
                   <CategoryForm category={c} categories={flat} />
                 </EditToggle>
               ) : null}
@@ -84,26 +84,26 @@ async function Content() {
         </ul>
         {write ? (
           <div className="border-t p-4">
-            <h3 className="mb-3 text-sm font-medium">Add a category</h3>
+            <h3 className="mb-3 text-sm font-medium">ক্যাটাগরি যোগ করুন</h3>
             <CategoryForm categories={flat} />
           </div>
         ) : null}
       </section>
 
       <section className="rounded-lg border bg-card">
-        <h2 className="p-4 pb-2 text-sm font-medium">Brands</h2>
+        <h2 className="p-4 pb-2 text-sm font-medium">ব্র্যান্ড</h2>
         <ul className="divide-y border-t">
           {brands.map((b) => (
             <li key={b.id} className="px-4 py-2.5 text-sm">
               <div className="flex items-center gap-3">
                 <span className="font-medium">{b.name}</span>
-                {!b.is_active ? <Badge tone="neutral">Hidden</Badge> : null}
+                {!b.is_active ? <Badge tone="neutral">লুকানো</Badge> : null}
                 <span className="ml-auto text-muted-foreground">
                   {b.product_count} {b.product_count === 1 ? "product" : "products"}
                 </span>
               </div>
               {write ? (
-                <EditToggle label="Edit">
+                <EditToggle label="সম্পাদনা">
                   <BrandForm brand={b} />
                 </EditToggle>
               ) : null}

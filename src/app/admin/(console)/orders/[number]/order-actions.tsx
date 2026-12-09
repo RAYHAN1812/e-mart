@@ -21,15 +21,15 @@ function Result({ state }: { state: ActionState }) {
 }
 
 const verb: Partial<Record<OrderStatus, string>> = {
-  confirmed: "Confirm order",
-  processing: "Start processing",
-  packed: "Mark packed",
-  shipped: "Mark shipped",
-  out_for_delivery: "Out for delivery",
-  delivered: "Mark delivered",
-  cancelled: "Cancel order",
-  returned: "Mark returned",
-  refunded: "Mark refunded",
+  confirmed: "অর্ডার কনফার্ম করুন",
+  processing: "প্রসেসিং শুরু করুন",
+  packed: "প্যাক হয়েছে চিহ্নিত করুন",
+  shipped: "পাঠানো হয়েছে চিহ্নিত করুন",
+  out_for_delivery: "ডেলিভারির পথে",
+  delivered: "ডেলিভারি হয়েছে চিহ্নিত করুন",
+  cancelled: "অর্ডার বাতিল করুন",
+  returned: "ফেরত এসেছে চিহ্নিত করুন",
+  refunded: "রিফান্ড হয়েছে চিহ্নিত করুন",
 };
 
 export function StatusActions({
@@ -43,8 +43,7 @@ export function StatusActions({
 }) {
   const [state, action, pending] = useActionState(changeOrderStatus, {});
   const [cancelling, setCancelling] = useState(false);
-  if (next.length === 0)
-    return <p className="text-sm text-muted-foreground">This order is closed. No further status changes.</p>;
+  if (next.length === 0) return <p className="text-sm text-muted-foreground">এই অর্ডার বন্ধ। অবস্থা আর বদলানো যাবে না।</p>;
   const forward = next.filter((s) => s !== "cancelled");
   return (
     <div className="space-y-3">
@@ -58,7 +57,7 @@ export function StatusActions({
         ))}
         {next.includes("cancelled") && !cancelling ? (
           <Button type="button" size="sm" variant="outline" onClick={() => setCancelling(true)}>
-            Cancel order
+            অর্ডার বাতিল করুন
           </Button>
         ) : null}
       </form>
@@ -68,25 +67,23 @@ export function StatusActions({
           <input type="hidden" name="number" value={number} />
           <input type="hidden" name="to" value="cancelled" />
           <label className="grid gap-1 text-sm">
-            Reason for cancelling
+            বাতিলের কারণ
             <input
               name="note"
               required
               minLength={3}
               maxLength={500}
               className="h-9 rounded-md border border-input bg-background px-3"
-              placeholder="For example: customer asked to cancel"
+              placeholder="যেমন: গ্রাহক বাতিল করতে বলেছেন"
             />
           </label>
-          <p className="text-xs text-muted-foreground">
-            Reserved stock goes back to inventory and any coupon use is released.
-          </p>
+          <p className="text-xs text-muted-foreground">সংরক্ষিত স্টক ফেরত যাবে এবং কুপনের ব্যবহার ফিরিয়ে দেওয়া হবে।</p>
           <div className="flex gap-2">
             <Button type="submit" size="sm" variant="destructive" disabled={pending}>
-              Cancel order
+              অর্ডার বাতিল করুন
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setCancelling(false)}>
-              Keep order
+              অর্ডার রাখুন
             </Button>
           </div>
         </form>
@@ -107,7 +104,7 @@ export function NoteForm({ orderId, number }: { orderId: string; number: string 
       <input type="hidden" name="orderId" value={orderId} />
       <input type="hidden" name="number" value={number} />
       <label className="sr-only" htmlFor="note-body">
-        Internal note
+        ভেতরের নোট
       </label>
       <textarea
         id="note-body"
@@ -115,12 +112,12 @@ export function NoteForm({ orderId, number }: { orderId: string; number: string 
         rows={2}
         maxLength={4000}
         required
-        placeholder="Add an internal note. Customers never see these."
+        placeholder="ভেতরের নোট লিখুন। গ্রাহক এগুলো কখনো দেখেন না।"
         className="rounded-md border border-input bg-background px-3 py-2 text-sm"
       />
       <div className="flex items-center gap-3">
         <Button type="submit" size="sm" variant="outline" disabled={pending}>
-          Add note
+          নোট যোগ করুন
         </Button>
         <Result state={state} />
       </div>
@@ -147,14 +144,12 @@ export function CourierBooking({
           <input type="hidden" name="number" value={number} />
           {ready.map((c) => (
             <Button key={c.id} type="submit" name="courier" value={c.id} size="sm" disabled={pending}>
-              {pending ? "Booking…" : `Book with ${c.name}`}
+              {pending ? "বুক হচ্ছে…" : `${c.name} দিয়ে বুক করুন`}
             </Button>
           ))}
         </form>
       ) : (
-        <p className="text-muted-foreground">
-          Add the Steadfast or Pathao keys to the server environment to book couriers from here.
-        </p>
+        <p className="text-muted-foreground">এখান থেকে কুরিয়ার বুক করতে সার্ভারে Steadfast বা Pathao-র কী যোগ করুন।</p>
       )}
       <Result state={state} />
     </div>
@@ -168,7 +163,7 @@ export function RefreshShipment({ shipmentId, number }: { shipmentId: string; nu
       <input type="hidden" name="shipmentId" value={shipmentId} />
       <input type="hidden" name="number" value={number} />
       <Button type="submit" size="sm" variant="outline" disabled={pending}>
-        {pending ? "Checking…" : "Check status"}
+        {pending ? "দেখা হচ্ছে…" : "অবস্থা দেখুন"}
       </Button>
       <Result state={state} />
     </form>

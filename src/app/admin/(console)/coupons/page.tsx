@@ -9,12 +9,12 @@ import { formatBDT } from "@/lib/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { CouponForm, type CouponRow } from "./coupon-form";
 
-export const metadata: Metadata = { title: "Coupons" };
+export const metadata: Metadata = { title: "কুপন" };
 
 export default function CouponsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <h1 className="text-xl font-semibold">Coupons</h1>
+      <h1 className="text-xl font-semibold">কুপন</h1>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Content />
       </Suspense>
@@ -28,7 +28,7 @@ function describe(c: CouponRow) {
       ? `${c.value}% off${c.max_discount ? `, up to ${formatBDT(c.max_discount)}` : ""}`
       : c.kind === "fixed"
         ? `${formatBDT(c.value)} off`
-        : "Free delivery";
+        : "ফ্রি ডেলিভারি";
   return [
     off,
     c.min_subtotal ? `on orders over ${formatBDT(c.min_subtotal)}` : null,
@@ -50,19 +50,19 @@ async function Content() {
   const now = new Date().toISOString();
   const state = (c: CouponRow) =>
     !c.is_active
-      ? ["Off", "neutral"]
+      ? ["বন্ধ", "neutral"]
       : c.ends_at && c.ends_at < now
-        ? ["Ended", "neutral"]
+        ? ["শেষ হয়েছে", "neutral"]
         : c.starts_at && c.starts_at > now
-          ? ["Scheduled", "info"]
+          ? ["নির্ধারিত", "info"]
           : c.usage_limit && c.used_count >= c.usage_limit
-            ? ["Used up", "warning"]
-            : ["Live", "success"];
+            ? ["শেষ হয়ে গেছে", "warning"]
+            : ["চালু আছে", "success"];
   return (
     <>
       {write ? (
         <section className="rounded-lg border bg-card p-4">
-          <h2 className="mb-3 text-sm font-medium">New coupon</h2>
+          <h2 className="mb-3 text-sm font-medium">নতুন কুপন</h2>
           <CouponForm categories={cats ?? []} />
         </section>
       ) : null}
@@ -76,20 +76,22 @@ async function Content() {
                 <Badge tone={tone as "success"}>{label}</Badge>
                 <span>{describe(c)}</span>
                 <span className="ml-auto text-muted-foreground">
-                  Used {c.used_count}
+                  ব্যবহার {c.used_count}
                   {c.usage_limit ? ` of ${c.usage_limit}` : ""}
                 </span>
               </div>
               {c.description ? <p className="mt-1 text-muted-foreground">{c.description}</p> : null}
               {write ? (
-                <EditToggle label="Edit">
+                <EditToggle label="সম্পাদনা">
                   <CouponForm coupon={c} categories={cats ?? []} />
                 </EditToggle>
               ) : null}
             </li>
           );
         })}
-        {rows.length === 0 ? <li className="p-8 text-center text-sm text-muted-foreground">No coupons yet.</li> : null}
+        {rows.length === 0 ? (
+          <li className="p-8 text-center text-sm text-muted-foreground">এখনো কোনো কুপন নেই।</li>
+        ) : null}
       </ul>
     </>
   );

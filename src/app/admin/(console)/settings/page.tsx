@@ -8,12 +8,12 @@ import { integrationStatus } from "@/lib/integrations";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { BrandForm, NotificationsForm, PaymentsForm, ZonesForm } from "./forms";
 
-export const metadata: Metadata = { title: "Settings" };
+export const metadata: Metadata = { title: "সেটিংস" };
 
 export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <h1 className="text-xl font-semibold">Settings</h1>
+      <h1 className="text-xl font-semibold">সেটিংস</h1>
       <Suspense fallback={<Skeleton className="h-[70vh]" />}>
         <Content />
       </Suspense>
@@ -48,20 +48,18 @@ async function Content() {
   return (
     <>
       {readOnly ? (
-        <p className="rounded-md bg-secondary p-3 text-sm">
-          You can view settings. Ask an administrator to change them.
-        </p>
+        <p className="rounded-md bg-secondary p-3 text-sm">আপনি সেটিংস দেখতে পারবেন। বদলাতে অ্যাডমিনিস্ট্রেটরকে বলুন।</p>
       ) : null}
-      <Card title="Store details" hint="Shown in the header, footer, emails, invoices and search results.">
+      <Card title="দোকানের তথ্য" hint="হেডার, ফুটার, ইমেইল, ইনভয়েস ও সার্চ ফলাফলে দেখাবে।">
         <BrandForm brand={mergeBrand(get("brand", null))} readOnly={readOnly} />
       </Card>
       <Card
-        title="Delivery charges"
-        hint="Areas are matched to zones by district and area. Free delivery applies after discounts."
+        title="ডেলিভারি চার্জ"
+        hint="জেলা ও এলাকা দেখে ডেলিভারি জোন ঠিক হয়। ছাড়ের পরের মোটের ওপর ফ্রি ডেলিভারি ধরা হয়।"
       >
         <ZonesForm zones={zones ?? []} readOnly={readOnly} />
       </Card>
-      <Card title="Payments and checkout">
+      <Card title="পেমেন্ট ও চেকআউট">
         <PaymentsForm
           methods={get("checkout.payment_methods", { cod: true })}
           ready={status.payments}
@@ -70,19 +68,19 @@ async function Content() {
           readOnly={readOnly}
         />
       </Card>
-      <Card title="Couriers" hint="Courier booking arrives in the delivery integration phase.">
+      <Card title="কুরিয়ার" hint="সার্ভারে কুরিয়ারের কী যোগ করলে অর্ডারের পাতা থেকেই বুক করা যাবে।">
         <ul className="space-y-1 text-sm">
           {(Object.entries(status.couriers) as [string, boolean][]).map(([k, ok]) => (
             <li key={k} className="flex gap-2">
               <span className="w-24 capitalize">{k === "redx" ? "RedX" : k}</span>
               <span className={ok ? "text-success" : "text-muted-foreground"}>
-                {ok ? "Credentials added" : "Needs API credentials"}
+                {ok ? "কী যোগ করা আছে" : "API কী লাগবে"}
               </span>
             </li>
           ))}
         </ul>
       </Card>
-      <Card title="Staff notifications" hint="Separate several addresses with commas.">
+      <Card title="স্টাফ নোটিফিকেশন" hint="একাধিক ঠিকানা কমা দিয়ে আলাদা করুন।">
         <NotificationsForm
           value={get("notifications.staff", { new_order_emails: [], low_stock_emails: [], daily_report_emails: [] })}
           readOnly={readOnly}

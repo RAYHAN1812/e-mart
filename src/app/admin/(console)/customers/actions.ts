@@ -12,7 +12,7 @@ export async function addCustomerNote(_: NoteState, form: FormData): Promise<Not
     .object({
       customerId: z.string().uuid(),
       kind: z.enum(["note", "support"]),
-      body: z.string().trim().min(1, "Write a note").max(4000),
+      body: z.string().trim().min(1, "নোট লিখুন").max(4000),
     })
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
@@ -23,9 +23,9 @@ export async function addCustomerNote(_: NoteState, form: FormData): Promise<Not
     body: parsed.data.body,
     author_id: ctx.userId,
   });
-  if (error) return { error: "The note couldn't be saved." };
+  if (error) return { error: "নোট সংরক্ষণ করা যায়নি।" };
   revalidatePath(`/admin/customers/${parsed.data.customerId}`);
-  return { ok: "Saved." };
+  return { ok: "সংরক্ষণ হয়েছে।" };
 }
 
 /** Blocked customers can't place new orders; place_order refuses them. */

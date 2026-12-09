@@ -6,9 +6,11 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertTriangle, Phone } from "lucide-react";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
-import { getAdminOrder, paymentLabel } from "@/lib/admin/orders";
+import { getAdminOrder, paymentLabel, paymentStatusLabel, shipmentStatusLabel } from "@/lib/admin/orders";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
+import { areaLabel, districtLabel } from "@/lib/bd-locations";
+import { bnNum } from "@/lib/bn";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { nextStatuses, orderStatusLabel, type OrderStatus } from "@/lib/order-status";
@@ -17,7 +19,7 @@ import { steadfastConfigured } from "@/lib/couriers/steadfast";
 import { OrderRefunds } from "../../refunds/order-refunds";
 import { CourierBooking, NoteForm, RefreshShipment, StatusActions } from "./order-actions";
 
-export const metadata: Metadata = { title: "Order" };
+export const metadata: Metadata = { title: "অর্ডার" };
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString("bn-BD", {
@@ -79,12 +81,12 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
   } | null;
   const cancelledBefore = customer ? customer.order_count - customer.delivered_count - 1 : 0;
   const totals: [string, number][] = [
-    ["Subtotal", o.subtotal],
+    ["সাবটোটাল", o.subtotal],
     ...(o.discount_total
-      ? [[`Discount${o.coupon_code ? ` (${o.coupon_code})` : ""}`, -o.discount_total] as [string, number]]
+      ? [[`ছাড়${o.coupon_code ? ` (${o.coupon_code})` : ""}`, -o.discount_total] as [string, number]]
       : []),
-    ["Delivery", o.delivery_fee],
-    ...(o.tax_total ? [[o.tax_included ? "VAT included" : "VAT", o.tax_total] as [string, number]] : []),
+    ["ডেলিভারি", o.delivery_fee],
+    ...(o.tax_total ? [[o.tax_included ? "ভ্যাট (দামে ধরা)" : "ভ্যাট", o.tax_total] as [string, number]] : []),
   ];
 
   return (
@@ -92,12 +94,12 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link href="/admin/orders" className="text-sm text-primary hover:underline">
-            Orders
+            অর্ডার
           </Link>
           <h1 className="mt-0.5 flex items-center gap-3 text-xl font-semibold">
             {o.number} <OrderStatusBadge status={status} />
           </h1>
-          <p className="text-sm text-muted-foreground">Placed {when(o.placed_at)}</p>
+          <p className="text-sm text-muted-foreground">অর্ডারের সময়: {when(o.placed_at)}</p>
           <Link
             href={`/admin/invoice/${o.number}`}
             target="_blank"
@@ -111,18 +113,18 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
       <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-5">
           <section className="rounded-lg border bg-card p-4">
-            <h2 className="mb-3 text-sm font-medium">Next step</h2>
+            <h2 className="mb-3 text-sm font-medium">পরের ধাপ</h2>
             {can(ctx, "orders.write") ? (
               <StatusActions orderId={o.id} number={o.number} next={nextStatuses(status)} />
             ) : (
               <p className="text-sm text-muted-foreground">
-                You can view this order. Ask an order manager to change its status.
+                আপনি অর্ডারটি দেখতে পারবেন। অবস্থা বদলাতে অর্ডার ম্যানেজারকে বলুন।
               </p>
             )}
           </section>
 
           <section className="rounded-lg border bg-card">
-            <h2 className="p-4 pb-2 text-sm font-medium">Items</h2>
+            <h2 className="p-4 pb-2 text-sm font-medium">পণ্য</h2>
             <ul className="divide-y border-t">
               {items.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 px-4 py-3 text-sm">
@@ -138,7 +140,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                     </p>
                   </div>
                   <span className="tabular text-muted-foreground">
-                    {i.quantity} × {formatBDT(i.unit_price)}
+                    {bnNum(i.quantity)} × {formatBDT(i.unit_price)}
                   </span>
                   <span className="tabular w-24 text-right">{formatBDT(i.line_total)}</span>
                 </li>
@@ -151,13 +153,13 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                   <dd className="tabular text-right">{v < 0 ? `−${formatBDT(-v)}` : formatBDT(v)}</dd>
                 </div>
               ))}
-              <dt className="mt-1 border-t pt-2 font-medium">Total</dt>
+              <dt className="mt-1 border-t pt-2 font-medium">মোট</dt>
               <dd className="tabular mt-1 border-t pt-2 text-right font-medium">{formatBDT(o.grand_total)}</dd>
             </dl>
           </section>
 
           <section className="rounded-lg border bg-card p-4">
-            <h2 className="mb-3 text-sm font-medium">Timeline</h2>
+            <h2 className="mb-3 text-sm font-medium">সময়রেখা</h2>
             <ol className="space-y-3 text-sm">
               {history.map((h) => (
                 <li key={h.id} className="flex gap-3">
@@ -166,11 +168,11 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                     <p>
                       {h.from_status
                         ? `${orderStatusLabel[h.from_status]} to ${orderStatusLabel[h.to_status]}`
-                        : `Placed as ${orderStatusLabel[h.to_status].toLowerCase()}`}
+                        : `অর্ডার হয়েছে: ${orderStatusLabel[h.to_status]}`}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {when(h.created_at)}
-                      {h.note ? `. ${h.note}` : ""}
+                      {h.note ? `। ${h.note === "Order placed" ? "অর্ডার দেওয়া হয়েছে" : h.note}` : ""}
                     </p>
                   </div>
                 </li>
@@ -179,7 +181,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
           </section>
 
           <section className="rounded-lg border bg-card p-4">
-            <h2 className="mb-3 text-sm font-medium">Internal notes</h2>
+            <h2 className="mb-3 text-sm font-medium">ভেতরের নোট</h2>
             <NoteForm orderId={o.id} number={o.number} />
             {notes.length ? (
               <ul className="mt-4 space-y-3 text-sm">
@@ -196,7 +198,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
 
         <aside className="space-y-5">
           <section className="rounded-lg border bg-card p-4 text-sm">
-            <h2 className="mb-2 font-medium">Customer</h2>
+            <h2 className="mb-2 font-medium">গ্রাহক</h2>
             <p>{o.customer_name}</p>
             <a href={`tel:${o.phone}`} className="mt-1 inline-flex items-center gap-1.5 text-primary hover:underline">
               <Phone className="size-3.5" aria-hidden="true" /> {o.phone}
@@ -204,14 +206,14 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             {o.email ? <p className="text-muted-foreground">{o.email}</p> : null}
             {customer ? (
               <p className="mt-3 text-muted-foreground">
-                {customer.order_count} {customer.order_count === 1 ? "order" : "orders"}, {customer.delivered_count}{" "}
-                delivered, {formatBDT(customer.total_spent)} spent
+                {bnNum(customer.order_count)}টি অর্ডার, {bnNum(customer.delivered_count)}টি ডেলিভারি, মোট{" "}
+                {formatBDT(customer.total_spent)}
                 {can(ctx, "customers.read") ? (
                   <>
                     {" "}
                     ·{" "}
                     <Link href={`/admin/customers/${customer.id}`} className="text-primary hover:underline">
-                      Profile
+                      প্রোফাইল
                     </Link>
                   </>
                 ) : null}
@@ -219,34 +221,35 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             ) : null}
             {customer?.is_blocked ? (
               <p className="mt-2 flex items-center gap-1.5 text-destructive">
-                <AlertTriangle className="size-4" aria-hidden="true" /> This customer is blocked
+                <AlertTriangle className="size-4" aria-hidden="true" /> এই গ্রাহক ব্লক করা
               </p>
             ) : cancelledBefore >= 2 ? (
               <p className="mt-2 flex items-center gap-1.5 text-warning">
-                <AlertTriangle className="size-4" aria-hidden="true" /> {cancelledBefore} earlier orders were not
-                delivered. Call to confirm.
+                <AlertTriangle className="size-4" aria-hidden="true" /> আগের {bnNum(cancelledBefore)}টি অর্ডার ডেলিভারি
+                হয়নি। কনফার্ম করতে ফোন করুন।
               </p>
             ) : null}
           </section>
           <section className="rounded-lg border bg-card p-4 text-sm">
-            <h2 className="mb-2 font-medium">Delivery address</h2>
+            <h2 className="mb-2 font-medium">ডেলিভারির ঠিকানা</h2>
             <p>{o.address_line}</p>
             <p>
-              {o.area}, {o.district}, {o.division}
+              {o.area ? `${areaLabel(o.district, o.area)}, ` : ""}
+              {districtLabel(o.district)}
               {o.postcode ? ` ${o.postcode}` : ""}
             </p>
             <p className="mt-2 text-muted-foreground">
-              Promised in {o.delivery_min_days} to {o.delivery_max_days} days
+              {bnNum(o.delivery_min_days)} থেকে {bnNum(o.delivery_max_days)} দিনে পৌঁছানোর কথা
             </p>
             {o.customer_note ? (
-              <p className="mt-3 rounded-md bg-accent/15 p-2.5">Customer note: {o.customer_note}</p>
+              <p className="mt-3 rounded-md bg-accent/15 p-2.5">গ্রাহকের নোট: {o.customer_note}</p>
             ) : null}
           </section>
           <section className="rounded-lg border bg-card p-4 text-sm">
-            <h2 className="mb-2 font-medium">Payment</h2>
+            <h2 className="mb-2 font-medium">পেমেন্ট</h2>
             <p>
               {paymentLabel[o.payment_method] ?? o.payment_method},{" "}
-              <span className="capitalize">{o.payment_status}</span>
+              <span>{paymentStatusLabel[o.payment_status] ?? o.payment_status}</span>
             </p>
             {(
               o.payments as {
@@ -258,14 +261,15 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
               }[]
             ).map((p) => (
               <p key={p.id} className="mt-1 text-muted-foreground">
-                {paymentLabel[p.provider] ?? p.provider}: {formatBDT(p.amount)}, {p.status}
-                {p.provider_payment_id ? `, ref ${p.provider_payment_id}` : ""}
+                {paymentLabel[p.provider] ?? p.provider}: {formatBDT(p.amount)},{" "}
+                {paymentStatusLabel[p.status] ?? p.status}
+                {p.provider_payment_id ? `, রেফ ${p.provider_payment_id}` : ""}
               </p>
             ))}
           </section>
           <OrderRefunds ctx={ctx} orderId={o.id} total={o.grand_total} />
           <section className="rounded-lg border bg-card p-4 text-sm">
-            <h2 className="mb-2 font-medium">Shipment</h2>
+            <h2 className="mb-2 font-medium">শিপমেন্ট</h2>
             {(() => {
               const shipments = o.shipments as {
                 id: string;
@@ -282,12 +286,13 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                   {shipments.map((s) => (
                     <div key={s.id} className="space-y-1">
                       <p>
-                        <span className="font-medium capitalize">{s.courier}</span>, {s.status}
-                        {s.consignment_id ? `, ID ${s.consignment_id}` : ""}, collect {formatBDT(s.cod_amount)}
+                        <span className="font-medium capitalize">{s.courier}</span>,{" "}
+                        {shipmentStatusLabel[s.status] ?? s.status}
+                        {s.consignment_id ? `, ID ${s.consignment_id}` : ""}, আদায় {formatBDT(s.cod_amount)}
                       </p>
                       {s.tracking_url ? (
                         <a href={s.tracking_url} target="_blank" rel="noreferrer" className="text-primary underline">
-                          Tracking {s.tracking_code}
+                          ট্র্যাকিং {s.tracking_code}
                         </a>
                       ) : null}
                       {canWrite && s.consignment_id && (s.courier === "steadfast" || s.courier === "pathao") ? (
@@ -305,7 +310,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                       ]}
                     />
                   ) : !shipments.length ? (
-                    <p className="text-muted-foreground">Not booked yet. Confirm the order to book a courier.</p>
+                    <p className="text-muted-foreground">এখনো বুক হয়নি। কুরিয়ার বুক করতে আগে অর্ডার কনফার্ম করুন।</p>
                   ) : null}
                 </div>
               );
@@ -313,7 +318,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
           </section>
           {Object.keys(o.attribution ?? {}).length ? (
             <section className="rounded-lg border bg-card p-4 text-sm">
-              <h2 className="mb-2 font-medium">Source</h2>
+              <h2 className="mb-2 font-medium">উৎস</h2>
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
                 {Object.entries(o.attribution as Record<string, string>).map(([k, v]) => (
                   <div key={k} className="contents">

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const productStatuses = ["draft", "active", "archived"] as const;
-export const productStatusLabel = { draft: "Draft", active: "Active", archived: "Archived" } as const;
+export const productStatusLabel = { draft: "খসড়া", active: "চালু", archived: "আর্কাইভ" } as const;
 
 const filters = z.object({
   q: z.string().trim().max(80).optional().catch(undefined),

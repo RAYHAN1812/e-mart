@@ -7,16 +7,16 @@ import { getBrandOptions, getCategoryOptions } from "@/lib/admin/catalog";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 
-export const metadata: Metadata = { title: "New product" };
+export const metadata: Metadata = { title: "নতুন পণ্য" };
 
 export default function NewProductPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <div>
         <Link href="/admin/products" className="text-sm text-primary hover:underline">
-          Products
+          পণ্য
         </Link>
-        <h1 className="mt-0.5 text-xl font-semibold">New product</h1>
+        <h1 className="mt-0.5 text-xl font-semibold">নতুন পণ্য</h1>
       </div>
       <Suspense fallback={<Skeleton className="h-[70vh]" />}>
         <Editor />

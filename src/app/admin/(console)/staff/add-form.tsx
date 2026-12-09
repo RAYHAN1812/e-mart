@@ -8,7 +8,7 @@ export function AddStaffForm({ roles }: { roles: { key: string; name: string }[]
   return (
     <form action={action} className="flex flex-wrap items-end gap-2 text-sm">
       <label className="grid gap-1">
-        Email
+        ইমেইল
         <input
           name="email"
           type="email"
@@ -17,7 +17,7 @@ export function AddStaffForm({ roles }: { roles: { key: string; name: string }[]
         />
       </label>
       <label className="grid gap-1">
-        Role
+        ভূমিকা
         <select name="role" className="h-9 rounded-md border border-input bg-background px-2">
           {roles.map((r) => (
             <option key={r.key} value={r.key}>
@@ -27,7 +27,7 @@ export function AddStaffForm({ roles }: { roles: { key: string; name: string }[]
         </select>
       </label>
       <Button type="submit" size="sm" disabled={pending}>
-        Add staff member
+        স্টাফ যোগ করুন
       </Button>
       {s.error ? (
         <span role="alert" className="text-destructive">

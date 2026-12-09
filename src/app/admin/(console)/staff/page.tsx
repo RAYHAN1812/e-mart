@@ -7,12 +7,12 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { updateStaff } from "./actions";
 import { AddStaffForm } from "./add-form";
 
-export const metadata: Metadata = { title: "Staff" };
+export const metadata: Metadata = { title: "স্টাফ" };
 
 export default function StaffPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <h1 className="text-xl font-semibold">Staff</h1>
+      <h1 className="text-xl font-semibold">স্টাফ</h1>
       <Suspense fallback={<Skeleton className="h-[50vh]" />}>
         <Content />
       </Suspense>
@@ -42,19 +42,19 @@ async function Content() {
   return (
     <>
       <section className="rounded-lg border bg-card p-4">
-        <h2 className="mb-3 text-sm font-medium">Add someone</h2>
+        <h2 className="mb-3 text-sm font-medium">কাউকে যোগ করুন</h2>
         <AddStaffForm roles={grantable} />
         <p className="mt-2 text-xs text-muted-foreground">
-          You can give roles below your own. New emails get an invite to set a password.
+          আপনার নিচের ভূমিকাগুলো দিতে পারবেন। নতুন ইমেইলে পাসওয়ার্ড সেট করার আমন্ত্রণ যাবে।
         </p>
       </section>
       <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full min-w-[700px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-2.5 font-normal">Person</th>
-              <th className="px-4 py-2.5 font-normal">Role</th>
-              <th className="px-4 py-2.5 font-normal">Access</th>
+              <th className="px-4 py-2.5 font-normal">ব্যক্তি</th>
+              <th className="px-4 py-2.5 font-normal">ভূমিকা</th>
+              <th className="px-4 py-2.5 font-normal">অ্যাক্সেস</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -65,7 +65,7 @@ async function Content() {
                   <td className="px-4 py-2.5">
                     {m.full_name ?? m.email}
                     {m.full_name ? <span className="block text-xs text-muted-foreground">{m.email}</span> : null}
-                    {m.user_id === ctx.userId ? <span className="text-xs text-muted-foreground"> (you)</span> : null}
+                    {m.user_id === ctx.userId ? <span className="text-xs text-muted-foreground"> (আপনি)</span> : null}
                   </td>
                   <td className="px-4 py-2.5">
                     {editable ? (
@@ -74,7 +74,7 @@ async function Content() {
                         <select
                           name="role"
                           defaultValue={m.role_key}
-                          aria-label={`Role for ${m.email}`}
+                          aria-label={`${m.email}-এর ভূমিকা`}
                           className="h-8 rounded-md border border-input bg-background px-2"
                         >
                           {grantable.map((r) => (
@@ -84,7 +84,7 @@ async function Content() {
                           ))}
                         </select>
                         <button type="submit" className="text-primary hover:underline">
-                          Change
+                          পরিবর্তন
                         </button>
                       </form>
                     ) : (
@@ -92,7 +92,7 @@ async function Content() {
                     )}
                   </td>
                   <td className="px-4 py-2.5">
-                    {m.active ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Removed</Badge>}
+                    {m.active ? <Badge tone="success">চালু</Badge> : <Badge tone="neutral">সরানো হয়েছে</Badge>}
                     {editable ? (
                       <form action={updateStaff} className="ml-3 inline">
                         <input type="hidden" name="userId" value={m.user_id} />
@@ -101,7 +101,7 @@ async function Content() {
                           type="submit"
                           className={m.active ? "text-destructive hover:underline" : "text-primary hover:underline"}
                         >
-                          {m.active ? "Remove access" : "Restore access"}
+                          {m.active ? "অ্যাক্সেস সরান" : "অ্যাক্সেস ফিরিয়ে দিন"}
                         </button>
                       </form>
                     ) : null}
@@ -113,7 +113,7 @@ async function Content() {
         </table>
       </div>
       <section className="rounded-lg border bg-card p-4">
-        <h2 className="mb-2 text-sm font-medium">What each role can do</h2>
+        <h2 className="mb-2 text-sm font-medium">কোন ভূমিকা কী করতে পারে</h2>
         <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[180px_1fr]">
           {(roles ?? []).map((r) => (
             <div key={r.key} className="contents">

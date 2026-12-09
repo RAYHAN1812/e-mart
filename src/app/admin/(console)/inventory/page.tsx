@@ -8,23 +8,23 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { AdjustForm } from "./adjust-form";
 
-export const metadata: Metadata = { title: "Inventory" };
+export const metadata: Metadata = { title: "স্টক" };
 
 const reasonLabel: Record<string, string> = {
-  purchase: "Received",
-  adjustment: "Count correction",
-  damage: "Damaged",
-  return_restock: "Customer return",
-  initial: "Opening stock",
-  order_reserved: "Reserved for order",
-  order_released: "Released from order",
-  order_shipped: "Shipped",
+  purchase: "পাওয়া গেছে",
+  adjustment: "গণনা সংশোধন",
+  damage: "নষ্ট",
+  return_restock: "গ্রাহকের ফেরত",
+  initial: "শুরুর স্টক",
+  order_reserved: "অর্ডারের জন্য সংরক্ষিত",
+  order_released: "অর্ডার থেকে ছাড়া হয়েছে",
+  order_shipped: "পাঠানো হয়েছে",
 };
 
 export default function InventoryPage({ searchParams }: PageProps<"/admin/inventory">) {
   return (
     <div className="mx-auto max-w-7xl space-y-4">
-      <h1 className="text-xl font-semibold">Inventory</h1>
+      <h1 className="text-xl font-semibold">স্টক</h1>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Content searchParams={searchParams} />
       </Suspense>
@@ -70,9 +70,9 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/inventory">, "se
   rows.sort((a, b) => a.available - b.available || a.variant.product.name.localeCompare(b.variant.product.name));
   const write = can(ctx, "inventory.write");
   const tabs = [
-    ["all", "All"],
-    ["low", "Low stock"],
-    ["out", "Out of stock"],
+    ["all", "সব"],
+    ["low", "স্টক কম"],
+    ["out", "স্টক শেষ"],
   ] as const;
 
   return (
@@ -96,8 +96,8 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/inventory">, "se
           <input
             name="q"
             defaultValue={q}
-            placeholder="Search SKU or product"
-            aria-label="Search inventory"
+            placeholder="SKU বা পণ্য খুঁজুন"
+            aria-label="স্টক খুঁজুন"
             className="h-9 w-60 rounded-md border border-input bg-card px-3 text-sm"
           />
         </form>
@@ -106,12 +106,12 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/inventory">, "se
         <table className="w-full min-w-[900px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-2.5 font-normal">Product</th>
+              <th className="px-4 py-2.5 font-normal">পণ্য</th>
               <th className="px-4 py-2.5 font-normal">SKU</th>
-              <th className="px-4 py-2.5 text-right font-normal">On hand</th>
-              <th className="px-4 py-2.5 text-right font-normal">Reserved</th>
-              <th className="px-4 py-2.5 text-right font-normal">Available</th>
-              {write ? <th className="px-4 py-2.5 font-normal">Change stock</th> : null}
+              <th className="px-4 py-2.5 text-right font-normal">হাতে আছে</th>
+              <th className="px-4 py-2.5 text-right font-normal">সংরক্ষিত</th>
+              <th className="px-4 py-2.5 text-right font-normal">বিক্রয়যোগ্য</th>
+              {write ? <th className="px-4 py-2.5 font-normal">স্টক বদলান</th> : null}
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -126,7 +126,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/inventory">, "se
                   ) : null}
                 </td>
                 <td className="px-4 py-2 text-muted-foreground">{r.variant.sku}</td>
-                <td className="tabular px-4 py-2 text-right">{r.track_inventory ? r.on_hand : "Not tracked"}</td>
+                <td className="tabular px-4 py-2 text-right">{r.track_inventory ? r.on_hand : "হিসাব রাখা হয় না"}</td>
                 <td className="tabular px-4 py-2 text-right">{r.reserved}</td>
                 <td
                   className={cn(
@@ -149,10 +149,10 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/inventory">, "se
             ))}
           </tbody>
         </table>
-        {rows.length === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">Nothing here.</p> : null}
+        {rows.length === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">এখানে কিছু নেই।</p> : null}
       </div>
       <section className="rounded-lg border bg-card p-4">
-        <h2 className="mb-3 text-sm font-medium">Recent stock changes</h2>
+        <h2 className="mb-3 text-sm font-medium">সাম্প্রতিক স্টক পরিবর্তন</h2>
         <ul className="divide-y text-sm">
           {(
             (moves ?? []) as unknown as {
@@ -179,8 +179,8 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/inventory">, "se
               <span className="w-40">{reasonLabel[m.reason] ?? m.reason}</span>
               <span className="tabular">
                 {m.on_hand_change
-                  ? `${m.on_hand_change > 0 ? "+" : ""}${m.on_hand_change} on hand`
-                  : `${m.reserved_change > 0 ? "+" : ""}${m.reserved_change} reserved`}
+                  ? `${m.on_hand_change > 0 ? "+" : ""}${m.on_hand_change} হাতে`
+                  : `${m.reserved_change > 0 ? "+" : ""}${m.reserved_change} সংরক্ষিত`}
               </span>
               {m.note ? <span className="text-muted-foreground">{m.note}</span> : null}
             </li>

@@ -20,7 +20,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 
-export const metadata: Metadata = { title: "Products" };
+export const metadata: Metadata = { title: "পণ্য" };
 
 export default function ProductsPage({ searchParams }: PageProps<"/admin/products">) {
   return (
@@ -42,33 +42,33 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
   return (
     <>
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Products</h1>
+        <h1 className="text-xl font-semibold">পণ্য</h1>
         {can(ctx, "products.write") ? (
           <Button asChild size="sm">
             <Link href="/admin/products/new">
-              <Plus /> New product
+              <Plus /> নতুন পণ্য
             </Link>
           </Button>
         ) : null}
       </div>
       <form className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm" role="search">
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">Search</span>
+          <span className="text-xs text-muted-foreground">খুঁজুন</span>
           <input
             name="q"
             defaultValue={f.q}
-            placeholder="Product name"
+            placeholder="পণ্যের নাম"
             className="h-9 w-56 rounded-md border border-input bg-background px-3"
           />
         </label>
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">Status</span>
+          <span className="text-xs text-muted-foreground">অবস্থা</span>
           <select
             name="status"
             defaultValue={f.status ?? ""}
             className="h-9 rounded-md border border-input bg-background px-2"
           >
-            <option value="">Any</option>
+            <option value="">যেকোনো</option>
             {productStatuses.map((s) => (
               <option key={s} value={s}>
                 {productStatusLabel[s]}
@@ -77,13 +77,13 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
           </select>
         </label>
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">Category</span>
+          <span className="text-xs text-muted-foreground">ক্যাটাগরি</span>
           <select
             name="category"
             defaultValue={f.category ?? ""}
             className="h-9 rounded-md border border-input bg-background px-2"
           >
-            <option value="">Any</option>
+            <option value="">যেকোনো</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {"  ".repeat(c.depth ?? 0)}
@@ -93,30 +93,30 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
           </select>
         </label>
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">Stock</span>
+          <span className="text-xs text-muted-foreground">স্টক</span>
           <select
             name="stock"
             defaultValue={f.stock ?? ""}
             className="h-9 rounded-md border border-input bg-background px-2"
           >
-            <option value="">Any</option>
-            <option value="low">Low stock</option>
-            <option value="out">Out of stock</option>
+            <option value="">যেকোনো</option>
+            <option value="low">স্টক কম</option>
+            <option value="out">স্টক শেষ</option>
           </select>
         </label>
         <button type="submit" className="h-9 rounded-md bg-primary px-4 text-primary-foreground">
-          Apply
+          প্রয়োগ করুন
         </button>
       </form>
       <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-2.5 font-normal">Product</th>
-              <th className="px-4 py-2.5 font-normal">Status</th>
-              <th className="px-4 py-2.5 font-normal">Category</th>
-              <th className="px-4 py-2.5 text-right font-normal">Price</th>
-              <th className="px-4 py-2.5 text-right font-normal">Available</th>
+              <th className="px-4 py-2.5 font-normal">পণ্য</th>
+              <th className="px-4 py-2.5 font-normal">অবস্থা</th>
+              <th className="px-4 py-2.5 font-normal">ক্যাটাগরি</th>
+              <th className="px-4 py-2.5 text-right font-normal">দাম</th>
+              <th className="px-4 py-2.5 text-right font-normal">বিক্রয়যোগ্য</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -132,7 +132,8 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
                     <span>
                       <span className="font-medium hover:underline">{r.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {r.brand_name ?? "No brand"}, {r.variant_count} {r.variant_count === 1 ? "variant" : "variants"}
+                        {r.brand_name ?? "ব্র্যান্ড নেই"}, {r.variant_count}{" "}
+                        {r.variant_count === 1 ? "variant" : "variants"}
                       </span>
                     </span>
                   </Link>
@@ -158,7 +159,7 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
           </tbody>
         </table>
         {rows.length === 0 ? (
-          <p className="p-8 text-center text-sm text-muted-foreground">No products match these filters.</p>
+          <p className="p-8 text-center text-sm text-muted-foreground">এই ফিল্টারে কোনো পণ্য নেই।</p>
         ) : null}
       </div>
       <div className="flex items-center justify-between text-sm text-muted-foreground">

@@ -11,13 +11,13 @@ import { defaultPage } from "@/lib/content/default-pages";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PageForm } from "../../forms";
 
-export const metadata: Metadata = { title: "Edit page" };
+export const metadata: Metadata = { title: "পাতা সম্পাদনা" };
 
 export default function EditPage({ params }: PageProps<"/admin/content/pages/[slug]">) {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <Link href="/admin/content" className="text-sm text-primary hover:underline">
-        Storefront content
+        দোকানের কনটেন্ট
       </Link>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Content params={params} />

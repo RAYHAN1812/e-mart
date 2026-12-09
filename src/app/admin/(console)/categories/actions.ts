@@ -11,7 +11,7 @@ const slug = z
   .trim()
   .min(2)
   .max(80)
-  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Slugs use lowercase letters, numbers and single dashes");
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "লিংকে ইংরেজি ছোট হাতের অক্ষর, সংখ্যা ও একক ড্যাশ ব্যবহার করুন");
 const opt = (max: number) =>
   z
     .string()
@@ -26,7 +26,7 @@ const categorySchema = z.object({
     .uuid()
     .optional()
     .or(z.literal("").transform(() => undefined)),
-  name: z.string().trim().min(1, "Give the category a name").max(80),
+  name: z.string().trim().min(1, "ক্যাটাগরির নাম দিন").max(80),
   slug,
   parent_id: z
     .string()
@@ -42,17 +42,17 @@ const categorySchema = z.object({
 
 const dbError = (msg: string) =>
   msg.includes("slug")
-    ? "That slug is already used."
+    ? "এই লিংক আগেই ব্যবহার হয়েছে।"
     : msg.includes("foreign key")
-      ? "Move or delete what's inside it first."
-      : "Couldn't save. Please try again.";
+      ? "আগে ভেতরের জিনিসগুলো সরান বা মুছুন।"
+      : "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।";
 
 export async function saveCategory(_: FormState, form: FormData): Promise<FormState> {
   await requirePermission("products.write");
   const parsed = categorySchema.safeParse({ ...Object.fromEntries(form), is_active: form.get("is_active") ?? "false" });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const { id, parent_id, ...row } = parsed.data;
-  if (id && parent_id === id) return { error: "A category can't be inside itself." };
+  if (id && parent_id === id) return { error: "কোনো ক্যাটাগরি নিজের ভেতরে থাকতে পারে না।" };
   const db = await createSupabaseServerClient();
   const { error } = id
     ? await db
@@ -63,7 +63,7 @@ export async function saveCategory(_: FormState, form: FormData): Promise<FormSt
   if (error) return { error: dbError(error.message) };
   updateTag(CATALOG_TAG);
   revalidatePath("/admin/categories");
-  return { ok: id ? "Category saved." : "Category added." };
+  return { ok: id ? "ক্যাটাগরি সংরক্ষণ হয়েছে।" : "ক্যাটাগরি যোগ হয়েছে।" };
 }
 
 export async function deleteCategory(form: FormData) {
@@ -81,7 +81,7 @@ const brandSchema = z.object({
     .uuid()
     .optional()
     .or(z.literal("").transform(() => undefined)),
-  name: z.string().trim().min(1, "Give the brand a name").max(80),
+  name: z.string().trim().min(1, "ব্র্যান্ডের নাম দিন").max(80),
   slug,
   is_active: bool,
 });
@@ -97,5 +97,5 @@ export async function saveBrand(_: FormState, form: FormData): Promise<FormState
     return { error: error.message.includes("name") ? "A brand with that name exists." : dbError(error.message) };
   updateTag(CATALOG_TAG);
   revalidatePath("/admin/categories");
-  return { ok: id ? "Brand saved." : "Brand added." };
+  return { ok: id ? "ব্র্যান্ড সংরক্ষণ হয়েছে।" : "ব্র্যান্ড যোগ হয়েছে।" };
 }

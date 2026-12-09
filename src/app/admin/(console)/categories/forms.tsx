@@ -61,7 +61,7 @@ export function CategoryForm({
     <form action={action} className="grid gap-3 text-sm sm:grid-cols-2">
       <input type="hidden" name="id" value={category?.id ?? ""} />
       <label className="grid gap-1">
-        Name
+        নাম
         <input
           name="name"
           className={field}
@@ -74,13 +74,13 @@ export function CategoryForm({
         />
       </label>
       <label className="grid gap-1">
-        Slug
+        লিংক
         <input name="slug" className={field} value={slug} onChange={(e) => setSlug(slugify(e.target.value))} required />
       </label>
       <label className="grid gap-1">
-        Inside
+        যার ভেতরে
         <select name="parent_id" defaultValue={category?.parent_id ?? ""} className={field}>
-          <option value="">Top level</option>
+          <option value="">শীর্ষ স্তর</option>
           {categories
             .filter((c) => c.id !== category?.id)
             .map((c) => (
@@ -92,11 +92,11 @@ export function CategoryForm({
         </select>
       </label>
       <label className="grid gap-1">
-        Order
+        অর্ডার
         <input name="position" type="number" min={0} defaultValue={category?.position ?? 0} className={field} />
       </label>
       <label className="grid gap-1 sm:col-span-2">
-        Description
+        বিবরণ
         <textarea
           name="description"
           rows={2}
@@ -105,11 +105,11 @@ export function CategoryForm({
         />
       </label>
       <label className="grid gap-1">
-        Search title
+        সার্চের শিরোনাম
         <input name="seo_title" maxLength={70} defaultValue={category?.seo_title ?? ""} className={field} />
       </label>
       <label className="grid gap-1">
-        Search description
+        সার্চের বিবরণ
         <input
           name="seo_description"
           maxLength={170}
@@ -118,11 +118,11 @@ export function CategoryForm({
         />
       </label>
       <label className="flex items-center gap-2">
-        <input type="checkbox" name="is_active" defaultChecked={category?.is_active ?? true} /> Show in the store
+        <input type="checkbox" name="is_active" defaultChecked={category?.is_active ?? true} /> দোকানে দেখান
       </label>
       <div className="flex items-center gap-3 sm:col-span-2">
         <Button type="submit" size="sm" disabled={pending}>
-          {category ? "Save category" : "Add category"}
+          {category ? "ক্যাটাগরি সংরক্ষণ" : "ক্যাটাগরি যোগ করুন"}
         </Button>
         <Msg state={state} />
       </div>
@@ -141,7 +141,7 @@ export function BrandForm({ brand, onDone }: { brand?: BrandRow; onDone?: () => 
     <form action={action} className="flex flex-wrap items-end gap-2 text-sm">
       <input type="hidden" name="id" value={brand?.id ?? ""} />
       <label className="grid gap-1">
-        Name
+        নাম
         <input
           name="name"
           className={field}
@@ -151,14 +151,14 @@ export function BrandForm({ brand, onDone }: { brand?: BrandRow; onDone?: () => 
         />
       </label>
       <label className="grid gap-1">
-        Slug
+        লিংক
         <input name="slug" className={field} value={slug} onChange={(e) => setSlug(slugify(e.target.value))} required />
       </label>
       <label className="flex h-9 items-center gap-2">
-        <input type="checkbox" name="is_active" defaultChecked={brand?.is_active ?? true} /> Active
+        <input type="checkbox" name="is_active" defaultChecked={brand?.is_active ?? true} /> চালু
       </label>
       <Button type="submit" size="sm" disabled={pending}>
-        {brand ? "Save" : "Add brand"}
+        {brand ? "সংরক্ষণ" : "ব্র্যান্ড যোগ করুন"}
       </Button>
       <Msg state={state} />
     </form>
@@ -175,7 +175,7 @@ export function EditToggle({ label, children }: { label: string; children: React
         className="mt-2 text-xs text-muted-foreground hover:text-foreground"
         onClick={() => setOpen(false)}
       >
-        Close
+        বন্ধ করুন
       </button>
     </div>
   ) : (

@@ -14,7 +14,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { setBlocked } from "../actions";
 import { CustomerNoteForm } from "./note-form";
 
-export const metadata: Metadata = { title: "Customer" };
+export const metadata: Metadata = { title: "গ্রাহক" };
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("bn-BD", {
     day: "numeric",
@@ -27,7 +27,7 @@ export default function CustomerPage({ params }: PageProps<"/admin/customers/[id
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <Link href="/admin/customers" className="text-sm text-primary hover:underline">
-        Customers
+        গ্রাহক
       </Link>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Content params={params} />
@@ -70,7 +70,7 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
             <a href={`tel:${c.phone}`} className="text-primary hover:underline">
               {c.phone}
             </a>
-            {c.email ? `, ${c.email}` : ""}, customer since {day(c.created_at)}
+            {c.email ? `, ${c.email}` : ""}, গ্রাহক {day(c.created_at)} থেকে
           </p>
         </div>
         {can(ctx, "customers.write") ? (
@@ -78,7 +78,7 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
             <input type="hidden" name="customerId" value={c.id} />
             <input type="hidden" name="blocked" value={String(!c.is_blocked)} />
             <Button type="submit" size="sm" variant={c.is_blocked ? "outline" : "destructive"}>
-              {c.is_blocked ? "Unblock customer" : "Block customer"}
+              {c.is_blocked ? "ব্লক তুলে দিন" : "গ্রাহককে ব্লক করুন"}
             </Button>
           </form>
         ) : null}
@@ -89,14 +89,14 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
         </p>
       ) : null}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Orders" value={String(c.order_count)} />
-        <StatCard label="Delivered" value={String(c.delivered_count)} />
-        <StatCard label="Cancelled or returned" value={String(undelivered)} />
-        <StatCard label="Total spent" value={formatBDT(c.total_spent)} />
+        <StatCard label="অর্ডার" value={String(c.order_count)} />
+        <StatCard label="ডেলিভারি হয়েছে" value={String(c.delivered_count)} />
+        <StatCard label="বাতিল বা ফেরত" value={String(undelivered)} />
+        <StatCard label="মোট খরচ" value={formatBDT(c.total_spent)} />
       </div>
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <section className="rounded-lg border bg-card">
-          <h2 className="p-4 pb-2 text-sm font-medium">Orders</h2>
+          <h2 className="p-4 pb-2 text-sm font-medium">অর্ডার</h2>
           <ul className="divide-y border-t text-sm">
             {(orders ?? []).map((o) => (
               <li key={o.number} className="flex items-center gap-3 px-4 py-2">
@@ -114,7 +114,7 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
         </section>
         <div className="space-y-5">
           <section className="rounded-lg border bg-card p-4 text-sm">
-            <h2 className="mb-2 font-medium">Addresses</h2>
+            <h2 className="mb-2 font-medium">ঠিকানা</h2>
             {(
               c.addresses as {
                 id: string;
@@ -131,18 +131,18 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
               </p>
             ))}
             {(c.addresses as unknown[]).length === 0 ? (
-              <p className="text-muted-foreground">No saved addresses.</p>
+              <p className="text-muted-foreground">কোনো সংরক্ষিত ঠিকানা নেই।</p>
             ) : null}
           </section>
           <section className="rounded-lg border bg-card p-4">
-            <h2 className="mb-3 text-sm font-medium">Notes and support</h2>
+            <h2 className="mb-3 text-sm font-medium">নোট ও সাপোর্ট</h2>
             {can(ctx, "customers.write") ? <CustomerNoteForm customerId={c.id} /> : null}
             <ul className="mt-3 space-y-2 text-sm">
               {notes.map((n) => (
                 <li key={n.id} className="rounded-md bg-secondary p-3">
                   <p className="whitespace-pre-line">{n.body}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {n.kind === "support" ? "Support conversation" : "Note"}, {day(n.created_at)}
+                    {n.kind === "support" ? "সাপোর্ট কথোপকথন" : "নোট"}, {day(n.created_at)}
                   </p>
                 </li>
               ))}

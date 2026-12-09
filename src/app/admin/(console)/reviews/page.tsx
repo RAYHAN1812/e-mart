@@ -10,17 +10,17 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { moderateReview } from "./actions";
 
-export const metadata: Metadata = { title: "Reviews" };
+export const metadata: Metadata = { title: "রিভিউ" };
 const tabs = [
-  ["pending", "Waiting"],
-  ["approved", "Published"],
-  ["rejected", "Rejected"],
+  ["pending", "অপেক্ষমাণ"],
+  ["approved", "প্রকাশিত"],
+  ["rejected", "বাতিল"],
 ] as const;
 
 export default function ReviewsPage({ searchParams }: PageProps<"/admin/reviews">) {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <h1 className="text-xl font-semibold">Reviews</h1>
+      <h1 className="text-xl font-semibold">রিভিউ</h1>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Content searchParams={searchParams} />
       </Suspense>
@@ -54,7 +54,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/reviews">, "sear
   const rows = (data ?? []) as unknown as Row[];
   return (
     <>
-      <nav aria-label="Review status" className="flex gap-1">
+      <nav aria-label="রিভিউয়ের অবস্থা" className="flex gap-1">
         {tabs.map(([k, l]) => (
           <Link
             key={k}
@@ -70,7 +70,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/reviews">, "sear
         ))}
       </nav>
       {rows.length === 0 ? (
-        <p className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">No reviews here.</p>
+        <p className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground">এখানে কোনো রিভিউ নেই।</p>
       ) : null}
       <ul className="space-y-3">
         {rows.map((r) => (
@@ -79,10 +79,10 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/reviews">, "sear
               <Rating value={r.rating} count={0} className="[&>span:last-child]:hidden" />
               {r.is_verified ? (
                 <span className="inline-flex items-center gap-1 text-xs text-success">
-                  <BadgeCheck className="size-3.5" aria-hidden="true" /> Verified purchase
+                  <BadgeCheck className="size-3.5" aria-hidden="true" /> যাচাই করা কেনাকাটা
                 </span>
               ) : (
-                <span className="text-xs text-muted-foreground">Not a verified purchase</span>
+                <span className="text-xs text-muted-foreground">যাচাই করা কেনাকাটা নয়</span>
               )}
               <span className="ml-auto text-xs text-muted-foreground">
                 {new Date(r.created_at).toLocaleDateString("bn-BD", {
@@ -111,23 +111,23 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/reviews">, "sear
                 rows={2}
                 maxLength={2000}
                 defaultValue={r.reply ?? ""}
-                placeholder="Public reply (optional)"
-                aria-label="Public reply"
+                placeholder="প্রকাশ্য উত্তর (ঐচ্ছিক)"
+                aria-label="প্রকাশ্য উত্তর"
                 className="rounded-md border border-input bg-background px-3 py-2"
               />
               <div className="flex gap-2">
                 {status !== "approved" ? (
                   <Button type="submit" name="status" value="approved" size="sm">
-                    Publish
+                    প্রকাশ করুন
                   </Button>
                 ) : (
                   <Button type="submit" name="status" value="approved" size="sm" variant="outline">
-                    Save reply
+                    উত্তর সংরক্ষণ
                   </Button>
                 )}
                 {status !== "rejected" ? (
                   <Button type="submit" name="status" value="rejected" size="sm" variant="outline">
-                    Reject
+                    বাতিল করুন
                   </Button>
                 ) : null}
               </div>

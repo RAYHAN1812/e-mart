@@ -7,22 +7,22 @@ import { requirePermission } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Audit log" };
+export const metadata: Metadata = { title: "কার্যক্রমের লগ" };
 
 const tableLabel: Record<string, string> = {
-  products: "Product",
-  product_variants: "Variant",
-  categories: "Category",
-  orders: "Order",
-  coupons: "Coupon",
-  delivery_zones: "Delivery zone",
-  refunds: "Refund",
-  banners: "Banner",
-  pages: "Page",
-  campaigns: "Campaign",
-  staff_members: "Staff",
-  role_permissions: "Role permission",
-  settings: "Setting",
+  products: "পণ্য",
+  product_variants: "ধরন",
+  categories: "ক্যাটাগরি",
+  orders: "অর্ডার",
+  coupons: "কুপন",
+  delivery_zones: "ডেলিভারি জোন",
+  refunds: "রিফান্ড",
+  banners: "ব্যানার",
+  pages: "পাতা",
+  campaigns: "ক্যাম্পেইন",
+  staff_members: "স্টাফ",
+  role_permissions: "ভূমিকার অনুমতি",
+  settings: "সেটিং",
 };
 const actionLabel = { INSERT: "created", UPDATE: "changed", DELETE: "deleted" } as const;
 const hidden = new Set(["updated_at", "created_at", "search_vector", "cost_price", "tracking_token"]);
@@ -39,7 +39,7 @@ const name = (d: Record<string, unknown> | null) =>
 export default function AuditPage({ searchParams }: PageProps<"/admin/audit">) {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <h1 className="text-xl font-semibold">Audit log</h1>
+      <h1 className="text-xl font-semibold">কার্যক্রমের লগ</h1>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Content searchParams={searchParams} />
       </Suspense>
@@ -73,7 +73,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/audit">, "search
   const rows = (data ?? []) as Log[];
   return (
     <>
-      <nav aria-label="Filter by type" className="-mx-1 flex flex-wrap gap-1">
+      <nav aria-label="ধরন অনুযায়ী ছাঁকুন" className="-mx-1 flex flex-wrap gap-1">
         {[null, ...Object.keys(tableLabel)].map((t) => (
           <Link
             key={t ?? "all"}
@@ -84,7 +84,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/audit">, "search
               table === t ? "bg-primary text-primary-foreground" : "hover:bg-secondary",
             )}
           >
-            {t ? tableLabel[t] : "Everything"}
+            {t ? tableLabel[t] : "সবকিছু"}
           </Link>
         ))}
       </nav>
@@ -103,7 +103,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/audit">, "search
                 })}
               </span>
               <span className="w-52 shrink-0 truncate">
-                {r.actor_id ? (who.get(r.actor_id) ?? `Staff ${r.actor_id.slice(0, 8)}`) : "System"}
+                {r.actor_id ? (who.get(r.actor_id) ?? `Staff ${r.actor_id.slice(0, 8)}`) : "সিস্টেম"}
               </span>
               <span>
                 {tableLabel[r.table_name] ?? r.table_name}{" "}
@@ -111,14 +111,14 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/audit">, "search
                 {changed.length ? (
                   <span className="text-muted-foreground">
                     : {changed.slice(0, 6).join(", ")}
-                    {changed.length > 6 ? ` and ${changed.length - 6} more` : ""}
+                    {changed.length > 6 ? ` এবং আরও ${changed.length - 6}টি` : ""}
                   </span>
                 ) : null}
               </span>
             </li>
           );
         })}
-        {rows.length === 0 ? <li className="p-8 text-center text-muted-foreground">Nothing recorded yet.</li> : null}
+        {rows.length === 0 ? <li className="p-8 text-center text-muted-foreground">এখনো কিছু লেখা হয়নি।</li> : null}
       </ul>
     </>
   );

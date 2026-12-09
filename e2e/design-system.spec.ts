@@ -33,5 +33,5 @@ test("brand colours are applied from settings as CSS variables", async ({ page }
 test("signed-out visitors are sent from the admin to staff sign in", async ({ page }) => {
   await page.goto("/admin/orders");
   await expect(page).toHaveURL(/\/admin\/login/);
-  await expect(page.getByRole("heading", { name: /staff sign in/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /স্টাফ সাইন ইন/ })).toBeVisible();
 });

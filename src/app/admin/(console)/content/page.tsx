@@ -10,18 +10,18 @@ import { EditToggle } from "../categories/forms";
 import { deleteBanner } from "./actions";
 import { BannerForm, SectionsForm, type BannerRow } from "./forms";
 
-export const metadata: Metadata = { title: "Storefront content" };
+export const metadata: Metadata = { title: "দোকানের কনটেন্ট" };
 const placementLabel = {
-  hero: "Homepage slider",
-  promo_strip: "Announcement bar",
-  category: "Category page",
-  popup: "Popup",
+  hero: "হোমপেজ স্লাইডার",
+  promo_strip: "ঘোষণা বার",
+  category: "ক্যাটাগরি পাতা",
+  popup: "পপআপ",
 } as const;
 
 export default function ContentPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <h1 className="text-xl font-semibold">Storefront content</h1>
+      <h1 className="text-xl font-semibold">দোকানের কনটেন্ট</h1>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Content />
       </Suspense>
@@ -40,46 +40,46 @@ async function Content() {
   return (
     <>
       <section className="rounded-lg border bg-card p-4">
-        <h2 className="mb-1 text-sm font-medium">Homepage layout</h2>
-        <p className="mb-3 text-xs text-muted-foreground">Choose which sections show and in what order.</p>
+        <h2 className="mb-1 text-sm font-medium">হোমপেজের বিন্যাস</h2>
+        <p className="mb-3 text-xs text-muted-foreground">কোন অংশ দেখাবে এবং কোন ক্রমে, তা বাছাই করুন।</p>
         <SectionsForm sections={sections ?? []} />
       </section>
 
       <section className="rounded-lg border bg-card">
-        <h2 className="p-4 pb-2 text-sm font-medium">Banners and announcements</h2>
+        <h2 className="p-4 pb-2 text-sm font-medium">ব্যানার ও ঘোষণা</h2>
         <ul className="divide-y border-t">
           {((banners ?? []) as BannerRow[]).map((b) => (
             <li key={b.id} className="px-4 py-2.5 text-sm">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="w-36 text-muted-foreground">{placementLabel[b.placement]}</span>
                 <span className="font-medium">{b.title}</span>
-                {!b.is_active ? <Badge tone="neutral">Hidden</Badge> : null}
+                {!b.is_active ? <Badge tone="neutral">লুকানো</Badge> : null}
                 {b.ends_at ? (
                   <span className="text-xs text-muted-foreground">
-                    until {new Date(b.ends_at).toLocaleDateString("bn-BD", { day: "numeric", month: "short" })}
+                    শেষ {new Date(b.ends_at).toLocaleDateString("bn-BD", { day: "numeric", month: "short" })}
                   </span>
                 ) : null}
                 <form action={deleteBanner} className="ml-auto">
                   <input type="hidden" name="id" value={b.id} />
                   <button type="submit" className="text-destructive hover:underline">
-                    Delete
+                    মুছুন
                   </button>
                 </form>
               </div>
-              <EditToggle label="Edit">
+              <EditToggle label="সম্পাদনা">
                 <BannerForm banner={b} />
               </EditToggle>
             </li>
           ))}
         </ul>
         <div className="border-t p-4">
-          <h3 className="mb-3 text-sm font-medium">Add a banner</h3>
+          <h3 className="mb-3 text-sm font-medium">ব্যানার যোগ করুন</h3>
           <BannerForm />
         </div>
       </section>
 
       <section className="rounded-lg border bg-card">
-        <h2 className="p-4 pb-2 text-sm font-medium">Pages</h2>
+        <h2 className="p-4 pb-2 text-sm font-medium">পাতা</h2>
         <ul className="divide-y border-t">
           {(pages ?? []).map((p) => (
             <li key={p.slug} className="flex items-center gap-3 px-4 py-2.5 text-sm">
@@ -87,10 +87,8 @@ async function Content() {
                 {p.title}
               </Link>
               <span className="text-muted-foreground">/{p.slug}</span>
-              {parseBlocks(p.body).length === 0 ? (
-                <Badge tone="warning">Starting template, review before launch</Badge>
-              ) : null}
-              {!p.is_published ? <Badge tone="neutral">Unpublished</Badge> : null}
+              {parseBlocks(p.body).length === 0 ? <Badge tone="warning">শুরুর টেমপ্লেট, চালুর আগে দেখে নিন</Badge> : null}
+              {!p.is_published ? <Badge tone="neutral">অপ্রকাশিত</Badge> : null}
             </li>
           ))}
         </ul>

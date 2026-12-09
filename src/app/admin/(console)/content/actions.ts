@@ -39,10 +39,10 @@ export async function savePage(_: ContentState, form: FormData): Promise<Content
       published_at: rest.is_published ? new Date().toISOString() : null,
     })
     .eq("slug", slug);
-  if (error) return { error: "Couldn't save the page." };
+  if (error) return { error: "পাতাটি সংরক্ষণ করা যায়নি।" };
   updateTag(`page:${slug}`);
   updateTag(CONTENT_TAG);
-  return { ok: "Page saved." };
+  return { ok: "পাতা সংরক্ষণ হয়েছে।" };
 }
 
 const bannerSchema = z.object({
@@ -52,14 +52,14 @@ const bannerSchema = z.object({
     .optional()
     .or(z.literal("").transform(() => undefined)),
   placement: z.enum(["hero", "promo_strip", "category", "popup"]),
-  title: z.string().trim().min(1, "Give the banner a title").max(120),
+  title: z.string().trim().min(1, "ব্যানারের শিরোনাম দিন").max(120),
   subtitle: opt(200),
   image_path: z.string().trim().max(500),
   link_url: z
     .string()
     .trim()
     .max(300)
-    .refine((v) => !v || v.startsWith("/") || v.startsWith("https://"), "Links start with / or https://")
+    .refine((v) => !v || v.startsWith("/") || v.startsWith("https://"), "লিংক / বা https:// দিয়ে শুরু হবে")
     .transform((v) => v || null),
   cta_label: opt(40),
   position: z.coerce.number().int().min(0).max(1000),
@@ -73,7 +73,7 @@ export async function saveBanner(_: ContentState, form: FormData): Promise<Conte
   const parsed = bannerSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const { id, ...row } = parsed.data;
-  if (row.placement !== "promo_strip" && !row.image_path) return { error: "This banner needs an image." };
+  if (row.placement !== "promo_strip" && !row.image_path) return { error: "এই ব্যানারে একটি ছবি লাগবে।" };
   const db = await createSupabaseServerClient();
   const { error } = id
     ? await db
@@ -83,11 +83,11 @@ export async function saveBanner(_: ContentState, form: FormData): Promise<Conte
     : await db.from("banners").insert({ ...row, image_path: row.image_path || "" });
   if (error)
     return {
-      error: error.message.includes("ends_at") ? "The end must be after the start." : "Couldn't save the banner.",
+      error: error.message.includes("ends_at") ? "শেষের সময় শুরুর পরে হতে হবে।" : "ব্যানার সংরক্ষণ করা যায়নি।",
     };
   updateTag(CONTENT_TAG);
   revalidatePath("/admin/content");
-  return { ok: "Banner saved." };
+  return { ok: "ব্যানার সংরক্ষণ হয়েছে।" };
 }
 
 export async function deleteBanner(form: FormData) {
@@ -115,9 +115,9 @@ export async function saveSections(_: ContentState, form: FormData): Promise<Con
       .from("homepage_sections")
       .update({ position: i + 1, is_active: form.get(`active-${id}`) === "on", title: title || null })
       .eq("id", id);
-    if (error) return { error: "Couldn't save the homepage layout." };
+    if (error) return { error: "হোমপেজের বিন্যাস সংরক্ষণ করা যায়নি।" };
   }
   updateTag(CONTENT_TAG);
   revalidatePath("/admin/content");
-  return { ok: "Homepage updated." };
+  return { ok: "হোমপেজ হালনাগাদ হয়েছে।" };
 }

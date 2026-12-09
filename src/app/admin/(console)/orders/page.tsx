@@ -9,20 +9,22 @@ import {
   listOrders,
   parseOrderFilters,
   paymentLabel,
+  paymentStatusLabel,
   paymentMethods,
   PER_PAGE,
 } from "@/lib/admin/orders";
 import { requirePermission } from "@/lib/auth/session";
+import { bnNum } from "@/lib/bn";
 import { formatBDT } from "@/lib/money";
 import { orderStatuses, orderStatusLabel } from "@/lib/order-status";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Orders" };
+export const metadata: Metadata = { title: "অর্ডার" };
 
 export default function OrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   return (
     <div className="mx-auto max-w-7xl space-y-4">
-      <h1 className="text-xl font-semibold">Orders</h1>
+      <h1 className="text-xl font-semibold">অর্ডার</h1>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Orders searchParams={searchParams} />
       </Suspense>
@@ -54,7 +56,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
 
   return (
     <>
-      <nav aria-label="Order status" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
+      <nav aria-label="অর্ডারের অবস্থা" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
         {[undefined, ...orderStatuses].map((s) => (
           <Link
             key={s ?? "all"}
@@ -65,7 +67,8 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
               f.status === s ? "bg-primary text-primary-foreground" : "hover:bg-secondary",
             )}
           >
-            {s ? orderStatusLabel[s] : "All"} <span className="tabular opacity-70">{s ? counts[s] : all}</span>
+            {s ? orderStatusLabel[s] : "সব"}{" "}
+            <span className="tabular opacity-70">{bnNum(s ? (counts[s] ?? 0) : all)}</span>
           </Link>
         ))}
       </nav>
@@ -73,22 +76,22 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
       <form className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm" role="search">
         {f.status ? <input type="hidden" name="status" value={f.status} /> : null}
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">Search</span>
+          <span className="text-xs text-muted-foreground">খুঁজুন</span>
           <input
             name="q"
             defaultValue={f.q}
-            placeholder="Order number, name or phone"
+            placeholder="অর্ডার নম্বর, নাম বা ফোন"
             className="h-9 w-64 rounded-md border border-input bg-background px-3"
           />
         </label>
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">Payment</span>
+          <span className="text-xs text-muted-foreground">পেমেন্ট</span>
           <select
             name="method"
             defaultValue={f.method ?? ""}
             className="h-9 rounded-md border border-input bg-background px-2"
           >
-            <option value="">Any</option>
+            <option value="">যেকোনো</option>
             {paymentMethods.map((m) => (
               <option key={m} value={m}>
                 {paymentLabel[m]}
@@ -97,7 +100,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
           </select>
         </label>
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">From</span>
+          <span className="text-xs text-muted-foreground">থেকে</span>
           <input
             type="date"
             name="from"
@@ -115,11 +118,11 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
           />
         </label>
         <button type="submit" className="h-9 rounded-md bg-primary px-4 text-primary-foreground">
-          Apply
+          প্রয়োগ করুন
         </button>
         {f.q || f.method || f.from || f.to ? (
           <Link href={tab(f.status)} className="h-9 px-2 leading-9 text-muted-foreground hover:text-foreground">
-            Clear
+            মুছে ফেলুন
           </Link>
         ) : null}
       </form>
@@ -134,12 +137,12 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
         <table className="w-full min-w-[820px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-2.5 font-normal">Order</th>
-              <th className="px-4 py-2.5 font-normal">Placed</th>
-              <th className="px-4 py-2.5 font-normal">Customer</th>
-              <th className="px-4 py-2.5 font-normal">Payment</th>
-              <th className="px-4 py-2.5 font-normal">Status</th>
-              <th className="px-4 py-2.5 text-right font-normal">Total</th>
+              <th className="px-4 py-2.5 font-normal">অর্ডার</th>
+              <th className="px-4 py-2.5 font-normal">অর্ডারের সময়</th>
+              <th className="px-4 py-2.5 font-normal">গ্রাহক</th>
+              <th className="px-4 py-2.5 font-normal">পেমেন্ট</th>
+              <th className="px-4 py-2.5 font-normal">অবস্থা</th>
+              <th className="px-4 py-2.5 text-right font-normal">মোট</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -159,7 +162,9 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
                 </td>
                 <td className="px-4 py-2.5">
                   {paymentLabel[o.payment_method] ?? o.payment_method}
-                  <span className="block text-xs text-muted-foreground capitalize">{o.payment_status}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {paymentStatusLabel[o.payment_status] ?? o.payment_status}
+                  </span>
                 </td>
                 <td className="px-4 py-2.5">
                   <OrderStatusBadge status={o.status} />
@@ -170,7 +175,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
           </tbody>
         </table>
         {rows.length === 0 ? (
-          <p className="p-8 text-center text-sm text-muted-foreground">No orders match these filters.</p>
+          <p className="p-8 text-center text-sm text-muted-foreground">এই ফিল্টারে কোনো অর্ডার নেই।</p>
         ) : null}
       </div>
       <div className="flex items-center justify-between text-sm text-muted-foreground">
