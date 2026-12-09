@@ -25,15 +25,17 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
         <Link href="/admin" className="mb-6 flex items-center gap-2 px-2.5 font-semibold">
           <BrandMark className="size-7" title="Sadid Mart" /> অ্যাডমিন
         </Link>
-        <Suspense fallback={<Skeleton className="h-96" />}>
-          <StaffNav />
-        </Suspense>
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-4">
+          <Suspense fallback={<Skeleton className="h-96" />}>
+            <StaffNav />
+          </Suspense>
+        </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b bg-card/95 px-4 backdrop-blur sm:px-6">
           <details className="relative lg:hidden">
             <summary className="cursor-pointer list-none rounded-md border px-3 py-1.5 text-sm">মেনু</summary>
-            <div className="absolute top-10 left-0 w-64 rounded-lg border bg-card p-3 shadow-lg">
+            <div className="absolute top-10 left-0 max-h-[calc(100dvh-4rem)] w-64 overflow-y-auto overscroll-contain rounded-lg border bg-card p-3 shadow-lg">
               <Suspense fallback={null}>
                 <StaffNav />
               </Suspense>
