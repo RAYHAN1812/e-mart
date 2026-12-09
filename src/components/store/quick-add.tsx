@@ -1,62 +1,45 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { Check, ShoppingBag } from "lucide-react";
-import { addToCart } from "@/lib/stores/cart";
-import { showToast } from "@/lib/stores/toast";
+import { useRouter } from "next/navigation";
+import { ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * The card's quick action. Products with one variant go straight into the cart;
- * products with options link to the product page to choose them.
+ * The card's order button. Products with one variant open the order page for just that product;
+ * products with options open the product page to choose size or colour first.
  */
 export function QuickAdd({
-  productId,
   variantId,
   slug,
   name,
-  image,
   hasOptions,
   soldOut,
 }: {
-  productId: string;
   variantId?: string;
   slug: string;
   name: string;
-  image: string;
   hasOptions: boolean;
   soldOut: boolean;
 }) {
-  const [done, setDone] = useState(false);
+  const router = useRouter();
   const base =
     "relative z-10 flex h-9 w-full items-center justify-center gap-2 rounded-md text-sm font-semibold transition-[background-color,transform] duration-150 active:scale-[0.98]";
   if (soldOut) return null;
   if (hasOptions || !variantId)
     return (
       <Link href={`/products/${slug}`} className={cn(base, "border border-primary text-primary hover:bg-primary/5")}>
-        অপশন বাছুন
+        অপশন বেছে অর্ডার করুন
       </Link>
     );
   return (
     <button
       type="button"
-      onClick={() => {
-        addToCart({ productId, variantId, quantity: 1 });
-        setDone(true);
-        setTimeout(() => setDone(false), 1600);
-        showToast({ title: "কার্টে যোগ হয়েছে", body: name, image, href: "/cart", action: "কার্ট দেখুন" });
-      }}
+      onClick={() => router.push(`/checkout?buy=${variantId}&qty=1`)}
       className={cn(base, "bg-accent text-accent-foreground hover:bg-accent/90")}
-      aria-label={`${name} কার্টে যোগ করুন`}
+      aria-label={`${name} অর্ডার করুন`}
     >
-      {done ? (
-        <Check className="size-4 animate-pop" aria-hidden="true" />
-      ) : (
-        <>
-          <ShoppingBag className="size-4" aria-hidden="true" />
-          <span>কার্টে যোগ করুন</span>
-        </>
-      )}
+      <ShoppingBag className="size-4" aria-hidden="true" />
+      <span>অর্ডার করুন</span>
     </button>
   );
 }

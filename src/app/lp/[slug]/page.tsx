@@ -8,7 +8,7 @@ import { Countdown } from "@/components/store/countdown";
 import { Rating } from "@/components/store/rating";
 import { bnDate } from "@/lib/bn";
 import { getProductBySlug, getReviews } from "@/lib/catalog/queries";
-import { enabledPaymentMethods } from "@/lib/checkout/server";
+import { enabledPaymentMethods, deliveryFees } from "@/lib/checkout/server";
 import { embedUrl, getLandingPage } from "@/lib/landing/queries";
 import { mediaUrl } from "@/lib/media";
 
@@ -44,8 +44,9 @@ async function Landing({ params }: Pick<PageProps<"/lp/[slug]">, "params">) {
   if (!lp?.product || lp.product.status !== "active") notFound();
   const product = await getProductBySlug(lp.product.slug);
   if (!product) notFound();
-  const [methods, reviews] = await Promise.all([
+  const [methods, fees, reviews] = await Promise.all([
     enabledPaymentMethods(),
+    deliveryFees(),
     lp.show_reviews ? getReviews(product.id) : Promise.resolve([]),
   ]);
   const hero = mediaUrl(lp.hero_image_path) ?? mediaUrl(product.images[0]?.storage_path);
@@ -190,7 +191,7 @@ async function Landing({ params }: Pick<PageProps<"/lp/[slug]">, "params">) {
       <section id="order" className="scroll-mt-4 rounded-xl border-2 border-primary bg-white p-4 sm:p-6">
         <h2 className="mb-1 text-center font-display text-2xl font-bold">অর্ডার করতে নিচের ফর্মটি পূরণ করুন</h2>
         <p className="mb-5 text-center text-sm text-muted-foreground">অর্ডার নিশ্চিত করতে আমরা আপনাকে কল করব।</p>
-        <LandingOrder variants={variants} methods={methods} slug={lp.slug} ctaLabel={lp.cta_label} />
+        <LandingOrder variants={variants} methods={methods} fees={fees} slug={lp.slug} ctaLabel={lp.cta_label} />
       </section>
 
       {lp.faqs.length ? (

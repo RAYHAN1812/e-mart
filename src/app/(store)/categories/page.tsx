@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
+import { HomeButton } from "@/components/store/home-button";
 import { getCategories } from "@/lib/catalog/queries";
 
 export const metadata: Metadata = { title: "সব ক্যাটাগরি", alternates: { canonical: "/categories" } };
@@ -10,7 +11,10 @@ export default async function CategoriesPage() {
   const roots = categories.filter((c) => !c.parent_id);
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
-      <Breadcrumbs items={[{ name: "সব ক্যাটাগরি", href: "/categories" }]} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Breadcrumbs items={[{ name: "সব ক্যাটাগরি", href: "/categories" }]} />
+        <HomeButton />
+      </div>
       <h1 className="mt-3 mb-8 font-display text-4xl font-medium tracking-[-0.02em]">All categories</h1>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {roots.map((root) => (

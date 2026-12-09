@@ -46,7 +46,7 @@ on conflict do nothing;
 insert into public.delivery_zones (code, name, base_fee, free_shipping_threshold, min_days, max_days, is_default, position) values
   ('dhaka_city', 'ঢাকা সিটির ভেতরে', 7000, 150000, 1, 2, false, 1),
   ('dhaka_suburbs', 'ঢাকার আশপাশ', 10000, null, 2, 3, false, 2),
-  ('outside_dhaka', 'ঢাকার বাইরে', 13000, null, 3, 5, true, 3)
+  ('outside_dhaka', 'ঢাকার বাইরে', 10000, null, 3, 5, true, 3)
 on conflict (code) do nothing;
 
 insert into public.delivery_areas (division, district, area, zone_id)

@@ -13,10 +13,16 @@ import { SectionHeading } from "@/components/store/section-heading";
 import { getBrand } from "@/lib/brand/get-brand";
 import { descendantIds, getCategories, getDeliveryZones, getTrending, listProducts } from "@/lib/catalog/queries";
 import { getBanners, getHomeSections, getTestimonials, type HomeSection } from "@/lib/content/queries";
+import { Suspense } from "react";
+import { Pagination } from "@/components/store/pagination";
+import { ProductGrid } from "@/components/store/product-grid";
+import { Skeleton } from "@/components/ui/skeleton";
+import { sortOptions } from "@/lib/catalog/filters";
+import type { ProductSort } from "@/lib/catalog/types";
 import { mediaUrl } from "@/lib/media";
+import { formatBDT } from "@/lib/money";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
-import { formatBDT } from "@/lib/money";
 
 const defaultLayout: HomeSection[] = [
   "hero",
@@ -181,6 +187,40 @@ async function Rail({ title, href, kind }: { title: string; href: string; kind: 
     <section>
       <SectionHeading title={title} href={href} />
       <ProductRail products={items} />
+    </section>
+  );
+}
+
+/** A section the admin adds: products from one category (or all), in a chosen order. */
+async function ProductList({ title, config }: { title: string; config: Record<string, unknown> }) {
+  const slug = typeof config.category_slug === "string" && config.category_slug ? config.category_slug : undefined;
+  const sort = sortOptions.some((o) => o.value === config.sort) ? (config.sort as ProductSort) : "newest";
+  const { items } = await listProducts({ categorySlug: slug, sort, perPage: 10 });
+  if (!items.length) return null;
+  const href = slug ? `/c/${slug}` : `/products?sort=${sort}`;
+  return (
+    <section>
+      <SectionHeading title={title} href={href} />
+      <ProductRail products={items} />
+    </section>
+  );
+}
+
+const ALL_PER_PAGE = 48;
+
+/** Every product in the shop, always shown at the end of the homepage, page by page. */
+async function AllProducts({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+  const sp = await searchParams;
+  const page = Math.max(1, Math.min(500, Number(sp.page) || 1));
+  const { items, total } = await listProducts({ sort: "newest", page, perPage: ALL_PER_PAGE });
+  if (!items.length) return null;
+  return (
+    <section id="all-products" className="rounded-lg border bg-card p-3 sm:p-5">
+      <SectionHeading title="সব পণ্য" href="/products" linkLabel="সব পণ্যের পাতা" />
+      <ProductGrid products={items} />
+      <div className="mt-5">
+        <Pagination page={page} total={total} perPage={ALL_PER_PAGE} basePath="/" params={{}} />
+      </div>
     </section>
   );
 }
@@ -423,18 +463,23 @@ function sectionBody(s: HomeSection) {
       return <Trust key={s.id} />;
     case "newsletter":
       return <Newsletter key={s.id} />;
+    case "product_list":
+      return <ProductList key={s.id} title={t("পণ্য")} config={s.config} />;
     default:
       return null;
   }
 }
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: PageProps<"/">) {
   const sections = await getHomeSections();
   const brand = await getBrand();
   return (
     <div className="mx-auto max-w-[1440px] space-y-4 overflow-x-clip px-3 pt-3 pb-8 sm:space-y-6 sm:px-6 sm:pt-4">
       <h1 className="sr-only">{brand.seo.defaultTitle}</h1>
-      {(sections.length ? sections : defaultLayout).map(renderSection)}
+      {(sections ?? defaultLayout).map(renderSection)}
+      <Suspense fallback={<Skeleton className="h-96" />}>
+        <AllProducts searchParams={searchParams} />
+      </Suspense>
       <Social />
     </div>
   );

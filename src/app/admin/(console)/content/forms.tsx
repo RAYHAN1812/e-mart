@@ -1,8 +1,8 @@
 "use client";
 import { useActionState, useState } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { saveBanner, savePage, saveSections, type ContentState } from "./actions";
+import { addSection, deleteSection, saveBanner, savePage, saveSections, type ContentState } from "./actions";
 
 const field = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 const local = (iso: string | null) =>
@@ -162,6 +162,19 @@ export function SectionsForm({
               <input type="checkbox" name={`active-${sec.id}`} defaultChecked={sec.is_active} /> দেখান
             </label>
             <button
+              type="submit"
+              formAction={deleteSection}
+              name="delete_id"
+              value={sec.id}
+              className="rounded border p-1 text-destructive"
+              aria-label={`${sec.title || sectionLabel[sec.kind] || sec.kind} অংশটি মুছুন`}
+              onClick={(e) => {
+                if (!window.confirm("এই অংশটি হোমপেজ থেকে মুছে ফেলবেন?")) e.preventDefault();
+              }}
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+            <button
               type="button"
               onClick={() => move(i, -1)}
               disabled={i === 0}
@@ -186,6 +199,81 @@ export function SectionsForm({
         <Button type="submit" size="sm" disabled={pending}>
           হোমপেজ সংরক্ষণ
         </Button>
+        <Msg s={s} />
+      </div>
+    </form>
+  );
+}
+
+export function AddSectionForm({ categories }: { categories: { slug: string; name: string }[] }) {
+  const [s, action, pending] = useActionState(addSection, {});
+  const [kind, setKind] = useState("product_list");
+  return (
+    <form action={action} className="grid gap-2 text-sm sm:grid-cols-[1fr_1fr_1fr_1fr_auto] sm:items-end">
+      <label className="grid gap-1 text-xs text-muted-foreground">
+        অংশের ধরন
+        <select
+          name="kind"
+          value={kind}
+          onChange={(e) => setKind(e.target.value)}
+          className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+        >
+          {Object.entries(sectionLabel).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1 text-xs text-muted-foreground">
+        শিরোনাম{kind === "product_list" ? "" : " (ঐচ্ছিক)"}
+        <input
+          name="title"
+          required={kind === "product_list"}
+          placeholder={kind === "product_list" ? "যেমন: শীতের পোশাক" : "ডিফল্ট শিরোনাম"}
+          className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+        />
+      </label>
+      {kind === "product_list" ? (
+        <>
+          <label className="grid gap-1 text-xs text-muted-foreground">
+            ক্যাটাগরি
+            <select
+              name="category_slug"
+              defaultValue=""
+              className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+            >
+              <option value="">সব ক্যাটাগরি</option>
+              {categories.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-xs text-muted-foreground">
+            সাজানো
+            <select
+              name="sort"
+              defaultValue="newest"
+              className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+            >
+              <option value="newest">নতুন আগে</option>
+              <option value="best">বেশি বিক্রিত</option>
+              <option value="discount">সবচেয়ে বেশি ছাড়</option>
+              <option value="price_asc">দাম: কম থেকে বেশি</option>
+              <option value="price_desc">দাম: বেশি থেকে কম</option>
+              <option value="rating">সেরা রেটিং</option>
+            </select>
+          </label>
+        </>
+      ) : (
+        <span className="sm:col-span-2" />
+      )}
+      <Button type="submit" size="sm" disabled={pending}>
+        অংশ যোগ করুন
+      </Button>
+      <div className="sm:col-span-5">
         <Msg s={s} />
       </div>
     </form>

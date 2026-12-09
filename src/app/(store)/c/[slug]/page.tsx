@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
+import { HomeButton } from "@/components/store/home-button";
 import { ProductListing } from "@/components/store/product-listing";
 import { categoryTrail, descendantIds, getCategories } from "@/lib/catalog/queries";
 
@@ -48,11 +49,14 @@ async function CategoryContent({ params, searchParams }: Pick<PageProps<"/c/[slu
   const children = categories.filter((c) => c.parent_id === category.id);
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
-      <Breadcrumbs items={trail.map((c) => ({ name: c.name, href: `/c/${c.slug}` }))} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Breadcrumbs items={trail.map((c) => ({ name: c.name, href: `/c/${c.slug}` }))} />
+        <HomeButton />
+      </div>
       <h1 className="mt-3 font-display text-4xl font-medium tracking-[-0.02em]">{category.name}</h1>
       {category.description ? <p className="mt-2 max-w-2xl text-muted-foreground">{category.description}</p> : null}
       {children.length ? (
-        <nav aria-label="Subcategories" className="mt-5 flex flex-wrap gap-2">
+        <nav aria-label="উপ-ক্যাটাগরি" className="mt-5 flex flex-wrap gap-2">
           {children.map((c) => (
             <Link
               key={c.id}

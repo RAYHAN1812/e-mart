@@ -14,6 +14,8 @@ export const brandSchema = z.object({
   name: z.string().min(1).max(60),
   legalName: z.string().min(1).max(120),
   tagline: z.string().max(140),
+  /** The moving line at the top of every page. Empty: a welcome line built from the contact details. */
+  announcement: z.string().max(400).default(""),
   logo: z.object({
     wordmarkUrl: z.string().nullable(),
     markUrl: z.string().nullable(),
@@ -62,6 +64,7 @@ export const defaultBrand: Brand = {
   name: "Sadid Mart",
   legalName: "Sadid Mart",
   tagline: "Shop Smart, Live Better.",
+  announcement: "",
   logo: { wordmarkUrl: null, markUrl: null, alt: "Sadid Mart" },
   colors: {
     primary: "#006B43",

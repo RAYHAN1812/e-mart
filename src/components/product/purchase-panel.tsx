@@ -62,9 +62,13 @@ export function PurchasePanel({
 
   const add = (thenCheckout: boolean) => {
     if (!variant || available <= 0) return;
+    if (thenCheckout) {
+      // Order now: the order page shows only this product, so other cart items are never mixed in.
+      router.push(`/checkout?buy=${variant.id}&qty=${qty}`);
+      return;
+    }
     addToCart({ variantId: variant.id, productId, quantity: qty });
-    if (thenCheckout) router.push("/checkout");
-    else {
+    {
       setAdded(true);
       setTimeout(() => setAdded(false), 2500);
       const opts = Object.values(variant.options).join(", ");
@@ -163,6 +167,16 @@ export function PurchasePanel({
         </div>
         <Button
           size="lg"
+          variant="accent"
+          className="shine flex-1 rounded-full transition-transform active:scale-[0.98]"
+          disabled={!variant || available <= 0}
+          onClick={() => add(true)}
+        >
+          <ShoppingBag /> অর্ডার করুন
+        </Button>
+        <Button
+          size="lg"
+          variant="outline"
           className="flex-1 rounded-full transition-transform active:scale-[0.98]"
           disabled={!variant || available <= 0}
           onClick={() => add(false)}
@@ -172,19 +186,8 @@ export function PurchasePanel({
               <Check className="animate-pop" /> কার্টে যোগ হয়েছে
             </>
           ) : (
-            <>
-              <ShoppingBag /> কার্টে যোগ করুন
-            </>
+            "কার্টে যোগ করুন"
           )}
-        </Button>
-        <Button
-          size="lg"
-          variant="accent"
-          className="shine flex-1 rounded-full transition-transform active:scale-[0.98]"
-          disabled={!variant || available <= 0}
-          onClick={() => add(true)}
-        >
-          এখনই কিনুন
         </Button>
       </div>
 
@@ -229,10 +232,11 @@ export function PurchasePanel({
             size="lg"
             className="rounded-full"
             disabled={!variant || available <= 0}
+            variant="accent"
             tabIndex={showBar ? 0 : -1}
-            onClick={() => add(false)}
+            onClick={() => add(true)}
           >
-            <ShoppingBag /> কার্টে যোগ করুন
+            <ShoppingBag /> অর্ডার করুন
           </Button>
         </div>
       </div>

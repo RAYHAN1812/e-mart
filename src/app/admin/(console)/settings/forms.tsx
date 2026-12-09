@@ -44,6 +44,14 @@ export function BrandForm({ brand, readOnly }: { brand: Brand; readOnly: boolean
         <F label="দোকানের নাম" name="name" defaultValue={brand.name} required maxLength={60} />
         <F label="নিবন্ধিত ব্যবসার নাম" name="legalName" defaultValue={brand.legalName} maxLength={120} />
         <F label="ট্যাগলাইন" name="tagline" defaultValue={brand.tagline} maxLength={140} />
+        <div className="sm:col-span-2">
+          <F
+            label="ওপরের চলমান লেখা (খালি রাখলে দোকানের নাম, সময় ও হট লাইন দিয়ে স্বাগত বার্তা দেখাবে)"
+            name="announcement"
+            defaultValue={brand.announcement}
+            maxLength={400}
+          />
+        </div>
         <F label="সাপোর্ট ইমেইল" name="email" type="email" defaultValue={brand.contact.email} required />
         <F label="ফোন" name="phone" defaultValue={brand.contact.phone} />
         <F label="WhatsApp" name="whatsapp" defaultValue={brand.contact.whatsapp} />

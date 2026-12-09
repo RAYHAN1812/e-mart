@@ -6,8 +6,7 @@ test.skip(!process.env.E2E_DATA || !process.env.E2E_DB_URL, "Needs sample data a
 const phone = () => `017${String(Date.now()).slice(-8)}`;
 
 async function fillAddress(page: Page, prefix = "co") {
-  await page.locator(`#${prefix}-division`).selectOption("Dhaka");
-  await page.locator(`#${prefix}-district`).selectOption("Dhaka");
+  await page.getByRole("radio", { name: /ঢাকার ভিতরে/ }).check();
   await page.locator(`#${prefix}-area`).selectOption("dhanmondi");
   await page.locator(`#${prefix}-address`).fill("বাড়ি ১০, রোড ৫, ধানমন্ডি");
 }
@@ -19,8 +18,8 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   await expect(page.getByText("নমুনা সিলিকন ফোন কভার").first()).toBeVisible();
   await page.getByRole("link", { name: "চেকআউট করুন" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "চেকআউট" })).toBeVisible();
-  // No delivery charge is assumed before the shopper picks a district.
-  await expect(page.getByText("জেলা বেছে নিন").first()).toBeVisible();
+  // No delivery charge is assumed before the shopper picks inside or outside Dhaka.
+  await expect(page.getByRole("radio", { name: /ঢাকার বাহিরে/ })).not.toBeChecked();
   const p = phone();
   await page.locator("#co-name").fill("ই২ই গ্রাহক");
   await page.locator("#co-phone").fill(p);
@@ -40,6 +39,21 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   expect(rows[0].utm).toBe("e2e");
   // A draft may or may not have been saved before submitting; if it was, it is closed.
   expect([null, "converted"]).toContain(rows[0].status);
+});
+
+test("অর্ডার করুন opens the order page with only that product, priced for outside Dhaka", async ({ page }) => {
+  await page.goto("/products/sample-silicone-phone-case");
+  await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
+  await page.goto("/products/sample-steel-water-bottle");
+  await page.getByRole("button", { name: "অর্ডার করুন" }).first().click();
+  await expect(page).toHaveURL(/\/checkout\?buy=/);
+  await expect(page.getByText("এই অর্ডারে শুধু এই পণ্যটি থাকবে")).toBeVisible();
+  await expect(page.getByText("নমুনা স্টিলের পানির বোতল").first()).toBeVisible();
+  await expect(page.getByText("নমুনা সিলিকন ফোন কভার")).toHaveCount(0);
+  await page.getByRole("radio", { name: /ঢাকার বাহিরে/ }).check();
+  await page.locator("#co-division").selectOption("Chattogram");
+  await page.locator("#co-district").selectOption("Cumilla");
+  await expect(page.getByText("৳১০০").first()).toBeVisible();
 });
 
 test("checkout rejects an invalid phone number", async ({ page }) => {

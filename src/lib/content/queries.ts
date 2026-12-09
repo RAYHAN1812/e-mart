@@ -55,12 +55,13 @@ export async function getNavigation(): Promise<NavItem[]> {
   return (data ?? []) as NavItem[];
 }
 
-export async function getHomeSections(): Promise<HomeSection[]> {
+/** Active homepage sections in order; null only when the database isn't set up (the default layout applies). */
+export async function getHomeSections(): Promise<HomeSection[] | null> {
   "use cache";
   cacheLife("minutes");
   cacheTag(CONTENT_TAG);
   const db = createSupabasePublicClient();
-  if (!db) return [];
+  if (!db) return null;
   const { data } = await db.from("homepage_sections").select("id,kind,title,config").order("position");
   return (data ?? []) as HomeSection[];
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
+import { HomeButton } from "@/components/store/home-button";
 import { Countdown } from "@/components/store/countdown";
 import { ProductListing } from "@/components/store/product-listing";
 import { listProducts } from "@/lib/catalog/queries";
@@ -24,7 +25,10 @@ async function Ends() {
 export default function FlashSalePage({ searchParams }: PageProps<"/flash-sale">) {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
-      <Breadcrumbs items={[{ name: "ফ্ল্যাশ সেল", href: "/flash-sale" }]} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Breadcrumbs items={[{ name: "ফ্ল্যাশ সেল", href: "/flash-sale" }]} />
+        <HomeButton />
+      </div>
       <div className="mt-3 mb-6 flex flex-wrap items-center gap-4">
         <h1 className="font-display text-2xl font-bold sm:text-3xl">ফ্ল্যাশ সেল</h1>
         <Suspense fallback={null}>

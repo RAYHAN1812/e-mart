@@ -10,7 +10,7 @@ import { bdPhone, quoteErrorText } from "@/lib/checkout/schema";
 import type { Quote } from "@/lib/checkout/types";
 import { formatBDT } from "@/lib/money";
 import { readAttribution, resetSessionId, sessionId } from "@/lib/stores/attribution";
-import { AddressFields, type AddressValue } from "./address-fields";
+import { AddressFields, type DeliveryFees, type AddressValue } from "./address-fields";
 import { OrderSummary } from "./order-summary";
 
 type Item = { variant_id: string; quantity: number };
@@ -27,6 +27,7 @@ export function CheckoutForm({
   items,
   methods,
   source = "checkout",
+  fees,
   onPlaced,
   summaryPosition = "side",
   submitLabel = "অর্ডার নিশ্চিত করুন",
@@ -34,6 +35,7 @@ export function CheckoutForm({
   items: Item[];
   methods: Record<string, boolean>;
   source?: string;
+  fees?: DeliveryFees;
   onPlaced?: () => void;
   summaryPosition?: "side" | "inline";
   submitLabel?: string;
@@ -230,7 +232,7 @@ export function CheckoutForm({
 
         <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
           <h2 className="font-display text-lg font-bold">ডেলিভারির ঠিকানা</h2>
-          <AddressFields value={address} onChange={setAddress} errors={errors} />
+          <AddressFields value={address} onChange={setAddress} errors={errors} fees={fees} />
           <div>
             <Label htmlFor="co-note">ডেলিভারি নির্দেশনা (ঐচ্ছিক)</Label>
             <Input

@@ -35,7 +35,7 @@ describe("checkout totals", () => {
         items: [{ variant_id: ids.fan, quantity: 1 }],
       }),
     );
-    expect(r.grand_total).toBe(420000 + 13000 + 5000);
+    expect(r.grand_total).toBe(420000 + 10000 + 5000);
   });
 
   it("uses area-level overrides inside a district", async () => {

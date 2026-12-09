@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CheckoutClient } from "@/components/checkout/checkout-client";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
-import { enabledPaymentMethods } from "@/lib/checkout/server";
+import { deliveryFees, enabledPaymentMethods } from "@/lib/checkout/server";
 
 export const metadata: Metadata = { title: "চেকআউট", robots: { index: false } };
 
@@ -24,6 +24,6 @@ export default function CheckoutPage() {
 }
 
 async function Checkout() {
-  const methods = await enabledPaymentMethods();
-  return <CheckoutClient methods={methods} />;
+  const [methods, fees] = await Promise.all([enabledPaymentMethods(), deliveryFees()]);
+  return <CheckoutClient methods={methods} fees={fees} />;
 }

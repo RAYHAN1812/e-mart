@@ -8,7 +8,7 @@ import { parseBlocks } from "@/lib/content/blocks";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { EditToggle } from "../categories/forms";
 import { deleteBanner } from "./actions";
-import { BannerForm, SectionsForm, type BannerRow } from "./forms";
+import { AddSectionForm, BannerForm, SectionsForm, type BannerRow } from "./forms";
 
 export const metadata: Metadata = { title: "দোকানের কনটেন্ট" };
 const placementLabel = {
@@ -32,17 +32,25 @@ export default function ContentPage() {
 async function Content() {
   await requirePermission("content.write");
   const db = await createSupabaseServerClient();
-  const [{ data: banners }, { data: sections }, { data: pages }] = await Promise.all([
+  const [{ data: banners }, { data: sections }, { data: pages }, { data: categories }] = await Promise.all([
     db.from("banners").select("*").order("placement").order("position"),
     db.from("homepage_sections").select("id, kind, title, is_active, position").order("position"),
     db.from("pages").select("slug, title, kind, is_published, body, updated_at").order("kind").order("title"),
+    db.from("categories").select("slug, name").eq("is_active", true).order("position"),
   ]);
   return (
     <>
       <section className="rounded-lg border bg-card p-4">
         <h2 className="mb-1 text-sm font-medium">হোমপেজের বিন্যাস</h2>
-        <p className="mb-3 text-xs text-muted-foreground">কোন অংশ দেখাবে এবং কোন ক্রমে, তা বাছাই করুন।</p>
+        <p className="mb-3 text-xs text-muted-foreground">
+          কোন অংশ দেখাবে এবং কোন ক্রমে, তা বাছাই করুন। নতুন অংশ যোগ বা পুরনো অংশ মুছে ফেলতে পারবেন। সবশেষে “সব পণ্য” অংশে
+          দোকানের প্রতিটি পণ্য সবসময় দেখায়।
+        </p>
         <SectionsForm sections={sections ?? []} />
+        <div className="mt-4 border-t pt-4">
+          <h3 className="mb-2 text-sm font-medium">নতুন অংশ যোগ করুন</h3>
+          <AddSectionForm categories={categories ?? []} />
+        </div>
       </section>
 
       <section className="rounded-lg border bg-card">

@@ -2,19 +2,27 @@ import Link from "next/link";
 import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { getBrand } from "@/lib/brand/get-brand";
+import { getCategories } from "@/lib/catalog/queries";
 import { getNavigation } from "@/lib/content/queries";
 import { BackToTop } from "./back-to-top";
 
-const groups = [
-  ["footer_shop", "কেনাকাটা"],
-  ["footer_help", "সহায়তা"],
-  ["footer_company", "প্রতিষ্ঠান"],
+const quickLinks = [
+  ["হোম", "/"],
+  ["সব পণ্য", "/products"],
+  ["কার্ট", "/cart"],
+  ["অর্ডার ট্র্যাক করুন", "/track-order"],
+  ["শর্তাবলি", "/terms"],
 ] as const;
+
+const linkClass =
+  "inline-block transition-[color,transform] duration-300 hover:translate-x-1 hover:text-primary-foreground";
 
 const paymentMarks = ["ক্যাশ অন ডেলিভারি", "বিকাশ", "নগদ", "রকেট", "ভিসা", "মাস্টারকার্ড"];
 
 export async function SiteFooter() {
-  const [brand, nav] = await Promise.all([getBrand(), getNavigation()]);
+  const [brand, nav, categories] = await Promise.all([getBrand(), getNavigation(), getCategories()]);
+  const rootCategories = categories.filter((c) => !c.parent_id).slice(0, 8);
+  const help = nav.filter((n) => n.menu === "footer_help");
   const year = 2026;
   const socials = (
     [
@@ -44,20 +52,6 @@ export async function SiteFooter() {
         <div className="space-y-6">
           <BrandLogo brand={brand} inverted />
           <p className="max-w-sm font-display text-2xl leading-snug font-medium tracking-[-0.01em]">{brand.tagline}</p>
-          <ul className="space-y-2.5 text-sm text-primary-foreground/80">
-            {contact.map(({ icon: Icon, text, href }) => (
-              <li key={text} className="flex items-start gap-3">
-                <Icon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
-                {href ? (
-                  <a href={href} className="transition-colors hover:text-primary-foreground">
-                    {text}
-                  </a>
-                ) : (
-                  <span>{text}</span>
-                )}
-              </li>
-            ))}
-          </ul>
           {socials.length ? (
             <ul className="flex flex-wrap gap-2" aria-label="আমাদের ফলো করুন">
               {socials.map(([label, url]) => (
@@ -75,28 +69,64 @@ export async function SiteFooter() {
             </ul>
           ) : null}
         </div>
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
-          {groups.map(([menu, title]) => {
-            const items = nav.filter((n) => n.menu === menu);
-            if (!items.length) return null;
-            return (
-              <nav key={menu} aria-label={title}>
-                <h2 className="mb-4 text-sm font-semibold text-white">{title}</h2>
-                <ul className="space-y-3 text-[15px] text-primary-foreground/80">
-                  {items.map((n) => (
-                    <li key={n.id}>
-                      <Link
-                        href={n.url}
-                        className="inline-block transition-[color,transform] duration-300 hover:translate-x-1 hover:text-primary-foreground"
-                      >
-                        {n.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            );
-          })}
+        <div className="grid grid-cols-2 gap-8 lg:grid-cols-4">
+          <nav aria-label="দ্রুত লিংক">
+            <h2 className="mb-4 text-sm font-semibold text-white">দ্রুত লিংক</h2>
+            <ul className="space-y-3 text-[15px] text-primary-foreground/80">
+              {quickLinks.map(([label, href]) => (
+                <li key={href}>
+                  <Link href={href} className={linkClass}>
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          {rootCategories.length ? (
+            <nav aria-label="ক্যাটাগরি">
+              <h2 className="mb-4 text-sm font-semibold text-white">ক্যাটাগরি</h2>
+              <ul className="space-y-3 text-[15px] text-primary-foreground/80">
+                {rootCategories.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/c/${c.slug}`} className={linkClass}>
+                      {c.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+          {help.length ? (
+            <nav aria-label="সহায়তা">
+              <h2 className="mb-4 text-sm font-semibold text-white">সহায়তা</h2>
+              <ul className="space-y-3 text-[15px] text-primary-foreground/80">
+                {help.map((n) => (
+                  <li key={n.id}>
+                    <Link href={n.url} className={linkClass}>
+                      {n.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+          <div>
+            <h2 className="mb-4 text-sm font-semibold text-white">যোগাযোগ</h2>
+            <ul className="space-y-2.5 text-sm text-primary-foreground/80">
+              {contact.map(({ icon: Icon, text, href }) => (
+                <li key={text} className="flex items-start gap-3">
+                  <Icon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+                  {href ? (
+                    <a href={href} className="transition-colors hover:text-primary-foreground">
+                      {text}
+                    </a>
+                  ) : (
+                    <span>{text}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
 

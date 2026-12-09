@@ -1,6 +1,7 @@
 "use client";
 import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
+import type { DeliveryFees } from "@/components/checkout/address-fields";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { bnNum } from "@/lib/bn";
 import { formatBDT } from "@/lib/money";
@@ -19,11 +20,13 @@ type Variant = {
 export function LandingOrder({
   variants,
   methods,
+  fees,
   slug,
   ctaLabel,
 }: {
   variants: Variant[];
   methods: Record<string, boolean>;
+  fees?: DeliveryFees;
   slug: string;
   ctaLabel: string;
 }) {
@@ -96,6 +99,7 @@ export function LandingOrder({
       <CheckoutForm
         items={[{ variant_id: v.id, quantity: qty }]}
         methods={methods}
+        fees={fees}
         source={`landing:${slug}`}
         summaryPosition="inline"
         submitLabel={ctaLabel}

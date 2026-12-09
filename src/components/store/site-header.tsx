@@ -23,21 +23,25 @@ export async function SiteHeader() {
   ]);
   const headerNav = nav.filter((n) => n.menu === "header");
   const roots = categories.filter((c) => !c.parent_id).map((c) => ({ slug: c.slug, name: c.name }));
-  const promoLine = promo[0];
+  const welcome =
+    brand.announcement ||
+    `${brand.name}-এ আপনাকে স্বাগতম। বাংলাদেশের বিশ্বস্ত অনলাইন শপ। সারা দেশে ক্যাশ অন ডেলিভারি (৪৮ থেকে ৭২ ঘণ্টার মধ্যে নিশ্চিত ডেলিভারি)। ${brand.contact.hours}।${brand.contact.phone ? ` হট লাইন: ${brand.contact.phone}` : ""}`;
+  const announcement = [welcome, ...promo.map((p) => p.title).filter(Boolean)].join("   •   ");
   return (
     <>
       <aside aria-label="ঘোষণা" className="border-b bg-surface text-xs text-muted-foreground">
         <div className="mx-auto flex h-8 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
-          <p className="flex min-w-0 items-center gap-1.5 truncate">
-            <Truck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-            {promoLine?.link_url ? (
-              <Link href={promoLine.link_url} className="truncate hover:text-primary hover:underline">
-                {promoLine.title}
-              </Link>
-            ) : (
-              <span className="truncate">{promoLine?.title ?? "৬৪ জেলায় ক্যাশ অন ডেলিভারি"}</span>
-            )}
-          </p>
+          <div className="relative min-w-0 flex-1 overflow-hidden">
+            <p className="sr-only">{announcement}</p>
+            <div className="marquee-track [--marquee-speed:35s]" aria-hidden="true">
+              {[0, 1].map((n) => (
+                <span key={n} className="flex shrink-0 items-center gap-1.5 pr-16 whitespace-nowrap">
+                  <Truck className="size-3.5 shrink-0 text-primary" />
+                  {announcement}
+                </span>
+              ))}
+            </div>
+          </div>
           <ul className="hidden shrink-0 items-center gap-5 md:flex">
             <li>৬৪ জেলায় ক্যাশ অন ডেলিভারি</li>
             <li>

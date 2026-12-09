@@ -1,6 +1,7 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { getDeliveryZones } from "@/lib/catalog/queries";
 import {
   checkoutSchema,
   couponErrorText,
@@ -188,4 +189,12 @@ export async function saveDraft(raw: DraftInput) {
     },
     { onConflict: "session_key" },
   );
+}
+
+/** The two delivery charges shown on the order page: Dhaka city, and everywhere else (the default zone). */
+export async function deliveryFees(): Promise<{ inside: number; outside: number } | undefined> {
+  const zones = await getDeliveryZones();
+  const inside = zones.find((z) => z.code === "dhaka_city");
+  const outside = zones.find((z) => z.code === "outside_dhaka");
+  return inside && outside ? { inside: inside.base_fee, outside: outside.base_fee } : undefined;
 }

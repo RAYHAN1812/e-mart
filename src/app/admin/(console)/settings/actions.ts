@@ -29,6 +29,7 @@ export async function saveBrandSettings(_: SettingsState, f: FormData): Promise<
     name: s(f, "name"),
     legalName: s(f, "legalName") || s(f, "name"),
     tagline: s(f, "tagline"),
+    announcement: s(f, "announcement").slice(0, 400),
     contact: {
       phone: s(f, "phone"),
       whatsapp: s(f, "whatsapp"),

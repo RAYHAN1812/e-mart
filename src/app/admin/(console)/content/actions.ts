@@ -121,3 +121,64 @@ export async function saveSections(_: ContentState, form: FormData): Promise<Con
   revalidatePath("/admin/content");
   return { ok: "হোমপেজ হালনাগাদ হয়েছে।" };
 }
+
+const sectionKinds = [
+  "hero",
+  "categories",
+  "flash_sale",
+  "featured",
+  "best_sellers",
+  "new_arrivals",
+  "trending",
+  "promo",
+  "recommended",
+  "testimonials",
+  "trust",
+  "newsletter",
+  "product_list",
+] as const;
+const sorts = ["newest", "best", "price_asc", "price_desc", "rating", "discount"] as const;
+
+/** Adds a homepage section at the end. A "product_list" section can show one category. */
+export async function addSection(_: ContentState, form: FormData): Promise<ContentState> {
+  await requirePermission("content.write");
+  const parsed = z
+    .object({
+      kind: z.enum(sectionKinds, "অংশের ধরন বাছাই করুন"),
+      title: opt(80),
+      category_slug: opt(120),
+      sort: z.enum(sorts).catch("newest"),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "অংশ যোগ করা যায়নি।" };
+  const { kind, title, category_slug, sort } = parsed.data;
+  if (kind === "product_list" && !title) return { error: "পণ্যের তালিকার একটি শিরোনাম দিন।" };
+  const db = await createSupabaseServerClient();
+  const { data: last } = await db
+    .from("homepage_sections")
+    .select("position")
+    .order("position", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const { error } = await db.from("homepage_sections").insert({
+    kind,
+    title,
+    position: (last?.position ?? 0) + 1,
+    is_active: true,
+    config: kind === "product_list" ? { category_slug, sort } : {},
+  });
+  if (error) return { error: "অংশ যোগ করা যায়নি।" };
+  updateTag(CONTENT_TAG);
+  revalidatePath("/admin/content");
+  return { ok: "অংশ যোগ হয়েছে। হোমপেজের শেষে দেখাবে, ওপরে-নিচে সরাতে পারবেন।" };
+}
+
+export async function deleteSection(form: FormData) {
+  await requirePermission("content.write");
+  const id = z.string().uuid().safeParse(form.get("delete_id"));
+  if (!id.success) return;
+  const db = await createSupabaseServerClient();
+  await db.from("homepage_sections").delete().eq("id", id.data);
+  updateTag(CONTENT_TAG);
+  revalidatePath("/admin/content");
+}
