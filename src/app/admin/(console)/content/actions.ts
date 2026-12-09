@@ -173,9 +173,9 @@ export async function addSection(_: ContentState, form: FormData): Promise<Conte
   return { ok: "অংশ যোগ হয়েছে। হোমপেজের শেষে দেখাবে, ওপরে-নিচে সরাতে পারবেন।" };
 }
 
-export async function deleteSection(form: FormData) {
+export async function deleteSection(sectionId: string) {
   await requirePermission("content.write");
-  const id = z.string().uuid().safeParse(form.get("delete_id"));
+  const id = z.string().uuid().safeParse(sectionId);
   if (!id.success) return;
   const db = await createSupabaseServerClient();
   await db.from("homepage_sections").delete().eq("id", id.data);

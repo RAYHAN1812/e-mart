@@ -46,7 +46,7 @@ async function Content() {
           কোন অংশ দেখাবে এবং কোন ক্রমে, তা বাছাই করুন। নতুন অংশ যোগ বা পুরনো অংশ মুছে ফেলতে পারবেন। সবশেষে “সব পণ্য” অংশে
           দোকানের প্রতিটি পণ্য সবসময় দেখায়।
         </p>
-        <SectionsForm sections={sections ?? []} />
+        <SectionsForm key={(sections ?? []).map((x) => x.id).join()} sections={sections ?? []} />
         <div className="mt-4 border-t pt-4">
           <h3 className="mb-2 text-sm font-medium">নতুন অংশ যোগ করুন</h3>
           <AddSectionForm categories={categories ?? []} />

@@ -163,9 +163,7 @@ export function SectionsForm({
             </label>
             <button
               type="submit"
-              formAction={deleteSection}
-              name="delete_id"
-              value={sec.id}
+              formAction={deleteSection.bind(null, sec.id)}
               className="rounded border p-1 text-destructive"
               aria-label={`${sec.title || sectionLabel[sec.kind] || sec.kind} অংশটি মুছুন`}
               onClick={(e) => {
