@@ -24,6 +24,7 @@ const defaultLayout: HomeSection[] = [
   "new_arrivals",
   "trending",
   "recommended",
+  "promo",
   "testimonials",
   "trust",
   "newsletter",
@@ -41,7 +42,6 @@ async function Hero() {
   return (
     <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <HeroSlider
-        className="animate-rise"
         slides={banners.map((b) => ({
           id: b.id,
           title: b.title,
@@ -54,12 +54,11 @@ async function Hero() {
       <div className="hidden grid-cols-2 gap-4 sm:grid lg:grid-cols-1">
         {sale ? (
           <Link
-            href="/products?sale=1"
-            className="group relative isolate flex min-h-40 animate-rise flex-col overflow-hidden rounded-2xl bg-sale p-5 text-white [animation-delay:120ms] sm:p-6"
+            href="/flash-sale"
+            className="group relative isolate flex min-h-40 flex-col overflow-hidden rounded-lg bg-sale p-5 text-white sm:p-6"
           >
             <span className="flex items-center gap-2 text-sm font-medium text-white/85">
               <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-75" />
                 <span className="relative inline-flex size-2 rounded-full bg-accent" />
               </span>
               এখন চলছে
@@ -87,7 +86,7 @@ async function Hero() {
         {newest ? (
           <Link
             href="/products?sort=newest"
-            className="group relative isolate flex min-h-40 animate-rise flex-col overflow-hidden rounded-2xl bg-accent p-5 text-accent-foreground [animation-delay:220ms] sm:p-6"
+            className="group relative isolate flex min-h-40 flex-col overflow-hidden rounded-lg bg-accent p-5 text-accent-foreground sm:p-6"
           >
             <span className="flex items-center gap-2 text-sm font-medium opacity-80">
               <Sparkles className="size-4" aria-hidden="true" />
@@ -127,42 +126,29 @@ async function Categories({ title }: { title: string }) {
       return { c, image: mediaUrl(c.image_path, "site-media") ?? mediaUrl(items[0]?.image_path), total };
     }),
   );
-  const tints = ["bg-[#EDE7F6]", "bg-[#F6EBDA]", "bg-[#E3F0EE]", "bg-[#E8ECE3]", "bg-[#F7E6E1]", "bg-[#E6EDF5]"];
   return (
     <section>
-      <SectionHeading
-        title={title}
-        note="প্রতিদিনের প্রয়োজন থেকে উপহার, সব এক জায়গায়"
-        href="/categories"
-        linkLabel="সব ক্যাটাগরি"
-      />
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-        {tiles.map(({ c, image, total }, i) => (
-          <li key={c.id} data-reveal="" style={{ "--i": i + 1 } as React.CSSProperties}>
+      <SectionHeading title={title} href="/categories" linkLabel="সব ক্যাটাগরি" />
+      <ul className="grid grid-cols-4 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-8">
+        {tiles.map(({ c, image, total }) => (
+          <li key={c.id}>
             <Link
               href={`/c/${c.slug}`}
-              className={`group relative flex h-full flex-col overflow-hidden rounded-2xl p-4 transition-[transform,box-shadow] duration-500 hover:-translate-y-1 hover:shadow-[0_24px_40px_-24px_rgb(0_60_38/0.5)] sm:p-5 ${tints[i % tints.length]}`}
+              className="group flex h-full flex-col items-center gap-2 rounded-md p-1.5 text-center hover:bg-secondary"
             >
-              <span className="flex items-start justify-between gap-2">
-                <span>
-                  <span className="block font-display text-lg leading-tight font-medium sm:text-xl">{c.name}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground sm:text-sm">{bnNum(total)}টি পণ্য</span>
-                </span>
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-background/70 transition-all duration-300 group-hover:rotate-45 group-hover:bg-primary group-hover:text-primary-foreground">
-                  <ArrowUpRight className="size-4" aria-hidden="true" />
-                </span>
-              </span>
-              <span className="relative mt-3 aspect-[2/1] overflow-hidden rounded-xl sm:mt-4 sm:aspect-[4/3]">
+              <span className="relative aspect-square w-full overflow-hidden rounded-md border bg-white">
                 {image ? (
                   <Image
                     src={image}
                     alt=""
                     fill
-                    sizes="(min-width: 640px) 25vw, 50vw"
-                    className="object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                    sizes="(min-width: 1024px) 12vw, 25vw"
+                    className="object-contain p-1 transition-transform duration-300 group-hover:scale-105"
                   />
                 ) : null}
               </span>
+              <span className="line-clamp-2 text-xs leading-tight font-medium sm:text-sm">{c.name}</span>
+              <span className="hidden text-[11px] text-muted-foreground sm:block">{bnNum(total)}টি পণ্য</span>
             </Link>
           </li>
         ))}
@@ -176,13 +162,8 @@ async function Flash({ title }: { title: string }) {
   if (!items.length) return null;
   const ends = items.map((i) => i.flash_ends_at!).sort()[0];
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-sale/20 bg-sale/[0.04] p-4 sm:p-6">
-      <SectionHeading
-        title={title}
-        note="এই দামে স্টক সীমিত"
-        href="/products?sale=1"
-        aside={<Countdown endsAt={ends} />}
-      />
+    <section className="relative overflow-hidden rounded-lg border border-t-4 border-t-sale bg-card p-3 sm:p-5">
+      <SectionHeading title={title} note="এই দামে স্টক সীমিত" href="/flash-sale" aside={<Countdown endsAt={ends} />} />
       <ProductRail products={items} />
     </section>
   );
@@ -223,6 +204,56 @@ async function Recommended({ title }: { title: string }) {
   );
 }
 
+/** Shortcut tiles into ready-made offer lists, all built from live prices and stock. */
+async function Collections({ title }: { title: string }) {
+  const [under, big, fresh, flash] = await Promise.all([
+    listProducts({ maxPrice: 100000, inStock: true, sort: "best", perPage: 4 }),
+    listProducts({ minDiscount: 30, inStock: true, sort: "discount", perPage: 4 }),
+    listProducts({ sort: "newest", perPage: 4 }),
+    listProducts({ flashOnly: true, perPage: 4 }),
+  ]);
+  const tiles = [
+    { title: "৳১,০০০-এর নিচে", href: "/products?max=1000&stock=1", r: under },
+    { title: "৩০% বা বেশি ছাড়", href: "/offers?discount=30", r: big },
+    { title: "নতুন এসেছে", href: "/products?sort=newest", r: fresh },
+    { title: "ফ্ল্যাশ সেল", href: "/flash-sale", r: flash },
+  ].filter((t) => t.r.items.length >= 2);
+  if (!tiles.length) return null;
+  return (
+    <section aria-label={title} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {tiles.map((t) => (
+        <div key={t.href} className="flex flex-col rounded-lg border bg-card p-4">
+          <h2 className="mb-3 text-lg font-bold">{t.title}</h2>
+          <ul className="grid flex-1 grid-cols-2 gap-2">
+            {t.r.items.slice(0, 4).map((p) => (
+              <li key={p.id}>
+                <Link href={`/products/${p.slug}`} className="group block">
+                  <span className="relative block aspect-square overflow-hidden rounded-md bg-surface">
+                    {p.image_path ? (
+                      <Image
+                        src={mediaUrl(p.image_path)!}
+                        alt=""
+                        fill
+                        sizes="140px"
+                        className="object-contain p-1 group-hover:scale-105"
+                      />
+                    ) : null}
+                  </span>
+                  <span className="mt-1 block truncate text-xs">{p.name}</span>
+                  <span className="block text-sm font-semibold">{formatBDT(p.price)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link href={t.href} className="mt-3 text-sm font-medium text-primary hover:underline">
+            সব দেখুন
+          </Link>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 async function Testimonials({ title }: { title: string }) {
   const items = await getTestimonials();
   if (!items.length) return null;
@@ -231,12 +262,8 @@ async function Testimonials({ title }: { title: string }) {
       <SectionHeading title={title} />
       <ul className="grid gap-4 sm:grid-cols-3">
         {items.map((t) => (
-          <li
-            key={t.id}
-            data-reveal=""
-            className="rounded-2xl bg-surface p-6 transition-transform duration-500 hover:-translate-y-1"
-          >
-            <blockquote className="font-display text-lg leading-snug">“{t.body}”</blockquote>
+          <li key={t.id} data-reveal="" className="rounded-lg border bg-surface p-5">
+            <blockquote className="leading-relaxed">“{t.body}”</blockquote>
             <p className="mt-3 text-sm text-muted-foreground">
               {t.customer_name}
               {t.location ? `, ${t.location}` : ""}
@@ -274,7 +301,7 @@ async function Trust() {
   ];
   return (
     <section aria-labelledby="why-us">
-      <h2 id="why-us" data-reveal="" className="mb-6 font-display text-[1.75rem] leading-tight font-bold sm:text-4xl">
+      <h2 id="why-us" data-reveal="" className="mb-4 font-display text-xl leading-tight font-bold sm:text-2xl">
         কেন {brand.name}
       </h2>
       <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
@@ -283,9 +310,9 @@ async function Trust() {
             key={title}
             data-reveal=""
             style={{ "--i": i } as React.CSSProperties}
-            className="group flex gap-4 rounded-2xl border bg-background p-5 transition-[border-color,box-shadow] duration-300 hover:border-primary/30 hover:shadow-[0_18px_40px_-24px_rgb(0_60_38/0.5)]"
+            className="flex gap-4 rounded-lg border bg-surface p-4"
           >
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/[0.07] text-primary transition-all duration-300 group-hover:-rotate-6 group-hover:bg-primary group-hover:text-primary-foreground">
+            <span className="grid size-11 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
               <Icon className="size-5" aria-hidden="true" />
             </span>
             <div>
@@ -302,9 +329,9 @@ async function Trust() {
 async function Newsletter() {
   const brand = await getBrand();
   return (
-    <section className="relative isolate grid gap-6 overflow-hidden rounded-2xl bg-primary p-6 text-primary-foreground sm:p-12 lg:grid-cols-2 lg:items-center">
+    <section className="relative isolate grid gap-6 overflow-hidden rounded-lg bg-primary p-6 text-primary-foreground sm:p-10 lg:grid-cols-2 lg:items-center">
       <div data-reveal="">
-        <h2 className="font-display text-3xl font-medium tracking-[-0.02em] sm:text-5xl">অফারের খবর সবার আগে পান</h2>
+        <h2 className="font-display text-2xl font-bold sm:text-3xl">অফারের খবর সবার আগে পান</h2>
         <p className="mt-2 text-primary-foreground/80">
           {brand.name}-এর ফ্ল্যাশ সেল, নতুন পণ্য আর গ্রাহকদের জন্য বিশেষ কুপন। সপ্তাহে এক বা দুটি ইমেইল।
         </p>
@@ -329,7 +356,7 @@ async function Social() {
   ).filter(([, url]) => url);
   if (!links.length) return null;
   return (
-    <section aria-labelledby="social" className="rounded-2xl border p-6 text-center sm:p-10">
+    <section aria-labelledby="social" className="rounded-lg border bg-card p-6 text-center sm:p-8">
       <h2 id="social" data-reveal="" className="font-display text-2xl font-bold sm:text-3xl">
         আমাদের সাথে থাকুন
       </h2>
@@ -357,9 +384,10 @@ async function Social() {
 function renderSection(s: HomeSection) {
   const body = sectionBody(s);
   if (!body) return null;
-  if (s.kind === "hero") return body;
+  if (s.kind === "hero" || s.kind === "promo") return body;
+  const panel = !["flash_sale", "newsletter"].includes(s.kind);
   return (
-    <Reveal key={s.id}>
+    <Reveal key={s.id} className={panel ? "rounded-lg border bg-card p-3 sm:p-5" : undefined}>
       {body}
     </Reveal>
   );
@@ -384,6 +412,8 @@ function sectionBody(s: HomeSection) {
       return <Trending key={s.id} title={t("এখন জনপ্রিয়")} />;
     case "recommended":
       return <Recommended key={s.id} title={t("আপনার জন্য")} />;
+    case "promo":
+      return <Collections key={s.id} title={t("অফার কালেকশন")} />;
     case "testimonials":
       return <Testimonials key={s.id} title={t("গ্রাহকদের মতামত")} />;
     case "trust":
@@ -399,12 +429,10 @@ export default async function HomePage() {
   const sections = await getHomeSections();
   const brand = await getBrand();
   return (
-    <div className="mx-auto max-w-7xl space-y-12 overflow-x-clip px-4 pt-4 sm:space-y-20 sm:px-6 sm:pt-6">
+    <div className="mx-auto max-w-[1440px] space-y-4 overflow-x-clip px-3 pt-3 pb-8 sm:space-y-6 sm:px-6 sm:pt-4">
       <h1 className="sr-only">{brand.seo.defaultTitle}</h1>
       {(sections.length ? sections : defaultLayout).map(renderSection)}
-      <Reveal>
-        <Social />
-      </Reveal>
+      <Social />
     </div>
   );
 }

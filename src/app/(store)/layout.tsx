@@ -6,7 +6,7 @@ import { AttributionCapture } from "@/components/checkout/attribution-capture";
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="theme-store flex min-h-dvh flex-col pb-16 md:pb-0">
+    <div className="theme-store flex min-h-dvh flex-col bg-surface pb-16 md:pb-0">
       <a
         href="#main"
         className="sr-only z-50 rounded bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

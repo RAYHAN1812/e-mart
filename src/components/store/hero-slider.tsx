@@ -79,10 +79,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
                 active ? "z-10 opacity-100" : "pointer-events-none opacity-0",
               )}
             >
-              <div
-                key={active ? `on-${index}` : "off"}
-                className="absolute inset-0"
-              >
+              <div key={active ? `on-${index}` : "off"} className="absolute inset-0">
                 <Image
                   src={s.image}
                   alt=""
@@ -98,10 +95,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
                   key={index}
                   className="absolute inset-x-0 bottom-0 p-4 pb-10 sm:top-0 sm:flex sm:max-w-lg sm:flex-col sm:justify-center sm:p-10"
                 >
-                  <h2
-                    className="animate-rise font-display text-2xl leading-tight font-bold text-balance sm:text-4xl lg:text-[2.75rem]"
-                   
-                  >
+                  <h2 className="animate-rise font-display text-2xl leading-tight font-bold text-balance sm:text-4xl lg:text-[2.75rem]">
                     {s.title}
                   </h2>
                   {s.subtitle ? (
@@ -159,7 +153,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
               type="button"
               onClick={() => go(index - 1)}
               aria-label="আগের স্লাইড"
-              className="hidden size-10 place-items-center rounded-full border border-white/30 sm:grid bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground"
+              className="hidden size-10 place-items-center rounded-full border border-white/30 bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground sm:grid"
             >
               <ChevronLeft className="size-5" />
             </button>
@@ -167,7 +161,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
               type="button"
               onClick={() => go(index + 1)}
               aria-label="পরের স্লাইড"
-              className="hidden size-10 place-items-center rounded-full border border-white/30 sm:grid bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground"
+              className="hidden size-10 place-items-center rounded-full border border-white/30 bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground sm:grid"
             >
               <ChevronRight className="size-5" />
             </button>

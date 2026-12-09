@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("home renders the configured brand", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("img", { name: "Sadid Mart" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sadid Mart হোম" }).first()).toBeVisible();
   await expect(page).toHaveTitle(/Sadid Mart/);
 });
 

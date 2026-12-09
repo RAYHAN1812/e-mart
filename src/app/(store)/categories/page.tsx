@@ -9,7 +9,7 @@ export default async function CategoriesPage() {
   const categories = await getCategories();
   const roots = categories.filter((c) => !c.parent_id);
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
       <Breadcrumbs items={[{ name: "সব ক্যাটাগরি", href: "/categories" }]} />
       <h1 className="mt-3 mb-8 font-display text-4xl font-medium tracking-[-0.02em]">All categories</h1>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -72,7 +72,8 @@ test("owner creates a draft product with opening stock", async ({ page, isMobile
   await signIn(page, owner);
   await page.goto("/admin/products/new");
   const sku = `E2E-${Date.now()}`;
-  await page.getByLabel("Name", { exact: true }).first().fill("E2E test lamp");
+  const name = `E2E test lamp ${sku}`;
+  await page.getByLabel("Name", { exact: true }).first().fill(name);
   await page.getByLabel("Category").selectOption({ label: "  নমুনা ঘর সাজানো" });
   await page.getByLabel("SKU").fill(sku);
   await page.getByLabel("Price (৳)", { exact: true }).fill("999");
@@ -80,15 +81,15 @@ test("owner creates a draft product with opening stock", async ({ page, isMobile
   await page.getByRole("button", { name: "Create product" }).click();
   await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]{36}/);
   await expect(page.getByText("In stock: 12")).toBeVisible();
-  await page.goto("/admin/products?q=E2E+test+lamp");
-  await expect(page.getByRole("link", { name: /E2E test lamp/ }).first()).toBeVisible();
+  await page.goto(`/admin/products?q=${encodeURIComponent(sku)}`);
+  await expect(page.getByRole("link", { name }).first()).toBeVisible();
 });
 
 test("support agents only see what their role allows", async ({ page, isMobile }) => {
   test.skip(isMobile, "Admin is tested on desktop");
   await signIn(page, support);
   const nav = page.getByRole("navigation", { name: "Admin" }).first();
-  await expect(nav.getByRole("link", { name: "Orders" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Orders", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Settings" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Staff" })).toHaveCount(0);
   await page.goto("/admin/settings");

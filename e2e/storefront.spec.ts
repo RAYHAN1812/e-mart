@@ -35,7 +35,7 @@ test("product page has Product and Breadcrumb structured data", async ({ page })
 test("search suggestions lead to the product", async ({ page, isMobile }) => {
   test.skip(isMobile, "Search box is in the desktop header; mobile uses the search page");
   await page.goto("/");
-  await page.getByRole("combobox").fill("স্নিকার");
+  await page.getByRole("combobox", { name: "পণ্য খুঁজুন" }).first().fill("স্নিকার");
   await page.getByRole("option", { name: /নমুনা ক্যানভাস স্নিকার/ }).click();
   await expect(page).toHaveURL(/\/products\/sample-canvas-sneakers/);
 });

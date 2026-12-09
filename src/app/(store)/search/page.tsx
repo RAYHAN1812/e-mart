@@ -17,8 +17,8 @@ async function Heading({ searchParams }: { searchParams: Promise<Record<string, 
 
 export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      <Suspense fallback={<h1 className="font-display text-4xl">Search</h1>}>
+    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+      <Suspense fallback={<h1 className="font-display text-4xl">খুঁজুন</h1>}>
         <Heading searchParams={searchParams} />
       </Suspense>
       <SearchBox className="mt-5 mb-8 max-w-xl md:hidden" />

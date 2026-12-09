@@ -14,18 +14,13 @@ const unavailable = { error: "অ্যাকাউন্ট এখনো চা
 
 export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   if (!isSupabaseConfigured) return unavailable;
-  const parsed = z
-    .object({ email, password: z.string().min(1, "পাসওয়ার্ড দিন") })
-    .safeParse(Object.fromEntries(form));
+  const parsed = z.object({ email, password: z.string().min(1, "পাসওয়ার্ড দিন") }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error)
     return {
-      error:
-        error.code === "email_not_confirmed"
-          ? "আগে ইমেইল নিশ্চিত করুন। ইনবক্সে লিংক দেখুন।"
-          : "ইমেইল বা পাসওয়ার্ড ভুল।",
+      error: error.code === "email_not_confirmed" ? "আগে ইমেইল নিশ্চিত করুন। ইনবক্সে লিংক দেখুন।" : "ইমেইল বা পাসওয়ার্ড ভুল।",
     };
   redirect(safeNext(form.get("next")));
 }
@@ -47,10 +42,7 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   });
   if (error)
     return {
-      error:
-        error.code === "weak_password"
-          ? "আরও শক্ত পাসওয়ার্ড দিন।"
-          : "অ্যাকাউন্ট খোলা যায়নি। আবার চেষ্টা করুন।",
+      error: error.code === "weak_password" ? "আরও শক্ত পাসওয়ার্ড দিন।" : "অ্যাকাউন্ট খোলা যায়নি। আবার চেষ্টা করুন।",
     };
   if (data.session) redirect(safeNext(form.get("next")));
   // Same message whether or not the email already has an account, so sign-up can't be used to look up emails.

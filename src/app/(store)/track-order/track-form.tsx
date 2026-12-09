@@ -80,8 +80,7 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
               <p className="text-sm text-muted-foreground">অর্ডারের সময় {when(order.placed_at)}</p>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              {formatBDT(order.grand_total)},{" "}
-              {payMethod(order.payment_method)}, {payStatus(order.payment_status)}
+              {formatBDT(order.grand_total)}, {payMethod(order.payment_method)}, {payStatus(order.payment_status)}
             </p>
             {offPath ? (
               <p className="mt-6 rounded-lg bg-destructive/10 p-4 font-medium text-destructive">

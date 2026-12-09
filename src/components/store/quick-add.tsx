@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Plus, ShoppingBag } from "lucide-react";
+import { Check, ShoppingBag } from "lucide-react";
 import { addToCart } from "@/lib/stores/cart";
 import { showToast } from "@/lib/stores/toast";
 import { cn } from "@/lib/utils";
@@ -29,11 +29,11 @@ export function QuickAdd({
 }) {
   const [done, setDone] = useState(false);
   const base =
-    "relative z-10 flex h-10 w-full items-center justify-center gap-2 rounded-full text-sm font-medium shadow-lg transition-[background-color,transform] duration-200 active:scale-95";
+    "relative z-10 flex h-9 w-full items-center justify-center gap-2 rounded-md text-sm font-semibold transition-[background-color,transform] duration-150 active:scale-[0.98]";
   if (soldOut) return null;
   if (hasOptions || !variantId)
     return (
-      <Link href={`/products/${slug}`} className={cn(base, "bg-background/95 text-foreground hover:bg-background")}>
+      <Link href={`/products/${slug}`} className={cn(base, "border border-primary text-primary hover:bg-primary/5")}>
         অপশন বাছুন
       </Link>
     );
@@ -46,7 +46,7 @@ export function QuickAdd({
         setTimeout(() => setDone(false), 1600);
         showToast({ title: "কার্টে যোগ হয়েছে", body: name, image, href: "/cart", action: "কার্ট দেখুন" });
       }}
-      className={cn(base, "bg-primary text-primary-foreground hover:bg-primary/90")}
+      className={cn(base, "bg-accent text-accent-foreground hover:bg-accent/90")}
       aria-label={`${name} কার্টে যোগ করুন`}
     >
       {done ? (
@@ -55,7 +55,6 @@ export function QuickAdd({
         <>
           <ShoppingBag className="size-4" aria-hidden="true" />
           <span>কার্টে যোগ করুন</span>
-          <Plus className="size-3.5 opacity-70" aria-hidden="true" />
         </>
       )}
     </button>

@@ -19,9 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Prom
   return {
     title: category.seo_title ?? category.name,
     description:
-      category.seo_description ??
-      category.description ??
-      `${category.name} অনলাইনে কিনুন। সারা বাংলাদেশে ডেলিভারি।`,
+      category.seo_description ?? category.description ?? `${category.name} অনলাইনে কিনুন। সারা বাংলাদেশে ডেলিভারি।`,
     alternates: { canonical: `/c/${category.slug}` },
   };
 }
@@ -30,7 +28,7 @@ export default function CategoryPage({ params, searchParams }: PageProps<"/c/[sl
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
           <Skeleton className="h-4 w-48" />
           <Skeleton className="mt-4 h-10 w-72" />
         </div>
@@ -49,7 +47,7 @@ async function CategoryContent({ params, searchParams }: Pick<PageProps<"/c/[slu
   const trail = categoryTrail(categories, category.id);
   const children = categories.filter((c) => c.parent_id === category.id);
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
       <Breadcrumbs items={trail.map((c) => ({ name: c.name, href: `/c/${c.slug}` }))} />
       <h1 className="mt-3 font-display text-4xl font-medium tracking-[-0.02em]">{category.name}</h1>
       {category.description ? <p className="mt-2 max-w-2xl text-muted-foreground">{category.description}</p> : null}

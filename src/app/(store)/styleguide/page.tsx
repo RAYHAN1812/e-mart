@@ -103,10 +103,7 @@ export default async function StoreStyleguide() {
       <div className="mx-auto w-full max-w-7xl space-y-20 px-4 pt-8 pb-24 sm:px-6">
         <section className="grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-end">
           <div>
-            <h1
-              className="font-display text-5xl leading-[1.05] font-medium tracking-[-0.02em] text-balance sm:text-6xl"
-             
-            >
+            <h1 className="font-display text-5xl leading-[1.05] font-medium tracking-[-0.02em] text-balance sm:text-6xl">
               Shop design system
             </h1>
             <p className="mt-5 max-w-xl text-lg text-muted-foreground">

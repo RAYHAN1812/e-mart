@@ -7,7 +7,7 @@ export const CATALOG_TAG = "catalog";
 export const CONTENT_TAG = "content";
 
 const CARD_COLUMNS =
-  "id,slug,name,category_id,category_slug,category_name,brand_name,brand_slug,is_featured,rating_avg,rating_count,sold_count,published_at,is_new,variant_id,price,regular_price,compare_at_price,flash_ends_at,variant_count,available,image_path,image_alt";
+  "id,slug,name,category_id,category_slug,category_name,brand_name,brand_slug,is_featured,rating_avg,rating_count,sold_count,published_at,is_new,variant_id,price,regular_price,compare_at_price,flash_ends_at,variant_count,available,image_path,image_alt,discount_pct";
 
 export async function getCategories(): Promise<Category[]> {
   "use cache";
@@ -54,15 +54,23 @@ export async function listProducts(f: ProductFilters): Promise<{ items: ProductC
   let query = db.from("product_cards").select(CARD_COLUMNS, { count: "exact" });
   if (f.categoryIds?.length) query = query.in("category_id", f.categoryIds);
   if (f.brandSlugs?.length) query = query.in("brand_slug", f.brandSlugs);
-  if (f.q)
+  if (f.categorySlug && !f.categoryIds?.length) {
+    const cats = await getCategories();
+    const root = cats.find((c) => c.slug === f.categorySlug);
+    if (root) query = query.in("category_id", descendantIds(cats, root.id));
+  }
+  if (f.q) {
+    const like = f.q.replace(/[%,()*]/g, " ").trim();
     query = query.or(
-      `name.ilike.%${f.q.replace(/[%,()]/g, " ")}%,search_vector.wfts(simple).${f.q.replace(/[,()]/g, " ")}`,
+      `name.ilike.%${like}%,skus.ilike.%${like}%,brand_name.ilike.%${like}%,search_vector.wfts(simple).${f.q.replace(/[,()]/g, " ")}`,
     );
+  }
   if (f.minPrice !== undefined) query = query.gte("price", f.minPrice);
   if (f.maxPrice !== undefined) query = query.lte("price", f.maxPrice);
   if (f.inStock) query = query.gt("available", 0);
   if (f.onSale) query = query.not("compare_at_price", "is", null);
   if (f.minRating) query = query.gte("rating_avg", f.minRating);
+  if (f.minDiscount) query = query.gte("discount_pct", f.minDiscount);
   if (f.featured) query = query.eq("is_featured", true);
   if (f.flashOnly) query = query.not("flash_ends_at", "is", null);
   if (f.excludeIds?.length) query = query.not("id", "in", `(${f.excludeIds.join(",")})`);
@@ -78,6 +86,9 @@ export async function listProducts(f: ProductFilters): Promise<{ items: ProductC
       break;
     case "best":
       query = query.order("sold_count", { ascending: false });
+      break;
+    case "discount":
+      query = query.order("discount_pct", { ascending: false });
       break;
     case "rating":
       query = query.order("rating_avg", { ascending: false }).order("rating_count", { ascending: false });

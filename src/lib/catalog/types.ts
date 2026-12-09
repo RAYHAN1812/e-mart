@@ -36,6 +36,7 @@ export type ProductCardRow = {
   available: number;
   image_path: string | null;
   image_alt: string | null;
+  discount_pct?: number;
 };
 
 export type ProductVariant = {
@@ -72,7 +73,7 @@ export type ProductDetail = {
   flash: { variant_id: string; sale_price: Paisa; ends_at: string }[];
 };
 
-export type ProductSort = "relevance" | "newest" | "price_asc" | "price_desc" | "best" | "rating";
+export type ProductSort = "relevance" | "newest" | "price_asc" | "price_desc" | "best" | "rating" | "discount";
 
 export type ProductFilters = {
   categoryIds?: string[];
@@ -83,6 +84,8 @@ export type ProductFilters = {
   inStock?: boolean;
   onSale?: boolean;
   minRating?: number;
+  minDiscount?: number;
+  categorySlug?: string;
   featured?: boolean;
   flashOnly?: boolean;
   excludeIds?: string[];

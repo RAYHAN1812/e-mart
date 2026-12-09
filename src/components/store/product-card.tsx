@@ -57,39 +57,73 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const lowStock = !soldOut && product.stock <= 5;
   const off = product.compareAt ? discountPercent(product.compareAt, product.price) : 0;
   return (
-    <article className="group relative flex flex-col" data-price={product.price}>
-      <div className="relative z-[1] aspect-[4/5] overflow-hidden rounded-2xl bg-surface ring-1 ring-black/[0.03] transition-[box-shadow,transform] duration-500 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_22px_40px_-18px_rgb(0_60_38/0.45)] motion-reduce:group-hover:translate-y-0">
+    <article
+      className="group relative flex h-full flex-col rounded-lg border bg-card p-2.5 transition-shadow duration-200 hover:shadow-[0_6px_24px_-10px_rgb(0_0_0/0.28)] sm:p-3"
+      data-price={product.price}
+    >
+      <div className="relative z-[1] aspect-square overflow-hidden rounded-md bg-white">
         <Image
           src={product.imageUrl}
           alt={product.imageAlt}
           fill
-          sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
+          sizes="(min-width: 1280px) 16vw, (min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
           className={cn(
-            "object-cover transition-transform duration-700 ease-out group-hover:scale-[1.07]",
+            "object-contain p-1 transition-transform duration-300 group-hover:scale-[1.04]",
             soldOut && "opacity-60 grayscale",
           )}
         />
         {/* The picture opens the product too; the title link below is the one in the tab order. */}
         <Link href={`/products/${product.slug}`} tabIndex={-1} aria-hidden="true" className="absolute inset-0" />
-        <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1.5">
-          {product.badge === "flash" ? (
-            <Badge tone="sale">ফ্ল্যাশ সেল</Badge>
-          ) : product.badge === "new" ? (
-            <Badge tone="accent">নতুন</Badge>
-          ) : null}
+        <div className="absolute top-1.5 left-1.5 flex flex-col items-start gap-1">
           {off >= 5 ? (
-            <span className="tabular rounded-full bg-foreground px-2 py-0.5 text-[11px] font-semibold text-background">
+            <span className="tabular rounded-sm bg-sale px-1.5 py-0.5 text-[11px] font-bold text-white">
               −{bnNum(off)}%
             </span>
           ) : null}
+          {product.badge === "flash" ? (
+            <Badge tone="accent">ফ্ল্যাশ সেল</Badge>
+          ) : product.badge === "new" ? (
+            <Badge tone="progress">নতুন</Badge>
+          ) : null}
         </div>
-        <WishlistButton productId={product.id} name={product.name} className="absolute top-2 right-2" />
+        <WishlistButton productId={product.id} name={product.name} className="absolute top-1 right-1" />
         {soldOut ? (
-          <span className="absolute inset-x-3 bottom-3 rounded-full bg-background/90 py-2 text-center text-xs font-medium">
+          <span className="absolute inset-x-2 bottom-2 rounded-md bg-background/90 py-1.5 text-center text-xs font-medium">
             স্টক শেষ
           </span>
-        ) : (
-          <div className="absolute inset-x-3 bottom-3 hidden translate-y-3 opacity-0 transition-all duration-300 ease-out group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 sm:block">
+        ) : null}
+      </div>
+      <div className="flex flex-1 flex-col gap-1 pt-2.5">
+        <h3 className="line-clamp-2 min-h-[2.5em] text-sm leading-snug">
+          <Link
+            href={`/products/${product.slug}`}
+            className="after:absolute after:inset-0 hover:text-primary hover:underline focus-visible:outline-none"
+          >
+            {product.name}
+          </Link>
+        </h3>
+        {product.rating ? <Rating value={product.rating.value} count={product.rating.count} /> : null}
+        <Price price={product.price} compareAt={product.compareAt} size="lg" className="[&>span:first-child]:text-lg" />
+        {product.soldShare != null && product.soldShare >= 0.1 && !soldOut ? (
+          <div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-sale/15">
+              <div
+                className="h-full rounded-full bg-sale"
+                style={{ width: `${Math.max(8, Math.round(product.soldShare * 100))}%` }}
+              />
+            </div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {lowStock
+                ? `মাত্র ${bnNum(product.stock)}টি বাকি`
+                : `${bnNum(Math.round(product.soldShare * 100))}% বিক্রি হয়েছে`}
+            </p>
+          </div>
+        ) : lowStock ? (
+          <p className="text-xs font-medium text-sale">মাত্র {bnNum(product.stock)}টি বাকি</p>
+        ) : null}
+        {!soldOut ? <p className="text-[11px] text-muted-foreground">ক্যাশ অন ডেলিভারি</p> : null}
+        <div className="mt-auto pt-2">
+          {soldOut ? null : (
             <QuickAdd
               productId={product.id}
               variantId={product.variantId}
@@ -99,36 +133,8 @@ export function ProductCard({ product }: { product: ProductCardData }) {
               hasOptions={(product.variantCount ?? 1) > 1}
               soldOut={soldOut}
             />
-          </div>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col gap-1 pt-3">
-        {product.brand ? <p className="text-xs tracking-wide text-muted-foreground">{product.brand}</p> : null}
-        <h3 className="line-clamp-2 text-sm leading-snug font-medium">
-          <Link
-            href={`/products/${product.slug}`}
-            className="bg-[linear-gradient(currentColor,currentColor)] bg-[length:0%_1px] bg-left-bottom bg-no-repeat transition-[background-size] duration-500 group-hover:bg-[length:100%_1px] after:absolute after:inset-0 focus-visible:outline-none"
-          >
-            {product.name}
-          </Link>
-        </h3>
-        {product.rating ? <Rating value={product.rating.value} count={product.rating.count} /> : null}
-        <Price price={product.price} compareAt={product.compareAt} className="mt-auto pt-1" />
-        {product.soldShare != null && product.soldShare >= 0.1 && !soldOut ? (
-          <div className="mt-1.5">
-            <div className="h-1.5 overflow-hidden rounded-full bg-sale/15">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-accent to-sale"
-                style={{ width: `${Math.max(8, Math.round(product.soldShare * 100))}%` }}
-              />
-            </div>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              {lowStock ? `মাত্র ${bnNum(product.stock)}টি বাকি` : `${bnNum(Math.round(product.soldShare * 100))}% বিক্রি হয়েছে`}
-            </p>
-          </div>
-        ) : lowStock ? (
-          <p className="text-xs font-medium text-warning">মাত্র {bnNum(product.stock)}টি বাকি</p>
-        ) : null}
+          )}
+        </div>
       </div>
     </article>
   );

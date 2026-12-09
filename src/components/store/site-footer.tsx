@@ -40,7 +40,7 @@ export async function SiteFooter() {
 
   return (
     <footer className="relative mt-24 overflow-hidden rounded-t-[2.5rem] bg-primary text-primary-foreground">
-      <div className="mx-auto grid max-w-7xl gap-12 px-4 pt-16 pb-10 sm:px-6 lg:grid-cols-[1.2fr_2fr]">
+      <div className="mx-auto grid max-w-[1440px] gap-12 px-4 pt-16 pb-10 sm:px-6 lg:grid-cols-[1.2fr_2fr]">
         <div className="space-y-6">
           <BrandLogo brand={brand} inverted />
           <p className="max-w-sm font-display text-2xl leading-snug font-medium tracking-[-0.01em]">{brand.tagline}</p>
@@ -100,7 +100,7 @@ export async function SiteFooter() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
         <div className="flex flex-col gap-4 border-t border-primary-foreground/15 py-6 sm:flex-row sm:items-center sm:justify-between">
           <ul className="flex flex-wrap gap-2" aria-label="পেমেন্টের উপায়">
             {paymentMarks.map((m) => (
@@ -117,7 +117,7 @@ export async function SiteFooter() {
       </div>
 
       <div className="relative bg-black/20">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-4 text-xs text-primary-foreground/70 sm:flex-row sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-4 py-4 text-xs text-primary-foreground/70 sm:flex-row sm:justify-between sm:px-6">
           <p>
             © {year} {brand.legalName}. সর্বস্বত্ব সংরক্ষিত।
           </p>

@@ -19,21 +19,16 @@ export function SectionHeading({
   className?: string;
 }) {
   return (
-    <div data-reveal="" className={cn("mb-6 flex items-end justify-between gap-4", className)}>
+    <div data-reveal="" className={cn("mb-3 flex items-end justify-between gap-4 sm:mb-4", className)}>
       <div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 className="font-display text-[1.75rem] leading-tight font-medium tracking-[-0.02em] sm:text-4xl">
-            {title}
-          </h2>
+          <h2 className="font-display text-xl leading-tight font-bold sm:text-2xl">{title}</h2>
           {aside}
         </div>
-        {note ? <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">{note}</p> : null}
+        {note ? <p className="mt-0.5 text-sm text-muted-foreground">{note}</p> : null}
       </div>
       {href ? (
-        <Link
-          href={href}
-          className="group/all inline-flex shrink-0 items-center gap-2 rounded-full border border-input px-4 py-2 text-sm font-medium transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
-        >
+        <Link href={href} className="shrink-0 text-sm font-medium text-primary hover:underline">
           {linkLabel}
         </Link>
       ) : null}

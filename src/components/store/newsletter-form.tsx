@@ -26,7 +26,8 @@ export function NewsletterForm() {
         </Button>
       </div>
       <label className="flex items-start gap-2 text-sm text-primary-foreground/80">
-        <input type="checkbox" name="consent" required className="mt-0.5 size-4 accent-[var(--brand-accent)]" />ইমেইলে অফার পেতে রাজি আছি। যেকোনো সময় আনসাবস্ক্রাইব করতে পারব।
+        <input type="checkbox" name="consent" required className="mt-0.5 size-4 accent-[var(--brand-accent)]" />
+        ইমেইলে অফার পেতে রাজি আছি। যেকোনো সময় আনসাবস্ক্রাইব করতে পারব।
       </label>
       {state.error ? (
         <p role="alert" className="text-sm text-accent">

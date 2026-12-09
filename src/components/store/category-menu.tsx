@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronDown, LayoutGrid } from "lucide-react";
+import { ChevronDown, Menu } from "lucide-react";
 import type { Category } from "@/lib/catalog/types";
 
 /**
@@ -13,18 +13,18 @@ export function CategoryMenu({ categories }: { categories: Category[] }) {
     <div className="group/menu relative">
       <Link
         href="/categories"
-        className="flex items-center gap-2 rounded-full bg-primary py-2 pr-3 pl-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+        className="flex h-10 items-center gap-2 pr-3 pl-1 text-sm font-semibold text-primary-foreground transition-colors hover:text-accent"
         aria-haspopup="true"
       >
-        <LayoutGrid className="size-4" aria-hidden="true" />
+        <Menu className="size-5" aria-hidden="true" />
         সব ক্যাটাগরি
         <ChevronDown
           className="size-4 transition-transform duration-300 group-focus-within/menu:rotate-180 group-hover/menu:rotate-180"
           aria-hidden="true"
         />
       </Link>
-      <div className="invisible absolute top-full left-0 z-50 [transform:translateY(6px)] pt-3 opacity-0 transition-[opacity,transform,visibility] duration-200 group-focus-within/menu:visible group-focus-within/menu:[transform:none] group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:[transform:none] group-hover/menu:opacity-100">
-        <div className="grid w-[min(860px,calc(100vw-3rem))] grid-cols-4 gap-x-6 gap-y-6 rounded-2xl border bg-background p-6 shadow-[0_24px_60px_-20px_rgb(0_60_38/0.35)]">
+      <div className="invisible absolute top-full left-0 z-50 [transform:translateY(6px)] pt-1 text-foreground opacity-0 transition-[opacity,transform,visibility] duration-200 group-focus-within/menu:visible group-focus-within/menu:[transform:none] group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:[transform:none] group-hover/menu:opacity-100">
+        <div className="grid w-[min(860px,calc(100vw-3rem))] grid-cols-4 gap-x-6 gap-y-6 rounded-b-lg border bg-background p-6 shadow-[0_24px_60px_-20px_rgb(0_60_38/0.35)]">
           {roots.map((root) => (
             <div key={root.id}>
               <Link

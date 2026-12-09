@@ -129,7 +129,7 @@ insert into public.navigation_items (menu,label,url,position) values ('header','
 insert into public.navigation_items (menu,label,url,position) values ('header','ফ্যাশন','/c/sample-fashion',1);
 insert into public.navigation_items (menu,label,url,position) values ('header','ঘর ও জীবনযাপন','/c/sample-home-living',2);
 insert into public.navigation_items (menu,label,url,position) values ('header','ব্যাগ ও ভ্রমণ','/c/sample-bags',3);
-insert into public.navigation_items (menu,label,url,position) values ('header','ফ্ল্যাশ সেল','/products?sale=1',4);
+insert into public.navigation_items (menu,label,url,position) values ('header','ফ্ল্যাশ সেল','/flash-sale',4);
 insert into public.navigation_items (menu,label,url,position) values ('footer_shop','সব পণ্য','/products',5);
 insert into public.navigation_items (menu,label,url,position) values ('footer_shop','নতুন এসেছে','/products?sort=newest',6);
 insert into public.navigation_items (menu,label,url,position) values ('footer_shop','বেস্ট সেলার','/products?sort=best',7);

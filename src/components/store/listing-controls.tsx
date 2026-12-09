@@ -3,7 +3,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { sortOptions } from "@/lib/catalog/filters";
+import { discountOptions, sortOptions } from "@/lib/catalog/filters";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { bnNum } from "@/lib/bn";
@@ -129,6 +129,30 @@ function FilterFields({ brands, onDone }: { brands: Brand[]; onDone?: () => void
           </button>
         ) : null}
       </fieldset>
+      <fieldset className="space-y-2.5">
+        <legend className="mb-3 text-sm font-semibold">ছাড়</legend>
+        {discountOptions.map((d) => (
+          <label key={d} className="flex items-center gap-2.5 text-sm">
+            <input
+              type="radio"
+              name="discount"
+              checked={params.get("discount") === String(d)}
+              onChange={() => update({ discount: String(d) })}
+              className="size-4 accent-[var(--brand-primary)]"
+            />
+            {bnNum(d)}% বা বেশি ছাড়
+          </label>
+        ))}
+        {params.get("discount") ? (
+          <button
+            type="button"
+            onClick={() => update({ discount: null })}
+            className="text-sm text-primary underline-offset-4 hover:underline"
+          >
+            যেকোনো ছাড়
+          </button>
+        ) : null}
+      </fieldset>
       {brands.length ? (
         <fieldset className="space-y-2.5">
           <legend className="mb-3 text-sm font-semibold">ব্র্যান্ড</legend>
@@ -164,7 +188,7 @@ export function FilterSidebar({ brands }: { brands: Brand[] }) {
 export function MobileFilters({ brands }: { brands: Brand[] }) {
   const [open, setOpen] = useState(false);
   const { params, update } = useParamsUpdater();
-  const active = ["min", "max", "stock", "sale", "rating", "brand"].filter((k) => params.has(k)).length;
+  const active = ["min", "max", "stock", "sale", "rating", "brand", "discount"].filter((k) => params.has(k)).length;
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
@@ -184,14 +208,14 @@ export function MobileFilters({ brands }: { brands: Brand[] }) {
               <X className="size-5" />
             </Dialog.Close>
           </div>
-          <Dialog.Description className="sr-only">
-            দাম, স্টক, রেটিং ও ব্র্যান্ড দিয়ে পণ্য বাছাই করুন
-          </Dialog.Description>
+          <Dialog.Description className="sr-only">দাম, স্টক, রেটিং ও ব্র্যান্ড দিয়ে পণ্য বাছাই করুন</Dialog.Description>
           <FilterFields brands={brands} onDone={() => setOpen(false)} />
           <div className="mt-8 grid grid-cols-2 gap-3">
             <Button
               variant="outline"
-              onClick={() => update({ min: null, max: null, stock: null, sale: null, rating: null, brand: null })}
+              onClick={() =>
+                update({ min: null, max: null, stock: null, sale: null, rating: null, brand: null, discount: null })
+              }
             >
               সব মুছুন
             </Button>

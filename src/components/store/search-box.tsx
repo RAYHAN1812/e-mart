@@ -10,7 +10,15 @@ type Suggestion =
   | { type: "product"; slug: string; name: string; price: number; image: string | null }
   | { type: "category"; slug: string; name: string };
 
-export function SearchBox({ className, autoFocus }: { className?: string; autoFocus?: boolean }) {
+export function SearchBox({
+  className,
+  autoFocus,
+  categories,
+}: {
+  className?: string;
+  autoFocus?: boolean;
+  categories?: { slug: string; name: string }[];
+}) {
   const router = useRouter();
   const listId = useId();
   const [q, setQ] = useState("");
@@ -73,44 +81,59 @@ export function SearchBox({ className, autoFocus }: { className?: string; autoFo
         }
       }}
     >
-      <Search
-        className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-        aria-hidden="true"
-      />
-      <input
-        name="q"
-        type="search"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onFocus={() => items.length && setOpen(true)}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown") {
-            e.preventDefault();
-            setOpen(true);
-            setActive((a) => Math.min(a + 1, items.length - 1));
-          } else if (e.key === "ArrowUp") {
-            e.preventDefault();
-            setActive((a) => Math.max(a - 1, -1));
-          } else if (e.key === "Escape") {
-            setOpen(false);
-          }
-        }}
-        autoFocus={autoFocus}
-        autoComplete="off"
-        placeholder="পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"
-        aria-label="পণ্য খুঁজুন"
-        role="combobox"
-        aria-expanded={open && items.length > 0}
-        aria-controls={listId}
-        aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-        className="h-11 w-full rounded-full border border-input bg-surface pr-24 pl-10 text-base transition-[background-color,border-color,box-shadow] duration-300 outline-none placeholder:text-muted-foreground hover:border-primary/40 focus-visible:border-primary focus-visible:bg-background focus-visible:shadow-[0_10px_30px_-12px_rgb(0_60_38/0.35)] focus-visible:ring-4 focus-visible:ring-primary/10 md:text-sm"
-      />
-      <button
-        type="submit"
-        className="shine absolute top-1 right-1 bottom-1 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-      >
-        খুঁজুন
-      </button>
+      <div className="flex h-11 overflow-hidden rounded-md border-2 border-primary bg-background focus-within:ring-3 focus-within:ring-accent/40">
+        {categories?.length ? (
+          <select
+            name="c"
+            aria-label="ক্যাটাগরি"
+            defaultValue=""
+            className="hidden max-w-40 border-r bg-secondary px-2 text-xs text-foreground outline-none lg:block"
+          >
+            <option value="">সব ক্যাটাগরি</option>
+            {categories.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        <input
+          name="q"
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onFocus={() => items.length && setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setOpen(true);
+              setActive((a) => Math.min(a + 1, items.length - 1));
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setActive((a) => Math.max(a - 1, -1));
+            } else if (e.key === "Escape") {
+              setOpen(false);
+            }
+          }}
+          autoFocus={autoFocus}
+          autoComplete="off"
+          placeholder="পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"
+          aria-label="পণ্য খুঁজুন"
+          role="combobox"
+          aria-expanded={open && items.length > 0}
+          aria-controls={listId}
+          aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+          className="h-full min-w-0 flex-1 bg-background px-3 text-base outline-none placeholder:text-muted-foreground md:text-sm"
+        />
+        <button
+          type="submit"
+          aria-label="খুঁজুন"
+          className="flex items-center gap-1.5 bg-accent px-4 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent/90"
+        >
+          <Search className="size-5" aria-hidden="true" />
+          <span className="hidden xl:inline">খুঁজুন</span>
+        </button>
+      </div>
       {open && items.length > 0 ? (
         <ul
           id={listId}

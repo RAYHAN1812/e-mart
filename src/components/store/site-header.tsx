@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Banknote, CreditCard, Headphones, RotateCcw, Truck } from "lucide-react";
+import { Headphones, Truck } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { getBrand } from "@/lib/brand/get-brand";
 import { getCategories } from "@/lib/catalog/queries";
@@ -9,8 +9,11 @@ import { HeaderActions } from "./header-actions";
 import { MobileMenu } from "./mobile-menu";
 import { SearchBox } from "./search-box";
 import { StickyHeader } from "./sticky-header";
-import { cn } from "@/lib/utils";
 
+/**
+ * Marketplace-style header: a slim service bar, a white bar with the logo, a wide search with a
+ * category picker and the account and cart, then a green bar with categories and shop links.
+ */
 export async function SiteHeader() {
   const [brand, categories, nav, promo] = await Promise.all([
     getBrand(),
@@ -19,84 +22,95 @@ export async function SiteHeader() {
     getBanners("promo_strip"),
   ]);
   const headerNav = nav.filter((n) => n.menu === "header");
-  const messages = [
-    ...promo.map((p) =>
-      p.link_url ? (
-        <Link key={p.id} href={p.link_url} className="underline-offset-4 hover:underline">
-          {p.title}
-        </Link>
-      ) : (
-        p.title
-      ),
-    ),
-    "৬৪ জেলায় ক্যাশ অন ডেলিভারি",
-    "বিকাশ, নগদ, রকেট বা কার্ডে পেমেন্ট",
-    "যোগ্য পণ্যে সহজ রিটার্ন",
-  ];
-  const icons = [Truck, Banknote, CreditCard, RotateCcw];
+  const roots = categories.filter((c) => !c.parent_id).map((c) => ({ slug: c.slug, name: c.name }));
+  const promoLine = promo[0];
   return (
     <>
-      <div className="relative z-50 bg-primary text-primary-foreground">
-        <ul className="mx-auto flex max-w-7xl items-center justify-center gap-8 px-4 py-2 text-[13px] sm:px-6 lg:justify-between">
-          {messages.slice(0, 4).map((m, i) => {
-            // Promo messages take the truck; the fixed service lines follow in order.
-            const Icon = i < promo.length ? Truck : (icons[i - promo.length + 1] ?? Truck);
-            return (
-              <li
-                key={i}
-                className={cn("items-center gap-2 text-primary-foreground/90", i === 0 ? "flex" : "hidden lg:flex")}
-              >
-                <Icon className="size-4 shrink-0 text-accent" aria-hidden="true" />
-                {m}
+      <div className="border-b bg-surface text-xs text-muted-foreground">
+        <div className="mx-auto flex h-8 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
+          <p className="flex min-w-0 items-center gap-1.5 truncate">
+            <Truck className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+            {promoLine?.link_url ? (
+              <Link href={promoLine.link_url} className="truncate hover:text-primary hover:underline">
+                {promoLine.title}
+              </Link>
+            ) : (
+              <span className="truncate">{promoLine?.title ?? "৬৪ জেলায় ক্যাশ অন ডেলিভারি"}</span>
+            )}
+          </p>
+          <ul className="hidden shrink-0 items-center gap-5 md:flex">
+            <li>৬৪ জেলায় ক্যাশ অন ডেলিভারি</li>
+            <li>
+              <Link href="/track-order" className="hover:text-primary hover:underline">
+                অর্ডার ট্র্যাক করুন
+              </Link>
+            </li>
+            <li>
+              <Link href="/faq" className="hover:text-primary hover:underline">
+                সাহায্য
+              </Link>
+            </li>
+            {brand.contact.phone ? (
+              <li>
+                <a href={`tel:${brand.contact.phone}`} className="flex items-center gap-1 hover:text-primary">
+                  <Headphones className="size-3.5" aria-hidden="true" />
+                  {brand.contact.phone}
+                </a>
               </li>
-            );
-          })}
-        </ul>
+            ) : null}
+          </ul>
+        </div>
       </div>
       <StickyHeader>
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 transition-[padding] duration-300 group-data-[scrolled]/header:py-2 sm:gap-6 sm:px-6 lg:py-4">
+        <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5 sm:gap-5 sm:px-6">
           <MobileMenu categories={categories} brandName={brand.name} />
-          <Link
-            href="/"
-            aria-label={`${brand.name} হোম`}
-            className="shrink-0 transition-transform duration-300 hover:-rotate-2"
-          >
+          <Link href="/" aria-label={`${brand.name} হোম`} className="shrink-0">
             <BrandLogo brand={brand} />
           </Link>
-          <SearchBox className="hidden flex-1 md:block" />
+          <SearchBox className="hidden flex-1 md:block" categories={roots} />
           <div className="ml-auto md:ml-0">
             <HeaderActions />
           </div>
         </div>
-        <div className="px-4 pb-3 md:hidden">
+        <div className="px-4 pb-2.5 md:hidden">
           <SearchBox />
         </div>
-        <nav aria-label="প্রধান মেনু" className="hidden lg:block">
-          <div className="mx-auto flex max-w-7xl items-center gap-7 px-6 pb-3 text-sm transition-[padding] duration-300 group-data-[scrolled]/header:pb-2">
+        <nav aria-label="প্রধান মেনু" className="hidden bg-primary text-primary-foreground lg:block">
+          <div className="mx-auto flex h-10 max-w-[1440px] items-center gap-6 px-6 text-sm">
             <CategoryMenu categories={categories} />
-            <ul className="flex items-center gap-6">
+            <ul className="flex min-w-0 items-center gap-5 overflow-hidden">
+              <li>
+                <Link href="/offers" className="font-semibold whitespace-nowrap text-accent hover:underline">
+                  আজকের অফার
+                </Link>
+              </li>
               {headerNav.map((n) => (
                 <li key={n.id}>
                   <Link
                     href={n.url}
-                    className="relative block py-2 text-muted-foreground transition-colors after:absolute after:inset-x-0 after:bottom-1 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-accent after:transition-transform after:duration-300 hover:text-foreground hover:after:scale-x-100"
+                    className="whitespace-nowrap text-primary-foreground/90 hover:text-white hover:underline"
                   >
                     {n.label}
                   </Link>
                 </li>
               ))}
+              <li>
+                <Link
+                  href="/products?sort=newest"
+                  className="whitespace-nowrap text-primary-foreground/90 hover:text-white hover:underline"
+                >
+                  নতুন এসেছে
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/products?sort=best"
+                  className="whitespace-nowrap text-primary-foreground/90 hover:text-white hover:underline"
+                >
+                  বেস্ট সেলার
+                </Link>
+              </li>
             </ul>
-            <div className="ml-auto flex items-center gap-5 text-muted-foreground">
-              <Link href="/track-order" className="transition-colors hover:text-foreground">
-                অর্ডার ট্র্যাক করুন
-              </Link>
-              {brand.contact.phone ? (
-                <a href={`tel:${brand.contact.phone}`} className="flex items-center gap-2 hover:text-foreground">
-                  <Headphones className="size-4" aria-hidden="true" />
-                  {brand.contact.phone}
-                </a>
-              ) : null}
-            </div>
           </div>
         </nav>
       </StickyHeader>

@@ -132,6 +132,14 @@ export async function saveDraft(raw: DraftInput) {
   const admin = createSupabaseAdminClient();
   const { data: current } = await admin.from("checkout_drafts").select("status").eq("session_key", v.draftKey).maybeSingle();
   if (current && current.status !== "open") return;
+  // A save that lands after the order was placed must not reopen it as incomplete.
+  const { data: placed } = await admin
+    .from("orders")
+    .select("id")
+    .eq("attribution->>draft_key", v.draftKey)
+    .limit(1)
+    .maybeSingle();
+  if (placed) return;
 
   let subtotal = 0;
   if (v.items.length) {

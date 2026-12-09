@@ -65,7 +65,7 @@ export default function ProductPage({ params }: PageProps<"/products/[slug]">) {
 
 function ProductSkeleton() {
   return (
-    <div className="mx-auto grid max-w-7xl gap-10 px-4 py-6 sm:px-6 lg:grid-cols-2">
+    <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-6 sm:px-6 lg:grid-cols-2">
       <Skeleton className="aspect-[4/5] rounded-xl" />
       <div className="space-y-4">
         <Skeleton className="h-10 w-3/4" />
@@ -132,18 +132,20 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
       <Breadcrumbs
         items={[
           ...trail.map((c) => ({ name: c.name, href: `/c/${c.slug}` })),
           { name: product.name, href: `/products/${product.slug}` },
         ]}
       />
-      <div className="mt-5 grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
-        <div className="animate-rise lg:sticky lg:top-36 lg:self-start">
-          <ProductGallery images={images} videos={product.videos} name={product.name} />
+      <div className="mt-4 grid gap-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_340px]">
+        <div className="lg:sticky lg:top-32 lg:row-span-2 lg:self-start xl:row-span-1">
+          <div className="rounded-lg border bg-card p-3">
+            <ProductGallery images={images} videos={product.videos} name={product.name} />
+          </div>
         </div>
-        <div className="animate-rise [animation-delay:120ms]">
+        <div className="rounded-lg border bg-card p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/c/${product.category.slug}`}
@@ -156,7 +158,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
             ) : null}
           </div>
           {flashEnds ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-sale to-[#9a3d00] px-4 py-3 text-white">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-sale px-4 py-2.5 text-white">
               <span className="flex items-center gap-2 text-sm font-medium">
                 <Zap className="size-4 fill-accent text-accent" aria-hidden="true" />
                 ফ্ল্যাশ সেলের দাম
@@ -164,16 +166,35 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
               <Countdown endsAt={flashEnds} tone="light" />
             </div>
           ) : null}
-          <h1 className="mt-4 font-display text-3xl leading-[1.08] font-medium tracking-[-0.02em] text-balance sm:text-[2.75rem]">
-            {product.name}
-          </h1>
+          <h1 className="mt-3 font-display text-2xl leading-snug font-bold text-balance sm:text-3xl">{product.name}</h1>
           {product.rating_count > 0 ? (
             <a href="#reviews" className="mt-2 inline-block">
               <Rating value={Number(product.rating_avg)} count={product.rating_count} />
             </a>
           ) : null}
           {product.short_description ? <p className="mt-4 text-muted-foreground">{product.short_description}</p> : null}
-          <div className="mt-6">
+          <ul className="mt-4 space-y-1.5 border-t pt-4 text-sm">
+            <li>
+              <span className="text-muted-foreground">বিক্রেতা:</span> {brand.name}
+            </li>
+            <li>
+              <span className="text-muted-foreground">পণ্য কোড:</span> {product.variants.map((v) => v.sku).join(", ")}
+            </li>
+            <li>
+              <span className="text-muted-foreground">অবস্থা:</span>{" "}
+              {inStock ? (
+                <span className="font-medium text-success">স্টকে আছে</span>
+              ) : (
+                <span className="font-medium text-destructive">স্টক শেষ</span>
+              )}
+            </li>
+          </ul>
+        </div>
+        <aside
+          aria-label="কিনুন"
+          className="rounded-lg border bg-card p-4 sm:p-5 lg:col-start-2 xl:sticky xl:top-32 xl:col-start-3 xl:row-start-1 xl:self-start"
+        >
+          <div>
             <PurchasePanel
               productId={product.id}
               name={product.name}
@@ -182,9 +203,9 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
               image={images[0]?.url}
             />
           </div>
-          <ul className="mt-8 grid gap-3 text-sm">
-            <li className="flex gap-4 rounded-2xl border p-4">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/[0.07] text-primary">
+          <ul className="mt-4 grid gap-3 border-t pt-4 text-sm">
+            <li className="flex gap-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
                 <Truck className="size-5" aria-hidden="true" />
               </span>
               <div>
@@ -193,7 +214,9 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                   {zones.map((z) => (
                     <li key={z.code}>
                       {z.name}: {formatBDT(z.base_fee)}, {bnNum(z.min_days)}-{bnNum(z.max_days)} দিন
-                      {z.free_shipping_threshold ? `, ${formatBDT(z.free_shipping_threshold)}-এর বেশি কেনাকাটায় ফ্রি` : ""}
+                      {z.free_shipping_threshold
+                        ? `, ${formatBDT(z.free_shipping_threshold)}-এর বেশি কেনাকাটায় ফ্রি`
+                        : ""}
                     </li>
                   ))}
                   {product.extra_delivery_fee > 0 ? (
@@ -204,8 +227,8 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
               </div>
             </li>
             {product.warranty ? (
-              <li className="flex gap-4 rounded-2xl border p-4">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/[0.07] text-primary">
+              <li className="flex gap-3">
+                <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
                   <ShieldCheck className="size-5" aria-hidden="true" />
                 </span>
                 <div>
@@ -214,8 +237,8 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                 </div>
               </li>
             ) : null}
-            <li className="flex gap-4 rounded-2xl border p-4">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/[0.07] text-primary">
+            <li className="flex gap-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
                 <RotateCcw className="size-5" aria-hidden="true" />
               </span>
               <div>
@@ -230,11 +253,11 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
               </div>
             </li>
           </ul>
-        </div>
+        </aside>
       </div>
 
       {together.length ? (
-        <Reveal as="section" className="mt-20">
+        <Reveal as="section" className="mt-6 rounded-lg border bg-card p-4 sm:p-5">
           <SectionHeading title="একসাথে কেনা হয়" />
           <BoughtTogether
             items={[
@@ -256,16 +279,20 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
         </Reveal>
       ) : null}
 
-      <Reveal className="mt-20 grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-8">
-        <section data-reveal="" className="rounded-3xl bg-surface p-6 sm:p-8">
-          <h2 className="font-display text-2xl font-medium sm:text-3xl">পণ্যের বিবরণ</h2>
+      <Reveal className="mt-6 grid gap-6 lg:grid-cols-[1.1fr_1fr]">
+        <section data-reveal="" className="rounded-lg border bg-card p-5 sm:p-6">
+          <h2 className="font-display text-xl font-bold sm:text-2xl">পণ্যের বিবরণ</h2>
           <div className="mt-4 max-w-prose leading-relaxed whitespace-pre-line text-foreground/90">
             {product.description ?? product.short_description}
           </div>
         </section>
         {product.specs.length ? (
-          <section data-reveal="" style={{ "--i": 1 } as React.CSSProperties} className="rounded-3xl border p-6 sm:p-8">
-            <h2 className="font-display text-2xl font-medium sm:text-3xl">স্পেসিফিকেশন</h2>
+          <section
+            data-reveal=""
+            style={{ "--i": 1 } as React.CSSProperties}
+            className="rounded-lg border bg-card p-5 sm:p-6"
+          >
+            <h2 className="font-display text-xl font-bold sm:text-2xl">স্পেসিফিকেশন</h2>
             {groups.map((g) => (
               <table key={g} className="mt-4 w-full text-sm">
                 {groups.length > 1 ? <caption className="mb-2 text-left font-medium">{g}</caption> : null}
@@ -293,14 +320,16 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
         ) : null}
       </Reveal>
 
-      <Reveal as="section" id="reviews" className="mt-20 scroll-mt-36">
+      <Reveal as="section" id="reviews" className="mt-6 scroll-mt-36 rounded-lg border bg-card p-4 sm:p-5">
         <SectionHeading title="রেটিং ও রিভিউ" />
         <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr]">
           <div className="space-y-5">
             {product.rating_count > 0 ? (
-              <div data-reveal="" className="rounded-3xl bg-surface p-6">
+              <div data-reveal="" className="rounded-lg bg-surface p-5">
                 <div className="flex items-end gap-3">
-                  <p className="font-display text-6xl leading-none">{bnDigits(Number(product.rating_avg).toFixed(1))}</p>
+                  <p className="font-display text-6xl leading-none">
+                    {bnDigits(Number(product.rating_avg).toFixed(1))}
+                  </p>
                   <div className="pb-1">
                     <Rating value={Number(product.rating_avg)} count={product.rating_count} />
                     <p className="mt-0.5 text-xs text-muted-foreground">৫-এর মধ্যে</p>
@@ -340,7 +369,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                   key={r.id}
                   data-reveal=""
                   style={{ "--i": i } as React.CSSProperties}
-                  className="rounded-3xl border p-5"
+                  className="rounded-lg border p-5"
                 >
                   <div className="flex items-center gap-3">
                     <Rating value={r.rating} count={0} className="[&>span:last-child]:hidden" />
@@ -353,8 +382,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                   {r.title ? <p className="mt-2 font-medium">{r.title}</p> : null}
                   {r.body ? <p className="mt-1 text-foreground/90">{r.body}</p> : null}
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {r.author},{" "}
-                    {bnDate(r.created_at)}
+                    {r.author}, {bnDate(r.created_at)}
                   </p>
                   {r.reply ? (
                     <p className="mt-3 rounded-md bg-surface p-3 text-sm">
@@ -369,7 +397,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
       </Reveal>
 
       {related.length ? (
-        <Reveal as="section" className="mt-20">
+        <Reveal as="section" className="mt-6 rounded-lg border bg-card p-4 sm:p-5">
           <SectionHeading
             title="আরও দেখতে পারেন"
             href={`/c/${product.category.slug}`}

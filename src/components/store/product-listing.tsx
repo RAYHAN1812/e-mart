@@ -15,13 +15,16 @@ async function Results({
   base,
   searchParams,
   basePath,
+  defaultSort,
 }: {
   base: ProductFilters;
   searchParams: Promise<SP>;
   basePath: string;
+  defaultSort?: ProductFilters["sort"];
 }) {
   const params = await searchParams;
-  const filters = { ...parseFilters(params), ...base, perPage: PER_PAGE };
+  const parsed = parseFilters(params);
+  const filters = { ...parsed, ...base, sort: parsed.sort ?? defaultSort, perPage: PER_PAGE };
   if (base.q === undefined && filters.q === undefined) delete filters.q;
   const { items, total } = await listProducts(filters);
   const page = filters.page ?? 1;
@@ -30,7 +33,7 @@ async function Results({
       <p className="mb-5 text-sm text-muted-foreground" aria-live="polite">
         {total === 0 ? "এই ফিল্টারে কোনো পণ্য নেই।" : `${bnNum(total)}টি পণ্য`}
       </p>
-      {items.length ? <ProductGrid products={items} className="xl:grid-cols-4" /> : <EmptyState />}
+      {items.length ? <ProductGrid products={items} className="xl:grid-cols-4 2xl:grid-cols-5" /> : <EmptyState />}
       <Pagination page={page} total={total} perPage={PER_PAGE} basePath={basePath} params={params} />
     </>
   );
@@ -63,10 +66,12 @@ export async function ProductListing({
   base,
   searchParams,
   basePath,
+  defaultSort,
 }: {
   base: ProductFilters;
   searchParams: Promise<SP>;
   basePath: string;
+  defaultSort?: ProductFilters["sort"];
 }) {
   const brands = await getBrands();
   return (
@@ -84,7 +89,7 @@ export async function ProductListing({
           </Suspense>
         </div>
         <Suspense fallback={<GridSkeleton />}>
-          <Results base={base} searchParams={searchParams} basePath={basePath} />
+          <Results base={base} searchParams={searchParams} basePath={basePath} defaultSort={defaultSort} />
         </Suspense>
       </div>
     </div>
