@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { LandingOrder } from "@/components/landing/landing-order";
 import { Countdown } from "@/components/store/countdown";
 import { Rating } from "@/components/store/rating";
-import { bnDate, bnNum } from "@/lib/bn";
+import { bnDate } from "@/lib/bn";
 import { getProductBySlug, getReviews } from "@/lib/catalog/queries";
 import { enabledPaymentMethods } from "@/lib/checkout/server";
 import { embedUrl, getLandingPage } from "@/lib/landing/queries";
@@ -27,6 +27,8 @@ export async function generateMetadata({ params }: PageProps<"/lp/[slug]">): Pro
     },
   };
 }
+
+const isFuture = (iso: string | null) => !!iso && Date.parse(iso) > Date.now();
 
 export default function LandingPageRoute({ params }: PageProps<"/lp/[slug]">) {
   return (
@@ -57,7 +59,7 @@ async function Landing({ params }: Pick<PageProps<"/lp/[slug]">, "params">) {
     available: v.available,
     sale_price: flash.get(v.id),
   }));
-  const offerLive = lp.offer_ends_at && Date.parse(lp.offer_ends_at) > Date.now();
+  const offerLive = isFuture(lp.offer_ends_at);
 
   return (
     <article className="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:py-10">
