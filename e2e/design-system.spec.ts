@@ -27,7 +27,7 @@ test("brand colours are applied from settings as CSS variables", async ({ page }
   const primary = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue("--brand-primary").trim(),
   );
-  expect(primary.toLowerCase()).toBe("#006b43");
+  expect(primary.toLowerCase()).toBe("#0b4a37");
 });
 
 test("signed-out visitors are sent from the admin to staff sign in", async ({ page }) => {
