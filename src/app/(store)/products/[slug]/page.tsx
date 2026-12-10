@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { cn } from "@/lib/utils";
 import { BadgeCheck, RotateCcw, ShieldCheck, Star, Truck, Zap } from "lucide-react";
 import { Reveal } from "@/components/motion/reveal";
 import { Countdown } from "@/components/store/countdown";
@@ -283,9 +284,10 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
               content: (
                 <div className="space-y-6">
                   {product.description || product.short_description ? (
-                    <div className="max-w-prose text-base leading-relaxed whitespace-pre-line text-foreground sm:text-lg">
-                      {product.description ?? product.short_description}
-                    </div>
+                    <TickList
+                      lines={(product.description ?? product.short_description ?? "").split("\n")}
+                      className="max-w-prose text-base leading-relaxed text-foreground sm:text-lg"
+                    />
                   ) : (
                     <p className="text-muted-foreground">এই পণ্যের বিস্তারিত শিগগিরই যোগ করা হবে।</p>
                   )}
@@ -319,14 +321,13 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                       ))}
                     </div>
                   ) : null}
-                </div>
-              ),
-            },
-            {
-              id: "delivery",
-              label: "ডেলিভারি এবং রিটার্ন পলিসি",
-              content: (
-                <div className="max-w-prose space-y-5 text-[15px] leading-relaxed">
+                  <section
+                    aria-labelledby="delivery-policy"
+                    className="max-w-prose space-y-5 border-t pt-6 text-[15px] leading-relaxed"
+                  >
+                    <h2 id="delivery-policy" className="text-lg font-semibold text-primary">
+                      ডেলিভারি এবং রিটার্ন পলিসি
+                    </h2>
                   <div>
                     <h3 className="font-semibold">ডেলিভারি চার্জ ও সময়</h3>
                     <ul className="mt-2 space-y-1.5">
@@ -378,6 +379,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                       দেখুন।
                     </p>
                   </div>
+                  </section>
                 </div>
               ),
             },
@@ -502,5 +504,22 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
     </div>
+  );
+}
+
+/** One green ✅ per line of admin-written text. A tick the admin typed is dropped so it never shows twice. */
+function TickList({ lines, className }: { lines: string[]; className?: string }) {
+  const items = lines.map((l) => l.replace(/^\s*(?:✅|✔️?|☑️?|[-•*])\s*/u, "").trim()).filter(Boolean);
+  return (
+    <ul className={cn("space-y-2", className)}>
+      {items.map((t, i) => (
+        <li key={i} className="flex gap-2">
+          <span aria-hidden className="shrink-0">
+            ✅
+          </span>
+          <span className="min-w-0">{t}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

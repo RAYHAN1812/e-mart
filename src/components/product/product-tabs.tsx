@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 export type ProductTab = { id: string; label: string; content: ReactNode };
 
-/** Tabs under the product image: details, delivery and returns, reviews. Arrow keys move between tabs. */
+/** Tabs under the product image: details (with delivery and returns) and reviews. Arrow keys move between tabs. */
 export function ProductTabs({ tabs, className }: { tabs: ProductTab[]; className?: string }) {
   const [active, setActive] = useState(tabs[0]?.id);
   const base = useId();
