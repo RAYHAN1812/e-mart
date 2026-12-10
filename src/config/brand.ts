@@ -70,15 +70,16 @@ export const defaultBrand: Brand = {
   about: "Your one-stop shop for all your needs. Quality products at affordable prices.",
   logo: { wordmarkUrl: null, markUrl: null, alt: "Sadid Mart" },
   colors: {
-    primary: "#006B43",
+    // Premium palette: deep emerald with antique gold, on a soft pearl surface.
+    primary: "#0B4A37",
     primaryForeground: "#FFFFFF",
-    // Brand orange. White text on it is too faint to read, so buttons use dark text.
-    accent: "#FF7900",
-    accentForeground: "#1A1A1A",
-    surface: "#F4F7F5",
-    ink: "#15201B",
-    // A deeper orange for discount text and sale badges, readable on white.
-    sale: "#A84300",
+    // Antique gold. Dark text on it (7.5:1); white would be too faint.
+    accent: "#C9A14A",
+    accentForeground: "#1B1606",
+    surface: "#F5F4EF",
+    ink: "#14201B",
+    // Deep garnet for discount text and sale badges, readable on white.
+    sale: "#9E2A2B",
   },
   fonts: { display: "anek-bangla", body: "hind-siliguri", bangla: "hind-siliguri" },
   contact: {

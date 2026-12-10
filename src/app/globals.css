@@ -11,13 +11,13 @@
  * .theme-admin: the staff dashboard. Dense, neutral, small radii.
  */
 :root {
-  --brand-primary: #006b43;
+  --brand-primary: #0b4a37;
   --brand-primary-foreground: #ffffff;
-  --brand-accent: #ff7900;
-  --brand-accent-foreground: #1a1a1a;
-  --brand-surface: #f4f7f5;
-  --brand-ink: #15201b;
-  --brand-sale: #a84300;
+  --brand-accent: #c9a14a;
+  --brand-accent-foreground: #1b1606;
+  --brand-surface: #f5f4ef;
+  --brand-ink: #14201b;
+  --brand-sale: #9e2a2b;
 
   --background: #ffffff;
   --foreground: var(--brand-ink);
@@ -29,8 +29,8 @@
   --primary-foreground: var(--brand-primary-foreground);
   --secondary: var(--brand-surface);
   --secondary-foreground: var(--brand-ink);
-  --muted: color-mix(in oklab, var(--brand-surface) 70%, #dfe6e2);
-  --muted-foreground: #55605a;
+  --muted: color-mix(in oklab, var(--brand-surface) 70%, #e4e2da);
+  --muted-foreground: #5b625d;
   --accent: var(--brand-accent);
   --accent-foreground: var(--brand-accent-foreground);
   --destructive: #b42318;
@@ -38,8 +38,8 @@
   --success: #1f7a4d;
   --warning: #a15c07;
   --info: #1d5b99;
-  --border: #e2e8e4;
-  --input: #ccd5d0;
+  --border: #e7e5dd;
+  --input: #d5d2c8;
   --ring: color-mix(in oklab, var(--brand-primary) 60%, white);
   --radius: 0.75rem;
 }
