@@ -52,3 +52,9 @@ integration is connected without checking it live.
 
 Run `pnpm check`. For UI changes, also run the affected browser tests and look at a screenshot on a 390px
 and a 1366px viewport.
+
+## Security notes (2026-12-11)
+- Rate limits: `allow()` in src/lib/rate-limit.ts, backed by `public.hit_rate_limit` (service role only). Used for sign-in, sign-up, password reset, orders, tracking, quotes, drafts, reviews, newsletter. Per-IP limits skip loopback/unknown IPs.
+- `track_order`, `compute_quote` and `setting` can't be called by anon/authenticated; the server calls them with the service key.
+- Uploads are checked by their bytes (src/lib/uploads.ts). Redirect targets go through `safeLocalPath`.
+- The local gateway (scripts/local-stack.mjs) also serves /storage/v1 from .local-storage/ so uploads work on a PC.

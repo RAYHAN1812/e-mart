@@ -1,4 +1,6 @@
 "use server";
+import { safeLocalPath } from "@/lib/safe-redirect";
+import { allow, clientIp, tooMany } from "@/lib/rate-limit";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -16,6 +18,9 @@ export async function staffSignIn(_: LoginState, form: FormData): Promise<LoginS
   if (!isSupabaseConfigured) return { error: "Sign-in is not available yet: the database is not connected." };
   const parsed = schema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const ip = await clientIp();
+  if (!(await allow("staff-login-ip", ip, 20, 900)) || !(await allow("staff-login", parsed.data.email, 8, 900)))
+    return { error: tooMany };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
@@ -28,5 +33,6 @@ export async function staffSignIn(_: LoginState, form: FormData): Promise<LoginS
     return { error: "This account is not a staff account." };
   }
   const next = parsed.data.next;
-  redirect(next && next.startsWith("/admin") ? next : "/admin");
+  const target = safeLocalPath(next, "/admin");
+  redirect(target.startsWith("/admin") ? target : "/admin");
 }

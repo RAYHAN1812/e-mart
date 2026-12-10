@@ -1,8 +1,18 @@
 "use client";
 import { useActionState, useState } from "react";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ImagePlus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { addSection, deleteSection, saveBanner, savePage, saveSections, type ContentState } from "./actions";
+import { mediaUrl } from "@/lib/media";
+import {
+  addSection,
+  deleteSection,
+  saveBanner,
+  savePage,
+  saveSections,
+  saveTestimonial,
+  uploadSiteImage,
+  type ContentState,
+} from "./actions";
 
 const field = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 const local = (iso: string | null) =>
@@ -63,15 +73,7 @@ export function BannerForm({ banner }: { banner?: BannerRow }) {
             Subtitle
             <input name="subtitle" defaultValue={banner?.subtitle ?? ""} className={field} maxLength={200} />
           </label>
-          <label className="grid gap-1 sm:col-span-2">
-            Image path or URL
-            <input
-              name="image_path"
-              defaultValue={banner?.image_path}
-              className={field}
-              placeholder="/samples/hero-1.jpg or a storage path"
-            />
-          </label>
+          <BannerImage initial={banner?.image_path ?? ""} />
           <label className="grid gap-1">
             Button text
             <input name="cta_label" defaultValue={banner?.cta_label ?? ""} className={field} maxLength={40} />
@@ -114,6 +116,60 @@ export function BannerForm({ banner }: { banner?: BannerRow }) {
   );
 }
 
+/** Banner picture: upload a photo, or paste a path or link. The preview shows what customers will see. */
+function BannerImage({ initial }: { initial: string }) {
+  const [path, setPath] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const preview = mediaUrl(path, "site-media");
+  const upload = async (file: File) => {
+    setBusy(true);
+    setError("");
+    const fd = new FormData();
+    fd.set("file", file);
+    const res = await uploadSiteImage(fd);
+    setBusy(false);
+    if (res.error) setError(res.error);
+    else if (res.path) setPath(res.path);
+  };
+  return (
+    <div className="grid gap-1 sm:col-span-2">
+      <span>Picture</span>
+      <div className="flex flex-wrap items-center gap-2">
+        {preview ? (
+          // eslint-disable-next-line @next/next/no-img-element -- admin preview of any path or link
+          <img src={preview} alt="" className="h-12 w-20 rounded border object-cover" />
+        ) : null}
+        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 hover:bg-secondary">
+          <ImagePlus className="size-4" aria-hidden="true" /> {busy ? "Uploading…" : "Upload photo"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            className="sr-only"
+            onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+          />
+        </label>
+        <input
+          name="image_path"
+          value={path}
+          onChange={(e) => setPath(e.target.value)}
+          aria-label="Picture path or link"
+          className={`${field} min-w-0 flex-1 basis-48`}
+          placeholder="or paste a path or https:// link"
+        />
+      </div>
+      <span className="text-xs text-muted-foreground">
+        Best size: 1600 × 600 pixels. JPG, PNG, WebP or AVIF, up to 5 MB.
+      </span>
+      {error ? (
+        <span role="alert" className="text-sm text-destructive">
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 const sectionLabel: Record<string, string> = {
   hero: "Hero slider",
   categories: "Shop by category",
@@ -128,12 +184,32 @@ const sectionLabel: Record<string, string> = {
   trust: "Delivery and payment promises",
   newsletter: "Newsletter sign-up",
   product_list: "Product list",
+  all_products: "All products",
+  social: "Follow us (social links)",
+};
+
+/** Texts each section lets you change, beyond its title. Empty boxes keep the built-in wording. */
+const sectionTexts: Record<string, { key: string; label: string; long?: boolean }[]> = {
+  trust: [1, 2, 3, 4].flatMap((n) => [
+    { key: `item${n}_title`, label: `Point ${n}: heading` },
+    { key: `item${n}_text`, label: `Point ${n}: text`, long: true },
+  ]),
+  newsletter: [{ key: "text", label: "Text under the heading", long: true }],
+  social: [{ key: "text", label: "Text under the heading", long: true }],
+};
+
+const defaultTitles: Record<string, string> = {
+  trust: "Why Sadid Mart",
+  newsletter: "Hear about offers first",
+  social: "Stay with us",
+  categories: "Categories",
+  promo: "Offer collections",
 };
 
 export function SectionsForm({
   sections,
 }: {
-  sections: { id: string; kind: string; title: string | null; is_active: boolean }[];
+  sections: { id: string; kind: string; title: string | null; is_active: boolean; config?: Record<string, unknown> }[];
 }) {
   const [list, setList] = useState(sections);
   const [s, action, pending] = useActionState(saveSections, {});
@@ -154,7 +230,7 @@ export function SectionsForm({
             <input
               name={`title-${sec.id}`}
               defaultValue={sec.title ?? ""}
-              placeholder="Default title"
+              placeholder={defaultTitles[sec.kind] ?? sectionLabel[sec.kind] ?? "Default title"}
               aria-label={`Title for ${sectionLabel[sec.kind] ?? sec.kind}`}
               className="h-8 min-w-0 flex-1 basis-40 rounded-md border border-input bg-background px-2"
             />
@@ -190,6 +266,42 @@ export function SectionsForm({
             >
               <ArrowDown className="size-3.5" />
             </button>
+            {sectionTexts[sec.kind] ? (
+              <details className="w-full rounded-md bg-secondary/60 px-3 py-2">
+                <summary className="cursor-pointer text-sm font-medium text-primary">Edit text</summary>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {sectionTexts[sec.kind].map((f) => {
+                    const value = typeof sec.config?.[f.key] === "string" ? (sec.config[f.key] as string) : "";
+                    return (
+                      <label
+                        key={f.key}
+                        className={`grid gap-1 text-xs text-muted-foreground ${f.long ? "sm:col-span-1" : ""}`}
+                      >
+                        {f.label}
+                        {f.long ? (
+                          <textarea
+                            name={`cfg-${sec.id}-${f.key}`}
+                            defaultValue={value}
+                            rows={2}
+                            maxLength={300}
+                            placeholder="Leave empty to keep the built-in text"
+                            className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground"
+                          />
+                        ) : (
+                          <input
+                            name={`cfg-${sec.id}-${f.key}`}
+                            defaultValue={value}
+                            maxLength={80}
+                            placeholder="Leave empty to keep the built-in text"
+                            className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+                          />
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              </details>
+            ) : null}
           </li>
         ))}
       </ol>
@@ -331,6 +443,68 @@ export function PageForm({
         <a href={`/${page.slug}`} target="_blank" className="text-primary hover:underline">
           View page
         </a>
+        <Msg s={s} />
+      </div>
+    </form>
+  );
+}
+
+export type TestimonialRow = {
+  id: string;
+  customer_name: string;
+  location: string | null;
+  body: string;
+  rating: number | null;
+  position: number;
+  is_published: boolean;
+};
+
+/** A customer story for the "What customers say" section. Only real customer feedback belongs here. */
+export function TestimonialForm({ t }: { t?: TestimonialRow }) {
+  const [s, action, pending] = useActionState(saveTestimonial, {});
+  return (
+    <form action={action} className="grid gap-3 text-sm sm:grid-cols-4">
+      <input type="hidden" name="id" value={t?.id ?? ""} />
+      <label className="grid gap-1">
+        Customer name
+        <input name="customer_name" defaultValue={t?.customer_name} className={field} required maxLength={80} />
+      </label>
+      <label className="grid gap-1">
+        Area (optional)
+        <input name="location" defaultValue={t?.location ?? ""} className={field} maxLength={80} placeholder="Dhaka" />
+      </label>
+      <label className="grid gap-1">
+        Stars
+        <select name="rating" defaultValue={String(t?.rating ?? 5)} className={field}>
+          {[5, 4, 3, 2, 1].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1">
+        Position
+        <input name="position" type="number" min={0} defaultValue={t?.position ?? 0} className={field} />
+      </label>
+      <label className="grid gap-1 sm:col-span-4">
+        What they said
+        <textarea
+          name="body"
+          defaultValue={t?.body}
+          rows={2}
+          required
+          maxLength={500}
+          className="rounded-md border border-input bg-background px-3 py-2"
+        />
+      </label>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" name="is_published" defaultChecked={t?.is_published ?? true} /> Show
+      </label>
+      <div className="flex items-center gap-3 sm:col-span-3">
+        <Button type="submit" size="sm" disabled={pending}>
+          {t ? "Save story" : "Add story"}
+        </Button>
         <Msg s={s} />
       </div>
     </form>

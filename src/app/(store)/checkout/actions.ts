@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getQuote, placeOrder, saveDraft } from "@/lib/checkout/server";
 import type { CheckoutInput, DraftInput } from "@/lib/checkout/schema";
 import { cartItems } from "@/lib/checkout/schema";
+import { allow, clientIp, tooMany } from "@/lib/rate-limit";
 
 export async function quoteAction(
   items: { variant_id: string; quantity: number }[],
@@ -12,6 +13,8 @@ export async function quoteAction(
 ) {
   const parsed = cartItems.safeParse(items);
   if (!parsed.success) return null;
+  // Limits coupon-code guessing; real shoppers never get near this.
+  if (!(await allow("quote-ip", await clientIp(), 120, 600))) return null;
   return getQuote(parsed.data, district.slice(0, 60), area.slice(0, 120), coupon?.slice(0, 32));
 }
 
@@ -31,11 +34,19 @@ export async function deliveryFeesAction(items: { variant_id: string; quantity: 
   return { inside: inside.delivery_fee, outside: outside.delivery_fee };
 }
 
+/** Places an order. Rate limits stop bots from flooding the shop with fake cash-on-delivery orders. */
 export async function placeOrderAction(input: CheckoutInput) {
+  const ip = await clientIp();
+  const phone = String(input?.phone ?? "")
+    .replace(/\D/g, "")
+    .slice(-11);
+  if (!(await allow("order-ip", ip, 8, 600)) || (phone && !(await allow("order-phone", phone, 5, 3600))))
+    return { ok: false as const, error: tooMany, field: "" };
   const user = await getCurrentUser();
   return placeOrder(input, user?.id ?? null);
 }
 
 export async function saveDraftAction(input: DraftInput) {
+  if (!(await allow("draft-ip", await clientIp(), 60, 600))) return;
   await saveDraft(input);
 }

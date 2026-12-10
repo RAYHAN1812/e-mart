@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { CONTENT_TAG } from "@/lib/catalog/queries";
 import { textToBlocks } from "@/lib/content/blocks";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { checkImage } from "@/lib/uploads";
 
 export type ContentState = { ok?: string; error?: string };
 const opt = (max: number) =>
@@ -54,12 +55,26 @@ const bannerSchema = z.object({
   placement: z.enum(["hero", "promo_strip", "category", "popup"]),
   title: z.string().trim().min(1, "Give the banner a title").max(120),
   subtitle: opt(200),
-  image_path: z.string().trim().max(500),
+  image_path: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (v) =>
+        !v ||
+        /^https:\/\/[^\s]+$/.test(v) ||
+        /^\/[A-Za-z0-9/_.-]+$/.test(v) ||
+        /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_.-]+)*$/.test(v),
+      "Use an uploaded photo, a site path like /samples/hero.jpg, or an https:// link",
+    ),
   link_url: z
     .string()
     .trim()
     .max(300)
-    .refine((v) => !v || v.startsWith("/") || v.startsWith("https://"), "Links start with / or https://")
+    .refine(
+      (v) => !v || (v.startsWith("/") && !v.startsWith("//") && !v.includes("\\")) || /^https:\/\/[^\s]+$/.test(v),
+      "Links start with / or https://",
+    )
     .transform((v) => v || null),
   cta_label: opt(40),
   position: z.coerce.number().int().min(0).max(1000),
@@ -101,20 +116,54 @@ export async function deleteBanner(form: FormData) {
   revalidatePath("/admin/content");
 }
 
-/** Saves homepage section order, visibility and titles together. */
+/** Section texts the admin can change, with their length limits. */
+const textKeys: Record<string, Record<string, number>> = {
+  trust: Object.fromEntries(
+    [1, 2, 3, 4].flatMap((n) => [
+      [`item${n}_title`, 80],
+      [`item${n}_text`, 300],
+    ]),
+  ),
+  newsletter: { text: 300 },
+  social: { text: 300 },
+};
+
+/** Saves homepage section order, visibility, titles and texts together. */
 export async function saveSections(_: ContentState, form: FormData): Promise<ContentState> {
   await requirePermission("content.write");
-  const ids = form.getAll("id").map(String);
+  const ids = form
+    .getAll("id")
+    .map(String)
+    .filter((id) => z.string().uuid().safeParse(id).success);
   const db = await createSupabaseServerClient();
+  const { data: rows } = await db.from("homepage_sections").select("id, kind, config").in("id", ids);
+  const byId = new Map(
+    (rows ?? []).map((r) => [r.id as string, r as { kind: string; config: Record<string, unknown> }]),
+  );
   for (const [i, id] of ids.entries()) {
-    if (!z.string().uuid().safeParse(id).success) continue;
+    const row = byId.get(id);
+    if (!row) continue;
     const title = String(form.get(`title-${id}`) ?? "")
       .trim()
       .slice(0, 80);
-    const { error } = await db
-      .from("homepage_sections")
-      .update({ position: i + 1, is_active: form.get(`active-${id}`) === "on", title: title || null })
-      .eq("id", id);
+    const update: Record<string, unknown> = {
+      position: i + 1,
+      is_active: form.get(`active-${id}`) === "on",
+      title: title || null,
+    };
+    const keys = textKeys[row.kind];
+    if (keys) {
+      const config = { ...(row.config ?? {}) };
+      for (const [key, max] of Object.entries(keys)) {
+        const v = form.get(`cfg-${id}-${key}`);
+        if (typeof v !== "string") continue;
+        const clean = v.trim().slice(0, max);
+        if (clean) config[key] = clean;
+        else delete config[key];
+      }
+      update.config = config;
+    }
+    const { error } = await db.from("homepage_sections").update(update).eq("id", id);
     if (error) return { error: "Couldn't save the homepage layout." };
   }
   updateTag(CONTENT_TAG);
@@ -136,6 +185,8 @@ const sectionKinds = [
   "trust",
   "newsletter",
   "product_list",
+  "all_products",
+  "social",
 ] as const;
 const sorts = ["newest", "best", "price_asc", "price_desc", "rating", "discount"] as const;
 
@@ -179,6 +230,61 @@ export async function deleteSection(sectionId: string) {
   if (!id.success) return;
   const db = await createSupabaseServerClient();
   await db.from("homepage_sections").delete().eq("id", id.data);
+  updateTag(CONTENT_TAG);
+  revalidatePath("/admin/content");
+}
+
+/** Uploads a banner or homepage image to the site-media bucket with the staff member's own session. */
+export async function uploadSiteImage(form: FormData): Promise<{ path?: string; error?: string }> {
+  await requirePermission("content.write");
+  const img = await checkImage(form.get("file"));
+  if ("error" in img) return { error: img.error };
+  const path = `banners/${crypto.randomUUID()}.${img.ext}`;
+  const db = await createSupabaseServerClient();
+  const { error } = await db.storage
+    .from("site-media")
+    .upload(path, img.file, { contentType: img.type, cacheControl: "31536000" });
+  if (error)
+    return { error: "Upload failed. File storage may not be set up yet; you can paste an image path instead." };
+  return { path };
+}
+
+const testimonialSchema = z.object({
+  id: z
+    .string()
+    .uuid()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  customer_name: z.string().trim().min(1, "Add the customer's name").max(80),
+  location: opt(80),
+  body: z.string().trim().min(1, "Add what the customer said").max(500),
+  rating: z.coerce.number().int().min(1).max(5).catch(5),
+  position: z.coerce.number().int().min(0).max(1000).catch(0),
+  is_published: on,
+});
+
+/** Adds or edits a customer story shown in the "What customers say" section. */
+export async function saveTestimonial(_: ContentState, form: FormData): Promise<ContentState> {
+  await requirePermission("content.write");
+  const parsed = testimonialSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const { id, ...row } = parsed.data;
+  const db = await createSupabaseServerClient();
+  const { error } = id
+    ? await db.from("testimonials").update(row).eq("id", id)
+    : await db.from("testimonials").insert(row);
+  if (error) return { error: "Couldn't save the customer story." };
+  updateTag(CONTENT_TAG);
+  revalidatePath("/admin/content");
+  return { ok: "Customer story saved." };
+}
+
+export async function deleteTestimonial(form: FormData) {
+  await requirePermission("content.write");
+  const id = z.string().uuid().safeParse(form.get("id"));
+  if (!id.success) return;
+  const db = await createSupabaseServerClient();
+  await db.from("testimonials").delete().eq("id", id.data);
   updateTag(CONTENT_TAG);
   revalidatePath("/admin/content");
 }

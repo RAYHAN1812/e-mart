@@ -1,4 +1,5 @@
 "use server";
+import { allow, clientIp, tooMany } from "@/lib/rate-limit";
 import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/env";
 import { serverEnv } from "@/lib/env.server";
@@ -14,6 +15,7 @@ const schema = z.object({
 export async function subscribeNewsletter(_: NewsletterState, form: FormData): Promise<NewsletterState> {
   const parsed = schema.safeParse({ email: form.get("email"), consent: form.get("consent") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!(await allow("newsletter-ip", await clientIp(), 5, 3600))) return { error: tooMany };
   if (!isSupabaseConfigured || !serverEnv.SUPABASE_SECRET_KEY)
     return { error: "Sign-up is not available yet. Please try again later." };
   const db = createSupabaseAdminClient();

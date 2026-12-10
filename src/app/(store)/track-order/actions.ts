@@ -1,7 +1,9 @@
 "use server";
+import { allow, clientIp, tooMany } from "@/lib/rate-limit";
 import { z } from "zod";
 import type { OrderStatus } from "@/lib/order-status";
-import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { serverEnv } from "@/lib/env.server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export type TrackedOrder = {
   number: string;
@@ -30,8 +32,10 @@ export async function trackOrder(_: TrackState, form: FormData): Promise<TrackSt
   const values = { number: String(form.get("number") ?? ""), phone: String(form.get("phone") ?? "") };
   const parsed = schema.safeParse(values);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message, values };
-  const db = createSupabasePublicClient();
-  if (!db) return { error: "Order tracking is not available yet.", values };
+  if (!(await allow("track-ip", await clientIp(), 15, 600))) return { error: tooMany, values };
+  // Runs with the server key: the public API can't call track_order, so the rate limit above holds.
+  if (!serverEnv.SUPABASE_SECRET_KEY) return { error: "Order tracking is not available yet.", values };
+  const db = createSupabaseAdminClient();
   const { data, error } = await db.rpc("track_order", { p_number: parsed.data.number, p_phone: parsed.data.phone });
   if (error) return { error: "We couldn't check that order right now. Please try again.", values };
   if (!data) return { error: "No order matches that number and phone. Check both and try again.", values };

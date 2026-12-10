@@ -5,6 +5,8 @@
 import { createHmac } from "node:crypto";
 import { spawn } from "node:child_process";
 import http from "node:http";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import pg from "pg";
 
 const secret = process.env.LOCAL_JWT_SECRET ?? "local-dev-only-jwt-secret-change-me-0123456789";
@@ -154,8 +156,75 @@ async function auth(req, res) {
   return send(res, 404, { msg: `Not available in the local stack: ${path}` });
 }
 
+// Minimal stand-in for Supabase Storage, so photo uploads work on this computer.
+// Files go to .local-storage/<bucket>/<path>. Uploads need a signed-in staff member with the
+// same permission the real storage policies ask for; reads are public, like the real public buckets.
+const storageRoot = resolve(process.env.LOCAL_STORAGE_DIR ?? ".local-storage");
+const bucketPermission = { "product-media": "products.write", "site-media": "content.write" };
+const imageTypes = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", avif: "image/avif" };
+const safePath = (p) => /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.(jpg|jpeg|png|webp|avif)$/.test(p) && !p.includes("..");
+
+async function storage(req, res) {
+  const url = new URL(req.url, "http://local");
+  const pub = url.pathname.match(/^\/storage\/v1\/object\/public\/([a-z-]+)\/(.+)$/);
+  if (pub && (req.method === "GET" || req.method === "HEAD")) {
+    const [, bucket, path] = pub;
+    if (!bucketPermission[bucket] || !safePath(path)) return send(res, 404, { message: "Not found" });
+    try {
+      const data = await readFile(join(storageRoot, bucket, path));
+      res.writeHead(200, {
+        "content-type": imageTypes[path.split(".").pop()],
+        "cache-control": "public, max-age=31536000, immutable",
+        "x-content-type-options": "nosniff",
+      });
+      return res.end(req.method === "HEAD" ? undefined : data);
+    } catch {
+      return send(res, 404, { message: "Not found" });
+    }
+  }
+  const up = url.pathname.match(/^\/storage\/v1\/object\/([a-z-]+)\/(.+)$/);
+  if (!up || (req.method !== "POST" && req.method !== "PUT"))
+    return send(res, 404, { message: "Not available in the local stack" });
+  const [, bucket, path] = up;
+  const perm = bucketPermission[bucket];
+  if (!perm || !safePath(path)) return send(res, 400, { message: "Unsupported bucket or file name" });
+  const claims = verify(String(req.headers.authorization ?? "").replace(/^Bearer /i, ""));
+  if (!claims?.sub) return send(res, 403, { message: "Sign in first" });
+  const c = await adminDb.connect();
+  let allowed = false;
+  try {
+    await c.query("begin");
+    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
+    allowed = (await c.query("select public.has_permission($1) as ok", [perm])).rows[0]?.ok === true;
+  } finally {
+    await c.query("rollback");
+    c.release();
+  }
+  if (!allowed) return send(res, 403, { message: "Not allowed" });
+  const request = new Request(url, { method: req.method, headers: req.headers, body: req, duplex: "half" });
+  let bytes;
+  if (String(req.headers["content-type"] ?? "").startsWith("multipart/form-data")) {
+    const form = await request.formData();
+    const file = [...form.values()].find((v) => typeof v === "object" && "arrayBuffer" in v);
+    bytes = file ? Buffer.from(await file.arrayBuffer()) : null;
+  } else {
+    bytes = Buffer.from(await request.arrayBuffer());
+  }
+  if (!bytes?.length || bytes.length > 5 * 1024 * 1024)
+    return send(res, 400, { message: "Images must be 5 MB or smaller" });
+  const target = join(storageRoot, bucket, path);
+  if (!target.startsWith(storageRoot)) return send(res, 400, { message: "Bad path" });
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, bytes);
+  return send(res, 200, { Key: `${bucket}/${path}`, Id: path });
+}
+
 http
   .createServer((req, res) => {
+    if (req.url.startsWith("/storage/v1")) {
+      storage(req, res).catch((e) => send(res, 500, { message: String(e) }));
+      return;
+    }
     if (req.url.startsWith("/auth/v1")) {
       auth(req, res).catch((e) => send(res, 500, { msg: String(e) }));
       return;
@@ -163,7 +232,7 @@ http
     if (!req.url.startsWith("/rest/v1")) {
       res
         .writeHead(404)
-        .end(JSON.stringify({ message: "Only /rest/v1 and /auth/v1 are available in the local stack" }));
+        .end(JSON.stringify({ message: "Only /rest/v1, /auth/v1 and /storage/v1 are available in the local stack" }));
       return;
     }
     const headers = { ...req.headers };

@@ -36,7 +36,7 @@ const schema = z.object({
 });
 
 /** One benefit per line. FAQs: question on one line, answer below, blank line between pairs. */
-export async function parseBlocks(benefits = "", faqs = "") {
+async function parseBlocks(benefits = "", faqs = "") {
   const b = benefits
     .split("\n")
     .map((l) => l.trim().replace(/^[-•*]\s*/, ""))

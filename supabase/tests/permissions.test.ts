@@ -45,7 +45,7 @@ describe("supplier costs", () => {
     });
   });
   it("public quotes leave out unit costs", async () => {
-    const q = await as(c, { role: "anon" }, async () => {
+    const q = await as(c, { role: "service_role" }, async () => {
       const { rows } = await c.query("select public.compute_quote($1::jsonb, 'Dhaka', 'dhanmondi') q", [
         JSON.stringify([{ variant_id: ids.kettle, quantity: 1 }]),
       ]);
@@ -117,8 +117,19 @@ describe("shoppers", () => {
     });
   });
 
-  it("guest tracking needs the matching phone number", async () => {
-    await as(c, { role: "anon" }, async () => {
+  it("visitors can't call tracking, quotes or settings straight from the public API", async () => {
+    for (const sql of [
+      "select public.track_order('X', '01711000000')",
+      "select public.compute_quote('[]'::jsonb, 'Dhaka', 'dhanmondi')",
+      "select public.setting('notifications.staff')",
+      "select public.hit_rate_limit('x', 1, 60)",
+    ]) {
+      await expect(as(c, { role: "anon" }, () => c.query(sql))).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it("guest tracking (through the server) needs the matching phone number", async () => {
+    await as(c, { role: "service_role" }, async () => {
       const ok = await c.query("select public.track_order($1, '01711000000') r", [orderA.number]);
       expect(ok.rows[0].r.status).toBe("pending");
       const no = await c.query("select public.track_order($1, '01999999999') r", [orderA.number]);

@@ -1,6 +1,7 @@
 "use server";
 import { updateTag } from "next/cache";
 import { z } from "zod";
+import { checkImage } from "@/lib/uploads";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -94,22 +95,16 @@ export async function saveProduct(input: ProductInput): Promise<SaveState> {
   return { savedId: data as string };
 }
 
-const MAX_IMAGE = 5 * 1024 * 1024;
-const imageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
-
 /** Uploads to the product-media bucket with the staff member's own session, so storage policies apply. */
 export async function uploadProductImage(form: FormData): Promise<{ path?: string; error?: string }> {
   await requirePermission("products.write");
-  const file = form.get("file");
-  if (!(file instanceof File)) return { error: "Choose an image." };
-  if (!imageTypes.has(file.type)) return { error: "Use a JPG, PNG, WebP or AVIF image." };
-  if (file.size > MAX_IMAGE) return { error: "Images must be 5 MB or smaller." };
-  const ext = file.type.split("/")[1].replace("jpeg", "jpg");
-  const path = `products/${crypto.randomUUID()}.${ext}`;
+  const img = await checkImage(form.get("file"));
+  if ("error" in img) return { error: img.error };
+  const path = `products/${crypto.randomUUID()}.${img.ext}`;
   const db = await createSupabaseServerClient();
   const { error } = await db.storage
     .from("product-media")
-    .upload(path, file, { contentType: file.type, cacheControl: "31536000" });
+    .upload(path, img.file, { contentType: img.type, cacheControl: "31536000" });
   if (error) return { error: "Upload failed. File storage may not be set up yet; you can paste an image URL instead." };
   return { path };
 }

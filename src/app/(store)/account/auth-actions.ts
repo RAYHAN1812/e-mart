@@ -1,4 +1,6 @@
 "use server";
+import { safeLocalPath } from "@/lib/safe-redirect";
+import { allow, clientIp, tooMany } from "@/lib/rate-limit";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isSupabaseConfigured, publicEnv } from "@/lib/env";
@@ -8,25 +10,36 @@ export type AuthState = { error?: string; message?: string };
 
 const email = z.string().trim().toLowerCase().email("Enter a valid email address");
 const password = z.string().min(8, "Use at least 8 characters").max(72, "Use at most 72 characters");
-const safeNext = (n: unknown) =>
-  typeof n === "string" && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/admin") ? n : "/account";
+const safeNext = (n: unknown) => {
+  const path = safeLocalPath(n, "/account");
+  return path.startsWith("/admin") ? "/account" : path;
+};
 const unavailable = { error: "Accounts are not available yet. You can still order as a guest." };
 
 export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   if (!isSupabaseConfigured) return unavailable;
-  const parsed = z.object({ email, password: z.string().min(1, "Enter your password") }).safeParse(Object.fromEntries(form));
+  const parsed = z
+    .object({ email, password: z.string().min(1, "Enter your password") })
+    .safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const ip = await clientIp();
+  if (!(await allow("login-ip", ip, 20, 900)) || !(await allow("login", parsed.data.email, 8, 900)))
+    return { error: tooMany };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error)
     return {
-      error: error.code === "email_not_confirmed" ? "Confirm your email first. Check your inbox for the link." : "Email or password is incorrect.",
+      error:
+        error.code === "email_not_confirmed"
+          ? "Confirm your email first. Check your inbox for the link."
+          : "Email or password is incorrect.",
     };
   redirect(safeNext(form.get("next")));
 }
 
 export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   if (!isSupabaseConfigured) return unavailable;
+  if (!(await allow("signup-ip", await clientIp(), 5, 3600))) return { error: tooMany };
   const parsed = z
     .object({ full_name: z.string().trim().min(2, "Enter your name").max(120), email, password })
     .safeParse(Object.fromEntries(form));
@@ -42,7 +55,10 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   });
   if (error)
     return {
-      error: error.code === "weak_password" ? "Choose a stronger password." : "We couldn't create your account. Please try again.",
+      error:
+        error.code === "weak_password"
+          ? "Choose a stronger password."
+          : "We couldn't create your account. Please try again.",
     };
   if (data.session) redirect(safeNext(form.get("next")));
   // Same message whether or not the email already has an account, so sign-up can't be used to look up emails.
@@ -53,6 +69,8 @@ export async function requestPasswordReset(_: AuthState, form: FormData): Promis
   if (!isSupabaseConfigured) return unavailable;
   const parsed = email.safeParse(form.get("email"));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!(await allow("reset-ip", await clientIp(), 5, 3600)) || !(await allow("reset", parsed.data, 3, 3600)))
+    return { error: tooMany };
   const supabase = await createSupabaseServerClient();
   await supabase.auth.resetPasswordForEmail(parsed.data, {
     redirectTo: `${publicEnv.NEXT_PUBLIC_SITE_URL}/auth/callback?next=/account/reset-password`,

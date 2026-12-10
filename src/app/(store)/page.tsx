@@ -24,6 +24,12 @@ import { formatBDT } from "@/lib/money";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
+/** A text the admin set for this section, or the built-in wording when it's empty. */
+const text = (config: Record<string, unknown>, key: string, fallback: string) => {
+  const v = config[key];
+  return typeof v === "string" && v.trim() ? v.trim() : fallback;
+};
+
 const defaultLayout: HomeSection[] = [
   "hero",
   "categories",
@@ -37,6 +43,8 @@ const defaultLayout: HomeSection[] = [
   "testimonials",
   "trust",
   "newsletter",
+  "all_products",
+  "social",
 ].map((kind, i) => ({ id: kind, kind, title: null, config: {}, position: i }) as HomeSection);
 
 async function Hero() {
@@ -106,7 +114,12 @@ async function Flash({ title }: { title: string }) {
   const ends = items.map((i) => i.flash_ends_at!).sort()[0];
   return (
     <section className="relative overflow-hidden rounded-lg border border-t-4 border-t-sale bg-card p-3 sm:p-5">
-      <SectionHeading title={title} note="Limited stock at these prices" href="/flash-sale" aside={<Countdown endsAt={ends} />} />
+      <SectionHeading
+        title={title}
+        note="Limited stock at these prices"
+        href="/flash-sale"
+        aside={<Countdown endsAt={ends} />}
+      />
       <ProductRail products={items} />
     </section>
   );
@@ -143,14 +156,14 @@ async function ProductList({ title, config }: { title: string; config: Record<st
 const ALL_PER_PAGE = 48;
 
 /** Every product in the shop, always shown at the end of the homepage, page by page. */
-async function AllProducts({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+async function AllProducts({ title, searchParams }: { title: string; searchParams: PageProps<"/">["searchParams"] }) {
   const sp = await searchParams;
   const page = Math.max(1, Math.min(500, Number(sp.page) || 1));
   const { items, total } = await listProducts({ sort: "newest", page, perPage: ALL_PER_PAGE });
   if (!items.length) return null;
   return (
     <section id="all-products" className="rounded-lg border bg-card p-3 sm:p-5">
-      <SectionHeading title="All products" href="/products" linkLabel="All products page" />
+      <SectionHeading title={title} href="/products" linkLabel="All products page" />
       <ProductGrid products={items} />
       <div className="mt-5">
         <Pagination page={page} total={total} perPage={ALL_PER_PAGE} basePath="/" params={{}} />
@@ -252,34 +265,41 @@ async function Testimonials({ title }: { title: string }) {
   );
 }
 
-async function Trust() {
+async function Trust({ title, config }: { title: string | null; config: Record<string, unknown> }) {
   const [zones, brand] = await Promise.all([getDeliveryZones(), getBrand()]);
   const fastest = zones.length ? zones.reduce((a, b) => (a.min_days <= b.min_days ? a : b)) : null;
   const threshold = zones.find((z) => z.free_shipping_threshold)?.free_shipping_threshold;
   const items = [
     {
       icon: Truck,
-      title: "Delivery across Bangladesh",
-      text: fastest
-        ? `${fastest.name}: ${fastest.min_days} to ${fastest.max_days} days${threshold ? `. Free delivery over ${formatBDT(threshold)}` : ""}`
-        : "Delivery to all 64 districts",
+      title: text(config, "item1_title", "Delivery across Bangladesh"),
+      text:
+        typeof config.item1_text === "string" && config.item1_text.trim()
+          ? config.item1_text.trim()
+          : fastest
+            ? `${fastest.name}: ${fastest.min_days} to ${fastest.max_days} days${threshold ? `. Free delivery over ${formatBDT(threshold)}` : ""}`
+            : "Delivery to all 64 districts",
     },
     {
       icon: Banknote,
-      title: "Cash on delivery",
-      text: "Pay when your order arrives, or pay online with bKash, Nagad, Rocket or card",
+      title: text(config, "item2_title", "Cash on delivery"),
+      text: text(config, "item2_text", "Pay when your order arrives, or pay online with bKash, Nagad, Rocket or card"),
     },
-    { icon: RotateCcw, title: "Easy returns", text: "Return eligible items as set out in our return policy" },
+    {
+      icon: RotateCcw,
+      title: text(config, "item3_title", "Easy returns"),
+      text: text(config, "item3_text", "Return eligible items as set out in our return policy"),
+    },
     {
       icon: ShieldCheck,
-      title: "Secure checkout",
-      text: "Payments are verified with the provider before an order is confirmed",
+      title: text(config, "item4_title", "Secure checkout"),
+      text: text(config, "item4_text", "Payments are verified with the provider before an order is confirmed"),
     },
   ];
   return (
     <section aria-labelledby="why-us">
       <h2 id="why-us" data-reveal="" className="mb-4 font-display text-xl leading-tight font-bold sm:text-2xl">
-        Why {brand.name}
+        {title ?? `Why ${brand.name}`}
       </h2>
       <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         {items.map(({ icon: Icon, title, text }, i) => (
@@ -303,14 +323,18 @@ async function Trust() {
   );
 }
 
-async function Newsletter() {
+async function Newsletter({ title, config }: { title: string | null; config: Record<string, unknown> }) {
   const brand = await getBrand();
   return (
     <section className="relative isolate grid gap-6 overflow-hidden rounded-lg bg-primary p-6 text-primary-foreground sm:p-10 lg:grid-cols-2 lg:items-center">
       <div data-reveal="">
-        <h2 className="font-display text-2xl font-bold sm:text-3xl">Hear about offers first</h2>
+        <h2 className="font-display text-2xl font-bold sm:text-3xl">{title ?? "Hear about offers first"}</h2>
         <p className="mt-2 text-primary-foreground/80">
-          {brand.name} flash sales, new products and special coupons for subscribers. One or two emails a week.
+          {text(
+            config,
+            "text",
+            `${brand.name} flash sales, new products and special coupons for subscribers. One or two emails a week.`,
+          )}
         </p>
       </div>
       <div data-reveal="" style={{ "--i": 2 } as React.CSSProperties}>
@@ -321,7 +345,7 @@ async function Newsletter() {
 }
 
 /** Shown only when the shop has social pages set in the admin. */
-async function Social() {
+async function Social({ title, config }: { title: string | null; config: Record<string, unknown> }) {
   const brand = await getBrand();
   const links = (
     [
@@ -335,10 +359,10 @@ async function Social() {
   return (
     <section aria-labelledby="social" className="rounded-lg border bg-card p-6 text-center sm:p-8">
       <h2 id="social" data-reveal="" className="font-display text-2xl font-bold sm:text-3xl">
-        Stay with us
+        {title ?? "Stay with us"}
       </h2>
       <p data-reveal="" className="mt-2 text-muted-foreground">
-        For new products, offers and live sale news, follow {brand.name}
+        {text(config, "text", `For new products, offers and live sale news, follow ${brand.name}`)}
       </p>
       <ul className="mt-6 flex flex-wrap justify-center gap-3">
         {links.map(([label, url]) => (
@@ -358,10 +382,12 @@ async function Social() {
   );
 }
 
-function renderSection(s: HomeSection) {
-  const body = sectionBody(s);
+type SP = PageProps<"/">["searchParams"];
+
+function renderSection(s: HomeSection, searchParams: SP) {
+  const body = sectionBody(s, searchParams);
   if (!body) return null;
-  if (s.kind === "hero" || s.kind === "promo") return body;
+  if (["hero", "promo", "all_products", "social"].includes(s.kind)) return body;
   const panel = !["flash_sale", "newsletter"].includes(s.kind);
   return (
     <Reveal key={s.id} className={panel ? "rounded-lg border bg-card p-3 sm:p-5" : undefined}>
@@ -370,7 +396,7 @@ function renderSection(s: HomeSection) {
   );
 }
 
-function sectionBody(s: HomeSection) {
+function sectionBody(s: HomeSection, searchParams: SP) {
   const t = (fallback: string) => s.title ?? fallback;
   switch (s.kind) {
     case "hero":
@@ -394,9 +420,17 @@ function sectionBody(s: HomeSection) {
     case "testimonials":
       return <Testimonials key={s.id} title={t("What customers say")} />;
     case "trust":
-      return <Trust key={s.id} />;
+      return <Trust key={s.id} title={s.title} config={s.config} />;
     case "newsletter":
-      return <Newsletter key={s.id} />;
+      return <Newsletter key={s.id} title={s.title} config={s.config} />;
+    case "all_products":
+      return (
+        <Suspense key={s.id} fallback={<Skeleton className="h-96" />}>
+          <AllProducts title={t("All products")} searchParams={searchParams} />
+        </Suspense>
+      );
+    case "social":
+      return <Social key={s.id} title={s.title} config={s.config} />;
     case "product_list":
       return <ProductList key={s.id} title={t("Products")} config={s.config} />;
     default:
@@ -406,15 +440,14 @@ function sectionBody(s: HomeSection) {
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const sections = await getHomeSections();
+  // "All products" and "Follow us" are rows like any other (added by the 20261211 migration),
+  // so hiding one in the admin really hides it.
+  const layout = sections ?? defaultLayout;
   const brand = await getBrand();
   return (
     <div className="mx-auto max-w-[1440px] space-y-4 overflow-x-clip px-3 pt-3 pb-8 sm:space-y-6 sm:px-6 sm:pt-4">
       <h1 className="sr-only">{brand.seo.defaultTitle}</h1>
-      {(sections ?? defaultLayout).map(renderSection)}
-      <Suspense fallback={<Skeleton className="h-96" />}>
-        <AllProducts searchParams={searchParams} />
-      </Suspense>
-      <Social />
+      {layout.map((s) => renderSection(s, searchParams))}
     </div>
   );
 }

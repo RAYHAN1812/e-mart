@@ -1,5 +1,6 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { serverEnv } from "@/lib/env.server";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { getDeliveryZones } from "@/lib/catalog/queries";
 import {
@@ -23,8 +24,9 @@ export async function getQuote(
   area = "",
   coupon?: string,
 ) {
-  const db = createSupabasePublicClient();
-  if (!db) return null;
+  // Quotes run with the server key: the public API can't call compute_quote (coupon guessing).
+  if (!serverEnv.SUPABASE_SECRET_KEY) return null;
+  const db = createSupabaseAdminClient();
   const { data, error } = await db.rpc("compute_quote", {
     p_items: items,
     p_district: district,

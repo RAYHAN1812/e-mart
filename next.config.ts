@@ -37,6 +37,7 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(self)" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   ...(https ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }] : []),
 ];
 
@@ -47,8 +48,18 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   experimental: { authInterrupts: true },
   poweredByHeader: false,
+  images: {
+    // Uploaded photos are served from Supabase Storage (or the local stand-in on this computer).
+    remotePatterns: supabase ? [new URL(`${supabase.replace(/\/$/, "")}/storage/v1/object/public/**`)] : [],
+    // Only the local stack lives on this computer's own address; production storage is never a local IP.
+    dangerouslyAllowLocalIP: /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(supabase),
+  },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Keep the staff dashboard out of search engines.
+      { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+    ];
   },
   turbopack: {
     rules: {

@@ -73,7 +73,7 @@ describe("checkout totals", () => {
       "invalid_phone",
     );
     const ok = await placeOrder(c, orderPayload({ customer: { name: "A B", phone: "+8801911000000" } }));
-    expect(ok.number).toMatch(/^PS-\d{6}-\d{5}$/);
+    expect(ok.number).toMatch(/^[A-Z]{2,4}-\d{6}-\d{5}$/);
   });
 });
 

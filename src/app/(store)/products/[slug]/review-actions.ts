@@ -1,4 +1,5 @@
 "use server";
+import { allow, tooMany } from "@/lib/rate-limit";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -16,6 +17,7 @@ const schema = z.object({
 export async function submitReview(_: ReviewState, form: FormData): Promise<ReviewState> {
   const user = await getCurrentUser();
   if (!user) return { error: "Sign in to write a review." };
+  if (!(await allow("review", user.id, 5, 3600))) return { error: tooMany };
   const parsed = schema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const supabase = await createSupabaseServerClient();
