@@ -46,7 +46,7 @@ test("অর্ডার করুন opens the order page with only that produc
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   await page.goto("/products/sample-steel-water-bottle");
   await page.getByRole("button", { name: "অর্ডার করুন" }).first().click();
-  await expect(page).toHaveURL(/\/checkout\?buy=/);
+  await expect(page).toHaveURL(/\/order\?buy=/);
   await expect(page.getByText("This order will only contain this product")).toBeVisible();
   await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
   await expect(page.getByText("Sample silicone phone case")).toHaveCount(0);

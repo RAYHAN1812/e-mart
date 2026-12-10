@@ -248,13 +248,26 @@ export function ProductEditor({
               onChange={(e) => set("short_description", e.target.value)}
             />
           </Labeled>
-          <Labeled label="Full description">
+          <Labeled
+            label="Full description (পণ্যের বিস্তারিত)"
+            hint="Shown in the পণ্যের বিস্তারিত tab. Write one point per line; start a line with ✅ for a tick list."
+          >
             <textarea
               className={cn(field, "h-auto py-2")}
               rows={8}
               value={p.description}
               onChange={(e) => set("description", e.target.value)}
+              placeholder={"✅ প্রতিটি প্যাকেটে থাকছে ৪৮ পিস।\n✅ কাপড় ও আলমারিতে বাজে গন্ধ দূর করে।"}
             />
+            <button
+              type="button"
+              className="justify-self-start text-sm font-medium text-primary hover:underline"
+              onClick={() =>
+                set("description", p.description ? `${p.description.replace(/\s+$/, "")}\n✅ ` : "✅ ")
+              }
+            >
+              + Add a ✅ line
+            </button>
           </Labeled>
         </Section>
 

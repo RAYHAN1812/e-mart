@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, Banknote, RotateCcw, ShieldCheck, Sparkles, Truck } from "lucide-react";
+import { Banknote, RotateCcw, ShieldCheck, Truck } from "lucide-react";
 import { countOf } from "@/lib/bn";
 import { Reveal } from "@/components/motion/reveal";
 import { Countdown } from "@/components/store/countdown";
@@ -40,84 +40,18 @@ const defaultLayout: HomeSection[] = [
 ].map((kind, i) => ({ id: kind, kind, title: null, config: {}, position: i }) as HomeSection);
 
 async function Hero() {
-  const [banners, flash, fresh] = await Promise.all([
-    getBanners("hero"),
-    listProducts({ flashOnly: true, perPage: 1 }),
-    listProducts({ sort: "newest", perPage: 1 }),
-  ]);
-  const sale = flash.items[0];
-  const newest = fresh.items[0];
-  const ends = sale?.flash_ends_at;
+  const banners = await getBanners("hero");
   return (
-    <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <HeroSlider
-        slides={banners.map((b) => ({
-          id: b.id,
-          title: b.title,
-          subtitle: b.subtitle,
-          image: mediaUrl(b.image_path, "site-media") ?? "",
-          href: b.link_url,
-          cta: b.cta_label,
-        }))}
-      />
-      <div className="hidden grid-cols-2 gap-4 sm:grid lg:grid-cols-1">
-        {sale ? (
-          <Link
-            href="/flash-sale"
-            className="group relative isolate flex min-h-40 flex-col overflow-hidden rounded-lg bg-sale p-5 text-white sm:p-6"
-          >
-            <span className="flex items-center gap-2 text-sm font-medium text-white">
-              <span className="relative flex size-2">
-                <span className="relative inline-flex size-2 rounded-full bg-accent" />
-              </span>
-              Live now
-            </span>
-            <span className="mt-2 font-display text-2xl leading-tight font-medium sm:text-3xl">Flash sale</span>
-            {ends ? (
-              <span className="relative z-10 mt-3 hidden sm:block">
-                <Countdown endsAt={ends} tone="light" />
-              </span>
-            ) : null}
-            <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-medium">
-              Shop the sale
-              <ArrowUpRight
-                className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                aria-hidden="true"
-              />
-            </span>
-            {sale.image_path ? (
-              <span className="absolute -right-6 -bottom-6 -z-10 size-32 overflow-hidden rounded-full ring-8 ring-white/10 sm:-right-8 sm:-bottom-10 sm:size-40">
-                <Image src={mediaUrl(sale.image_path)!} alt="" fill sizes="176px" className="object-cover" />
-              </span>
-            ) : null}
-          </Link>
-        ) : null}
-        {newest ? (
-          <Link
-            href="/products?sort=newest"
-            className="group relative isolate flex min-h-40 flex-col overflow-hidden rounded-lg bg-accent p-5 text-accent-foreground sm:p-6"
-          >
-            <span className="flex items-center gap-2 text-sm font-medium opacity-80">
-              <Sparkles className="size-4" aria-hidden="true" />
-              Just landed
-            </span>
-            <span className="mt-2 font-display text-2xl leading-tight font-medium sm:text-3xl">New product</span>
-            <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-medium">
-              See what’s new
-              <ArrowUpRight
-                className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                aria-hidden="true"
-              />
-            </span>
-            {newest.image_path ? (
-              <span className="absolute -right-6 -bottom-6 -z-10 size-36 overflow-hidden rounded-full ring-8 ring-black/5 sm:size-44">
-                <Image src={mediaUrl(newest.image_path)!} alt="" fill sizes="176px" className="object-cover" />
-              </span>
-            ) : null}
-          </Link>
-        ) : null}
-      </div>
-    </div>
+    <HeroSlider
+      slides={banners.map((b) => ({
+        id: b.id,
+        title: b.title,
+        subtitle: b.subtitle,
+        image: mediaUrl(b.image_path, "site-media") ?? "",
+        href: b.link_url,
+        cta: b.cta_label,
+      }))}
+    />
   );
 }
 

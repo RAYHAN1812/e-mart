@@ -63,7 +63,7 @@ export function PurchasePanel({
     if (!variant || available <= 0) return;
     if (thenCheckout) {
       // Order now: the order page shows only this product, so other cart items are never mixed in.
-      router.push(`/checkout?buy=${variant.id}&qty=${qty}`);
+      router.push(`/order?buy=${variant.id}&qty=${qty}`);
       return;
     }
     addToCart({ variantId: variant.id, productId, quantity: qty });

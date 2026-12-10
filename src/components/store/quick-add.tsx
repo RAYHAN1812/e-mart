@@ -34,7 +34,7 @@ export function QuickAdd({
   return (
     <button
       type="button"
-      onClick={() => router.push(`/checkout?buy=${variantId}&qty=1`)}
+      onClick={() => router.push(`/order?buy=${variantId}&qty=1`)}
       className={cn(base, "bg-accent text-accent-foreground hover:bg-accent/90")}
       aria-label={`অর্ডার করুন: ${name}`}
     >

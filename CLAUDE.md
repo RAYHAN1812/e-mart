@@ -1,14 +1,15 @@
 # Sadid Mart: working rules
 
-Sadid Mart (sadidmartbd.com) is a Bangla-first online shop for Bangladesh. Tagline "Shop Smart, Live Better."
+Sadid Mart (sadidmartbd.com) is an online shop for Bangladesh. Tagline "Shop Smart, Live Better."
 Next.js 16 (App Router, cache components) on Vercel, Supabase Postgres with RLS, Tailwind 4.
 
 @AGENTS.md
 
 ## Ground rules
 
-- The storefront is **Bangla only**. Every customer-facing string is Bangla; numbers, dates and money use `bn-BD`
-  (`formatBDT`, `bnNum`, `bnDate` in `src/lib`). The admin may stay English until it is translated.
+- The storefront and admin are in **English** (owner's request, Dec 2026), with Latin digits (`formatBDT`, `bnNum`,
+  `bnDate` in `src/lib` keep their names). Exceptions that stay Bangla: the অর্ডার করুন and কার্টে যোগ করুন buttons,
+  the product details tabs (পণ্যের বিস্তারিত, ডেলিভারি এবং রিটার্ন পলিসি, রিভিউ), and product descriptions the owner writes.
 - Brand: Deep Green `#006B43`, Orange `#FF7900`, White. Orange buttons use dark text (`#1A1A1A`) for contrast.
   Colours come from `src/config/brand.ts` and the `settings.brand` row, never hard-coded in components.
 - Money is integer paisa everywhere (1 taka = 100). Never use floats for money.
@@ -17,7 +18,8 @@ Next.js 16 (App Router, cache components) on Vercel, Supabase Postgres with RLS,
 - Payments are confirmed only by server-side verification with the gateway (IPN/validation API).
 - Secrets live only in server environment variables. Never import `src/lib/supabase/admin.ts`,
   `env.server.ts` or `src/lib/couriers/*` from client components. Nothing secret gets a `NEXT_PUBLIC_` prefix.
-- Delivery fees come from one place: the `delivery_zones` / `delivery_areas` tables via `compute_quote`.
+- Delivery fees come from one place, `compute_quote`: the `delivery_zones` / `delivery_areas` tables plus per-product
+  charges and the "free delivery for N or more" offer on `products`.
   Never auto-select the most expensive zone; the shopper picks their district and area.
 - Deleted, draft or unknown products must return 404. Product text is rendered as plain text, never raw Markdown.
 
