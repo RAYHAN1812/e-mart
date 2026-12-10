@@ -20,7 +20,7 @@ function Result({ state }: { state: DraftActionState }) {
         {state.ok}{" "}
         {state.orderNumber ? (
           <Link className="underline" href={`/admin/orders/${state.orderNumber}`}>
-            অর্ডার দেখুন
+            View order
           </Link>
         ) : null}
       </p>
@@ -51,22 +51,22 @@ export function ConvertForm({
       <input type="hidden" name="address" value={address.address} />
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="d-name">নাম</Label>
+          <Label htmlFor="d-name">Name</Label>
           <Input id="d-name" name="name" value={name} onChange={(e) => setName(e.target.value)} required />
         </div>
         <div>
-          <Label htmlFor="d-phone">ফোন</Label>
+          <Label htmlFor="d-phone">Phone</Label>
           <Input id="d-phone" name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
         </div>
       </div>
       <AddressFields value={address} onChange={setAddress} idPrefix="d" />
       <div>
-        <Label htmlFor="d-note">ডেলিভারি নির্দেশনা</Label>
+        <Label htmlFor="d-note">Delivery notes</Label>
         <Input id="d-note" name="note" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending || disabled || !!state.orderNumber}>
-          {pending ? "তৈরি হচ্ছে…" : "ক্যাশ অন ডেলিভারি অর্ডার তৈরি করুন"}
+          {pending ? "Creating…" : "Create cash on delivery order"}
         </Button>
         <Result state={state} />
       </div>
@@ -80,27 +80,27 @@ export function DraftStatusForm({ id, status, staffNote }: { id: string; status:
     <form action={action} className="space-y-3">
       <input type="hidden" name="id" value={id} />
       <div>
-        <Label htmlFor="d-staff-note">স্টাফ নোট</Label>
+        <Label htmlFor="d-staff-note">Staff note</Label>
         <textarea
           id="d-staff-note"
           name="staffNote"
           defaultValue={staffNote}
           maxLength={1000}
           className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-          placeholder="যেমন: কল ধরেননি, বিকেলে আবার কল করব"
+          placeholder="e.g. Didn't answer, will call again in the afternoon"
         />
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" name="intent" value="note" size="sm" variant="outline" disabled={pending}>
-          নোট সংরক্ষণ
+          Save note
         </Button>
         {status === "open" ? (
           <Button type="submit" name="intent" value="dismiss" size="sm" variant="ghost" disabled={pending}>
-            বাতিল করুন
+            Reject
           </Button>
         ) : status === "dismissed" ? (
           <Button type="submit" name="intent" value="reopen" size="sm" variant="ghost" disabled={pending}>
-            আবার খুলুন
+            Reopen
           </Button>
         ) : null}
       </div>

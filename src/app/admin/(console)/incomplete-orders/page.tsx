@@ -11,16 +11,16 @@ import { formatBDT } from "@/lib/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { draftStatus } from "./status";
 
-export const metadata: Metadata = { title: "অসম্পূর্ণ অর্ডার" };
+export const metadata: Metadata = { title: "Incomplete orders" };
 const PER = 30;
 
 export default function IncompleteOrdersPage({ searchParams }: PageProps<"/admin/incomplete-orders">) {
   return (
     <div className="mx-auto max-w-7xl space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">অসম্পূর্ণ অর্ডার</h1>
+        <h1 className="text-xl font-semibold">Incomplete orders</h1>
         <p className="text-sm text-muted-foreground">
-          যারা চেকআউট বা ল্যান্ডিং পেজে তথ্য দিয়েছেন কিন্তু অর্ডার শেষ করেননি। কল করে অর্ডারটি সম্পন্ন করুন।
+          People who entered details at checkout or on a landing page but didn’t finish ordering. Call them to complete the order.
         </p>
       </div>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
@@ -73,16 +73,16 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
     <>
       <form className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm" role="search">
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">খুঁজুন</span>
+          <span className="text-xs text-muted-foreground">Search</span>
           <input
             name="q"
             defaultValue={q}
-            placeholder="নাম বা ফোন"
+            placeholder="Name or phone"
             className="h-9 w-56 rounded-md border border-input bg-background px-3"
           />
         </label>
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">অবস্থা</span>
+          <span className="text-xs text-muted-foreground">Status</span>
           <select name="status" defaultValue={status} className="h-9 rounded-md border border-input bg-background px-2">
             {Object.entries(draftStatus).map(([k, [l]]) => (
               <option key={k} value={k}>
@@ -92,18 +92,18 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
           </select>
         </label>
         <button type="submit" className="h-9 rounded-md bg-primary px-4 text-primary-foreground">
-          দেখুন
+          Go
         </button>
       </form>
       <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full min-w-[820px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-2.5 font-normal">গ্রাহক</th>
-              <th className="px-4 py-2.5 font-normal">ঠিকানা</th>
-              <th className="px-4 py-2.5 text-right font-normal">পণ্য</th>
-              <th className="px-4 py-2.5 font-normal">উৎস</th>
-              <th className="px-4 py-2.5 font-normal">শেষ হালনাগাদ</th>
+              <th className="px-4 py-2.5 font-normal">Customer</th>
+              <th className="px-4 py-2.5 font-normal">Address</th>
+              <th className="px-4 py-2.5 text-right font-normal">Items</th>
+              <th className="px-4 py-2.5 font-normal">Source</th>
+              <th className="px-4 py-2.5 font-normal">Last updated</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -111,14 +111,14 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
               <tr key={r.id} className="hover:bg-secondary/60">
                 <td className="px-4 py-2">
                   <Link href={`/admin/incomplete-orders/${r.id}`} className="font-medium hover:underline">
-                    {r.customer_name || "নাম দেননি"}
+                    {r.customer_name || "No name given"}
                   </Link>
                   {r.phone ? (
                     <a href={`tel:${r.phone}`} className="block text-xs text-primary hover:underline">
                       {r.phone}
                     </a>
                   ) : (
-                    <span className="block text-xs text-muted-foreground">ফোন দেননি</span>
+                    <span className="block text-xs text-muted-foreground">No phone given</span>
                   )}
                 </td>
                 <td className="max-w-64 px-4 py-2 text-muted-foreground">
@@ -133,12 +133,12 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
                   </span>
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">
-                  {bnNum(r.items.length)}টি
+                  {bnNum(r.items.length)}
                   <span className="block text-xs text-muted-foreground">{formatBDT(r.subtotal)}</span>
                 </td>
                 <td className="px-4 py-2">
                   <Badge tone="neutral">
-                    {r.source.startsWith("landing:") ? `ল্যান্ডিং: ${r.source.slice(8)}` : "চেকআউট"}
+                    {r.source.startsWith("landing:") ? `Landing: ${r.source.slice(8)}` : "Checkout"}
                   </Badge>
                 </td>
                 <td className="px-4 py-2 text-muted-foreground">{bnDateTime(r.updated_at)}</td>
@@ -147,11 +147,11 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
           </tbody>
         </table>
         {rows.length === 0 ? (
-          <p className="p-8 text-center text-sm text-muted-foreground">এই অবস্থায় কোনো অসম্পূর্ণ অর্ডার নেই।</p>
+          <p className="p-8 text-center text-sm text-muted-foreground">No incomplete orders with this status.</p>
         ) : null}
       </div>
       <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span>মোট {bnNum(count ?? 0)}টি</span>
+        <span>Total {bnNum(count ?? 0)}</span>
         <Pagination page={page} total={count ?? 0} perPage={PER} basePath="/admin/incomplete-orders" params={sp} />
       </div>
     </>

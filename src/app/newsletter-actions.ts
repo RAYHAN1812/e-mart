@@ -7,15 +7,15 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 export type NewsletterState = { ok?: boolean; error?: string };
 
 const schema = z.object({
-  email: z.string().trim().toLowerCase().email("সঠিক ইমেইল ঠিকানা দিন"),
-  consent: z.literal("on", { message: "ইমেইল পেতে সম্মতির ঘরে টিক দিন" }),
+  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  consent: z.literal("on", { message: "Tick the box to agree to receive emails" }),
 });
 
 export async function subscribeNewsletter(_: NewsletterState, form: FormData): Promise<NewsletterState> {
   const parsed = schema.safeParse({ email: form.get("email"), consent: form.get("consent") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   if (!isSupabaseConfigured || !serverEnv.SUPABASE_SECRET_KEY)
-    return { error: "সাবস্ক্রিপশন এখন চালু নেই। পরে আবার চেষ্টা করুন।" };
+    return { error: "Sign-up is not available yet. Please try again later." };
   const db = createSupabaseAdminClient();
   const { error } = await db
     .from("newsletter_subscribers")
@@ -23,6 +23,6 @@ export async function subscribeNewsletter(_: NewsletterState, form: FormData): P
       { email: parsed.data.email, status: "subscribed", source: "footer", unsubscribed_at: null },
       { onConflict: "email" },
     );
-  if (error) return { error: "ইমেইলটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।" };
+  if (error) return { error: "We couldn't save your email. Please try again." };
   return { ok: true };
 }

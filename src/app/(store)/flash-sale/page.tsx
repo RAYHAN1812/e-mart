@@ -7,8 +7,8 @@ import { ProductListing } from "@/components/store/product-listing";
 import { listProducts } from "@/lib/catalog/queries";
 
 export const metadata: Metadata = {
-  title: "ফ্ল্যাশ সেল",
-  description: "সীমিত সময় আর সীমিত স্টকের বিশেষ দাম।",
+  title: "Flash sale",
+  description: "Special prices for a limited time and limited stock.",
   alternates: { canonical: "/flash-sale" },
 };
 
@@ -18,7 +18,7 @@ async function Ends() {
   return ends ? (
     <Countdown endsAt={ends} />
   ) : (
-    <p className="text-sm text-muted-foreground">এখন কোনো ফ্ল্যাশ সেল চলছে না।</p>
+    <p className="text-sm text-muted-foreground">There’s no flash sale running right now.</p>
   );
 }
 
@@ -26,11 +26,11 @@ export default function FlashSalePage({ searchParams }: PageProps<"/flash-sale">
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Breadcrumbs items={[{ name: "ফ্ল্যাশ সেল", href: "/flash-sale" }]} />
+        <Breadcrumbs items={[{ name: "Flash sale", href: "/flash-sale" }]} />
         <HomeButton />
       </div>
       <div className="mt-3 mb-6 flex flex-wrap items-center gap-4">
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">ফ্ল্যাশ সেল</h1>
+        <h1 className="font-display text-2xl font-bold sm:text-3xl">Flash sale</h1>
         <Suspense fallback={null}>
           <Ends />
         </Suspense>

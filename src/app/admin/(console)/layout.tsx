@@ -10,12 +10,12 @@ import { redirect } from "next/navigation";
 import { staffSignOut } from "../staff-actions";
 
 const roleLabel: Record<string, string> = {
-  super_admin: "সুপার অ্যাডমিন",
-  administrator: "অ্যাডমিনিস্ট্রেটর",
-  order_manager: "অর্ডার ম্যানেজার",
-  product_manager: "প্রোডাক্ট ম্যানেজার",
-  marketing_manager: "মার্কেটিং ম্যানেজার",
-  support_agent: "কাস্টমার সাপোর্ট",
+  super_admin: "Super Admin",
+  administrator: "Administrator",
+  order_manager: "Order Manager",
+  product_manager: "Product Manager",
+  marketing_manager: "Marketing Manager",
+  support_agent: "Customer Support",
 };
 
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
@@ -23,7 +23,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-card px-3 py-4 lg:flex">
         <Link href="/admin" className="mb-6 flex items-center gap-2 px-2.5 font-semibold">
-          <BrandMark className="size-7" title="Sadid Mart" /> অ্যাডমিন
+          <BrandMark className="size-7" title="Sadid Mart" /> Admin
         </Link>
         <div className="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-4">
           <Suspense fallback={<Skeleton className="h-96" />}>
@@ -34,7 +34,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b bg-card/95 px-4 backdrop-blur sm:px-6">
           <details className="relative lg:hidden">
-            <summary className="cursor-pointer list-none rounded-md border px-3 py-1.5 text-sm">মেনু</summary>
+            <summary className="cursor-pointer list-none rounded-md border px-3 py-1.5 text-sm">Menu</summary>
             <div className="absolute top-10 left-0 max-h-[calc(100dvh-4rem)] w-64 overflow-y-auto overscroll-contain rounded-lg border bg-card p-3 shadow-lg">
               <Suspense fallback={null}>
                 <StaffNav />
@@ -42,7 +42,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
             </div>
           </details>
           <Link href="/" className="text-sm text-muted-foreground hover:text-foreground" target="_blank">
-            দোকান দেখুন
+            View store
           </Link>
           <Suspense fallback={null}>
             <StaffMenu />
@@ -76,7 +76,7 @@ async function StaffMenu() {
       </span>
       <form action={staffSignOut}>
         <button type="submit" className="rounded-md border px-3 py-1.5 hover:bg-secondary">
-          সাইন আউট
+          Sign out
         </button>
       </form>
     </div>

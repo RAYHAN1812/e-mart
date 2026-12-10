@@ -17,7 +17,7 @@ export function CategoryMenu({ categories }: { categories: Category[] }) {
         aria-haspopup="true"
       >
         <Menu className="size-5" aria-hidden="true" />
-        সব ক্যাটাগরি
+        All categories
         <ChevronDown
           className="size-4 transition-transform duration-300 group-focus-within/menu:rotate-180 group-hover/menu:rotate-180"
           aria-hidden="true"
@@ -43,7 +43,7 @@ export function CategoryMenu({ categories }: { categories: Category[] }) {
                 ))}
                 <li>
                   <Link href={`/c/${root.slug}`} className="text-primary underline-offset-4 hover:underline">
-                    সব {root.name} দেখুন
+                    All {root.name} Go
                   </Link>
                 </li>
               </ul>

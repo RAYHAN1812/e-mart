@@ -14,17 +14,17 @@ import {
   PER_PAGE,
 } from "@/lib/admin/orders";
 import { requirePermission } from "@/lib/auth/session";
-import { bnNum } from "@/lib/bn";
+import { bnNum, countOf } from "@/lib/bn";
 import { formatBDT } from "@/lib/money";
 import { orderStatuses, orderStatusLabel } from "@/lib/order-status";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "অর্ডার" };
+export const metadata: Metadata = { title: "Orders" };
 
 export default function OrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   return (
     <div className="mx-auto max-w-7xl space-y-4">
-      <h1 className="text-xl font-semibold">অর্ডার</h1>
+      <h1 className="text-xl font-semibold">Orders</h1>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Orders searchParams={searchParams} />
       </Suspense>
@@ -33,7 +33,7 @@ export default function OrdersPage({ searchParams }: PageProps<"/admin/orders">)
 }
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString("bn-BD", {
+  new Date(iso).toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
     hour: "numeric",
@@ -56,7 +56,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
 
   return (
     <>
-      <nav aria-label="অর্ডারের অবস্থা" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
+      <nav aria-label="Order status" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
         {[undefined, ...orderStatuses].map((s) => (
           <Link
             key={s ?? "all"}
@@ -67,7 +67,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
               f.status === s ? "bg-primary text-primary-foreground" : "hover:bg-secondary",
             )}
           >
-            {s ? orderStatusLabel[s] : "সব"}{" "}
+            {s ? orderStatusLabel[s] : "All"}{" "}
             <span className="tabular opacity-70">{bnNum(s ? (counts[s] ?? 0) : all)}</span>
           </Link>
         ))}
@@ -76,22 +76,22 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
       <form className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm" role="search">
         {f.status ? <input type="hidden" name="status" value={f.status} /> : null}
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">খুঁজুন</span>
+          <span className="text-xs text-muted-foreground">Search</span>
           <input
             name="q"
             defaultValue={f.q}
-            placeholder="অর্ডার নম্বর, নাম বা ফোন"
+            placeholder="Order number, name or phone"
             className="h-9 w-64 rounded-md border border-input bg-background px-3"
           />
         </label>
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">পেমেন্ট</span>
+          <span className="text-xs text-muted-foreground">Payment</span>
           <select
             name="method"
             defaultValue={f.method ?? ""}
             className="h-9 rounded-md border border-input bg-background px-2"
           >
-            <option value="">যেকোনো</option>
+            <option value="">Any</option>
             {paymentMethods.map((m) => (
               <option key={m} value={m}>
                 {paymentLabel[m]}
@@ -100,7 +100,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
           </select>
         </label>
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">থেকে</span>
+          <span className="text-xs text-muted-foreground">From</span>
           <input
             type="date"
             name="from"
@@ -109,7 +109,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
           />
         </label>
         <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">পর্যন্ত</span>
+          <span className="text-xs text-muted-foreground">To</span>
           <input
             type="date"
             name="to"
@@ -118,18 +118,18 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
           />
         </label>
         <button type="submit" className="h-9 rounded-md bg-primary px-4 text-primary-foreground">
-          প্রয়োগ করুন
+          Apply
         </button>
         {f.q || f.method || f.from || f.to ? (
           <Link href={tab(f.status)} className="h-9 px-2 leading-9 text-muted-foreground hover:text-foreground">
-            মুছে ফেলুন
+            Clear
           </Link>
         ) : null}
       </form>
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">
-          অর্ডার লোড করা যায়নি: {error}
+          Couldn’t load orders: {error}
         </p>
       ) : null}
 
@@ -154,7 +154,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
           </li>
         ))}
         {rows.length === 0 ? (
-          <li className="p-8 text-center text-muted-foreground">এই ফিল্টারে কোনো অর্ডার নেই।</li>
+          <li className="p-8 text-center text-muted-foreground">No orders match these filters.</li>
         ) : null}
       </ul>
 
@@ -162,12 +162,12 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
         <table className="w-full min-w-[820px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-2.5 font-normal">অর্ডার</th>
-              <th className="px-4 py-2.5 font-normal">অর্ডারের সময়</th>
-              <th className="px-4 py-2.5 font-normal">গ্রাহক</th>
-              <th className="px-4 py-2.5 font-normal">পেমেন্ট</th>
-              <th className="px-4 py-2.5 font-normal">অবস্থা</th>
-              <th className="px-4 py-2.5 text-right font-normal">মোট</th>
+              <th className="px-4 py-2.5 font-normal">Order</th>
+              <th className="px-4 py-2.5 font-normal">Placed</th>
+              <th className="px-4 py-2.5 font-normal">Customer</th>
+              <th className="px-4 py-2.5 font-normal">Payment</th>
+              <th className="px-4 py-2.5 font-normal">Status</th>
+              <th className="px-4 py-2.5 text-right font-normal">Total</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -200,12 +200,12 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
           </tbody>
         </table>
         {rows.length === 0 ? (
-          <p className="p-8 text-center text-sm text-muted-foreground">এই ফিল্টারে কোনো অর্ডার নেই।</p>
+          <p className="p-8 text-center text-sm text-muted-foreground">No orders match these filters.</p>
         ) : null}
       </div>
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>
-          মোট {bnNum(total)}টি অর্ডার
+          Total {countOf(total, "order")}
         </span>
         <Pagination page={f.page} total={total} perPage={PER_PAGE} basePath="/admin/orders" params={sp} />
       </div>

@@ -8,13 +8,13 @@ import { getBrandOptions, getCategoryOptions, getProductForEdit } from "@/lib/ad
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 
-export const metadata: Metadata = { title: "পণ্য সম্পাদনা" };
+export const metadata: Metadata = { title: "Edit product" };
 
 export default function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <Link href="/admin/products" className="text-sm text-primary hover:underline">
-        পণ্য
+        Products
       </Link>
       <Suspense fallback={<Skeleton className="h-[70vh]" />}>
         <Editor params={params} />
@@ -42,7 +42,7 @@ async function Editor({ params }: Pick<PageProps<"/admin/products/[id]">, "param
             href={`/admin/landing-pages/new?product=${product.id}`}
             className="rounded-md border px-3 py-1.5 text-sm hover:bg-secondary"
           >
-            ল্যান্ডিং পেজ তৈরি করুন
+            Create landing page
           </Link>
         ) : null}
       </div>
@@ -54,7 +54,7 @@ async function Editor({ params }: Pick<PageProps<"/admin/products/[id]">, "param
           canSetStock={can(ctx, "inventory.write")}
         />
       ) : (
-        <p className="text-sm text-muted-foreground">আপনি পণ্য দেখতে পারবেন, সম্পাদনা নয়।</p>
+        <p className="text-sm text-muted-foreground">You can view products but not edit them.</p>
       )}
     </>
   );

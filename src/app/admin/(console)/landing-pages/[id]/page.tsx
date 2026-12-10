@@ -10,13 +10,13 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deleteLandingPage } from "../actions";
 import { LandingForm, type LandingFormValue } from "./landing-form";
 
-export const metadata: Metadata = { title: "ল্যান্ডিং পেজ" };
+export const metadata: Metadata = { title: "Landing pages" };
 
 export default function LandingEditPage(props: PageProps<"/admin/landing-pages/[id]">) {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <Link href="/admin/landing-pages" className="text-sm text-muted-foreground hover:underline">
-        ← ল্যান্ডিং পেজ
+        ← Landing pages
       </Link>
       <Suspense fallback={<Skeleton className="h-[70vh]" />}>
         <Editor {...props} />
@@ -83,29 +83,29 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{initial.id ? initial.title : "নতুন ল্যান্ডিং পেজ"}</h1>
+        <h1 className="text-xl font-semibold">{initial.id ? initial.title : "New landing page"}</h1>
         {initial.id ? (
           <div className="flex gap-2">
             <Button asChild variant="outline" size="sm">
               <a href={`/lp/${initial.slug}`} target="_blank" rel="noreferrer">
-                পেজ দেখুন
+                View page
               </a>
             </Button>
             {canWrite ? (
               <form action={deleteLandingPage}>
                 <input type="hidden" name="id" value={initial.id} />
                 <Button type="submit" variant="ghost" size="sm" className="text-destructive">
-                  মুছে ফেলুন
+                  Clear
                 </Button>
               </form>
             ) : null}
           </div>
         ) : null}
       </div>
-      {sp.saved ? <p className="text-sm text-success">সংরক্ষিত হয়েছে।</p> : null}
+      {sp.saved ? <p className="text-sm text-success">Saved.</p> : null}
       {initial.id && initial.is_published ? (
         <p className="rounded-md bg-secondary p-3 text-sm">
-          বিজ্ঞাপনে এই লিংক ব্যবহার করুন, শেষে UTM যোগ করলে কোন বিজ্ঞাপন থেকে অর্ডার এল তা অর্ডারে দেখা যাবে:{" "}
+          Use this link in your ads. Add UTM tags at the end to see which ad each order came from:{" "}
           <code className="break-all">/lp/{initial.slug}?utm_source=facebook&utm_campaign=…</code>
         </p>
       ) : null}

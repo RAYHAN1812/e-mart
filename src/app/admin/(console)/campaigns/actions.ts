@@ -10,16 +10,16 @@ const utm = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[a-z0-9._-]*$/, "UTM-এ শুধু ইংরেজি ছোট অক্ষর, সংখ্যা, - _ . দিন")
+  .regex(/^[a-z0-9._-]*$/, "UTM may only use lowercase letters, numbers, - _ .")
   .max(80);
 
 const schema = z.object({
   id: z.string().uuid().optional().or(z.literal("")),
-  name: z.string().trim().min(1, "নাম লিখুন").max(120),
+  name: z.string().trim().min(1, "Enter a name").max(120),
   channel: z.enum(Object.keys(channels) as [Channel, ...Channel[]]),
   utm_source: utm.optional(),
   utm_medium: utm.optional(),
-  utm_campaign: utm.min(1, "utm_campaign লিখুন"),
+  utm_campaign: utm.min(1, "Enter utm_campaign"),
   budget: z.coerce.number().min(0).optional().or(z.literal("")),
   starts_at: z.string().optional(),
   ends_at: z.string().optional(),
@@ -46,7 +46,7 @@ export async function saveCampaign(_: FormState, form: FormData): Promise<FormSt
   const { error } = id
     ? await db.from("campaigns").update(row).eq("id", id)
     : await db.from("campaigns").insert({ ...row, created_by: ctx.userId });
-  if (error) return { error: error.code === "23505" ? "এই utm_campaign আগেই ব্যবহার হয়েছে।" : "সংরক্ষণ করা যায়নি।" };
+  if (error) return { error: error.code === "23505" ? "This utm_campaign is already used." : "Couldn't save." };
   revalidatePath("/admin/campaigns");
-  return { ok: id ? "হালনাগাদ হয়েছে।" : "ক্যাম্পেইন যোগ হয়েছে।" };
+  return { ok: id ? "Updated." : "Campaign added." };
 }

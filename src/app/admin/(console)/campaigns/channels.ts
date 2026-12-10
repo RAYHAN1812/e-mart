@@ -1,12 +1,12 @@
 export const channels = {
-  facebook: "ফেসবুক",
-  instagram: "ইনস্টাগ্রাম",
-  google: "গুগল",
-  tiktok: "টিকটক",
-  email: "ইমেইল",
-  sms: "এসএমএস",
-  whatsapp: "হোয়াটসঅ্যাপ",
-  influencer: "ইনফ্লুয়েন্সার",
-  other: "অন্যান্য",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  google: "Google",
+  tiktok: "TikTok",
+  email: "Email",
+  sms: "SMS",
+  whatsapp: "WhatsApp",
+  influencer: "Influencer",
+  other: "Other",
 } as const;
 export type Channel = keyof typeof channels;

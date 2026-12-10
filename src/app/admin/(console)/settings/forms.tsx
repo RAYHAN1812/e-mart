@@ -41,29 +41,32 @@ export function BrandForm({ brand, readOnly }: { brand: Brand; readOnly: boolean
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-2">
       <fieldset disabled={readOnly} className="contents">
-        <F label="দোকানের নাম" name="name" defaultValue={brand.name} required maxLength={60} />
-        <F label="নিবন্ধিত ব্যবসার নাম" name="legalName" defaultValue={brand.legalName} maxLength={120} />
-        <F label="ট্যাগলাইন" name="tagline" defaultValue={brand.tagline} maxLength={140} />
+        <F label="Store name" name="name" defaultValue={brand.name} required maxLength={60} />
+        <F label="Registered business name" name="legalName" defaultValue={brand.legalName} maxLength={120} />
+        <F label="Tagline" name="tagline" defaultValue={brand.tagline} maxLength={140} />
         <div className="sm:col-span-2">
           <F
-            label="ওপরের চলমান লেখা (খালি রাখলে দোকানের নাম, সময় ও হট লাইন দিয়ে স্বাগত বার্তা দেখাবে)"
+            label="Scrolling top bar text (leave blank for a welcome message with the shop name, hours and hotline)"
             name="announcement"
             defaultValue={brand.announcement}
             maxLength={400}
           />
         </div>
-        <F label="সাপোর্ট ইমেইল" name="email" type="email" defaultValue={brand.contact.email} required />
-        <F label="ফোন" name="phone" defaultValue={brand.contact.phone} />
+        <div className="sm:col-span-2">
+          <F label="Footer text (under the logo)" name="about" defaultValue={brand.about} maxLength={300} />
+        </div>
+        <F label="Support email" name="email" type="email" defaultValue={brand.contact.email} required />
+        <F label="Phone" name="phone" defaultValue={brand.contact.phone} />
         <F label="WhatsApp" name="whatsapp" defaultValue={brand.contact.whatsapp} />
-        <F label="ঠিকানা" name="address" defaultValue={brand.contact.address} />
-        <F label="সাপোর্টের সময়" name="hours" defaultValue={brand.contact.hours} />
-        <F label="ফেসবুক পেজ" name="facebook" type="url" defaultValue={brand.social.facebook ?? ""} />
+        <F label="Address" name="address" defaultValue={brand.contact.address} />
+        <F label="Support hours" name="hours" defaultValue={brand.contact.hours} />
+        <F label="Facebook page" name="facebook" type="url" defaultValue={brand.social.facebook ?? ""} />
         <F label="Instagram" name="instagram" type="url" defaultValue={brand.social.instagram ?? ""} />
         <F label="YouTube" name="youtube" type="url" defaultValue={brand.social.youtube ?? ""} />
         <F label="TikTok" name="tiktok" type="url" defaultValue={brand.social.tiktok ?? ""} />
-        <F label="সার্চ ইঞ্জিনের জন্য হোমপেজের শিরোনাম" name="defaultTitle" defaultValue={brand.seo.defaultTitle} />
+        <F label="Homepage title for search engines" name="defaultTitle" defaultValue={brand.seo.defaultTitle} />
         <F
-          label="সার্চ ইঞ্জিনের জন্য হোমপেজের বিবরণ"
+          label="Homepage description for search engines"
           name="defaultDescription"
           defaultValue={brand.seo.defaultDescription}
           maxLength={200}
@@ -72,11 +75,11 @@ export function BrandForm({ brand, readOnly }: { brand: Brand; readOnly: boolean
           {(["primary", "accent", "surface", "sale"] as const).map((k) => (
             <label key={k} className="flex items-center gap-2 text-sm">
               <input type="color" name={k} defaultValue={brand.colors[k]} className="h-9 w-12 rounded border" />
-              {{ primary: "প্রধান রং", accent: "হাইলাইট", surface: "পটভূমির রং", sale: "সেলের রং" }[k]}
+              {{ primary: "Main colour", accent: "Highlight", surface: "Background tint", sale: "Sale price" }[k]}
             </label>
           ))}
         </div>
-        {!readOnly ? <Save s={s} pending={pending} label="দোকানের তথ্য সংরক্ষণ" /> : null}
+        {!readOnly ? <Save s={s} pending={pending} label="Save store details" /> : null}
       </fieldset>
     </form>
   );
@@ -102,11 +105,11 @@ export function ZonesForm({ zones, readOnly }: { zones: Zone[]; readOnly: boolea
         <table className="w-full min-w-[34rem] text-sm">
           <thead className="text-left text-xs text-muted-foreground">
             <tr>
-              <th className="py-1.5 font-normal">জোন</th>
-              <th className="py-1.5 font-normal">চার্জ (৳)</th>
-              <th className="py-1.5 font-normal">এর বেশি হলে ফ্রি (৳)</th>
-              <th className="py-1.5 font-normal">দিন</th>
-              <th className="py-1.5 font-normal">চালু</th>
+              <th className="py-1.5 font-normal">Zone</th>
+              <th className="py-1.5 font-normal">Charge (৳)</th>
+              <th className="py-1.5 font-normal">Free over (৳)</th>
+              <th className="py-1.5 font-normal">Days</th>
+              <th className="py-1.5 font-normal">Active</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -115,7 +118,7 @@ export function ZonesForm({ zones, readOnly }: { zones: Zone[]; readOnly: boolea
                 <td className="py-2">
                   {z.name}
                   {z.is_default ? (
-                    <span className="block text-xs text-muted-foreground">তালিকায় না থাকা যেকোনো এলাকার জন্য</span>
+                    <span className="block text-xs text-muted-foreground">Used for any area not listed</span>
                   ) : null}
                   <input type="hidden" name="zone" value={z.id} />
                 </td>
@@ -125,7 +128,7 @@ export function ZonesForm({ zones, readOnly }: { zones: Zone[]; readOnly: boolea
                     defaultValue={z.base_fee / 100}
                     inputMode="decimal"
                     className={small}
-                    aria-label={`${z.name}-এর চার্জ`}
+                    aria-label={`Charge for ${z.name}`}
                   />
                 </td>
                 <td>
@@ -133,9 +136,9 @@ export function ZonesForm({ zones, readOnly }: { zones: Zone[]; readOnly: boolea
                     name={`free-${z.id}`}
                     defaultValue={z.free_shipping_threshold ? z.free_shipping_threshold / 100 : ""}
                     inputMode="decimal"
-                    placeholder="কখনো না"
+                    placeholder="Never"
                     className={small}
-                    aria-label={`${z.name}-এ ফ্রি ডেলিভারির সীমা`}
+                    aria-label={`Free delivery threshold for ${z.name}`}
                   />
                 </td>
                 <td className="whitespace-nowrap">
@@ -143,14 +146,14 @@ export function ZonesForm({ zones, readOnly }: { zones: Zone[]; readOnly: boolea
                     name={`min-${z.id}`}
                     defaultValue={z.min_days}
                     className="h-8 w-12 rounded-md border border-input bg-background px-2"
-                    aria-label="সর্বনিম্ন দিন"
+                    aria-label="Fastest days"
                   />{" "}
-                  থেকে{" "}
+                  From{" "}
                   <input
                     name={`max-${z.id}`}
                     defaultValue={z.max_days}
                     className="h-8 w-12 rounded-md border border-input bg-background px-2"
-                    aria-label="সর্বোচ্চ দিন"
+                    aria-label="Slowest days"
                   />
                 </td>
                 <td>
@@ -159,7 +162,7 @@ export function ZonesForm({ zones, readOnly }: { zones: Zone[]; readOnly: boolea
                     name={`active-${z.id}`}
                     defaultChecked={z.is_active}
                     disabled={z.is_default}
-                    aria-label={`${z.name} চালু`}
+                    aria-label={`${z.name} active`}
                   />
                   {z.is_default ? <input type="hidden" name={`active-${z.id}`} value="on" /> : null}
                 </td>
@@ -169,7 +172,7 @@ export function ZonesForm({ zones, readOnly }: { zones: Zone[]; readOnly: boolea
         </table>
         {!readOnly ? (
           <div className="mt-3">
-            <Save s={s} pending={pending} label="ডেলিভারি চার্জ সংরক্ষণ" />
+            <Save s={s} pending={pending} label="Save delivery charges" />
           </div>
         ) : null}
       </fieldset>
@@ -178,8 +181,8 @@ export function ZonesForm({ zones, readOnly }: { zones: Zone[]; readOnly: boolea
 }
 
 const methodLabel = {
-  cod: "ক্যাশ অন ডেলিভারি",
-  sslcommerz: "কার্ড, ব্যাংক ও ওয়ালেট (SSLCommerz)",
+  cod: "Cash on delivery",
+  sslcommerz: "Cards, banking and wallets (SSLCommerz)",
   bkash: "bKash",
   nagad: "Nagad",
   rocket: "Rocket",
@@ -208,13 +211,13 @@ export function PaymentsForm({
               <input type="checkbox" name={m} defaultChecked={!!methods[m] && ready[m]} disabled={!ready[m]} />
               {methodLabel[m]}
               {!ready[m] ? (
-                <span className="text-xs text-muted-foreground">চালু করার আগে মার্চেন্ট অ্যাকাউন্টের কী লাগবে</span>
+                <span className="text-xs text-muted-foreground">Needs merchant credentials before it can be turned on</span>
               ) : null}
             </label>
           ))}
         </div>
         <F
-          label="ভ্যাটের হার (%)"
+          label="VAT rate (%)"
           name="vat"
           type="number"
           step="0.01"
@@ -223,16 +226,16 @@ export function PaymentsForm({
           defaultValue={tax.rate_bps / 100}
         />
         <label className="flex items-center gap-2 self-end pb-2">
-          <input type="checkbox" name="vat_inclusive" defaultChecked={tax.inclusive} /> দামে ভ্যাট ধরা আছে
+          <input type="checkbox" name="vat_inclusive" defaultChecked={tax.inclusive} /> Prices already include VAT
         </label>
         <F
-          label="ক্যাশ অন ডেলিভারিতে সর্বোচ্চ অর্ডার (৳)"
+          label="Largest cash on delivery order (৳)"
           name="max_cod"
           type="number"
           min={0}
           defaultValue={maxCod / 100}
         />
-        {!readOnly ? <Save s={s} pending={pending} label="চেকআউট সেটিংস সংরক্ষণ" /> : null}
+        {!readOnly ? <Save s={s} pending={pending} label="Save checkout settings" /> : null}
       </fieldset>
     </form>
   );
@@ -250,14 +253,14 @@ export function NotificationsForm({
     <form action={action} className="grid gap-3 sm:grid-cols-3">
       <fieldset disabled={readOnly} className="contents">
         <F
-          label="নতুন অর্ডারের ইমেইল যাবে"
+          label="New order emails go to"
           name="new_order"
           defaultValue={value.new_order_emails.join(", ")}
           placeholder="name@example.com"
         />
-        <F label="স্টক কমের ইমেইল যাবে" name="low_stock" defaultValue={value.low_stock_emails.join(", ")} />
-        <F label="দৈনিক রিপোর্ট যাবে" name="daily_report" defaultValue={value.daily_report_emails.join(", ")} />
-        {!readOnly ? <Save s={s} pending={pending} label="সংরক্ষণ" /> : null}
+        <F label="Low stock emails go to" name="low_stock" defaultValue={value.low_stock_emails.join(", ")} />
+        <F label="Daily report goes to" name="daily_report" defaultValue={value.daily_report_emails.join(", ")} />
+        {!readOnly ? <Save s={s} pending={pending} label="Save" /> : null}
       </fieldset>
     </form>
   );

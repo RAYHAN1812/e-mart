@@ -32,7 +32,7 @@ export function ProductGallery({
   const touch = useRef<number | null>(null);
   const media = [
     ...images.map((i) => ({ kind: "image" as const, ...i })),
-    ...videos.map((v) => ({ kind: "video" as const, ...v, alt: v.title ?? `${name} ভিডিও` })),
+    ...videos.map((v) => ({ kind: "video" as const, ...v, alt: v.title ?? `${name} video` })),
   ];
   const current = media[index];
   const step = (d: number) => setIndex((i) => (i + d + media.length) % media.length);
@@ -41,13 +41,13 @@ export function ProductGallery({
   return (
     <div className="flex flex-col-reverse gap-3 md:flex-row">
       {media.length > 1 ? (
-        <ul className="flex gap-2 overflow-x-auto md:flex-col md:overflow-visible" aria-label="পণ্যের ছবি ও ভিডিও">
+        <ul className="flex gap-2 overflow-x-auto md:flex-col md:overflow-visible" aria-label="Product media">
           {media.map((m, i) => (
             <li key={`${m.kind}-${i}`}>
               <button
                 type="button"
                 onClick={() => setIndex(i)}
-                aria-label={m.kind === "video" ? `ভিডিও চালান: ${m.alt}` : `${bnNum(i + 1)} নম্বর ছবি দেখুন`}
+                aria-label={m.kind === "video" ? `Play video: ${m.alt}` : `Show image ${i + 1}`}
                 aria-current={i === index}
                 className={cn(
                   "relative block size-16 overflow-hidden rounded-xl bg-surface ring-2 ring-offset-2 transition-all duration-300 md:size-20",
@@ -99,7 +99,7 @@ export function ProductGallery({
                 <button
                   type="button"
                   onClick={() => step(-1)}
-                  aria-label="আগের ছবি"
+                  aria-label="Previous image"
                   className="absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
                 >
                   <ChevronLeft className="size-5" />
@@ -107,7 +107,7 @@ export function ProductGallery({
                 <button
                   type="button"
                   onClick={() => step(1)}
-                  aria-label="পরের ছবি"
+                  aria-label="Next image"
                   className="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
                 >
                   <ChevronRight className="size-5" />
@@ -121,7 +121,7 @@ export function ProductGallery({
               type="button"
               onClick={() => setOpen(true)}
               className="absolute right-3 bottom-3 grid size-10 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
-              aria-label="বড় করে দেখুন"
+              aria-label="View full size"
             >
               <ZoomIn className="size-5" />
             </button>
@@ -135,7 +135,7 @@ export function ProductGallery({
                   </div>
                   <Dialog.Close
                     className="absolute top-4 right-4 grid size-11 place-items-center rounded-full bg-white text-foreground"
-                    aria-label="বন্ধ করুন"
+                    aria-label="Close"
                   >
                     <X className="size-5" />
                   </Dialog.Close>
@@ -161,7 +161,7 @@ export function ProductGallery({
                 rel="noopener noreferrer"
                 className="grid size-full place-items-center text-white underline"
               >
-                ভিডিও দেখুন
+                Watch video
               </a>
             )}
           </div>

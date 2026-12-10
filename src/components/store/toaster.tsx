@@ -34,13 +34,13 @@ export function Toaster() {
               onClick={() => dismissToast(t.id)}
               className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
             >
-              {t.action ?? "দেখুন"}
+              {t.action ?? "Go"}
             </Link>
           ) : null}
           <button
             type="button"
             onClick={() => dismissToast(t.id)}
-            aria-label="বন্ধ করুন"
+            aria-label="Close"
             className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary"
           >
             <X className="size-4" />

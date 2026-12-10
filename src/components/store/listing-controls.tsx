@@ -32,7 +32,7 @@ export function SortSelect() {
   const { params, update } = useParamsUpdater();
   return (
     <label className="flex items-center gap-2 text-sm">
-      <span className="text-muted-foreground">সাজান</span>
+      <span className="text-muted-foreground">Sort by</span>
       <select
         value={params.get("sort") ?? "relevance"}
         onChange={(e) => update({ sort: e.target.value === "relevance" ? null : e.target.value })}
@@ -57,7 +57,7 @@ function FilterFields({ brands, onDone }: { brands: Brand[]; onDone?: () => void
   return (
     <div className={cn("space-y-7", pending && "opacity-60")}>
       <fieldset>
-        <legend className="mb-3 text-sm font-semibold">দাম (৳)</legend>
+        <legend className="mb-3 text-sm font-semibold">Price (৳)</legend>
         <form
           className="flex items-center gap-2"
           onSubmit={(e) => {
@@ -67,32 +67,32 @@ function FilterFields({ brands, onDone }: { brands: Brand[]; onDone?: () => void
           }}
         >
           <input
-            aria-label="সর্বনিম্ন দাম"
+            aria-label="Minimum price"
             inputMode="numeric"
             value={min}
             onChange={(e) => setMin(e.target.value.replace(/\D/g, ""))}
-            placeholder="সর্বনিম্ন"
+            placeholder="Min"
             className="h-9 w-full rounded-md border border-input px-2 text-sm"
           />
-          <span className="text-muted-foreground">থেকে</span>
+          <span className="text-muted-foreground">From</span>
           <input
-            aria-label="সর্বোচ্চ দাম"
+            aria-label="Maximum price"
             inputMode="numeric"
             value={max}
             onChange={(e) => setMax(e.target.value.replace(/\D/g, ""))}
-            placeholder="সর্বোচ্চ"
+            placeholder="Max"
             className="h-9 w-full rounded-md border border-input px-2 text-sm"
           />
           <Button type="submit" size="sm" variant="outline">
-            দেখুন
+            Go
           </Button>
         </form>
       </fieldset>
       <fieldset className="space-y-2.5">
-        <legend className="mb-3 text-sm font-semibold">স্টক ও অফার</legend>
+        <legend className="mb-3 text-sm font-semibold">Availability and offers</legend>
         {[
-          ["stock", "শুধু স্টকে আছে"],
-          ["sale", "ছাড়ে আছে"],
+          ["stock", "In stock only"],
+          ["sale", "On sale"],
         ].map(([key, label]) => (
           <label key={key} className="flex items-center gap-2.5 text-sm">
             <input
@@ -106,7 +106,7 @@ function FilterFields({ brands, onDone }: { brands: Brand[]; onDone?: () => void
         ))}
       </fieldset>
       <fieldset className="space-y-2.5">
-        <legend className="mb-3 text-sm font-semibold">গ্রাহক রেটিং</legend>
+        <legend className="mb-3 text-sm font-semibold">Customer rating</legend>
         {[4, 3].map((r) => (
           <label key={r} className="flex items-center gap-2.5 text-sm">
             <input
@@ -116,7 +116,7 @@ function FilterFields({ brands, onDone }: { brands: Brand[]; onDone?: () => void
               onChange={() => update({ rating: String(r) })}
               className="size-4 accent-[var(--brand-primary)]"
             />
-            {bnNum(r)} স্টার বা বেশি
+            {bnNum(r)}  stars or more
           </label>
         ))}
         {params.get("rating") ? (
@@ -125,12 +125,12 @@ function FilterFields({ brands, onDone }: { brands: Brand[]; onDone?: () => void
             onClick={() => update({ rating: null })}
             className="text-sm text-primary underline-offset-4 hover:underline"
           >
-            যেকোনো রেটিং
+            Any rating
           </button>
         ) : null}
       </fieldset>
       <fieldset className="space-y-2.5">
-        <legend className="mb-3 text-sm font-semibold">ছাড়</legend>
+        <legend className="mb-3 text-sm font-semibold">Discount</legend>
         {discountOptions.map((d) => (
           <label key={d} className="flex items-center gap-2.5 text-sm">
             <input
@@ -140,7 +140,7 @@ function FilterFields({ brands, onDone }: { brands: Brand[]; onDone?: () => void
               onChange={() => update({ discount: String(d) })}
               className="size-4 accent-[var(--brand-primary)]"
             />
-            {bnNum(d)}% বা বেশি ছাড়
+            {bnNum(d)}% or more off
           </label>
         ))}
         {params.get("discount") ? (
@@ -149,13 +149,13 @@ function FilterFields({ brands, onDone }: { brands: Brand[]; onDone?: () => void
             onClick={() => update({ discount: null })}
             className="text-sm text-primary underline-offset-4 hover:underline"
           >
-            যেকোনো ছাড়
+            Any discount
           </button>
         ) : null}
       </fieldset>
       {brands.length ? (
         <fieldset className="space-y-2.5">
-          <legend className="mb-3 text-sm font-semibold">ব্র্যান্ড</legend>
+          <legend className="mb-3 text-sm font-semibold">Brands</legend>
           {brands.map((b) => (
             <label key={b.slug} className="flex items-center gap-2.5 text-sm">
               <input
@@ -179,7 +179,7 @@ function FilterFields({ brands, onDone }: { brands: Brand[]; onDone?: () => void
 
 export function FilterSidebar({ brands }: { brands: Brand[] }) {
   return (
-    <aside aria-label="ফিল্টার" className="hidden lg:block">
+    <aside aria-label="Filters" className="hidden lg:block">
       <FilterFields brands={brands} />
     </aside>
   );
@@ -200,15 +200,15 @@ export function MobileFilters({ brands }: { brands: Brand[] }) {
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Content className="theme-store fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-background p-5 pb-8">
           <div className="mb-5 flex items-center justify-between">
-            <Dialog.Title className="text-lg font-semibold">ফিল্টার</Dialog.Title>
+            <Dialog.Title className="text-lg font-semibold">Filters</Dialog.Title>
             <Dialog.Close
               className="grid size-9 place-items-center rounded-full hover:bg-secondary"
-              aria-label="ফিল্টার বন্ধ করুন"
+              aria-label="Close filters"
             >
               <X className="size-5" />
             </Dialog.Close>
           </div>
-          <Dialog.Description className="sr-only">দাম, স্টক, রেটিং ও ব্র্যান্ড দিয়ে পণ্য বাছাই করুন</Dialog.Description>
+          <Dialog.Description className="sr-only">Narrow down products by price, availability, rating and brand</Dialog.Description>
           <FilterFields brands={brands} onDone={() => setOpen(false)} />
           <div className="mt-8 grid grid-cols-2 gap-3">
             <Button
@@ -217,9 +217,9 @@ export function MobileFilters({ brands }: { brands: Brand[] }) {
                 update({ min: null, max: null, stock: null, sale: null, rating: null, brand: null, discount: null })
               }
             >
-              সব মুছুন
+              Clear all
             </Button>
-            <Button onClick={() => setOpen(false)}>ফলাফল দেখুন</Button>
+            <Button onClick={() => setOpen(false)}>Show results</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

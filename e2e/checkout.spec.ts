@@ -6,28 +6,28 @@ test.skip(!process.env.E2E_DATA || !process.env.E2E_DB_URL, "Needs sample data a
 const phone = () => `017${String(Date.now()).slice(-8)}`;
 
 async function fillAddress(page: Page, prefix = "co") {
-  await page.getByRole("radio", { name: /ঢাকার ভিতরে/ }).check();
+  await page.getByRole("radio", { name: /Inside Dhaka/ }).check();
   await page.locator(`#${prefix}-area`).selectOption("dhanmondi");
-  await page.locator(`#${prefix}-address`).fill("বাড়ি ১০, রোড ৫, ধানমন্ডি");
+  await page.locator(`#${prefix}-address`).fill("House 10, Road 5, Dhanmondi");
 }
 
 test("guest checks out with cash on delivery and sees the confirmation", async ({ page }) => {
   await page.goto("/products/sample-silicone-phone-case?utm_source=e2e");
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   await page.goto("/cart");
-  await expect(page.getByText("নমুনা সিলিকন ফোন কভার").first()).toBeVisible();
-  await page.getByRole("link", { name: "চেকআউট করুন" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "চেকআউট" })).toBeVisible();
+  await expect(page.getByText("Sample silicone phone case").first()).toBeVisible();
+  await page.getByRole("link", { name: "Checkout" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Checkout" })).toBeVisible();
   // No delivery charge is assumed before the shopper picks inside or outside Dhaka.
-  await expect(page.getByRole("radio", { name: /ঢাকার বাহিরে/ })).not.toBeChecked();
+  await expect(page.getByRole("radio", { name: /Outside Dhaka/ })).not.toBeChecked();
   const p = phone();
-  await page.locator("#co-name").fill("ই২ই গ্রাহক");
+  await page.locator("#co-name").fill("E2E Customer");
   await page.locator("#co-phone").fill(p);
   await fillAddress(page);
-  await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
-  await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
+  await expect(page.getByText(/Delivery charges \(Inside Dhaka city\)/)).toBeVisible();
+  await page.getByRole("button", { name: /Confirm order/ }).click();
   await expect(page).toHaveURL(/\/order\/SM-/, { timeout: 20_000 });
-  await expect(page.getByRole("heading", { name: /আপনার অর্ডার নেওয়া হয়েছে/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /your order has been placed/i })).toBeVisible();
 
   const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
   await db.connect();
@@ -47,24 +47,24 @@ test("অর্ডার করুন opens the order page with only that produc
   await page.goto("/products/sample-steel-water-bottle");
   await page.getByRole("button", { name: "অর্ডার করুন" }).first().click();
   await expect(page).toHaveURL(/\/checkout\?buy=/);
-  await expect(page.getByText("এই অর্ডারে শুধু এই পণ্যটি থাকবে")).toBeVisible();
-  await expect(page.getByText("নমুনা স্টিলের পানির বোতল").first()).toBeVisible();
-  await expect(page.getByText("নমুনা সিলিকন ফোন কভার")).toHaveCount(0);
-  await page.getByRole("radio", { name: /ঢাকার বাহিরে/ }).check();
+  await expect(page.getByText("This order will only contain this product")).toBeVisible();
+  await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
+  await expect(page.getByText("Sample silicone phone case")).toHaveCount(0);
+  await page.getByRole("radio", { name: /Outside Dhaka/ }).check();
   await page.locator("#co-division").selectOption("Chattogram");
   await page.locator("#co-district").selectOption("Cumilla");
-  await expect(page.getByText("৳১০০").first()).toBeVisible();
+  await expect(page.getByText("৳100").first()).toBeVisible();
 });
 
 test("checkout rejects an invalid phone number", async ({ page }) => {
   await page.goto("/products/sample-silicone-phone-case");
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   await page.goto("/checkout");
-  await page.locator("#co-name").fill("ভুল নম্বর");
+  await page.locator("#co-name").fill("Wrong Number");
   await page.locator("#co-phone").fill("12345");
   await fillAddress(page);
-  await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
-  await expect(page.getByText("সঠিক মোবাইল নম্বর দিন (০১XXXXXXXXX)")).toBeVisible();
+  await page.getByRole("button", { name: /Confirm order/ }).click();
+  await expect(page.getByText("Enter a valid mobile number (01XXXXXXXXX)")).toBeVisible();
   await expect(page).toHaveURL(/\/checkout/);
 });
 
@@ -73,7 +73,7 @@ test("an abandoned checkout is saved as an incomplete order", async ({ page }) =
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   await page.goto("/checkout");
   const p = phone();
-  await page.locator("#co-name").fill("চলে যাওয়া গ্রাহক");
+  await page.locator("#co-name").fill("Leaving Customer");
   await page.locator("#co-phone").fill(p);
   await page.waitForTimeout(2500);
   const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
@@ -88,6 +88,6 @@ test("an abandoned checkout is saved as an incomplete order", async ({ page }) =
 
 test("unknown order confirmation links are not found", async ({ page }) => {
   const res = await page.goto("/order/SM-000000-00000?t=00000000000000000000000000000000");
-  await expect(page.getByText("৪০৪").first()).toBeVisible();
+  await expect(page.getByText("404").first()).toBeVisible();
   expect(res).not.toBeNull();
 });

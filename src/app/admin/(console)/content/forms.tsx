@@ -40,40 +40,40 @@ export function BannerForm({ banner }: { banner?: BannerRow }) {
     <form action={action} className="grid gap-3 text-sm sm:grid-cols-4">
       <input type="hidden" name="id" value={banner?.id ?? ""} />
       <label className="grid gap-1">
-        কোথায়
+        Where
         <select
           name="placement"
           value={placement}
           onChange={(e) => setPlacement(e.target.value as typeof placement)}
           className={field}
         >
-          <option value="hero">হোমপেজ স্লাইডার</option>
-          <option value="promo_strip">ঘোষণা বার</option>
-          <option value="category">ক্যাটাগরি পাতা</option>
-          <option value="popup">পপআপ</option>
+          <option value="hero">Homepage slider</option>
+          <option value="promo_strip">Announcement bar</option>
+          <option value="category">Category page</option>
+          <option value="popup">Popup</option>
         </select>
       </label>
       <label className="grid gap-1 sm:col-span-3">
-        {placement === "promo_strip" ? "ঘোষণার লেখা" : "শিরোনাম"}
+        {placement === "promo_strip" ? "Announcement text" : "Headline"}
         <input name="title" defaultValue={banner?.title} className={field} required maxLength={120} />
       </label>
       {placement !== "promo_strip" ? (
         <>
           <label className="grid gap-1 sm:col-span-2">
-            উপশিরোনাম
+            Subtitle
             <input name="subtitle" defaultValue={banner?.subtitle ?? ""} className={field} maxLength={200} />
           </label>
           <label className="grid gap-1 sm:col-span-2">
-            ছবির পাথ বা URL
+            Image path or URL
             <input
               name="image_path"
               defaultValue={banner?.image_path}
               className={field}
-              placeholder="/samples/hero-1.jpg বা স্টোরেজ পাথ"
+              placeholder="/samples/hero-1.jpg or a storage path"
             />
           </label>
           <label className="grid gap-1">
-            বাটনের লেখা
+            Button text
             <input name="cta_label" defaultValue={banner?.cta_label ?? ""} className={field} maxLength={40} />
           </label>
         </>
@@ -81,15 +81,15 @@ export function BannerForm({ banner }: { banner?: BannerRow }) {
         <input type="hidden" name="image_path" value="" />
       )}
       <label className="grid gap-1">
-        লিংক
+        Link
         <input name="link_url" defaultValue={banner?.link_url ?? ""} className={field} placeholder="/c/electronics" />
       </label>
       <label className="grid gap-1">
-        অর্ডার
+        Position
         <input name="position" type="number" min={0} defaultValue={banner?.position ?? 0} className={field} />
       </label>
       <label className="grid gap-1">
-        শুরু
+        Starts
         <input
           name="starts_at"
           type="datetime-local"
@@ -98,15 +98,15 @@ export function BannerForm({ banner }: { banner?: BannerRow }) {
         />
       </label>
       <label className="grid gap-1">
-        শেষ
+        Ends
         <input name="ends_at" type="datetime-local" defaultValue={local(banner?.ends_at ?? null)} className={field} />
       </label>
       <label className="flex items-center gap-2">
-        <input type="checkbox" name="is_active" defaultChecked={banner?.is_active ?? true} /> দেখান
+        <input type="checkbox" name="is_active" defaultChecked={banner?.is_active ?? true} /> Show
       </label>
       <div className="flex items-center gap-3 sm:col-span-4">
         <Button type="submit" size="sm" disabled={pending}>
-          {banner ? "ব্যানার সংরক্ষণ" : "ব্যানার যোগ করুন"}
+          {banner ? "Save banner" : "Add a banner"}
         </Button>
         <Msg s={s} />
       </div>
@@ -115,19 +115,19 @@ export function BannerForm({ banner }: { banner?: BannerRow }) {
 }
 
 const sectionLabel: Record<string, string> = {
-  hero: "হিরো স্লাইডার",
-  categories: "ক্যাটাগরি অনুযায়ী কিনুন",
-  flash_sale: "ফ্ল্যাশ সেল",
-  featured: "বাছাই করা পণ্য",
-  best_sellers: "বেস্ট সেলার",
-  new_arrivals: "নতুন এসেছে",
-  trending: "এখন জনপ্রিয়",
-  promo: "প্রচার",
-  recommended: "আপনার জন্য বাছাই",
-  testimonials: "গ্রাহকের অভিজ্ঞতা",
-  trust: "ডেলিভারি ও পেমেন্টের নিশ্চয়তা",
-  newsletter: "নিউজলেটার সাইন আপ",
-  product_list: "পণ্যের তালিকা",
+  hero: "Hero slider",
+  categories: "Shop by category",
+  flash_sale: "Flash sale",
+  featured: "Featured products",
+  best_sellers: "Best sellers",
+  new_arrivals: "New arrivals",
+  trending: "Trending now",
+  promo: "Promotion",
+  recommended: "Recommended for you",
+  testimonials: "Customer stories",
+  trust: "Delivery and payment promises",
+  newsletter: "Newsletter sign-up",
+  product_list: "Product list",
 };
 
 export function SectionsForm({
@@ -154,20 +154,20 @@ export function SectionsForm({
             <input
               name={`title-${sec.id}`}
               defaultValue={sec.title ?? ""}
-              placeholder="ডিফল্ট শিরোনাম"
-              aria-label={`${sectionLabel[sec.kind] ?? sec.kind}-এর শিরোনাম`}
+              placeholder="Default title"
+              aria-label={`Title for ${sectionLabel[sec.kind] ?? sec.kind}`}
               className="h-8 min-w-0 flex-1 basis-40 rounded-md border border-input bg-background px-2"
             />
             <label className="flex items-center gap-1.5">
-              <input type="checkbox" name={`active-${sec.id}`} defaultChecked={sec.is_active} /> দেখান
+              <input type="checkbox" name={`active-${sec.id}`} defaultChecked={sec.is_active} /> Show
             </label>
             <button
               type="submit"
               formAction={deleteSection.bind(null, sec.id)}
               className="rounded border p-2 text-destructive sm:p-1"
-              aria-label={`${sec.title || sectionLabel[sec.kind] || sec.kind} অংশটি মুছুন`}
+              aria-label={`Delete the ${sec.title || sectionLabel[sec.kind] || sec.kind} section`}
               onClick={(e) => {
-                if (!window.confirm("এই অংশটি হোমপেজ থেকে মুছে ফেলবেন?")) e.preventDefault();
+                if (!window.confirm("Remove this section from the homepage?")) e.preventDefault();
               }}
             >
               <Trash2 className="size-3.5" />
@@ -177,7 +177,7 @@ export function SectionsForm({
               onClick={() => move(i, -1)}
               disabled={i === 0}
               className="rounded border p-2 disabled:opacity-30 sm:p-1"
-              aria-label="ওপরে নিন"
+              aria-label="Move up"
             >
               <ArrowUp className="size-3.5" />
             </button>
@@ -186,7 +186,7 @@ export function SectionsForm({
               onClick={() => move(i, 1)}
               disabled={i === list.length - 1}
               className="rounded border p-2 disabled:opacity-30 sm:p-1"
-              aria-label="নিচে নিন"
+              aria-label="Move down"
             >
               <ArrowDown className="size-3.5" />
             </button>
@@ -195,7 +195,7 @@ export function SectionsForm({
       </ol>
       <div className="flex items-center gap-3">
         <Button type="submit" size="sm" disabled={pending}>
-          হোমপেজ সংরক্ষণ
+          Save homepage
         </Button>
         <Msg s={s} />
       </div>
@@ -209,7 +209,7 @@ export function AddSectionForm({ categories }: { categories: { slug: string; nam
   return (
     <form action={action} className="grid gap-2 text-sm sm:grid-cols-[1fr_1fr_1fr_1fr_auto] sm:items-end">
       <label className="grid gap-1 text-xs text-muted-foreground">
-        অংশের ধরন
+        Section type
         <select
           name="kind"
           value={kind}
@@ -224,24 +224,24 @@ export function AddSectionForm({ categories }: { categories: { slug: string; nam
         </select>
       </label>
       <label className="grid gap-1 text-xs text-muted-foreground">
-        শিরোনাম{kind === "product_list" ? "" : " (ঐচ্ছিক)"}
+        Headline{kind === "product_list" ? "" : " (optional)"}
         <input
           name="title"
           required={kind === "product_list"}
-          placeholder={kind === "product_list" ? "যেমন: শীতের পোশাক" : "ডিফল্ট শিরোনাম"}
+          placeholder={kind === "product_list" ? "e.g. Winter clothing" : "Default title"}
           className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
         />
       </label>
       {kind === "product_list" ? (
         <>
           <label className="grid gap-1 text-xs text-muted-foreground">
-            ক্যাটাগরি
+            Category
             <select
               name="category_slug"
               defaultValue=""
               className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
             >
-              <option value="">সব ক্যাটাগরি</option>
+              <option value="">All categories</option>
               {categories.map((c) => (
                 <option key={c.slug} value={c.slug}>
                   {c.name}
@@ -250,18 +250,18 @@ export function AddSectionForm({ categories }: { categories: { slug: string; nam
             </select>
           </label>
           <label className="grid gap-1 text-xs text-muted-foreground">
-            সাজানো
+            Organise
             <select
               name="sort"
               defaultValue="newest"
               className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
             >
-              <option value="newest">নতুন আগে</option>
-              <option value="best">বেশি বিক্রিত</option>
-              <option value="discount">সবচেয়ে বেশি ছাড়</option>
-              <option value="price_asc">দাম: কম থেকে বেশি</option>
-              <option value="price_desc">দাম: বেশি থেকে কম</option>
-              <option value="rating">সেরা রেটিং</option>
+              <option value="newest">Newest</option>
+              <option value="best">Best selling</option>
+              <option value="discount">Biggest discount</option>
+              <option value="price_asc">Price: low to high</option>
+              <option value="price_desc">Price: high to low</option>
+              <option value="rating">Top rated</option>
             </select>
           </label>
         </>
@@ -269,7 +269,7 @@ export function AddSectionForm({ categories }: { categories: { slug: string; nam
         <span className="sm:col-span-2" />
       )}
       <Button type="submit" size="sm" disabled={pending}>
-        অংশ যোগ করুন
+        Add section
       </Button>
       <div className="sm:col-span-5">
         <Msg s={s} />
@@ -295,11 +295,11 @@ export function PageForm({
     <form action={action} className="grid gap-4 text-sm">
       <input type="hidden" name="slug" value={page.slug} />
       <label className="grid gap-1">
-        শিরোনাম
+        Headline
         <input name="title" defaultValue={page.title} className={field} required />
       </label>
       <label className="grid gap-1">
-        লেখা
+        Content
         <textarea
           name="body"
           defaultValue={page.body}
@@ -307,29 +307,29 @@ export function PageForm({
           className="rounded-md border border-input bg-background px-3 py-2 font-[inherit] leading-relaxed"
         />
         <span className="text-xs text-muted-foreground">
-          প্রতিটি অংশের মাঝে একটি খালি লাইন রাখুন। শিরোনামের জন্য লাইনের শুরুতে “## ”, তালিকার জন্য “- ” লিখুন, অথবা প্রশ্নোত্তরের
-          জন্য “Q:” ও “A:” লিখুন। খালি রাখলে শুরুর টেমপ্লেট দেখাবে।
+          Leave a blank line between blocks. Start a line with “## ” for a heading, “- ” for a list item, or write “Q:”
+          and “A:” lines for a question and answer. Leave it empty to show the starting template.
         </span>
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1">
-          সার্চের শিরোনাম
+          Search title
           <input name="seo_title" maxLength={70} defaultValue={page.seo_title ?? ""} className={field} />
         </label>
         <label className="grid gap-1">
-          সার্চের বিবরণ
+          Search description
           <input name="seo_description" maxLength={170} defaultValue={page.seo_description ?? ""} className={field} />
         </label>
       </div>
       <label className="flex items-center gap-2">
-        <input type="checkbox" name="is_published" defaultChecked={page.is_published} /> প্রকাশিত
+        <input type="checkbox" name="is_published" defaultChecked={page.is_published} /> Published
       </label>
       <div className="flex items-center gap-3">
         <Button type="submit" size="sm" disabled={pending}>
-          পাতা সংরক্ষণ
+          Save page
         </Button>
         <a href={`/${page.slug}`} target="_blank" className="text-primary hover:underline">
-          পাতা দেখুন
+          View page
         </a>
         <Msg s={s} />
       </div>

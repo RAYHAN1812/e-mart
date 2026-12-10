@@ -14,7 +14,7 @@ export function SearchBox({
   className,
   autoFocus,
   categories,
-  label = "পণ্য খুঁজুন",
+  label = "Search products",
 }: {
   className?: string;
   autoFocus?: boolean;
@@ -88,11 +88,11 @@ export function SearchBox({
         {categories?.length ? (
           <select
             name="c"
-            aria-label="ক্যাটাগরি"
+            aria-label="Category"
             defaultValue=""
             className="hidden max-w-40 border-r bg-secondary px-2 text-xs text-foreground outline-none lg:block"
           >
-            <option value="">সব ক্যাটাগরি</option>
+            <option value="">All categories</option>
             {categories.map((c) => (
               <option key={c.slug} value={c.slug}>
                 {c.name}
@@ -120,8 +120,8 @@ export function SearchBox({
           }}
           autoFocus={autoFocus}
           autoComplete="off"
-          placeholder="পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"
-          aria-label="পণ্য খুঁজুন"
+          placeholder="Search products, brands and categories"
+          aria-label="Search products"
           role="combobox"
           aria-expanded={open && items.length > 0}
           aria-controls={listId}
@@ -130,11 +130,11 @@ export function SearchBox({
         />
         <button
           type="submit"
-          aria-label="খুঁজুন"
+          aria-label="Search"
           className="flex items-center gap-1.5 bg-accent px-4 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent/90"
         >
           <Search className="size-5" aria-hidden="true" />
-          <span className="hidden xl:inline">খুঁজুন</span>
+          <span className="hidden xl:inline">Search</span>
         </button>
       </div>
       {open && items.length > 0 ? (
@@ -170,13 +170,13 @@ export function SearchBox({
                     <Search className="size-4" aria-hidden="true" />
                   </span>
                   <span className="flex-1">
-                    {s.name} <span className="text-muted-foreground">ক্যাটাগরিতে</span>
+                    {s.name} <span className="text-muted-foreground">in categories</span>
                   </span>
                 </>
               )}
             </li>
           ))}
-          <li className="border-t px-3 pt-2 pb-1 text-xs text-muted-foreground">সব ফলাফল দেখতে এন্টার চাপুন</li>
+          <li className="border-t px-3 pt-2 pb-1 text-xs text-muted-foreground">Press Enter to see all results</li>
         </ul>
       ) : null}
     </form>

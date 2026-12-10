@@ -17,7 +17,7 @@ export type StaffState = { ok?: string; error?: string };
 export async function addStaff(_: StaffState, form: FormData): Promise<StaffState> {
   const ctx = await requirePermission("staff.manage");
   const parsed = z
-    .object({ email: z.string().trim().toLowerCase().email("সঠিক ইমেইল দিন"), role: z.enum(staffRoles) })
+    .object({ email: z.string().trim().toLowerCase().email("Enter a valid email"), role: z.enum(staffRoles) })
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const db = await createSupabaseServerClient();
@@ -29,12 +29,12 @@ export async function addStaff(_: StaffState, form: FormData): Promise<StaffStat
       const { data, error } = await admin.auth.admin.inviteUserByEmail(parsed.data.email, {
         redirectTo: `${publicEnv.NEXT_PUBLIC_SITE_URL}/auth/callback?next=/account/reset-password`,
       });
-      if (error || !data.user) return { error: "আমন্ত্রণ পাঠানো যায়নি। Supabase-এ ইমেইল পাঠানো চালু আছে কিনা দেখুন।" };
+      if (error || !data.user) return { error: "Couldn't send an invite. Check that email sending is set up in Supabase." };
       userId = data.user.id;
       invited = true;
     } catch {
       return {
-        error: "নতুন কাউকে আমন্ত্রণ জানাতে Supabase সার্ভিস কী লাগবে। আগে তাদের অ্যাকাউন্ট খুলতে বলুন, তারপর যোগ করুন।",
+        error: "Inviting new people needs the Supabase service key. Ask them to create an account first, then add them.",
       };
     }
   }
@@ -43,10 +43,10 @@ export async function addStaff(_: StaffState, form: FormData): Promise<StaffStat
     .from("staff_members")
     .upsert({ user_id: userId, role_id: role?.id, active: true, invited_by: ctx.userId });
   if (error)
-    return { error: error.code === "42501" ? "আপনি শুধু নিজের নিচের ভূমিকা দিতে পারবেন।" : "এই ব্যক্তিকে যোগ করা যায়নি।" };
+    return { error: error.code === "42501" ? "You can only give roles below your own." : "Couldn't add this person." };
   revalidatePath("/admin/staff");
   return {
-    ok: invited ? `${parsed.data.email}-এ আমন্ত্রণ পাঠানো হয়েছে।` : `${parsed.data.email} এখন স্টাফ অ্যাক্সেস পেয়েছেন।`,
+    ok: invited ? `Invite sent to ${parsed.data.email}.` : `${parsed.data.email} now has staff access.`,
   };
 }
 

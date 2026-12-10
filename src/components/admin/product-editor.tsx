@@ -106,6 +106,9 @@ export function ProductEditor({
     warranty: product?.warranty ?? "",
     delivery_note: product?.delivery_note ?? "",
     extra_delivery_fee: takaStr(product?.extra_delivery_fee ?? 0),
+    delivery_fee_inside: takaStr(product?.delivery_fee_inside),
+    delivery_fee_outside: takaStr(product?.delivery_fee_outside),
+    free_delivery_min_qty: product?.free_delivery_min_qty ? String(product.free_delivery_min_qty) : "",
     seo_title: product?.seo_title ?? "",
     seo_description: product?.seo_description ?? "",
   }));
@@ -151,7 +154,7 @@ export function ProductEditor({
   const submit = () => {
     setError(null);
     const bad = variants.findIndex((v) => toPaisa(v.price) === null || Number.isNaN(toPaisa(v.price)));
-    if (bad >= 0) return setError(`ধরন ${bad + 1}-এর দাম দিন।`);
+    if (bad >= 0) return setError(`Variant ${bad + 1} needs a price.`);
     const input: ProductInput = {
       id: product?.id,
       name: p.name,
@@ -165,6 +168,9 @@ export function ProductEditor({
       warranty: p.warranty,
       delivery_note: p.delivery_note,
       extra_delivery_fee: toPaisa(p.extra_delivery_fee) ?? 0,
+      delivery_fee_inside: toPaisa(p.delivery_fee_inside),
+      delivery_fee_outside: toPaisa(p.delivery_fee_outside),
+      free_delivery_min_qty: p.free_delivery_min_qty.trim() ? Math.round(Number(p.free_delivery_min_qty)) : null,
       seo_title: p.seo_title,
       seo_description: p.seo_description,
       variants: variants.map((v) => ({
@@ -212,8 +218,8 @@ export function ProductEditor({
       }}
     >
       <div className="space-y-5">
-        <Section title="মূল তথ্য">
-          <Labeled label="নাম">
+        <Section title="Basics">
+          <Labeled label="Name">
             <input
               className={field}
               value={p.name}
@@ -222,7 +228,7 @@ export function ProductEditor({
               maxLength={200}
             />
           </Labeled>
-          <Labeled label="ওয়েব ঠিকানা" hint={`sadidmartbd.com/products/${p.slug || "…"}`}>
+          <Labeled label="Web address" hint={`sadidmartbd.com/products/${p.slug || "…"}`}>
             <input
               className={field}
               value={p.slug}
@@ -233,7 +239,7 @@ export function ProductEditor({
               required
             />
           </Labeled>
-          <Labeled label="সংক্ষিপ্ত বিবরণ" hint="শিরোনামের নিচে ও সার্চ ফলাফলে দেখাবে। সর্বোচ্চ ৫০০ অক্ষর।">
+          <Labeled label="Short description" hint="Shown under the title and in search results. Up to 500 characters.">
             <textarea
               className={cn(field, "h-auto py-2")}
               rows={2}
@@ -242,7 +248,7 @@ export function ProductEditor({
               onChange={(e) => set("short_description", e.target.value)}
             />
           </Labeled>
-          <Labeled label="পূর্ণ বিবরণ">
+          <Labeled label="Full description">
             <textarea
               className={cn(field, "h-auto py-2")}
               rows={8}
@@ -252,7 +258,7 @@ export function ProductEditor({
           </Labeled>
         </Section>
 
-        <Section title="ছবি" hint="প্রথম ছবিটি প্রধান ছবি। JPG, PNG, WebP বা AVIF, সর্বোচ্চ ৫ MB।">
+        <Section title="Images" hint="The first image is the main one. JPG, PNG, WebP or AVIF, up to 5 MB.">
           {images.length ? (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {images.map((im, i) => (
@@ -269,15 +275,15 @@ export function ProductEditor({
                       />
                     ) : null}
                     {i === 0 ? (
-                      <span className="absolute top-1.5 left-1.5 rounded bg-card px-1.5 text-xs">প্রধান</span>
+                      <span className="absolute top-1.5 left-1.5 rounded bg-card px-1.5 text-xs">Main</span>
                     ) : null}
                   </div>
                   <input
                     className={cn(field, "h-8 text-xs")}
-                    placeholder="ছবির বিবরণ লিখুন"
+                    placeholder="Describe the image"
                     value={im.alt}
                     onChange={(e) => setImages((l) => l.map((x, j) => (j === i ? { ...x, alt: e.target.value } : x)))}
-                    aria-label={`ছবি ${i + 1}-এর বিবরণ`}
+                    aria-label={`Alt text for image ${i + 1}`}
                   />
                   <div className="flex gap-1">
                     <button
@@ -285,7 +291,7 @@ export function ProductEditor({
                       className="rounded border p-1 disabled:opacity-30"
                       disabled={i === 0}
                       onClick={() => setImages((l) => move(l, i, -1))}
-                      aria-label="আগে নিন"
+                      aria-label="Move earlier"
                     >
                       <ArrowUp className="size-3.5" />
                     </button>
@@ -294,7 +300,7 @@ export function ProductEditor({
                       className="rounded border p-1 disabled:opacity-30"
                       disabled={i === images.length - 1}
                       onClick={() => setImages((l) => move(l, i, 1))}
-                      aria-label="পরে নিন"
+                      aria-label="Move later"
                     >
                       <ArrowDown className="size-3.5" />
                     </button>
@@ -302,7 +308,7 @@ export function ProductEditor({
                       type="button"
                       className="ml-auto rounded border p-1 text-destructive"
                       onClick={() => setImages((l) => l.filter((_, j) => j !== i))}
-                      aria-label="ছবি সরান"
+                      aria-label="Remove image"
                     >
                       <Trash2 className="size-3.5" />
                     </button>
@@ -313,7 +319,7 @@ export function ProductEditor({
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm hover:bg-secondary">
-              <ImagePlus className="size-4" aria-hidden="true" /> {uploading ? "আপলোড হচ্ছে…" : "ছবি আপলোড করুন"}
+              <ImagePlus className="size-4" aria-hidden="true" /> {uploading ? "Uploading…" : "Upload image"}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/avif"
@@ -321,10 +327,10 @@ export function ProductEditor({
                 onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
               />
             </label>
-            <span className="text-xs text-muted-foreground">অথবা</span>
+            <span className="text-xs text-muted-foreground">or</span>
             <input
               className={cn(field, "w-64")}
-              placeholder="ছবির পাথ বা URL পেস্ট করুন"
+              placeholder="Paste an image path or URL"
               value={newImage}
               onChange={(e) => setNewImage(e.target.value)}
             />
@@ -338,21 +344,21 @@ export function ProductEditor({
                 setNewImage("");
               }}
             >
-              যোগ করুন
+              Add
             </Button>
           </div>
         </Section>
 
         <Section
-          title="ধরন ও দাম"
-          hint="দাম টাকায়। অপশন লিখুন এভাবে: “Size: M, Colour: Black”। একটিমাত্র ধরনের পণ্যে অপশন খালি রাখুন।"
+          title="Variants and prices"
+          hint="Prices in taka. Options look like “Size: M, Colour: Black”. Leave options empty for a product with one variant."
         >
           <div className="space-y-3">
             {variants.map((v, i) => (
               <fieldset key={v.id ?? `new-${i}`} className="rounded-md border p-3">
                 <legend className="px-1 text-xs text-muted-foreground">
-                  ধরন {i + 1}
-                  {v.id ? "" : " (নতুন)"}
+                  Type {i + 1}
+                  {v.id ? "" : " (new)"}
                 </legend>
                 <div className="grid gap-2 sm:grid-cols-12">
                   <Labeled label="SKU" className="sm:col-span-4">
@@ -363,22 +369,22 @@ export function ProductEditor({
                       required
                     />
                   </Labeled>
-                  <Labeled label="নাম" className="sm:col-span-3">
+                  <Labeled label="Name" className="sm:col-span-3">
                     <input
                       className={field}
                       value={v.title}
                       onChange={(e) => setVariant(i, { title: e.target.value })}
                     />
                   </Labeled>
-                  <Labeled label="অপশন" className="sm:col-span-5">
+                  <Labeled label="Options" className="sm:col-span-5">
                     <input
                       className={field}
                       value={v.options}
                       onChange={(e) => setVariant(i, { options: e.target.value })}
-                      placeholder="সাইজ: M"
+                      placeholder="Size: M"
                     />
                   </Labeled>
-                  <Labeled label="দাম (৳)" className="sm:col-span-3">
+                  <Labeled label="Price (৳)" className="sm:col-span-3">
                     <input
                       className={field}
                       inputMode="decimal"
@@ -387,7 +393,7 @@ export function ProductEditor({
                       required
                     />
                   </Labeled>
-                  <Labeled label="আগের দাম (৳)" className="sm:col-span-3">
+                  <Labeled label="Compare-at price (৳)" className="sm:col-span-3">
                     <input
                       className={field}
                       inputMode="decimal"
@@ -395,7 +401,7 @@ export function ProductEditor({
                       onChange={(e) => setVariant(i, { compare: e.target.value })}
                     />
                   </Labeled>
-                  <Labeled label="ক্রয়মূল্য (৳, গোপন)" className="sm:col-span-3">
+                  <Labeled label="Cost price (৳, private)" className="sm:col-span-3">
                     <input
                       className={field}
                       inputMode="decimal"
@@ -403,7 +409,7 @@ export function ProductEditor({
                       onChange={(e) => setVariant(i, { cost: e.target.value })}
                     />
                   </Labeled>
-                  <Labeled label="স্টক কম ধরা হবে" className="sm:col-span-3">
+                  <Labeled label="Low stock at" className="sm:col-span-3">
                     <input
                       className={field}
                       inputMode="numeric"
@@ -420,7 +426,7 @@ export function ProductEditor({
                       checked={v.is_default}
                       onChange={() => setVariant(i, { is_default: true })}
                     />{" "}
-                    ডিফল্ট
+                    Default
                   </label>
                   <label className="flex items-center gap-2">
                     <input
@@ -428,16 +434,16 @@ export function ProductEditor({
                       checked={v.track}
                       onChange={(e) => setVariant(i, { track: e.target.checked })}
                     />{" "}
-                    স্টক হিসাব রাখুন
+                    Track stock
                   </label>
                   {v.id ? (
                     <span className="text-muted-foreground">
-                      স্টকে আছে: {v.on_hand ?? 0}
-                      {v.reserved ? `, ${v.reserved} সংরক্ষিত` : ""}। বদলাতে স্টক পাতায় যান।
+                      In stock: {v.on_hand ?? 0}
+                      {v.reserved ? `, ${v.reserved} reserved` : ""}. Change it in Inventory.
                     </span>
                   ) : canSetStock ? (
                     <label className="flex items-center gap-2">
-                      শুরুর স্টক{" "}
+                      Opening stock{" "}
                       <input
                         className={cn(field, "w-20")}
                         inputMode="numeric"
@@ -458,7 +464,7 @@ export function ProductEditor({
                         })
                       }
                     >
-                      {v.id ? "ধরনটি বন্ধ করুন" : "সরান"}
+                      {v.id ? "Retire variant" : "Remove"}
                     </button>
                   ) : null}
                 </div>
@@ -470,56 +476,67 @@ export function ProductEditor({
             variant="outline"
             size="sm"
             onClick={() =>
-              setVariants((vs) => [
-                ...vs,
-                {
-                  sku: "",
-                  title: "",
-                  options: "",
-                  price: vs[0]?.price ?? "",
-                  compare: "",
-                  cost: vs[0]?.cost ?? "",
-                  is_default: false,
-                  threshold: "5",
-                  track: true,
-                  initial: "",
-                },
-              ])
+              setVariants((vs) => {
+                // A new variant starts as a copy of the first one, so only what differs needs changing.
+                const first = vs[0];
+                const taken = new Set(vs.map((v) => v.sku.toLowerCase()));
+                let sku = "";
+                if (first?.sku) {
+                  let n = vs.length + 1;
+                  while (taken.has(`${first.sku}-${n}`.toLowerCase())) n++;
+                  sku = `${first.sku}-${n}`;
+                }
+                return [
+                  ...vs,
+                  {
+                    sku,
+                    title: first?.title && first.title !== "Default" ? first.title : "",
+                    options: first?.options ?? "",
+                    price: first?.price ?? "",
+                    compare: first?.compare ?? "",
+                    cost: first?.cost ?? "",
+                    is_default: false,
+                    threshold: first?.threshold ?? "5",
+                    track: first?.track ?? true,
+                    initial: first?.initial ?? "",
+                  },
+                ];
+              })
             }
           >
-            <Plus /> ধরন যোগ করুন
+            <Plus /> Add variant
           </Button>
         </Section>
 
-        <Section title="স্পেসিফিকেশন" hint="পণ্যের পাতায় ও তুলনায় টেবিল আকারে দেখাবে।">
+        <Section title="Specifications" hint="Shown as a table on the product page and in compare.">
           {specs.map((s, i) => (
             <div key={i} className="grid grid-cols-[1fr_1fr_2fr_auto] gap-2">
               <input
                 className={field}
-                placeholder="দল"
+                placeholder="Group"
                 value={s.group_name}
                 onChange={(e) => setSpecs((l) => l.map((x, j) => (j === i ? { ...x, group_name: e.target.value } : x)))}
-                aria-label="দল"
+                aria-label="Group"
               />
               <input
                 className={field}
-                placeholder="লেবেল"
+                placeholder="Label"
                 value={s.label}
                 onChange={(e) => setSpecs((l) => l.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                aria-label="লেবেল"
+                aria-label="Label"
               />
               <input
                 className={field}
-                placeholder="মান"
+                placeholder="Value"
                 value={s.value}
                 onChange={(e) => setSpecs((l) => l.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
-                aria-label="মান"
+                aria-label="Value"
               />
               <button
                 type="button"
                 className="px-2 text-destructive"
                 onClick={() => setSpecs((l) => l.filter((_, j) => j !== i))}
-                aria-label="স্পেসিফিকেশন সরান"
+                aria-label="Remove specification"
               >
                 <Trash2 className="size-4" />
               </button>
@@ -530,29 +547,29 @@ export function ProductEditor({
             variant="outline"
             size="sm"
             onClick={() =>
-              setSpecs((l) => [...l, { group_name: l.at(-1)?.group_name ?? "সাধারণ", label: "", value: "" }])
+              setSpecs((l) => [...l, { group_name: l.at(-1)?.group_name ?? "General", label: "", value: "" }])
             }
           >
-            <Plus /> স্পেসিফিকেশন যোগ করুন
+            <Plus /> Add specification
           </Button>
         </Section>
       </div>
 
       <div className="space-y-5">
         <div className="sticky top-20 space-y-5">
-          <Section title="অবস্থা">
+          <Section title="Status">
             <select
               className={field}
               value={p.status}
               onChange={(e) => set("status", e.target.value as typeof p.status)}
             >
-              <option value="draft">খসড়া: দোকানে দেখাবে না</option>
-              <option value="active">চালু: বিক্রি হচ্ছে</option>
-              <option value="archived">আর্কাইভ: আর বিক্রি হয় না</option>
+              <option value="draft">Draft: hidden from the store</option>
+              <option value="active">Active: on sale</option>
+              <option value="archived">Archived: no longer sold</option>
             </select>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={p.is_featured} onChange={(e) => set("is_featured", e.target.checked)} />{" "}
-              হোমপেজে দেখান
+              Feature on the homepage
             </label>
             {error ? (
               <p role="alert" className="text-sm text-destructive">
@@ -561,11 +578,11 @@ export function ProductEditor({
             ) : null}
             {saved && !error ? (
               <p role="status" className="text-sm text-success">
-                সংরক্ষণ হয়েছে।
+                Saved.
               </p>
             ) : null}
             <Button type="submit" className="w-full" disabled={pending}>
-              {pending ? "সংরক্ষণ হচ্ছে…" : product ? "পরিবর্তন সংরক্ষণ" : "পণ্য তৈরি করুন"}
+              {pending ? "Saving…" : product ? "Save changes" : "Create product"}
             </Button>
             {product && p.status === "active" ? (
               <a
@@ -573,19 +590,19 @@ export function ProductEditor({
                 target="_blank"
                 className="block text-center text-sm text-primary hover:underline"
               >
-                দোকানে দেখুন
+                View in store
               </a>
             ) : null}
           </Section>
-          <Section title="সাজানো">
-            <Labeled label="ক্যাটাগরি">
+          <Section title="Organise">
+            <Labeled label="Category">
               <select
                 className={field}
                 value={p.category_id}
                 onChange={(e) => set("category_id", e.target.value)}
                 required
               >
-                <option value="">বাছাই করুন…</option>
+                <option value="">Choose…</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {"  ".repeat(c.depth ?? 0)}
@@ -594,9 +611,9 @@ export function ProductEditor({
                 ))}
               </select>
             </Labeled>
-            <Labeled label="ব্র্যান্ড">
+            <Labeled label="Brand">
               <select className={field} value={p.brand_id ?? ""} onChange={(e) => set("brand_id", e.target.value)}>
-                <option value="">ব্র্যান্ড নেই</option>
+                <option value="">No brand</option>
                 {brands.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -605,19 +622,56 @@ export function ProductEditor({
               </select>
             </Labeled>
           </Section>
-          <Section title="ডেলিভারি ও ওয়ারেন্টি">
-            <Labeled label="ওয়ারেন্টি">
+          <Section title="Delivery and warranty">
+            <Labeled label="Warranty">
               <input
                 className={field}
                 value={p.warranty}
                 onChange={(e) => set("warranty", e.target.value)}
-                placeholder="যেমন: ১ বছরের ব্র্যান্ড ওয়ারেন্টি"
+                placeholder="For example: 1 year brand warranty"
               />
             </Labeled>
-            <Labeled label="ডেলিভারি নোট">
+            <Labeled label="Delivery note">
               <input className={field} value={p.delivery_note} onChange={(e) => set("delivery_note", e.target.value)} />
             </Labeled>
-            <Labeled label="অতিরিক্ত ডেলিভারি চার্জ (৳)" hint="বড় বা ভারী পণ্যের জন্য। প্রতি অর্ডারে একবার যোগ হয়।">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Labeled label="Delivery charge inside Dhaka (৳)" hint="Blank uses the normal charge.">
+                <input
+                  className={field}
+                  inputMode="decimal"
+                  value={p.delivery_fee_inside}
+                  onChange={(e) => set("delivery_fee_inside", e.target.value)}
+                  placeholder="Normal charge"
+                />
+              </Labeled>
+              <Labeled label="Delivery charge outside Dhaka (৳)" hint="Blank uses the normal charge.">
+                <input
+                  className={field}
+                  inputMode="decimal"
+                  value={p.delivery_fee_outside}
+                  onChange={(e) => set("delivery_fee_outside", e.target.value)}
+                  placeholder="Normal charge"
+                />
+              </Labeled>
+            </div>
+            <Labeled
+              label="Free delivery offer"
+              hint="Delivery is free when a customer orders at least this many of this product. Blank means no offer."
+            >
+              <select
+                className={field}
+                value={p.free_delivery_min_qty}
+                onChange={(e) => set("free_delivery_min_qty", e.target.value)}
+              >
+                <option value="">No offer</option>
+                {[2, 3, 4, 5, 6, 10].map((n) => (
+                  <option key={n} value={String(n)}>
+                    Free delivery when ordering {n} or more
+                  </option>
+                ))}
+              </select>
+            </Labeled>
+            <Labeled label="Extra delivery charge (৳)" hint="For large or heavy items. Added once per order.">
               <input
                 className={field}
                 inputMode="decimal"
@@ -626,8 +680,8 @@ export function ProductEditor({
               />
             </Labeled>
           </Section>
-          <Section title="সার্চ ইঞ্জিন">
-            <Labeled label="পাতার শিরোনাম" hint={`${p.seo_title.length}/70`}>
+          <Section title="Search engines">
+            <Labeled label="Page title" hint={`${p.seo_title.length}/70`}>
               <input
                 className={field}
                 maxLength={70}
@@ -636,7 +690,7 @@ export function ProductEditor({
                 placeholder={p.name}
               />
             </Labeled>
-            <Labeled label="বিবরণ" hint={`${p.seo_description.length}/170`}>
+            <Labeled label="Description" hint={`${p.seo_description.length}/170`}>
               <textarea
                 className={cn(field, "h-auto py-2")}
                 rows={3}

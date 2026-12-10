@@ -14,13 +14,13 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { draftStatus } from "../status";
 import { ConvertForm, DraftStatusForm } from "./draft-forms";
 
-export const metadata: Metadata = { title: "অসম্পূর্ণ অর্ডার" };
+export const metadata: Metadata = { title: "Incomplete orders" };
 
 export default function DraftPage({ params }: PageProps<"/admin/incomplete-orders/[id]">) {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <Link href="/admin/incomplete-orders" className="text-sm text-muted-foreground hover:underline">
-        ← অসম্পূর্ণ অর্ডার
+        ← Incomplete orders
       </Link>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Draft params={params} />
@@ -65,24 +65,24 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-xl font-semibold">{d.customer_name || "নাম দেননি"}</h1>
+          <h1 className="text-xl font-semibold">{d.customer_name || "No name given"}</h1>
           <Badge tone={tone}>{label}</Badge>
           {d.orders?.number ? (
             <Link href={`/admin/orders/${d.orders.number}`} className="text-sm text-primary underline">
-              অর্ডার {d.orders.number}
+              Order {d.orders.number}
             </Link>
           ) : null}
         </div>
         <p className="text-sm text-muted-foreground">
-          প্রথম দেখা {bnDateTime(d.created_at)}, শেষ হালনাগাদ {bnDateTime(d.updated_at)}।{" "}
+          First seen {bnDateTime(d.created_at)}, last updated {bnDateTime(d.updated_at)}.{" "}
           {d.phone ? (
             <a href={`tel:${d.phone}`} className="inline-flex items-center gap-1 text-primary underline">
-              <Phone className="size-3.5" aria-hidden /> {d.phone} নম্বরে কল করুন
+              <Phone className="size-3.5" aria-hidden /> {d.phone} Call
             </a>
           ) : null}
         </p>
         <section className="rounded-lg border bg-card p-4">
-          <h2 className="mb-3 font-medium">তথ্য যাচাই করে অর্ডার তৈরি করুন</h2>
+          <h2 className="mb-3 font-medium">Check the details and create the order</h2>
           {canWrite ? (
             <ConvertForm
               id={d.id}
@@ -98,14 +98,14 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
               }}
             />
           ) : (
-            <p className="text-sm text-muted-foreground">অর্ডার তৈরি করার অনুমতি আপনার নেই।</p>
+            <p className="text-sm text-muted-foreground">You don’t have permission to create orders.</p>
           )}
         </section>
       </div>
       <aside className="space-y-4">
         <section className="rounded-lg border bg-card p-4">
-          <h2 className="mb-3 font-medium">কার্টে যা ছিল</h2>
-          {quote ? <OrderSummary quote={quote} /> : <p className="text-sm text-muted-foreground">কোনো পণ্য নেই।</p>}
+          <h2 className="mb-3 font-medium">What was in the cart</h2>
+          {quote ? <OrderSummary quote={quote} /> : <p className="text-sm text-muted-foreground">No products.</p>}
         </section>
         {canWrite ? (
           <section className="rounded-lg border bg-card p-4">
@@ -114,7 +114,7 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
         ) : null}
         {Object.keys(d.attribution ?? {}).length ? (
           <section className="rounded-lg border bg-card p-4 text-sm">
-            <h2 className="mb-2 font-medium">উৎস</h2>
+            <h2 className="mb-2 font-medium">Source</h2>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
               {Object.entries(d.attribution).map(([k, v]) => (
                 <div key={k} className="contents">

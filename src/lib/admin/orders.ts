@@ -5,8 +5,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const paymentMethods = ["cod", "sslcommerz", "bkash", "nagad", "rocket"] as const;
 export const paymentLabel: Record<string, string> = {
-  cod: "ক্যাশ অন ডেলিভারি",
-  sslcommerz: "কার্ড বা ব্যাংক (SSLCommerz)",
+  cod: "Cash on delivery",
+  sslcommerz: "Card or bank (SSLCommerz)",
   bkash: "bKash",
   nagad: "Nagad",
   rocket: "Rocket",
@@ -103,29 +103,29 @@ export async function getAdminOrder(number: string) {
 }
 
 export const paymentStatusLabel: Record<string, string> = {
-  unpaid: "পরিশোধ হয়নি",
-  pending: "অপেক্ষমাণ",
-  paid: "পরিশোধিত",
-  partially_refunded: "আংশিক রিফান্ড",
-  refunded: "রিফান্ড হয়েছে",
-  failed: "ব্যর্থ",
-  initiated: "শুরু হয়েছে",
-  validated: "যাচাই হয়েছে",
-  cancelled: "বাতিল",
+  unpaid: "Unpaid",
+  pending: "Pending",
+  paid: "Paid",
+  partially_refunded: "Partially refunded",
+  refunded: "Refunded",
+  failed: "Failed",
+  initiated: "Started",
+  validated: "Verified",
+  cancelled: "Cancelled",
 };
 
 export const shipmentStatusLabel: Record<string, string> = {
-  booking: "বুক হচ্ছে",
-  booked: "বুক হয়েছে",
-  picked_up: "পিকআপ হয়েছে",
-  in_transit: "পথে আছে",
-  out_for_delivery: "ডেলিভারির পথে",
-  delivered: "ডেলিভারি হয়েছে",
-  partial_delivered: "আংশিক ডেলিভারি",
-  returned: "ফেরত এসেছে",
-  cancelled: "বাতিল",
-  failed: "ব্যর্থ",
-  hold: "স্থগিত",
-  in_review: "যাচাই চলছে",
-  pending: "অপেক্ষমাণ",
+  booking: "Booking",
+  booked: "Booked",
+  picked_up: "Picked up",
+  in_transit: "In transit",
+  out_for_delivery: "Out for delivery",
+  delivered: "Delivered",
+  partial_delivered: "Partially delivered",
+  returned: "Returned",
+  cancelled: "Cancelled",
+  failed: "Failed",
+  hold: "On hold",
+  in_review: "Verifying",
+  pending: "Pending",
 };

@@ -62,7 +62,7 @@ function ActiveNav({ groups }: { groups: NavGroup[] }) {
 
 function Nav({ groups, path }: { groups: NavGroup[]; path: string | null }) {
   return (
-    <nav aria-label="অ্যাডমিন" className="space-y-5">
+    <nav aria-label="Admin" className="space-y-5">
       {groups.map((g) => (
         <div key={g.label}>
           <p className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">{g.label}</p>

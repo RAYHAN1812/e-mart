@@ -14,7 +14,7 @@ export function Rating({ value, count, className }: { value: number; count: numb
           />
         ))}
       </span>
-      <span className="sr-only">৫-এর মধ্যে {bnNum(Number(value.toFixed(1)))},</span>
+      <span className="sr-only">out of 5 {bnNum(Number(value.toFixed(1)))},</span>
       <span className="tabular">({bnNum(count)})</span>
     </div>
   );

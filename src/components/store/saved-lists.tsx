@@ -34,7 +34,7 @@ function Empty({ icon, title, body }: { icon: React.ReactNode; title: string; bo
       <h2 className="mt-3 font-display text-xl">{title}</h2>
       <p className="mt-1 max-w-sm text-muted-foreground">{body}</p>
       <Button asChild className="mt-5">
-        <Link href="/products">পণ্য দেখুন</Link>
+        <Link href="/products">Browse products</Link>
       </Button>
     </div>
   );
@@ -52,8 +52,8 @@ export function WishlistGrid() {
         empty={
           <Empty
             icon={<Heart className="size-8" />}
-            title="আপনার উইশলিস্ট খালি"
-            body="যেকোনো পণ্যের হার্টে চাপ দিয়ে পরে দেখার জন্য এখানে রাখুন।"
+            title="Your wishlist is empty"
+            body="Tap the heart on any product to save it here for later."
           />
         }
       />
@@ -68,7 +68,7 @@ export function RecentGrid() {
       {ids.length ? (
         <div className="mb-5 flex justify-end">
           <Button variant="ghost" size="sm" onClick={() => recentStore.set(() => [])}>
-            ইতিহাস মুছুন
+            Clear history
           </Button>
         </div>
       ) : null}
@@ -77,8 +77,8 @@ export function RecentGrid() {
         empty={
           <Empty
             icon={<History className="size-8" />}
-            title="এখনো কিছু দেখেননি"
-            body="যে পণ্যগুলো খুলবেন সেগুলো এখানে থাকবে, যাতে আবার সহজে খুঁজে পান।"
+            title="Nothing viewed yet"
+            body="Products you open will show up here so you can find them again."
           />
         }
       />

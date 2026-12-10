@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { getMyOrders, requireCustomer } from "@/lib/account/queries";
 import { formatBDT } from "@/lib/money";
 
-export const metadata: Metadata = { title: "আমার অর্ডার" };
+export const metadata: Metadata = { title: "My orders" };
 
 export default async function OrdersPage() {
   await requireCustomer("/account");
@@ -17,7 +17,7 @@ export default async function OrdersPage() {
         <div className="rounded-xl border border-dashed p-10 text-center">
           <p className="text-muted-foreground">Orders you place while signed in will show here.</p>
           <Button asChild className="mt-4">
-            <Link href="/products">কেনাকাটা শুরু করুন</Link>
+            <Link href="/products">Start shopping</Link>
           </Button>
         </div>
       ) : (
@@ -31,7 +31,7 @@ export default async function OrdersPage() {
                 <div>
                   <p className="font-medium">{o.number}</p>
                   <p className="text-sm text-muted-foreground">
-                    {new Date(o.placed_at).toLocaleDateString("bn-BD", {
+                    {new Date(o.placed_at).toLocaleDateString("en-GB", {
                       day: "numeric",
                       month: "short",
                       year: "numeric",

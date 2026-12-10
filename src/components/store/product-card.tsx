@@ -81,15 +81,15 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             </span>
           ) : null}
           {product.badge === "flash" ? (
-            <Badge tone="accent">ফ্ল্যাশ সেল</Badge>
+            <Badge tone="accent">Flash sale</Badge>
           ) : product.badge === "new" ? (
-            <Badge tone="progress">নতুন</Badge>
+            <Badge tone="progress">New</Badge>
           ) : null}
         </div>
         <WishlistButton productId={product.id} name={product.name} className="absolute top-1 right-1" />
         {soldOut ? (
           <span className="absolute inset-x-2 bottom-2 rounded-md bg-background/90 py-1.5 text-center text-xs font-medium">
-            স্টক শেষ
+            Out of stock
           </span>
         ) : null}
       </div>
@@ -114,14 +114,14 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             </div>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
               {lowStock
-                ? `মাত্র ${bnNum(product.stock)}টি বাকি`
-                : `${bnNum(Math.round(product.soldShare * 100))}% বিক্রি হয়েছে`}
+                ? `Only ${product.stock} left`
+                : `${Math.round(product.soldShare * 100)}% claimed`}
             </p>
           </div>
         ) : lowStock ? (
-          <p className="text-xs font-medium text-sale">মাত্র {bnNum(product.stock)}টি বাকি</p>
+          <p className="text-xs font-medium text-sale">Only {bnNum(product.stock)} left</p>
         ) : null}
-        {!soldOut ? <p className="text-[11px] text-muted-foreground">ক্যাশ অন ডেলিভারি</p> : null}
+        {!soldOut ? <p className="text-[11px] text-muted-foreground">Cash on delivery</p> : null}
         <div className="mt-auto pt-2">
           {soldOut ? null : (
             <QuickAdd

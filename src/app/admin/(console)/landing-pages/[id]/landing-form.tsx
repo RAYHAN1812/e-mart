@@ -48,7 +48,7 @@ export function LandingForm({
       {initial.id ? <input type="hidden" name="id" value={initial.id} /> : null}
       <section className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <Label htmlFor="lp-product">পণ্য</Label>
+          <Label htmlFor="lp-product">Product</Label>
           <select
             id="lp-product"
             name="product_id"
@@ -60,7 +60,7 @@ export function LandingForm({
               if (p && !slug) setSlug(slugify(p.slug));
             }}
           >
-            <option value="">পণ্য বেছে নিন</option>
+            <option value="">Choose a product</option>
             {products.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -69,7 +69,7 @@ export function LandingForm({
           </select>
         </div>
         <div>
-          <Label htmlFor="lp-slug">পেজের লিংক</Label>
+          <Label htmlFor="lp-slug">Page link</Label>
           <div className="flex items-center gap-1 text-sm">
             <span className="text-muted-foreground">/lp/</span>
             <Input
@@ -83,15 +83,15 @@ export function LandingForm({
           </div>
         </div>
         <div>
-          <Label htmlFor="lp-title">ব্রাউজার ও শেয়ারের শিরোনাম</Label>
+          <Label htmlFor="lp-title">Browser and share title</Label>
           <Input id="lp-title" name="title" defaultValue={initial.title} required maxLength={120} />
         </div>
         <div className="sm:col-span-2">
-          <Label htmlFor="lp-headline">মূল শিরোনাম</Label>
+          <Label htmlFor="lp-headline">Headline</Label>
           <Input id="lp-headline" name="headline" defaultValue={initial.headline} required maxLength={200} />
         </div>
         <div className="sm:col-span-2">
-          <Label htmlFor="lp-sub">উপশিরোনাম</Label>
+          <Label htmlFor="lp-sub">Subtitle</Label>
           <textarea
             id="lp-sub"
             name="subheadline"
@@ -104,16 +104,16 @@ export function LandingForm({
 
       <section className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="lp-hero">প্রধান ছবি (খালি রাখলে পণ্যের প্রথম ছবি)</Label>
+          <Label htmlFor="lp-hero">Main image (blank uses the product’s first image)</Label>
           <Input
             id="lp-hero"
             name="hero_image_path"
             defaultValue={initial.hero_image_path}
-            placeholder="ছবির লিংক বা স্টোরেজ পাথ"
+            placeholder="Image link or storage path"
           />
         </div>
         <div>
-          <Label htmlFor="lp-video">ভিডিও (YouTube বা Facebook লিংক)</Label>
+          <Label htmlFor="lp-video">Video (YouTube or Facebook link)</Label>
           <Input
             id="lp-video"
             name="video_url"
@@ -122,18 +122,18 @@ export function LandingForm({
           />
         </div>
         <div className="sm:col-span-2">
-          <Label htmlFor="lp-benefits">সুবিধা (প্রতি লাইনে একটি)</Label>
+          <Label htmlFor="lp-benefits">Benefits (one per line)</Label>
           <textarea
             id="lp-benefits"
             name="benefits"
             defaultValue={initial.benefits}
             className={`${area} min-h-32`}
-            placeholder={"১০০% সুতি কাপড়\nসব সাইজ পাওয়া যায়\nপণ্য হাতে পেয়ে টাকা দিন"}
+            placeholder={"100% cotton fabric\nAll sizes available\nPay when you receive it"}
           />
         </div>
         <div className="sm:col-span-2">
           <Label htmlFor="lp-faqs">
-            সাধারণ জিজ্ঞাসা (প্রথম লাইনে প্রশ্ন, পরের লাইনে উত্তর, প্রতিটির মাঝে একটি ফাঁকা লাইন)
+            FAQ (question on the first line, answer on the next, a blank line between each)
           </Label>
           <textarea
             id="lp-faqs"
@@ -141,7 +141,7 @@ export function LandingForm({
             defaultValue={initial.faqs}
             className={`${area} min-h-32`}
             placeholder={
-              "ডেলিভারি কত দিনে হয়?\nঢাকায় ১-২ দিন, ঢাকার বাইরে ৩-৫ দিন।\n\nপণ্য পছন্দ না হলে?\nডেলিভারির সময় ফেরত দিতে পারবেন।"
+              "How long does delivery take?\n1-2 days in Dhaka, 3-5 days outside Dhaka.\n\nWhat if I don't like the product?\nYou can return it at delivery."
             }
           />
         </div>
@@ -149,34 +149,34 @@ export function LandingForm({
 
       <section className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-3">
         <div>
-          <Label htmlFor="lp-offer">অফারের লেখা</Label>
+          <Label htmlFor="lp-offer">Offer text</Label>
           <Input
             id="lp-offer"
             name="offer_text"
             defaultValue={initial.offer_text}
             maxLength={200}
-            placeholder="আজই অর্ডারে ফ্রি ডেলিভারি"
+            placeholder="Free delivery if you order today"
           />
         </div>
         <div>
-          <Label htmlFor="lp-offer-end">অফার শেষ হবে (বাংলাদেশ সময়)</Label>
+          <Label htmlFor="lp-offer-end">Offer ends (Bangladesh time)</Label>
           <Input id="lp-offer-end" type="datetime-local" name="offer_ends_at" defaultValue={initial.offer_ends_at} />
         </div>
         <div>
-          <Label htmlFor="lp-cta">অর্ডার বাটনের লেখা</Label>
+          <Label htmlFor="lp-cta">Order button text</Label>
           <Input id="lp-cta" name="cta_label" defaultValue={initial.cta_label} required maxLength={40} />
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="show_reviews" defaultChecked={initial.show_reviews} /> পণ্যের আসল রিভিউ দেখান
+          <input type="checkbox" name="show_reviews" defaultChecked={initial.show_reviews} /> Show the product’s real reviews
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="is_published" defaultChecked={initial.is_published} /> প্রকাশ করুন
+          <input type="checkbox" name="is_published" defaultChecked={initial.is_published} /> Publish
         </label>
       </section>
 
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending || !canWrite}>
-          {pending ? "সংরক্ষণ হচ্ছে…" : "সংরক্ষণ করুন"}
+          {pending ? "Saving…" : "Save"}
         </Button>
         {state.error ? (
           <p role="alert" className="text-sm text-destructive">

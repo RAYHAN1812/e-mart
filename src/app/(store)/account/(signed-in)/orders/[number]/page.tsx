@@ -8,7 +8,7 @@ import { getMyOrder, requireCustomer } from "@/lib/account/queries";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 
-export const metadata: Metadata = { title: "অর্ডারের বিস্তারিত" };
+export const metadata: Metadata = { title: "Order details" };
 
 export default async function OrderPage({ params }: PageProps<"/account/orders/[number]">) {
   const { number } = await params;
@@ -16,25 +16,25 @@ export default async function OrderPage({ params }: PageProps<"/account/orders/[
   const order = await getMyOrder(number);
   if (!order) notFound();
   const rows: [string, number][] = [
-    ["পণ্যের দাম", order.subtotal],
+    ["Subtotal", order.subtotal],
     ...(order.discount_total
-      ? [[`ছাড়${order.coupon_code ? ` (${order.coupon_code})` : ""}`, -order.discount_total] as [string, number]]
+      ? [[`Discount${order.coupon_code ? ` (${order.coupon_code})` : ""}`, -order.discount_total] as [string, number]]
       : []),
-    ["ডেলিভারি চার্জ", order.delivery_fee],
+    ["Delivery charges", order.delivery_fee],
   ];
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link href="/account" className="text-sm text-primary hover:underline">
-            সব অর্ডার
+            All orders
           </Link>
           <h2 className="mt-1 font-display text-2xl">Order {order.number}</h2>
         </div>
         <div className="flex items-center gap-3">
           <OrderStatusBadge status={order.status} />
           <Link href={`/track-order?order=${order.number}`} className="text-sm text-primary hover:underline">
-            ট্র্যাক করুন
+            Track
           </Link>
         </div>
       </div>

@@ -12,13 +12,13 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { poStatusLabel, poStatusTone } from "../../status";
 import { PoActions } from "./po-actions";
 
-export const metadata: Metadata = { title: "ক্রয় অর্ডার" };
+export const metadata: Metadata = { title: "Purchase orders" };
 
 export default function PoPage({ params }: PageProps<"/admin/suppliers/po/[id]">) {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <Link href="/admin/suppliers" className="text-sm text-primary hover:underline">
-        ← সব ক্রয় অর্ডার
+        ← All purchase orders
       </Link>
       <Suspense fallback={<Skeleton className="h-96" />}>
         <Po params={params} />
@@ -64,20 +64,20 @@ async function Po({ params }: Pick<PageProps<"/admin/suppliers/po/[id]">, "param
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">{po.number}</h1>
         <Badge tone={poStatusTone(po.status)}>{poStatusLabel(po.status)}</Badge>
-        <span className="text-sm text-muted-foreground">তৈরি: {bnDate(po.created_at)}</span>
+        <span className="text-sm text-muted-foreground">Created: {bnDate(po.created_at)}</span>
       </div>
       <section className="grid gap-2 rounded-lg border bg-card p-4 text-sm sm:grid-cols-3">
         <div>
-          <div className="text-xs text-muted-foreground">সরবরাহকারী</div>
+          <div className="text-xs text-muted-foreground">Supplier</div>
           {po.supplier?.name}
           {po.supplier?.phone ? <div className="text-muted-foreground">{po.supplier.phone}</div> : null}
         </div>
         <div>
-          <div className="text-xs text-muted-foreground">সম্ভাব্য তারিখ</div>
+          <div className="text-xs text-muted-foreground">Expected date</div>
           {po.expected_at ? bnDate(po.expected_at) : "—"}
         </div>
         <div>
-          <div className="text-xs text-muted-foreground">নোট</div>
+          <div className="text-xs text-muted-foreground">Note</div>
           {po.notes || "—"}
         </div>
       </section>
@@ -85,12 +85,12 @@ async function Po({ params }: Pick<PageProps<"/admin/suppliers/po/[id]">, "param
         <table className="w-full text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
-              <th className="p-3 font-medium">পণ্য</th>
+              <th className="p-3 font-medium">Product</th>
               <th className="p-3 font-medium">SKU</th>
-              <th className="p-3 text-right font-medium">পরিমাণ</th>
-              <th className="p-3 text-right font-medium">এসেছে</th>
-              <th className="p-3 text-right font-medium">একক দাম</th>
-              <th className="p-3 text-right font-medium">মোট</th>
+              <th className="p-3 text-right font-medium">Quantity</th>
+              <th className="p-3 text-right font-medium">Received</th>
+              <th className="p-3 text-right font-medium">Unit cost</th>
+              <th className="p-3 text-right font-medium">Total</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -111,7 +111,7 @@ async function Po({ params }: Pick<PageProps<"/admin/suppliers/po/[id]">, "param
           <tfoot>
             <tr className="border-t font-medium">
               <td className="p-3" colSpan={5}>
-                সর্বমোট
+                Grand total
               </td>
               <td className="tabular p-3 text-right">{formatBDT(total)}</td>
             </tr>

@@ -39,7 +39,7 @@ export function AddressFields({
   onChange: (next: AddressValue) => void;
   errors?: Partial<Record<keyof AddressValue, string>>;
   idPrefix?: string;
-  /** When given, the shopper first picks ঢাকার ভিতরে or ঢাকার বাহিরে, priced from the delivery settings. */
+  /** When given, the shopper first picks inside or outside Dhaka, priced from the delivery settings. */
   fees?: DeliveryFees;
 }) {
   const [scope, setScope] = useState<Scope>(() => scopeOf(value));
@@ -65,12 +65,12 @@ export function AddressFields({
     ) : null;
   const scopeRadios = fees ? (
     <fieldset className="sm:col-span-3">
-      <legend className="mb-2 text-sm font-medium">ডেলিভারি এলাকা</legend>
+      <legend className="mb-2 text-sm font-medium">Delivery area</legend>
       <div className="grid grid-cols-2 gap-3">
         {(
           [
-            ["inside", "ঢাকার ভিতরে", fees.inside],
-            ["outside", "ঢাকার বাহিরে", fees.outside],
+            ["inside", "Inside Dhaka", fees.inside],
+            ["outside", "Outside Dhaka", fees.outside],
           ] as const
         ).map(([k, label, fee]) => (
           <label
@@ -101,7 +101,7 @@ export function AddressFields({
       {fees && !scope ? null : (
         <>
           <div className={inside ? "hidden" : undefined}>
-            <Label htmlFor={`${idPrefix}-division`}>বিভাগ</Label>
+            <Label htmlFor={`${idPrefix}-division`}>Division</Label>
             <select
               id={`${idPrefix}-division`}
               className={selectClass}
@@ -110,7 +110,7 @@ export function AddressFields({
               onChange={(e) => onChange({ ...value, division: e.target.value, district: "", area: "" })}
               required
             >
-              <option value="">বিভাগ বেছে নিন</option>
+              <option value="">Choose a division</option>
               {divisions.map((d) => (
                 <option key={d.value} value={d.value}>
                   {d.label}
@@ -120,7 +120,7 @@ export function AddressFields({
             {err("division")}
           </div>
           <div className={inside ? "hidden" : undefined}>
-            <Label htmlFor={`${idPrefix}-district`}>জেলা</Label>
+            <Label htmlFor={`${idPrefix}-district`}>District</Label>
             <select
               id={`${idPrefix}-district`}
               className={selectClass}
@@ -130,7 +130,7 @@ export function AddressFields({
               onChange={(e) => onChange({ ...value, district: e.target.value, area: "" })}
               required
             >
-              <option value="">{division ? "জেলা বেছে নিন" : "আগে বিভাগ বেছে নিন"}</option>
+              <option value="">{division ? "Choose a district" : "Choose a division first"}</option>
               {division?.districts.map((d) => (
                 <option key={d.value} value={d.value}>
                   {d.label}
@@ -140,7 +140,7 @@ export function AddressFields({
             {err("district")}
           </div>
           <div>
-            <Label htmlFor={`${idPrefix}-area`}>{isDhaka ? "থানা / এলাকা" : "উপজেলা / এলাকা"}</Label>
+            <Label htmlFor={`${idPrefix}-area`}>{isDhaka ? "Thana / area" : "Upazila / area"}</Label>
             {isDhaka ? (
               <select
                 id={`${idPrefix}-area`}
@@ -150,7 +150,7 @@ export function AddressFields({
                 onChange={(e) => onChange({ ...value, area: e.target.value })}
                 required
               >
-                <option value="">এলাকা বেছে নিন</option>
+                <option value="">Choose an area</option>
                 {areaOptions.map((a) => (
                   <option key={a.value} value={a.value}>
                     {a.label}
@@ -163,7 +163,7 @@ export function AddressFields({
                 value={value.area}
                 disabled={!value.district}
                 aria-invalid={!!errors.area}
-                placeholder="যেমন: সদর"
+                placeholder="e.g. Sadar"
                 maxLength={120}
                 onChange={(e) => onChange({ ...value, area: e.target.value })}
                 required
@@ -172,13 +172,13 @@ export function AddressFields({
             {err("area")}
           </div>
           <div className="sm:col-span-3">
-            <Label htmlFor={`${idPrefix}-address`}>পূর্ণ ঠিকানা</Label>
+            <Label htmlFor={`${idPrefix}-address`}>Full address</Label>
             <textarea
               id={`${idPrefix}-address`}
               className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive md:text-sm"
               value={value.address}
               aria-invalid={!!errors.address}
-              placeholder="বাড়ি নম্বর, রোড, মহল্লা, কাছের পরিচিত জায়গা"
+              placeholder="House number, road, neighbourhood, nearby landmark"
               maxLength={300}
               onChange={(e) => onChange({ ...value, address: e.target.value })}
               required

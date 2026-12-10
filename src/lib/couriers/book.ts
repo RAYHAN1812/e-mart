@@ -11,7 +11,7 @@ export const courierName: Record<string, string> = {
   steadfast: "Steadfast",
   pathao: "Pathao",
   redx: "RedX",
-  manual: "নিজস্ব ডেলিভারি",
+  manual: "Own delivery",
 };
 
 const bookableFrom: OrderStatus[] = ["confirmed", "processing", "packed"];

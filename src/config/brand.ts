@@ -16,6 +16,8 @@ export const brandSchema = z.object({
   tagline: z.string().max(140),
   /** The moving line at the top of every page. Empty: a welcome line built from the contact details. */
   announcement: z.string().max(400).default(""),
+  /** Short text under the logo in the footer. */
+  about: z.string().max(300).default("Your one-stop shop for all your needs. Quality products at affordable prices."),
   logo: z.object({
     wordmarkUrl: z.string().nullable(),
     markUrl: z.string().nullable(),
@@ -65,6 +67,7 @@ export const defaultBrand: Brand = {
   legalName: "Sadid Mart",
   tagline: "Shop Smart, Live Better.",
   announcement: "",
+  about: "Your one-stop shop for all your needs. Quality products at affordable prices.",
   logo: { wordmarkUrl: null, markUrl: null, alt: "Sadid Mart" },
   colors: {
     primary: "#006B43",
@@ -79,18 +82,18 @@ export const defaultBrand: Brand = {
   },
   fonts: { display: "anek-bangla", body: "hind-siliguri", bangla: "hind-siliguri" },
   contact: {
-    phone: "",
+    phone: "+8801346792773",
     whatsapp: "",
-    email: "support@example.com",
-    address: "ঢাকা, বাংলাদেশ",
-    hours: "প্রতিদিন সকাল ১০টা থেকে রাত ১০টা",
+    email: "sadidmartbd@gmail.com",
+    address: "Konapara, Demra, Dhaka",
+    hours: "Every day, 10 AM to 10 PM",
   },
   social: { facebook: null, instagram: null, youtube: null, tiktok: null },
   seo: {
     titleTemplate: "%s | Sadid Mart",
-    defaultTitle: "Sadid Mart: বাংলাদেশে অনলাইন কেনাকাটা",
+    defaultTitle: "Sadid Mart: shop online in Bangladesh",
     defaultDescription:
-      "ইলেকট্রনিক্স, ফ্যাশন, ঘর ও লাইফস্টাইল পণ্য অনলাইনে কিনুন। ৬৪ জেলায় ডেলিভারি আর ক্যাশ অন ডেলিভারি সুবিধা।",
+      "Shop electronics, fashion, home and lifestyle products with cash on delivery and fast delivery across Bangladesh.",
     ogImageUrl: null,
   },
   currency: { code: "BDT", symbol: "৳" },

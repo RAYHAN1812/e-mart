@@ -25,11 +25,11 @@ export async function SiteHeader() {
   const roots = categories.filter((c) => !c.parent_id).map((c) => ({ slug: c.slug, name: c.name }));
   const welcome =
     brand.announcement ||
-    `${brand.name}-এ আপনাকে স্বাগতম। বাংলাদেশের বিশ্বস্ত অনলাইন শপ। সারা দেশে ক্যাশ অন ডেলিভারি (৪৮ থেকে ৭২ ঘণ্টার মধ্যে নিশ্চিত ডেলিভারি)। ${brand.contact.hours}।${brand.contact.phone ? ` হট লাইন: ${brand.contact.phone}` : ""}`;
+    `Welcome to ${brand.name}. Bangladesh's trusted online shop. Cash on delivery nationwide (delivery guaranteed within 48 to 72 hours). ${brand.contact.hours}.${brand.contact.phone ? ` Hotline: ${brand.contact.phone}` : ""}`;
   const announcement = [welcome, ...promo.map((p) => p.title).filter(Boolean)].join("   •   ");
   return (
     <>
-      <aside aria-label="ঘোষণা" className="border-b bg-surface text-xs text-muted-foreground">
+      <aside aria-label="Announcement" className="border-b bg-surface text-xs text-muted-foreground">
         <div className="mx-auto flex h-8 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
           <div className="relative min-w-0 flex-1 overflow-hidden">
             <p className="sr-only">{announcement}</p>
@@ -43,15 +43,15 @@ export async function SiteHeader() {
             </div>
           </div>
           <ul className="hidden shrink-0 items-center gap-5 md:flex">
-            <li>৬৪ জেলায় ক্যাশ অন ডেলিভারি</li>
+            <li>Cash on delivery in all 64 districts</li>
             <li>
               <Link href="/track-order" className="hover:text-primary hover:underline">
-                অর্ডার ট্র্যাক করুন
+                Track your order
               </Link>
             </li>
             <li>
               <Link href="/faq" className="hover:text-primary hover:underline">
-                সাহায্য
+                Help
               </Link>
             </li>
             {brand.contact.phone ? (
@@ -68,7 +68,7 @@ export async function SiteHeader() {
       <StickyHeader>
         <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5 sm:gap-5 sm:px-6">
           <MobileMenu categories={categories} brandName={brand.name} />
-          <Link href="/" aria-label={`${brand.name} হোম`} className="shrink-0">
+          <Link href="/" aria-label={`${brand.name} home`} className="shrink-0">
             <BrandLogo brand={brand} />
           </Link>
           <SearchBox className="hidden flex-1 md:block" categories={roots} />
@@ -77,9 +77,9 @@ export async function SiteHeader() {
           </div>
         </div>
         <div className="px-4 pb-2.5 md:hidden">
-          <SearchBox label="মোবাইলে পণ্য খুঁজুন" />
+          <SearchBox label="Search products on mobile" />
         </div>
-        <nav aria-label="প্রধান মেনু" className="hidden bg-primary text-primary-foreground lg:block">
+        <nav aria-label="Main" className="hidden bg-primary text-primary-foreground lg:block">
           <div className="mx-auto flex h-10 max-w-[1440px] items-center gap-6 px-6 text-sm">
             <CategoryMenu categories={categories} />
             <ul className="flex min-w-0 items-center gap-5 overflow-hidden">
@@ -88,7 +88,7 @@ export async function SiteHeader() {
                   href="/offers"
                   className="rounded bg-accent px-2 py-0.5 font-semibold whitespace-nowrap text-accent-foreground hover:bg-accent/90"
                 >
-                  আজকের অফার
+                  Today’s offers
                 </Link>
               </li>
               {headerNav.map((n) => (
@@ -106,7 +106,7 @@ export async function SiteHeader() {
                   href="/products?sort=newest"
                   className="whitespace-nowrap text-primary-foreground/90 hover:text-white hover:underline"
                 >
-                  নতুন এসেছে
+                  New arrivals
                 </Link>
               </li>
               <li>
@@ -114,7 +114,7 @@ export async function SiteHeader() {
                   href="/products?sort=best"
                   className="whitespace-nowrap text-primary-foreground/90 hover:text-white hover:underline"
                 >
-                  বেস্ট সেলার
+                  Best sellers
                 </Link>
               </li>
             </ul>

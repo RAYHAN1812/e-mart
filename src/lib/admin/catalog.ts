@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const productStatuses = ["draft", "active", "archived"] as const;
-export const productStatusLabel = { draft: "খসড়া", active: "চালু", archived: "আর্কাইভ" } as const;
+export const productStatusLabel = { draft: "Draft", active: "Active", archived: "Archived" } as const;
 
 const filters = z.object({
   q: z.string().trim().max(80).optional().catch(undefined),
@@ -103,6 +103,9 @@ export type EditableProduct = {
   warranty: string;
   delivery_note: string;
   extra_delivery_fee: number;
+  delivery_fee_inside: number | null;
+  delivery_fee_outside: number | null;
+  free_delivery_min_qty: number | null;
   seo_title: string;
   seo_description: string;
   variants: EditableVariant[];
@@ -115,7 +118,7 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
   const { data } = await db
     .from("products")
     .select(
-      `id, name, slug, category_id, brand_id, short_description, description, status, is_featured, warranty, delivery_note, extra_delivery_fee, seo_title, seo_description,
+      `id, name, slug, category_id, brand_id, short_description, description, status, is_featured, warranty, delivery_note, extra_delivery_fee, delivery_fee_inside, delivery_fee_outside, free_delivery_min_qty, seo_title, seo_description,
       variants:product_variants(id, sku, title, options, price, compare_at_price, is_default, is_active, position, inventory:inventory_levels(on_hand, reserved, low_stock_threshold, track_inventory)),
       images:product_images(storage_path, alt, position), specs:product_specs(group_name, label, value, position)`,
     )

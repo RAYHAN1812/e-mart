@@ -8,20 +8,20 @@ import { requirePermission } from "@/lib/auth/session";
 import { bnDateTime, bnNum } from "@/lib/bn";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "ল্যান্ডিং পেজ" };
+export const metadata: Metadata = { title: "Landing pages" };
 
 export default function LandingPagesPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">ল্যান্ডিং পেজ</h1>
+          <h1 className="text-xl font-semibold">Landing pages</h1>
           <p className="text-sm text-muted-foreground">
-            বিজ্ঞাপনের জন্য প্রতিটি পণ্যের আলাদা পেজ, অর্ডার ফর্মসহ। অর্ডার সাধারণ অর্ডারের তালিকায় আসে।
+            A separate page for each product, with an order form, for ads. Orders appear in the normal order list.
           </p>
         </div>
         <Button asChild>
-          <Link href="/admin/landing-pages/new">নতুন ল্যান্ডিং পেজ</Link>
+          <Link href="/admin/landing-pages/new">New landing page</Link>
         </Button>
       </div>
       <Suspense fallback={<Skeleton className="h-[50vh]" />}>
@@ -63,11 +63,11 @@ async function List() {
       <table className="w-full min-w-[720px] text-sm">
         <thead className="border-b text-left text-xs text-muted-foreground">
           <tr>
-            <th className="px-4 py-2.5 font-normal">পেজ</th>
-            <th className="px-4 py-2.5 font-normal">পণ্য</th>
-            <th className="px-4 py-2.5 font-normal">অবস্থা</th>
-            <th className="px-4 py-2.5 text-right font-normal">অর্ডার</th>
-            <th className="px-4 py-2.5 font-normal">হালনাগাদ</th>
+            <th className="px-4 py-2.5 font-normal">Page</th>
+            <th className="px-4 py-2.5 font-normal">Product</th>
+            <th className="px-4 py-2.5 font-normal">Status</th>
+            <th className="px-4 py-2.5 text-right font-normal">Orders</th>
+            <th className="px-4 py-2.5 font-normal">Updated</th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -88,7 +88,7 @@ async function List() {
               </td>
               <td className="px-4 py-2">{r.product?.name ?? "–"}</td>
               <td className="px-4 py-2">
-                {r.is_published ? <Badge tone="success">প্রকাশিত</Badge> : <Badge tone="neutral">খসড়া</Badge>}
+                {r.is_published ? <Badge tone="success">Published</Badge> : <Badge tone="neutral">Draft</Badge>}
               </td>
               <td className="px-4 py-2 text-right tabular-nums">{bnNum(orderCount.get(`landing:${r.slug}`) ?? 0)}</td>
               <td className="px-4 py-2 text-muted-foreground">{bnDateTime(r.updated_at)}</td>
@@ -98,7 +98,7 @@ async function List() {
       </table>
       {rows.length === 0 ? (
         <p className="p-8 text-center text-sm text-muted-foreground">
-          এখনো কোনো ল্যান্ডিং পেজ নেই। “নতুন ল্যান্ডিং পেজ” দিয়ে শুরু করুন।
+          No landing pages yet. Start with “New landing page”.
         </p>
       ) : null}
     </div>

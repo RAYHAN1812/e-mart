@@ -1,6 +1,6 @@
 export const draftStatus = {
-  open: ["খোলা", "warning"],
-  recovered: ["অর্ডারে রূপান্তরিত", "success"],
-  converted: ["গ্রাহক নিজে অর্ডার করেছেন", "success"],
-  dismissed: ["বাতিল", "neutral"],
+  open: ["Open", "warning"],
+  recovered: ["Converted to order", "success"],
+  converted: ["Customer ordered themselves", "success"],
+  dismissed: ["Dismissed", "neutral"],
 } as const;

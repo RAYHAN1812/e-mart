@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { quoteAction } from "@/app/(store)/checkout/actions";
 import { Button } from "@/components/ui/button";
-import { bnNum } from "@/lib/bn";
+import { bnNum, countOf } from "@/lib/bn";
 import { quoteErrorText } from "@/lib/checkout/schema";
 import type { Quote } from "@/lib/checkout/types";
 import { mediaUrl } from "@/lib/media";
@@ -35,10 +35,10 @@ export function CartView() {
   if (!lines.length)
     return (
       <div className="rounded-lg border bg-card p-10 text-center">
-        <p className="text-lg font-medium">আপনার কার্ট খালি।</p>
-        <p className="mt-1 text-sm text-muted-foreground">পছন্দের পণ্য কার্টে যোগ করলে এখানে দেখাবে।</p>
+        <p className="text-lg font-medium">Your cart is empty.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Products you add to the cart will show here.</p>
         <Button asChild className="mt-5">
-          <Link href="/products">কেনাকাটা শুরু করুন</Link>
+          <Link href="/products">Start shopping</Link>
         </Button>
       </div>
     );
@@ -60,7 +60,7 @@ export function CartView() {
                 {src ? <Image src={src} alt="" fill sizes="96px" className="object-cover" /> : null}
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="line-clamp-2 font-medium">{q?.name ?? (err ? "এই পণ্যটি পাওয়া যাচ্ছে না" : "…")}</p>
+                <p className="line-clamp-2 font-medium">{q?.name ?? (err ? "This product is unavailable" : "…")}</p>
                 {q?.variant_title && q.variant_title !== "Default" ? (
                   <p className="text-sm text-muted-foreground">{q.variant_title}</p>
                 ) : null}
@@ -76,7 +76,7 @@ export function CartView() {
                   <p className="text-sm text-destructive">
                     {quoteErrorText[err.code]}
                     {err.code === "insufficient_stock" && err.available != null
-                      ? ` (আছে ${bnNum(err.available)}টি)`
+                      ? ` (${bnNum(err.available)} available)`
                       : ""}
                   </p>
                 ) : null}
@@ -85,7 +85,7 @@ export function CartView() {
                     <button
                       type="button"
                       className="grid size-9 place-items-center hover:bg-secondary"
-                      aria-label="একটি কমান"
+                      aria-label="Decrease"
                       onClick={() => setQuantity(l.variantId, l.quantity - 1)}
                     >
                       <Minus className="size-4" />
@@ -96,7 +96,7 @@ export function CartView() {
                     <button
                       type="button"
                       className="grid size-9 place-items-center hover:bg-secondary disabled:opacity-40"
-                      aria-label="একটি বাড়ান"
+                      aria-label="Increase"
                       disabled={l.quantity >= MAX_QTY}
                       onClick={() => setQuantity(l.variantId, l.quantity + 1)}
                     >
@@ -108,7 +108,7 @@ export function CartView() {
                     className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-destructive"
                     onClick={() => setQuantity(l.variantId, 0)}
                   >
-                    <Trash2 className="size-4" aria-hidden /> সরান
+                    <Trash2 className="size-4" aria-hidden /> Remove
                   </button>
                 </div>
               </div>
@@ -119,19 +119,19 @@ export function CartView() {
       </ul>
       <aside className="space-y-3 rounded-lg border bg-card p-4 lg:sticky lg:top-24 lg:self-start">
         <div className="flex justify-between text-base">
-          <span>সাবটোটাল ({bnNum(lines.reduce((n, l) => n + l.quantity, 0))}টি পণ্য)</span>
+          <span>Subtotal ({countOf(lines.reduce((n, l) => n + l.quantity, 0), "item")})</span>
           <span className="font-bold tabular-nums">{quote ? formatBDT(quote.subtotal) : "…"}</span>
         </div>
         <p className="flex items-start gap-2 text-sm text-muted-foreground">
           <Truck className="mt-0.5 size-4 shrink-0" aria-hidden />
-          ডেলিভারি চার্জ চেকআউটে আপনার জেলা ও এলাকা অনুযায়ী হিসাব হবে।
+          Delivery charge is calculated at checkout from your district and area.
         </p>
         <Button asChild variant="accent" size="lg" className="w-full font-bold" aria-disabled={blocking.length > 0}>
-          <Link href={blocking.length ? "#" : "/checkout"}>চেকআউট করুন</Link>
+          <Link href={blocking.length ? "#" : "/checkout"}>Checkout</Link>
         </Button>
         {blocking.length ? <p className="text-sm text-destructive">{quoteErrorText[blocking[0].code]}</p> : null}
         <Link href="/products" className="block text-center text-sm text-primary hover:underline">
-          আরও কেনাকাটা করুন
+          Continue shopping
         </Link>
       </aside>
     </div>

@@ -7,9 +7,9 @@ describe("money", () => {
     expect(toPaisa(0.1 + 0.2)).toBe(30);
   });
   it("formats with South Asian grouping", () => {
-    expect(formatBDT(toPaisa(125000))).toBe("৳১,২৫,০০০");
-    expect(formatBDT(toPaisa(99.5))).toBe("৳৯৯.৫");
-    expect(formatBDT(-toPaisa(50))).toBe("-৳৫০");
+    expect(formatBDT(toPaisa(125000))).toBe("৳125,000");
+    expect(formatBDT(toPaisa(99.5))).toBe("৳99.5");
+    expect(formatBDT(-toPaisa(50))).toBe("-৳50");
   });
   it("rejects non-integer paisa", () => {
     expect(() => formatBDT(10.5)).toThrow();

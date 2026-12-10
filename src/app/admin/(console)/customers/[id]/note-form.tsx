@@ -17,22 +17,22 @@ export function CustomerNoteForm({ customerId }: { customerId: string }) {
         rows={2}
         required
         maxLength={4000}
-        aria-label="নোট"
-        placeholder="নোট লিখুন বা গ্রাহকের সাথে কথোপকথন লিখে রাখুন"
+        aria-label="Note"
+        placeholder="Add a note or log a support conversation"
         className="rounded-md border border-input bg-background px-3 py-2"
       />
       <div className="flex items-center gap-2">
         <select
           name="kind"
-          aria-label="ধরন"
+          aria-label="Type"
           defaultValue="note"
           className="h-8 rounded-md border border-input bg-background px-2"
         >
-          <option value="note">নোট</option>
-          <option value="support">সাপোর্ট কথোপকথন</option>
+          <option value="note">Note</option>
+          <option value="support">Support conversation</option>
         </select>
         <Button type="submit" size="sm" variant="outline" disabled={pending}>
-          সংরক্ষণ
+          Save
         </Button>
         {state.error ? (
           <span role="alert" className="text-destructive">

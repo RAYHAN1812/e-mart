@@ -11,7 +11,6 @@ import { addToCart } from "@/lib/stores/cart";
 import { compareStore, rememberViewed, toggleCompare } from "@/lib/stores/lists";
 import { showToast } from "@/lib/stores/toast";
 import { formatBDT } from "@/lib/money";
-import { bnNum } from "@/lib/bn";
 import { cn } from "@/lib/utils";
 
 type Flash = { variant_id: string; sale_price: Paisa; ends_at: string };
@@ -73,11 +72,11 @@ export function PurchasePanel({
       setTimeout(() => setAdded(false), 2500);
       const opts = Object.values(variant.options).join(", ");
       showToast({
-        title: qty > 1 ? `${bnNum(qty)}টি কার্টে যোগ হয়েছে` : "কার্টে যোগ হয়েছে",
+        title: qty > 1 ? `${qty} added to cart successfully` : "Added to cart successfully",
         body: opts ? `${name} (${opts})` : name,
         image,
         href: "/cart",
-        action: "কার্ট দেখুন",
+        action: "View cart",
       });
     }
   };
@@ -130,13 +129,13 @@ export function PurchasePanel({
         aria-live="polite"
       >
         {!variant
-          ? "এই কম্বিনেশনটি পাওয়া যাচ্ছে না"
+          ? "This combination isn't available"
           : available <= 0
-            ? "স্টক শেষ"
+            ? "Out of stock"
             : available <= 5
-              ? `স্টকে মাত্র ${bnNum(available)}টি বাকি`
-              : "স্টকে আছে"}
-        {variant ? <span className="ml-2 font-normal text-muted-foreground">পণ্য কোড {variant.sku}</span> : null}
+              ? `Only ${available} left in stock`
+              : "In stock"}
+        {variant ? <span className="ml-2 font-normal text-muted-foreground">SKU {variant.sku}</span> : null}
       </p>
 
       <div ref={buttons} className="flex flex-wrap items-center gap-3">
@@ -146,11 +145,11 @@ export function PurchasePanel({
             onClick={() => setQty((q) => Math.max(1, q - 1))}
             disabled={qty <= 1}
             className="grid h-full w-11 place-items-center disabled:opacity-40"
-            aria-label="পরিমাণ কমান"
+            aria-label="Decrease quantity"
           >
             <Minus className="size-4" />
           </button>
-          <output className="tabular w-8 overflow-hidden text-center" aria-label="পরিমাণ">
+          <output className="tabular w-8 overflow-hidden text-center" aria-label="Quantity">
             <span key={qty} className="block animate-in duration-200 fade-in-0 zoom-in-75">
               {qty}
             </span>
@@ -160,7 +159,7 @@ export function PurchasePanel({
             onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
             disabled={qty >= maxQty}
             className="grid h-full w-11 place-items-center disabled:opacity-40"
-            aria-label="পরিমাণ বাড়ান"
+            aria-label="Increase quantity"
           >
             <Plus className="size-4" />
           </button>
@@ -183,7 +182,7 @@ export function PurchasePanel({
         >
           {added ? (
             <>
-              <Check className="animate-pop" /> কার্টে যোগ হয়েছে
+              <Check className="animate-pop" /> Added to cart
             </>
           ) : (
             "কার্টে যোগ করুন"
@@ -196,19 +195,19 @@ export function PurchasePanel({
         <button
           type="button"
           aria-pressed={comparing}
-          onClick={() => setCompareMsg(toggleCompare(productId) ? null : "সর্বোচ্চ ৪টি পণ্য তুলনা করা যায়। আগে একটি সরান।")}
+          onClick={() => setCompareMsg(toggleCompare(productId) ? null : "You can compare up to 4 products. Remove one first.")}
           className={cn(
             "inline-flex h-12 items-center gap-2 rounded-full border border-input px-5 text-sm font-medium transition-colors hover:bg-secondary",
             comparing && "border-primary text-primary",
           )}
         >
           <GitCompare className="size-4" aria-hidden="true" />
-          {comparing ? "তুলনায় যোগ হয়েছে" : "তুলনা করুন"}
+          {comparing ? "Added to compare" : "Compare"}
         </button>
       </div>
       <p className="flex items-center gap-2 rounded-2xl bg-success/[0.07] px-4 py-3 text-sm text-success">
         <Banknote className="size-4 shrink-0" aria-hidden="true" />
-        ক্যাশ অন ডেলিভারি আছে। বিকাশ, নগদ, রকেট বা কার্ডেও পেমেন্ট করা যাবে।
+        Cash on delivery available. You can also pay with bKash, Nagad, Rocket or card.
       </p>
 
       {compareMsg ? (

@@ -4,8 +4,8 @@ import { HomeButton } from "@/components/store/home-button";
 import { ProductListing } from "@/components/store/product-listing";
 
 export const metadata: Metadata = {
-  title: "সব পণ্য",
-  description: "দাম, ব্র্যান্ড, রেটিং ও স্টক দিয়ে ফিল্টার করে সব পণ্য দেখুন।",
+  title: "All products",
+  description: "Browse every product, with filters for price, brand, rating and availability.",
   alternates: { canonical: "/products" },
 };
 
@@ -13,10 +13,10 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Breadcrumbs items={[{ name: "সব পণ্য", href: "/products" }]} />
+        <Breadcrumbs items={[{ name: "All products", href: "/products" }]} />
         <HomeButton />
       </div>
-      <h1 className="mt-3 mb-8 font-display text-4xl font-medium tracking-[-0.02em]">সব পণ্য</h1>
+      <h1 className="mt-3 mb-8 font-display text-4xl font-medium tracking-[-0.02em]">All products</h1>
       <ProductListing base={{}} searchParams={searchParams} basePath="/products" />
     </div>
   );

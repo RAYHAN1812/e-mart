@@ -11,12 +11,12 @@ export default async function LandingLayout({ children }: { children: React.Reac
     <div className="theme-store flex min-h-dvh flex-col bg-surface">
       <header className="border-b bg-white">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
-          <Link href="/" aria-label={`${brand.name} হোম`}>
+          <Link href="/" aria-label={`${brand.name} home`}>
             <BrandLogo brand={brand} className="[&_img]:size-8 [&_span]:text-xl" />
           </Link>
           {brand.contact.phone ? (
             <a href={`tel:${brand.contact.phone}`} className="text-sm font-semibold text-primary">
-              কল করুন: {brand.contact.phone}
+              Call: {brand.contact.phone}
             </a>
           ) : null}
         </div>
@@ -25,13 +25,13 @@ export default async function LandingLayout({ children }: { children: React.Reac
         {children}
       </main>
       <footer className="border-t bg-white py-6 text-center text-xs text-muted-foreground">
-        © {brand.name}।{" "}
+        © {brand.name}.{" "}
         <Link href="/return-refund-policy" className="underline">
-          রিটার্ন নীতি
+          Return policy
         </Link>{" "}
         |{" "}
         <Link href="/privacy-policy" className="underline">
-          গোপনীয়তা নীতি
+          Privacy policy
         </Link>
       </footer>
       <Toaster />

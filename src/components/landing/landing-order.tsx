@@ -35,14 +35,14 @@ export function LandingOrder({
   const [qty, setQty] = useState(1);
   const v = variants.find((x) => x.id === variantId);
   if (!v || !inStock.length)
-    return <p className="rounded-lg border bg-card p-6 text-center font-medium">দুঃখিত, পণ্যটি এখন স্টকে নেই।</p>;
+    return <p className="rounded-lg border bg-card p-6 text-center font-medium">Sorry, this product is out of stock.</p>;
   const max = Math.min(v.available, 10);
   const price = v.sale_price ?? v.price;
   return (
     <div className="space-y-5">
       {variants.length > 1 ? (
         <fieldset>
-          <legend className="mb-2 text-sm font-medium">পছন্দ করুন</legend>
+          <legend className="mb-2 text-sm font-medium">Choose</legend>
           <div className="flex flex-wrap gap-2">
             {variants.map((x) => (
               <button
@@ -72,11 +72,11 @@ export function LandingOrder({
             <p className="text-sm text-muted-foreground line-through">{formatBDT(v.compare_at_price)}</p>
           ) : null}
         </div>
-        <div className="inline-flex items-center rounded-md border" role="group" aria-label="পরিমাণ">
+        <div className="inline-flex items-center rounded-md border" role="group" aria-label="Quantity">
           <button
             type="button"
             className="grid size-10 place-items-center hover:bg-secondary disabled:opacity-40"
-            aria-label="একটি কমান"
+            aria-label="Decrease"
             disabled={qty <= 1}
             onClick={() => setQty(qty - 1)}
           >
@@ -88,7 +88,7 @@ export function LandingOrder({
           <button
             type="button"
             className="grid size-10 place-items-center hover:bg-secondary disabled:opacity-40"
-            aria-label="একটি বাড়ান"
+            aria-label="Increase"
             disabled={qty >= max}
             onClick={() => setQty(qty + 1)}
           >

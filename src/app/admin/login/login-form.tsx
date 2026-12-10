@@ -11,11 +11,11 @@ export function LoginForm({ next }: { next?: string }) {
     <form action={action} className="grid gap-4">
       <input type="hidden" name="next" value={next ?? ""} />
       <div className="grid gap-1.5">
-        <Label htmlFor="email">ইমেইল</Label>
+        <Label htmlFor="email">Email</Label>
         <Input id="email" name="email" type="email" autoComplete="username" required />
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="password">পাসওয়ার্ড</Label>
+        <Label htmlFor="password">Password</Label>
         <Input id="password" name="password" type="password" autoComplete="current-password" required minLength={8} />
       </div>
       {state.error ? (
@@ -24,7 +24,7 @@ export function LoginForm({ next }: { next?: string }) {
         </p>
       ) : null}
       <Button type="submit" disabled={pending}>
-        {pending ? "সাইন ইন হচ্ছে…" : "সাইন ইন"}
+        {pending ? "Signing in…" : "Sign in"}
       </Button>
     </form>
   );

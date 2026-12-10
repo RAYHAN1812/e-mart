@@ -12,12 +12,12 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createPurchaseOrder, saveSupplier } from "./actions";
 import { poStatusLabel, poStatusTone } from "./status";
 
-export const metadata: Metadata = { title: "সরবরাহকারী ও ক্রয়" };
+export const metadata: Metadata = { title: "Suppliers & purchases" };
 
 export default function SuppliersPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <h1 className="text-xl font-semibold">সরবরাহকারী ও ক্রয়</h1>
+      <h1 className="text-xl font-semibold">Suppliers & purchases</h1>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
         <Suppliers />
       </Suspense>
@@ -51,34 +51,34 @@ function SupplierFields({ s }: { s?: Supplier }) {
     <div className="grid items-end gap-2 sm:grid-cols-3 lg:grid-cols-[1.2fr_1fr_1fr_1fr_1.4fr_auto_auto]">
       {s ? <input type="hidden" name="id" value={s.id} /> : null}
       <label className={label}>
-        প্রতিষ্ঠানের নাম
+        Company name
         <input name="name" defaultValue={s?.name} required className={field} />
       </label>
       <label className={label}>
-        যোগাযোগের ব্যক্তি
+        Contact person
         <input name="contact_name" defaultValue={s?.contact_name ?? ""} className={field} />
       </label>
       <label className={label}>
-        ফোন
+        Phone
         <input name="phone" defaultValue={s?.phone ?? ""} inputMode="tel" className={field} />
       </label>
       <label className={label}>
-        ইমেইল
+        Email
         <input name="email" type="email" defaultValue={s?.email ?? ""} className={field} />
       </label>
       <label className={label}>
-        ঠিকানা
+        Address
         <input name="address" defaultValue={s?.address ?? ""} className={field} />
       </label>
       {s ? (
         <label className="flex h-9 items-center gap-2 text-sm">
-          <input type="checkbox" name="is_active" defaultChecked={s.is_active} /> চালু
+          <input type="checkbox" name="is_active" defaultChecked={s.is_active} /> Active
         </label>
       ) : (
         <span />
       )}
       <button type="submit" className={submitBtn}>
-        {s ? "সংরক্ষণ" : "যোগ করুন"}
+        {s ? "Save" : "Add"}
       </button>
     </div>
   );
@@ -107,17 +107,17 @@ async function Suppliers() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section className="space-y-3">
-        <h2 className="font-medium">ক্রয় অর্ডার</h2>
+        <h2 className="font-medium">Purchase orders</h2>
         {canWrite && active.length ? (
           <div className="rounded-lg border bg-card p-4">
-            <h3 className="mb-3 text-sm font-medium">নতুন ক্রয় অর্ডার</h3>
+            <h3 className="mb-3 text-sm font-medium">New purchase order</h3>
             <ActionForm action={createPurchaseOrder}>
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className={label}>
-                  সরবরাহকারী
+                  Supplier
                   <select name="supplier_id" required className={field} defaultValue="">
                     <option value="" disabled>
-                      বাছাই করুন
+                      Choose
                     </option>
                     {active.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -127,12 +127,12 @@ async function Suppliers() {
                   </select>
                 </label>
                 <label className={label}>
-                  পৌঁছানোর সম্ভাব্য তারিখ
+                  Expected arrival date
                   <input type="date" name="expected_at" className={field} />
                 </label>
               </div>
               <label className={label}>
-                পণ্য (প্রতি লাইনে: SKU, পরিমাণ, একক দাম টাকায়)
+                Products (one per line: SKU, quantity, unit cost in taka)
                 <textarea
                   name="lines"
                   required
@@ -142,11 +142,11 @@ async function Suppliers() {
                 />
               </label>
               <label className={label}>
-                নোট
+                Note
                 <input name="notes" className={field} />
               </label>
               <button type="submit" className={submitBtn}>
-                অর্ডার তৈরি করুন
+                Create order
               </button>
             </ActionForm>
           </div>
@@ -166,11 +166,11 @@ async function Suppliers() {
               </li>
             );
           })}
-          {!pos?.length ? <li className="p-6 text-center text-muted-foreground">এখনো কোনো ক্রয় অর্ডার নেই।</li> : null}
+          {!pos?.length ? <li className="p-6 text-center text-muted-foreground">No purchase orders yet.</li> : null}
         </ul>
       </section>
       <section className="space-y-3">
-        <h2 className="font-medium">সরবরাহকারী</h2>
+        <h2 className="font-medium">Supplier</h2>
         {canWrite ? (
           <div className="rounded-lg border bg-card p-4">
             <ActionForm action={saveSupplier} resetOnSuccess>
@@ -183,12 +183,12 @@ async function Suppliers() {
             <li key={s.id} className="space-y-2 p-3">
               <div className="flex items-center gap-2 text-sm">
                 <span className="font-medium">{s.name}</span>
-                {s.is_active ? null : <Badge>বন্ধ</Badge>}
+                {s.is_active ? null : <Badge>Off</Badge>}
                 <span className="text-muted-foreground">{s.phone}</span>
               </div>
               {canWrite ? (
                 <details>
-                  <summary className="cursor-pointer text-xs text-primary">সম্পাদনা</summary>
+                  <summary className="cursor-pointer text-xs text-primary">Edit</summary>
                   <ActionForm action={saveSupplier} className="mt-2">
                     <SupplierFields s={s} />
                   </ActionForm>
@@ -197,7 +197,7 @@ async function Suppliers() {
             </li>
           ))}
           {!suppliers?.length ? (
-            <li className="p-6 text-center text-sm text-muted-foreground">কোনো সরবরাহকারী নেই। প্রথমে একটি যোগ করুন।</li>
+            <li className="p-6 text-center text-sm text-muted-foreground">No suppliers. Add one first.</li>
           ) : null}
         </ul>
       </section>

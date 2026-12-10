@@ -4,13 +4,13 @@ import { ActionForm, field, submitBtn } from "@/components/admin/action-form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
-import { bnNum } from "@/lib/bn";
+import { bnNum, countOf } from "@/lib/bn";
 import { formatBDT } from "@/lib/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { saveCampaign } from "./actions";
 import { channels } from "./channels";
 
-export const metadata: Metadata = { title: "ক্যাম্পেইন" };
+export const metadata: Metadata = { title: "Campaigns" };
 
 const dhakaDate = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
 const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -20,10 +20,10 @@ export default function CampaignsPage({ searchParams }: PageProps<"/admin/campai
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">ক্যাম্পেইন</h1>
+        <h1 className="text-xl font-semibold">Campaigns</h1>
         <p className="text-sm text-muted-foreground">
-          বিজ্ঞাপনের লিংকে UTM দিলে প্রতিটি অর্ডার কোন ক্যাম্পেইন থেকে এসেছে তা এখানে দেখা যায়। বিজ্ঞাপন চালানো বা বাজেট খরচ
-          এখান থেকে হয় না।
+          Add UTM tags to your ad links to see which campaign each order came from. Ads are not run and no budget is spent
+          from here.
         </p>
       </div>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
@@ -62,11 +62,11 @@ function CampaignFields({ c }: { c?: Campaign }) {
     <div className="grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-4">
       {c ? <input type="hidden" name="id" value={c.id} /> : null}
       <label className={label}>
-        নাম
+        Name
         <input name="name" required defaultValue={c?.name} className={field} />
       </label>
       <label className={label}>
-        চ্যানেল
+        Channel
         <select name="channel" defaultValue={c?.channel ?? "facebook"} className={field}>
           {Object.entries(channels).map(([k, v]) => (
             <option key={k} value={k}>
@@ -94,7 +94,7 @@ function CampaignFields({ c }: { c?: Campaign }) {
         />
       </label>
       <label className={label}>
-        বাজেট (৳, শুধু হিসাবের জন্য)
+        Budget (৳, for records only)
         <input
           name="budget"
           type="number"
@@ -104,7 +104,7 @@ function CampaignFields({ c }: { c?: Campaign }) {
         />
       </label>
       <label className={label}>
-        শুরু
+        Starts
         <input
           name="starts_at"
           type="date"
@@ -113,7 +113,7 @@ function CampaignFields({ c }: { c?: Campaign }) {
         />
       </label>
       <label className={label}>
-        শেষ
+        Ends
         <input
           name="ends_at"
           type="date"
@@ -122,11 +122,11 @@ function CampaignFields({ c }: { c?: Campaign }) {
         />
       </label>
       <label className={`${label} sm:col-span-2 lg:col-span-3`}>
-        নোট
+        Note
         <input name="notes" defaultValue={c?.notes ?? ""} className={field} />
       </label>
       <button type="submit" className={submitBtn}>
-        {c ? "সংরক্ষণ" : "যোগ করুন"}
+        {c ? "Save" : "Add"}
       </button>
     </div>
   );
@@ -149,37 +149,37 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
     <>
       <section className="space-y-3 rounded-lg border bg-card p-4">
         <form className="flex flex-wrap items-end gap-2">
-          <h2 className="mr-auto font-medium">উৎস অনুযায়ী অর্ডার</h2>
+          <h2 className="mr-auto font-medium">Orders by source</h2>
           <label className={label}>
-            থেকে
+            From
             <input type="date" name="from" defaultValue={from} className={field} />
           </label>
           <label className={label}>
-            পর্যন্ত
+            To
             <input type="date" name="to" defaultValue={to} className={field} />
           </label>
           <button type="submit" className={submitBtn}>
-            দেখুন
+            Go
           </button>
         </form>
-        {error ? <p className="text-sm text-destructive">রিপোর্ট লোড করা যায়নি।</p> : null}
+        {error ? <p className="text-sm text-destructive">Couldn’t load the report.</p> : null}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b text-left text-xs text-muted-foreground">
               <tr>
-                <th className="p-2 font-medium">উৎস</th>
-                <th className="p-2 font-medium">মাধ্যম</th>
-                <th className="p-2 font-medium">ক্যাম্পেইন</th>
-                <th className="p-2 font-medium">পাতা</th>
-                <th className="p-2 text-right font-medium">অর্ডার</th>
-                <th className="p-2 text-right font-medium">ডেলিভারি</th>
-                <th className="p-2 text-right font-medium">বিক্রি</th>
+                <th className="p-2 font-medium">Source</th>
+                <th className="p-2 font-medium">Medium</th>
+                <th className="p-2 font-medium">Campaign</th>
+                <th className="p-2 font-medium">Page</th>
+                <th className="p-2 text-right font-medium">Orders</th>
+                <th className="p-2 text-right font-medium">Delivery</th>
+                <th className="p-2 text-right font-medium">Revenue</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {rows.map((r, i) => (
                 <tr key={i}>
-                  <td className="p-2">{r.source}</td>
+                  <td className="p-2">{r.source === "সরাসরি / অজানা" ? "Direct / unknown" : r.source}</td>
                   <td className="p-2">{r.medium || "—"}</td>
                   <td className="p-2">{r.campaign || "—"}</td>
                   <td className="p-2 text-xs text-muted-foreground">{r.landing}</td>
@@ -191,7 +191,7 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
               {!rows.length ? (
                 <tr>
                   <td colSpan={7} className="p-6 text-center text-muted-foreground">
-                    এই সময়ে কোনো অর্ডার নেই।
+                    No orders in this period.
                   </td>
                 </tr>
               ) : null}
@@ -202,7 +202,7 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
 
       {canWrite ? (
         <section className="rounded-lg border bg-card p-4">
-          <h2 className="mb-3 font-medium">নতুন ক্যাম্পেইন</h2>
+          <h2 className="mb-3 font-medium">New campaign</h2>
           <ActionForm action={saveCampaign} resetOnSuccess>
             <CampaignFields />
           </ActionForm>
@@ -219,13 +219,13 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
                 <span className="text-muted-foreground">{channels[c.channel]}</span>
                 <code className="text-xs">utm_campaign={c.utm_campaign}</code>
                 <span className="ml-auto">
-                  {bnNum(Number(r?.orders ?? 0))}টি অর্ডার, {formatBDT(Number(r?.revenue ?? 0))}
-                  {c.budget ? `, বাজেট ${formatBDT(c.budget)}` : ""}
+                  {countOf(Number(r?.orders ?? 0), "order")}, {formatBDT(Number(r?.revenue ?? 0))}
+                  {c.budget ? `, budget ${formatBDT(c.budget)}` : ""}
                 </span>
               </div>
               {canWrite ? (
                 <details>
-                  <summary className="cursor-pointer text-xs text-primary">সম্পাদনা</summary>
+                  <summary className="cursor-pointer text-xs text-primary">Edit</summary>
                   <ActionForm action={saveCampaign} className="mt-2">
                     <CampaignFields c={c} />
                   </ActionForm>
@@ -234,7 +234,7 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
             </li>
           );
         })}
-        {!list?.length ? <li className="p-6 text-center text-muted-foreground">এখনো কোনো ক্যাম্পেইন নেই।</li> : null}
+        {!list?.length ? <li className="p-6 text-center text-muted-foreground">No campaigns yet.</li> : null}
       </ul>
     </>
   );

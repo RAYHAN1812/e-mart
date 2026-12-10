@@ -19,7 +19,7 @@ export async function OrderRefunds({ ctx, orderId, total }: { ctx: StaffContext;
   if (!rows.length && !canRefund) return null;
   return (
     <section className="rounded-lg border bg-card p-4 text-sm">
-      <h2 className="mb-2 font-medium">রিটার্ন ও রিফান্ড</h2>
+      <h2 className="mb-2 font-medium">Returns & refunds</h2>
       <ul className="mb-3 space-y-1">
         {rows.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-2">

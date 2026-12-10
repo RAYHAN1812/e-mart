@@ -15,13 +15,13 @@ export async function importPriceStock(_: FormState, form: FormData): Promise<Fo
   const ctx = await requirePermission("products.write");
   const file = form.get("file");
   const text = file instanceof File && file.size ? await file.text() : String(form.get("text") ?? "");
-  if (text.length > 2_000_000) return { error: "ফাইল খুব বড় (২ MB-এর কম রাখুন)।" };
+  if (text.length > 2_000_000) return { error: "File is too large (keep it under 2 MB)." };
   const { rows, errors } = parsePriceStock(text);
   if (errors.length) return { error: errors.slice(0, 5).join("; ") };
-  if (!rows.length) return { error: "কোনো সারি পাওয়া যায়নি।" };
-  if (rows.length > MAX_ROWS) return { error: `একবারে সর্বোচ্চ ${MAX_ROWS} সারি।` };
+  if (!rows.length) return { error: "No rows found." };
+  if (rows.length > MAX_ROWS) return { error: `At most ${MAX_ROWS} rows at a time.` };
   const wantsStock = rows.some((r) => r.stock !== undefined);
-  if (wantsStock && !can(ctx, "inventory.write")) return { error: "স্টক বদলানোর অনুমতি আপনার নেই।" };
+  if (wantsStock && !can(ctx, "inventory.write")) return { error: "You don't have permission to change stock." };
 
   const db = await createSupabaseServerClient();
   const { data: variants } = await db
@@ -48,18 +48,18 @@ export async function importPriceStock(_: FormState, form: FormData): Promise<Fo
   for (const r of rows) {
     const v = bySku.get(r.sku.toLowerCase());
     if (!v) {
-      problems.push(`লাইন ${r.line}: ${r.sku} পাওয়া যায়নি`);
+      problems.push(`Line ${r.line}: ${r.sku} not found`);
       continue;
     }
     const price = r.price ?? v.price;
     const compareAt = r.compareAt === undefined ? v.compare_at_price : r.compareAt;
     if (compareAt != null && compareAt <= price) {
-      problems.push(`লাইন ${r.line}: আগের দাম বর্তমান দামের চেয়ে বেশি হতে হবে`);
+      problems.push(`Line ${r.line}: compare-at price must be higher than the price`);
       continue;
     }
     if (price !== v.price || compareAt !== v.compare_at_price) {
       const { error } = await db.from("product_variants").update({ price, compare_at_price: compareAt }).eq("id", v.id);
-      if (error) problems.push(`লাইন ${r.line}: দাম হালনাগাদ হয়নি`);
+      if (error) problems.push(`Line ${r.line}: price not updated`);
       else priced++;
     }
     if (r.stock !== undefined) {
@@ -69,9 +69,9 @@ export async function importPriceStock(_: FormState, form: FormData): Promise<Fo
           p_variant_id: v.id,
           p_change: change,
           p_reason: "adjustment",
-          p_note: "CSV ইমপোর্ট",
+          p_note: "CSV import",
         });
-        if (error) problems.push(`লাইন ${r.line}: স্টক হালনাগাদ হয়নি (সংরক্ষিত পরিমাণের কম হতে পারে না)`);
+        if (error) problems.push(`Line ${r.line}: stock not updated (can't go below reserved quantity)`);
         else stocked++;
       }
     }
@@ -79,6 +79,6 @@ export async function importPriceStock(_: FormState, form: FormData): Promise<Fo
   updateTag(CATALOG_TAG);
   revalidatePath("/admin/products");
   revalidatePath("/admin/inventory");
-  const summary = `${bnNum(priced)}টি দাম ও ${bnNum(stocked)}টি স্টক হালনাগাদ হয়েছে।`;
-  return problems.length ? { error: `${summary} সমস্যা: ${problems.slice(0, 8).join("; ")}` } : { ok: summary };
+  const summary = `Updated ${bnNum(priced)} prices and ${bnNum(stocked)} stock levels.`;
+  return problems.length ? { error: `${summary} Problems: ${problems.slice(0, 8).join("; ")}` } : { ok: summary };
 }

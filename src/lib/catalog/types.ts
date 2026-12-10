@@ -60,6 +60,9 @@ export type ProductDetail = {
   warranty: string | null;
   delivery_note: string | null;
   extra_delivery_fee: Paisa;
+  delivery_fee_inside: Paisa | null;
+  delivery_fee_outside: Paisa | null;
+  free_delivery_min_qty: number | null;
   seo_title: string | null;
   seo_description: string | null;
   rating_avg: number;

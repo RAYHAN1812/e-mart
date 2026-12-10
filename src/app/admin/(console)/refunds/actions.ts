@@ -7,8 +7,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const requestSchema = z.object({
   order_id: z.string().uuid(),
-  amount: z.coerce.number().positive("টাকার পরিমাণ লিখুন"),
-  reason: z.string().trim().min(3, "কারণ লিখুন").max(500),
+  amount: z.coerce.number().positive("Enter an amount in taka"),
+  reason: z.string().trim().min(3, "Enter a reason").max(500),
 });
 
 export async function requestRefund(_: FormState, form: FormData): Promise<FormState> {
@@ -21,9 +21,9 @@ export async function requestRefund(_: FormState, form: FormData): Promise<FormS
     db.from("orders").select("number, grand_total").eq("id", p.data.order_id).single(),
     db.from("refunds").select("amount, status").eq("order_id", p.data.order_id),
   ]);
-  if (!order) return { error: "অর্ডার পাওয়া যায়নি।" };
+  if (!order) return { error: "Order not found." };
   const committed = (prior ?? []).filter((r) => r.status !== "failed").reduce((s, r) => s + Number(r.amount), 0);
-  if (committed + amount > Number(order.grand_total)) return { error: "ফেরতের পরিমাণ অর্ডারের মোটের বেশি হয়ে যাচ্ছে।" };
+  if (committed + amount > Number(order.grand_total)) return { error: "The refund is more than the order total." };
   const { error } = await db.from("refunds").insert({
     order_id: p.data.order_id,
     amount,
@@ -31,10 +31,10 @@ export async function requestRefund(_: FormState, form: FormData): Promise<FormS
     status: "requested",
     requested_by: ctx.userId,
   });
-  if (error) return { error: "অনুরোধ সংরক্ষণ করা যায়নি।" };
+  if (error) return { error: "Couldn't save the request." };
   revalidatePath(`/admin/orders/${order.number}`);
   revalidatePath("/admin/refunds");
-  return { ok: "ফেরতের অনুরোধ যোগ হয়েছে।" };
+  return { ok: "Refund request added." };
 }
 
 export async function completeRefund(_: FormState, form: FormData): Promise<FormState> {
@@ -46,10 +46,10 @@ export async function completeRefund(_: FormState, form: FormData): Promise<Form
   });
   if (error)
     return {
-      error: error.message.includes("refund_exceeds_total") ? "মোট ফেরত অর্ডারের মূল্যের বেশি।" : "সম্পন্ন করা যায়নি।",
+      error: error.message.includes("refund_exceeds_total") ? "Total refunds exceed the order value." : "Couldn't complete.",
     };
   revalidatePath("/admin/refunds");
-  return { ok: "টাকা ফেরত সম্পন্ন হিসেবে চিহ্নিত।" };
+  return { ok: "Refund marked as completed." };
 }
 
 export async function failRefund(_: FormState, form: FormData): Promise<FormState> {
@@ -60,7 +60,7 @@ export async function failRefund(_: FormState, form: FormData): Promise<FormStat
     .update({ status: "failed", processed_at: new Date().toISOString() })
     .eq("id", String(form.get("id") ?? ""))
     .in("status", ["requested", "processing"]);
-  if (error) return { error: "হালনাগাদ করা যায়নি।" };
+  if (error) return { error: "Couldn't update." };
   revalidatePath("/admin/refunds");
-  return { ok: "বাতিল করা হয়েছে।" };
+  return { ok: "Dismissed." };
 }

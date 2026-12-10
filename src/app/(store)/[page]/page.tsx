@@ -45,7 +45,7 @@ async function Content({ params }: Pick<PageProps<"/[page]">, "params">) {
     <article>
       <h1 className="font-display text-3xl font-bold sm:text-4xl">{stored?.title ?? pageTitles[page]}</h1>
       {stored && !isTemplate ? (
-        <p className="mt-2 text-sm text-muted-foreground">সর্বশেষ হালনাগাদ {bnDate(stored.updated_at)}</p>
+        <p className="mt-2 text-sm text-muted-foreground">Last updated {bnDate(stored.updated_at)}</p>
       ) : null}
       <div className="mt-8">
         <Blocks blocks={isTemplate ? defaultPage(page, brand, zones) : blocks} />

@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import { TrackForm } from "./track-form";
 
 export const metadata: Metadata = {
-  title: "অর্ডার ট্র্যাক করুন",
-  description: "অর্ডার নম্বর ও মোবাইল নম্বর দিয়ে আপনার অর্ডারের অবস্থা দেখুন।",
+  title: "Track your order",
+  description: "Check the status of your order with your order number and mobile number.",
 };
 
 export default function TrackOrderPage({ searchParams }: PageProps<"/track-order">) {

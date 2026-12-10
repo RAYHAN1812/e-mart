@@ -15,7 +15,7 @@ const statusSchema = z
     note: z.string().trim().max(500).optional(),
   })
   .refine((v) => v.to !== "cancelled" || (v.note && v.note.length >= 3), {
-    message: "বাতিলের কারণ লিখুন",
+    message: "Give a reason for cancelling",
     path: ["note"],
   });
 
@@ -32,16 +32,16 @@ export async function changeOrderStatus(_: ActionState, form: FormData): Promise
   });
   if (error)
     return {
-      error: error.message.includes("transition") ? "বর্তমান অবস্থা থেকে এই পরিবর্তন করা যায় না।" : error.message,
+      error: error.message.includes("transition") ? "That status change isn't allowed from the current status." : error.message,
     };
   revalidatePath(`/admin/orders/${parsed.data.number}`);
-  return { ok: "অবস্থা হালনাগাদ হয়েছে।" };
+  return { ok: "Status updated." };
 }
 
 const noteSchema = z.object({
   orderId: z.string().uuid(),
   number: z.string(),
-  body: z.string().trim().min(1, "নোট লিখুন").max(4000),
+  body: z.string().trim().min(1, "Write a note").max(4000),
 });
 
 export async function addOrderNote(_: ActionState, form: FormData): Promise<ActionState> {
@@ -52,9 +52,9 @@ export async function addOrderNote(_: ActionState, form: FormData): Promise<Acti
   const { error } = await db
     .from("order_notes")
     .insert({ order_id: parsed.data.orderId, body: parsed.data.body, author_id: ctx.userId });
-  if (error) return { error: "নোট সংরক্ষণ করা যায়নি।" };
+  if (error) return { error: "The note couldn't be saved." };
   revalidatePath(`/admin/orders/${parsed.data.number}`);
-  return { ok: "নোট যোগ হয়েছে।" };
+  return { ok: "Note added." };
 }
 
 const bookSchema = z.object({
@@ -67,7 +67,7 @@ const bookSchema = z.object({
 export async function bookShipment(_: ActionState, form: FormData): Promise<ActionState> {
   await requirePermission("orders.write");
   const parsed = bookSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: "কুরিয়ার বাছাই করুন।" };
+  if (!parsed.success) return { error: "Choose a courier." };
   const { bookCourier } = await import("@/lib/couriers/book");
   const result = await bookCourier(parsed.data.orderId, parsed.data.courier);
   revalidatePath(`/admin/orders/${parsed.data.number}`);
@@ -80,7 +80,7 @@ const refreshSchema = z.object({ shipmentId: z.string().uuid(), number: z.string
 export async function refreshShipment(_: ActionState, form: FormData): Promise<ActionState> {
   await requirePermission("orders.write");
   const parsed = refreshSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: "অজানা শিপমেন্ট।" };
+  if (!parsed.success) return { error: "Unknown shipment." };
   const db = await createSupabaseServerClient();
   const { data: s } = await db
     .from("shipments")
@@ -88,7 +88,7 @@ export async function refreshShipment(_: ActionState, form: FormData): Promise<A
     .eq("id", parsed.data.shipmentId)
     .maybeSingle<{ courier: string; consignment_id: string | null }>();
   if (!s?.consignment_id || (s.courier !== "steadfast" && s.courier !== "pathao"))
-    return { error: "এই শিপমেন্ট কুরিয়ারের সাথে মেলানো যায় না।" };
+    return { error: "This shipment can't be checked with a courier." };
   try {
     const { applyCourierUpdate } = await import("@/lib/couriers/book");
     const status =
@@ -97,8 +97,8 @@ export async function refreshShipment(_: ActionState, form: FormData): Promise<A
         : await (await import("@/lib/couriers/pathao")).pathaoStatus(s.consignment_id);
     await applyCourierUpdate(s.courier, s.consignment_id, status, { source: "manual_refresh", status });
     revalidatePath(`/admin/orders/${parsed.data.number}`);
-    return { ok: `কুরিয়ারের অবস্থা: ${status}` };
+    return { ok: `Courier status: ${status}` };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "কুরিয়ারের সাথে মেলানো যায়নি।" };
+    return { error: e instanceof Error ? e.message : "Couldn't check the courier." };
   }
 }

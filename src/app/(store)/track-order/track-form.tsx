@@ -20,7 +20,7 @@ const journey: OrderStatus[] = [
   "delivered",
 ];
 const when = (iso: string) =>
-  new Date(iso).toLocaleString("bn-BD", {
+  new Date(iso).toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
     hour: "numeric",
@@ -38,7 +38,7 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
     <div className="grid gap-10 lg:grid-cols-[360px_1fr]">
       <form action={action} className="grid h-fit gap-4 rounded-xl border p-5">
         <div className="grid gap-1.5">
-          <Label htmlFor="number">অর্ডার নম্বর</Label>
+          <Label htmlFor="number">Order number</Label>
           <Input
             id="number"
             name="number"
@@ -50,7 +50,7 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
           />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="phone">মোবাইল নম্বর</Label>
+          <Label htmlFor="phone">Mobile number</Label>
           <Input
             id="phone"
             name="phone"
@@ -68,7 +68,7 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
           </p>
         ) : null}
         <Button type="submit" disabled={pending}>
-          {pending ? "খোঁজা হচ্ছে…" : "অর্ডার ট্র্যাক করুন"}
+          {pending ? "Checking…" : "Track your order"}
         </Button>
       </form>
 
@@ -76,15 +76,15 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
         {order ? (
           <section className="rounded-xl border p-5 sm:p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-display text-2xl">অর্ডার {order.number}</h2>
-              <p className="text-sm text-muted-foreground">অর্ডারের সময় {when(order.placed_at)}</p>
+              <h2 className="font-display text-2xl">Order {order.number}</h2>
+              <p className="text-sm text-muted-foreground">Placed {when(order.placed_at)}</p>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
               {formatBDT(order.grand_total)}, {payMethod(order.payment_method)}, {payStatus(order.payment_status)}
             </p>
             {offPath ? (
               <p className="mt-6 rounded-lg bg-destructive/10 p-4 font-medium text-destructive">
-                এই অর্ডারটি {orderStatusLabel[order.status]}।
+                This order is {orderStatusLabel[order.status]}.
               </p>
             ) : (
               <ol className="mt-6 space-y-0">
@@ -112,7 +112,7 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
                       </span>
                       <div className="pt-0.5">
                         <p className={cn(current ? "font-semibold" : done ? "" : "text-muted-foreground")}>
-                          {orderStatusLabel[s]} {current ? <span className="sr-only">(বর্তমান অবস্থা)</span> : null}
+                          {orderStatusLabel[s]} {current ? <span className="sr-only">(current status)</span> : null}
                         </p>
                         {reached.get(s) ? (
                           <p className="text-sm text-muted-foreground">{when(reached.get(s)!)}</p>
@@ -128,7 +128,7 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
                 {order.shipments.map((s, i) => (
                   <li key={i} className="flex flex-wrap items-center gap-2">
                     <span className="font-medium capitalize">{s.courier}</span>
-                    {s.tracking_code ? <span className="text-muted-foreground">ট্র্যাকিং {s.tracking_code}</span> : null}
+                    {s.tracking_code ? <span className="text-muted-foreground">Tracking {s.tracking_code}</span> : null}
                     {s.tracking_url?.startsWith("https://") ? (
                       <a
                         href={s.tracking_url}
@@ -136,7 +136,7 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-primary hover:underline"
                       >
-                        কুরিয়ার ট্র্যাকিং <ExternalLink className="size-3.5" aria-hidden="true" />
+                        Courier tracking <ExternalLink className="size-3.5" aria-hidden="true" />
                       </a>
                     ) : null}
                   </li>
@@ -146,7 +146,7 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
           </section>
         ) : (
           <p className="text-muted-foreground">
-            কনফার্মেশন এসএমএস বা ইমেইলে পাওয়া অর্ডার নম্বর এবং অর্ডারে দেওয়া মোবাইল নম্বর দিন।
+            Enter the order number from your confirmation SMS or email, with the mobile number you used at checkout.
           </p>
         )}
       </div>

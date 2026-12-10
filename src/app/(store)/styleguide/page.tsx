@@ -78,7 +78,7 @@ export default async function StoreStyleguide() {
     <>
       <div className="bg-primary pb-4 text-primary-foreground awning-edge">
         <p className="mx-auto flex max-w-7xl items-center justify-center gap-2 px-4 py-2 text-center text-sm">
-          <Truck className="size-4" aria-hidden="true" /> Free delivery inside Dhaka on orders over ৳1,500
+          <Truck className="size-4" aria-hidden="true" /> Free delivery inside Dhaka on orders over ৳1,000
         </p>
       </div>
       <header className="mx-auto flex w-full max-w-7xl items-center gap-6 px-4 py-5 sm:px-6">

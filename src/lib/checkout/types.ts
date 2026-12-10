@@ -16,6 +16,8 @@ export type Quote = {
   subtotal: number;
   discount: number;
   delivery_fee: number;
+  /** True when a product's "free delivery for N or more" offer made delivery free. */
+  free_delivery_offer?: boolean;
   tax: number;
   tax_included: boolean;
   total: number;

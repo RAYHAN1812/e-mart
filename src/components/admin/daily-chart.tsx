@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { formatBDT } from "@/lib/money";
-import { bnNum } from "@/lib/bn";
+import { countOf } from "@/lib/bn";
 
 export type DailyPoint = { day: string; orders: number; revenue: number | null };
 
@@ -9,7 +9,7 @@ export type DailyPoint = { day: string; orders: number; revenue: number | null }
 // (lightness band, chroma floor, 3:1 against the card surface).
 const BAR = "#0A8F84";
 const dayLabel = (d: string) =>
-  new Date(`${d}T00:00:00`).toLocaleDateString("bn-BD", { day: "numeric", month: "short" });
+  new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** Daily bars for one measure (revenue when the viewer may see money, otherwise orders), with hover and a table view. */
 export function DailyChart({ series, measure }: { series: DailyPoint[]; measure: "revenue" | "orders" }) {
@@ -17,7 +17,7 @@ export function DailyChart({ series, measure }: { series: DailyPoint[]; measure:
   const [table, setTable] = useState(false);
   const values = series.map((p) => (measure === "revenue" ? (p.revenue ?? 0) : p.orders));
   const max = Math.max(...values, 1);
-  const fmt = (v: number) => (measure === "revenue" ? formatBDT(v) : `${bnNum(v)}টি অর্ডার`);
+  const fmt = (v: number) => (measure === "revenue" ? formatBDT(v) : `${countOf(v, "order")}`);
   const W = 640;
   const H = 180;
   const slot = W / series.length;
@@ -33,16 +33,16 @@ export function DailyChart({ series, measure }: { series: DailyPoint[]; measure:
           className="text-xs text-muted-foreground hover:text-foreground"
           aria-pressed={table}
         >
-          {table ? "চার্ট দেখুন" : "টেবিল দেখুন"}
+          {table ? "Show chart" : "Show table"}
         </button>
       </div>
       {table ? (
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-muted-foreground">
-              <th className="py-1 font-normal">দিন</th>
-              <th className="py-1 text-right font-normal">অর্ডার</th>
-              {measure === "revenue" ? <th className="py-1 text-right font-normal">বিক্রি</th> : null}
+              <th className="py-1 font-normal">Day</th>
+              <th className="py-1 text-right font-normal">Orders</th>
+              {measure === "revenue" ? <th className="py-1 text-right font-normal">Revenue</th> : null}
             </tr>
           </thead>
           <tbody className="tabular divide-y">
@@ -61,7 +61,7 @@ export function DailyChart({ series, measure }: { series: DailyPoint[]; measure:
             viewBox={`0 0 ${W} ${H + 22}`}
             className="w-full"
             role="img"
-            aria-label={`গত ${series.length} দিনের দৈনিক ${measure}। সংখ্যা দেখতে টেবিল দেখুন।`}
+            aria-label={`Daily ${measure} for the last ${series.length} days. Use Show table for values.`}
             onMouseLeave={() => setHover(null)}
           >
             {[0.5, 1].map((f) => (
@@ -133,7 +133,7 @@ export function DailyChart({ series, measure }: { series: DailyPoint[]; measure:
             >
               <p className="font-medium">{dayLabel(series[hover].day)}</p>
               <p className="tabular">
-                {bnNum(series[hover].orders)}টি অর্ডার
+                {countOf(series[hover].orders, "order")}
               </p>
               {measure === "revenue" ? <p className="tabular">{formatBDT(series[hover].revenue ?? 0)}</p> : null}
             </div>

@@ -11,14 +11,14 @@ test("shopper finds a product from the homepage and adds a size to the cart", as
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.goto(shirt);
-  await expect(page.getByRole("heading", { level: 1, name: "নমুনা সুতি শার্ট" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Sample cotton shirt" })).toBeVisible();
   await page.getByRole("button", { name: "XL" }).click();
-  await expect(page.getByText("পণ্য কোড SMP-COTTON-SHI-XL")).toBeVisible();
-  await expect(page.getByText("৳১,৩৪০").first()).toBeVisible();
-  await page.getByRole("button", { name: "পরিমাণ বাড়ান" }).click();
+  await expect(page.getByText("SKU SMP-COTTON-SHI-XL")).toBeVisible();
+  await expect(page.getByText("৳1,340").first()).toBeVisible();
+  await page.getByRole("button", { name: "Increase quantity" }).click();
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
-  await expect(page.getByRole("button", { name: "কার্টে যোগ হয়েছে" })).toBeVisible();
-  if (!isMobile) await expect(page.getByRole("link", { name: "কার্ট, ২টি পণ্য" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Added to cart" })).toBeVisible();
+  if (!isMobile) await expect(page.getByRole("link", { name: "Cart, 2 items" })).toBeVisible();
 });
 
 test("product page has Product and Breadcrumb structured data", async ({ page }) => {
@@ -29,20 +29,20 @@ test("product page has Product and Breadcrumb structured data", async ({ page })
   const product = JSON.parse(blocks.find((b) => b.includes('"Product"'))!);
   expect(product.offers.priceCurrency).toBe("BDT");
   expect(product.offers.lowPrice).toBe("1290.00");
-  await expect(page).toHaveTitle(/নমুনা সুতি শার্ট/);
+  await expect(page).toHaveTitle(/Sample cotton shirt/);
 });
 
 test("search suggestions lead to the product", async ({ page, isMobile }) => {
   test.skip(isMobile, "Search box is in the desktop header; mobile uses the search page");
   await page.goto("/");
-  await page.getByRole("combobox", { name: "পণ্য খুঁজুন" }).first().fill("স্নিকার");
-  await page.getByRole("option", { name: /নমুনা ক্যানভাস স্নিকার/ }).click();
+  await page.getByRole("combobox", { name: "Search products" }).first().fill("sneaker");
+  await page.getByRole("option", { name: /Sample canvas sneakers/ }).click();
   await expect(page).toHaveURL(/\/products\/sample-canvas-sneakers/);
 });
 
 test("category listing sorts by price", async ({ page }) => {
   await page.goto("/c/sample-electronics?sort=price_asc");
-  await expect(page.getByRole("heading", { level: 1, name: "নমুনা ইলেকট্রনিক্স" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Sample Electronics" })).toBeVisible();
   const prices = await page
     .locator("article[data-price]")
     .evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-price"))));
@@ -52,35 +52,35 @@ test("category listing sorts by price", async ({ page }) => {
 
 test("wishlist and compare keep products across pages", async ({ page }) => {
   await page.goto(shirt);
-  await page.getByRole("button", { name: "উইশলিস্টে রাখুন", exact: true }).click();
-  await page.getByRole("button", { name: "তুলনা করুন" }).click();
+  await page.getByRole("button", { name: "Save to wishlist", exact: true }).click();
+  await page.getByRole("button", { name: "Compare" }).click();
   await page.goto("/products/sample-canvas-sneakers");
-  await page.getByRole("button", { name: "তুলনা করুন" }).click();
+  await page.getByRole("button", { name: "Compare" }).click();
   await page.goto("/wishlist");
-  await expect(page.getByRole("link", { name: /নমুনা সুতি শার্ট/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Sample cotton shirt/ }).first()).toBeVisible();
   await page.goto("/compare");
-  await expect(page.getByRole("columnheader", { name: /নমুনা সুতি শার্ট/ })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: /নমুনা ক্যানভাস স্নিকার/ })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: /Sample cotton shirt/ })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: /Sample canvas sneakers/ })).toBeVisible();
   await expect(page.getByRole("rowheader", { name: "কাপড়" })).toBeVisible();
 });
 
 test("policy pages render and unknown pages are not found", async ({ page }) => {
   await page.goto("/shipping-policy");
-  await expect(page.getByRole("heading", { level: 1, name: "ডেলিভারি নীতি" })).toBeVisible();
-  await expect(page.getByText(/ঢাকা সিটির ভেতরে: ৳৭০/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Shipping policy" })).toBeVisible();
+  await expect(page.getByText(/Inside Dhaka city: ৳70/)).toBeVisible();
   await page.goto("/faq");
   const faq = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(faq.some((b) => JSON.parse(b)["@type"] === "FAQPage")).toBe(true);
   const res = await page.goto("/no-such-page");
   expect(res?.status()).toBe(404);
-  await expect(page.getByText(/পাওয়া যায়নি/).first()).toBeVisible();
+  await expect(page.getByText(/not found/i).first()).toBeVisible();
   expect((await page.goto("/products/no-such-product"))?.status()).toBe(404);
 });
 
 test("account pages send signed-out visitors to sign in", async ({ page }) => {
   await page.goto("/account/profile");
   await expect(page).toHaveURL(/\/account\/login\?next=%2Faccount%2Fprofile/);
-  await expect(page.getByRole("tab", { name: "অ্যাকাউন্ট খুলুন" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Create account" })).toBeVisible();
 });
 
 test.describe("order tracking", () => {
@@ -105,12 +105,12 @@ test.describe("order tracking", () => {
 
   test("needs both the order number and the phone", async ({ page }) => {
     await page.goto(`/track-order?order=${number}`);
-    await page.getByLabel("মোবাইল নম্বর").fill("01722000001");
-    await page.getByRole("button", { name: "অর্ডার ট্র্যাক করুন" }).click();
-    await expect(page.getByText("এই নম্বর ও ফোনে কোনো অর্ডার পাওয়া যায়নি।", { exact: false })).toBeVisible();
-    await page.getByLabel("মোবাইল নম্বর").fill("+8801722000000");
-    await page.getByRole("button", { name: "অর্ডার ট্র্যাক করুন" }).click();
-    await expect(page.getByRole("heading", { name: `অর্ডার ${number}` })).toBeVisible();
-    await expect(page.getByText("অপেক্ষমাণ (বর্তমান অবস্থা)")).toBeAttached();
+    await page.getByLabel("Mobile number").fill("01722000001");
+    await page.getByRole("button", { name: "Track your order" }).click();
+    await expect(page.getByText("No order matches that number and phone.", { exact: false })).toBeVisible();
+    await page.getByLabel("Mobile number").fill("+8801722000000");
+    await page.getByRole("button", { name: "Track your order" }).click();
+    await expect(page.getByRole("heading", { name: `Order ${number}` })).toBeVisible();
+    await expect(page.getByText("Pending (current status)")).toBeAttached();
   });
 });

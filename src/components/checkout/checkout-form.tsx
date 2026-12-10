@@ -2,7 +2,7 @@
 import { Loader2, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { placeOrderAction, quoteAction, saveDraftAction } from "@/app/(store)/checkout/actions";
+import { deliveryFeesAction, placeOrderAction, quoteAction, saveDraftAction } from "@/app/(store)/checkout/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,11 +16,11 @@ import { OrderSummary } from "./order-summary";
 type Item = { variant_id: string; quantity: number };
 
 const methodLabel: Record<string, string> = {
-  cod: "ক্যাশ অন ডেলিভারি",
-  bkash: "বিকাশ",
-  nagad: "নগদ",
-  rocket: "রকেট",
-  sslcommerz: "কার্ড / ব্যাংক (SSLCommerz)",
+  cod: "Cash on delivery",
+  bkash: "bKash",
+  nagad: "Nagad",
+  rocket: "Rocket",
+  sslcommerz: "Card / bank (SSLCommerz)",
 };
 
 export function CheckoutForm({
@@ -30,7 +30,7 @@ export function CheckoutForm({
   fees,
   onPlaced,
   summaryPosition = "side",
-  submitLabel = "অর্ডার নিশ্চিত করুন",
+  submitLabel = "Confirm order",
 }: {
   items: Item[];
   methods: Record<string, boolean>;
@@ -63,6 +63,20 @@ export function CheckoutForm({
     checkoutKey.current = sessionId(`sm.checkout.${source}`);
   }, [source]);
 
+  // Prices on the inside/outside Dhaka choice, worked out for this order's products.
+  const [liveFees, setLiveFees] = useState<DeliveryFees | undefined>(undefined);
+  useEffect(() => {
+    const parsed = JSON.parse(itemsKey) as Item[];
+    if (!parsed.length || !fees) return;
+    let alive = true;
+    deliveryFeesAction(parsed, appliedCoupon || undefined).then((f) => {
+      if (alive && f) setLiveFees(f);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [itemsKey, appliedCoupon, fees]);
+
   // The one price and delivery calculation lives in the database; ask it whenever inputs change.
   useEffect(() => {
     const parsed = JSON.parse(itemsKey) as Item[];
@@ -70,7 +84,7 @@ export function CheckoutForm({
     startQuoting(async () => {
       const q = await quoteAction(parsed, address.district, address.area, appliedCoupon || undefined);
       setQuote(q);
-      if (q?.coupon_error) setErrors((e) => ({ ...e, coupon: "কুপনটি এই অর্ডারে প্রযোজ্য নয়।" }));
+      if (q?.coupon_error) setErrors((e) => ({ ...e, coupon: "This coupon doesn't apply to this order." }));
     });
   }, [itemsKey, address.district, address.area, appliedCoupon]);
 
@@ -106,13 +120,13 @@ export function CheckoutForm({
 
   const validate = useCallback(() => {
     const e: Record<string, string> = {};
-    if (contact.name.trim().length < 2) e.name = "নাম লিখুন";
-    if (!bdPhone.safeParse(contact.phone).success) e.phone = "সঠিক মোবাইল নম্বর দিন (০১XXXXXXXXX)";
-    if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = "সঠিক ইমেইল দিন";
-    if (!address.division) e.division = "বিভাগ বেছে নিন";
-    if (!address.district) e.district = "জেলা বেছে নিন";
-    if (address.area.trim().length < 2) e.area = "এলাকা/উপজেলা দিন";
-    if (address.address.trim().length < 5) e.address = "পূর্ণ ঠিকানা লিখুন";
+    if (contact.name.trim().length < 2) e.name = "Enter a name";
+    if (!bdPhone.safeParse(contact.phone).success) e.phone = "Enter a valid mobile number (01XXXXXXXXX)";
+    if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = "Enter a valid email";
+    if (!address.division) e.division = "Choose a division";
+    if (!address.district) e.district = "Choose a district";
+    if (address.area.trim().length < 2) e.area = "Enter area/upazila";
+    if (address.address.trim().length < 5) e.address = "Enter your full address";
     return e;
   }, [contact, address]);
 
@@ -126,7 +140,7 @@ export function CheckoutForm({
       return;
     }
     if (!quote || quote.errors.length || !quote.zone) {
-      setFormError(quote?.errors[0] ? (quoteErrorText[quote.errors[0].code] ?? "") : "মোট হিসাব হচ্ছে, একটু অপেক্ষা করুন।");
+      setFormError(quote?.errors[0] ? (quoteErrorText[quote.errors[0].code] ?? "") : "Calculating the total, please wait.");
       return;
     }
     startPlacing(async () => {
@@ -170,7 +184,7 @@ export function CheckoutForm({
 
   const summary = (
     <div className="rounded-lg border bg-card p-4">
-      <h2 className="mb-3 font-display text-lg font-bold">অর্ডারের সারাংশ</h2>
+      <h2 className="mb-3 font-display text-lg font-bold">Order summary</h2>
       <OrderSummary quote={quote} pending={quoting} />
     </div>
   );
@@ -183,10 +197,10 @@ export function CheckoutForm({
     >
       <div className="space-y-6">
         <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
-          <h2 className="font-display text-lg font-bold">আপনার তথ্য</h2>
+          <h2 className="font-display text-lg font-bold">Your details</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="co-name">নাম</Label>
+              <Label htmlFor="co-name">Name</Label>
               <Input
                 id="co-name"
                 autoComplete="name"
@@ -199,13 +213,13 @@ export function CheckoutForm({
               {fieldErr("name")}
             </div>
             <div>
-              <Label htmlFor="co-phone">মোবাইল নম্বর</Label>
+              <Label htmlFor="co-phone">Mobile number</Label>
               <Input
                 id="co-phone"
                 type="tel"
                 inputMode="numeric"
                 autoComplete="tel"
-                placeholder="০১XXXXXXXXX"
+                placeholder="01XXXXXXXXX"
                 value={contact.phone}
                 aria-invalid={!!errors.phone}
                 onChange={(e) => setContact({ ...contact, phone: e.target.value })}
@@ -215,7 +229,7 @@ export function CheckoutForm({
               {fieldErr("phone")}
             </div>
             <div className="sm:col-span-2">
-              <Label htmlFor="co-email">ইমেইল (ঐচ্ছিক)</Label>
+              <Label htmlFor="co-email">Email (optional)</Label>
               <Input
                 id="co-email"
                 type="email"
@@ -231,14 +245,14 @@ export function CheckoutForm({
         </section>
 
         <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
-          <h2 className="font-display text-lg font-bold">ডেলিভারির ঠিকানা</h2>
-          <AddressFields value={address} onChange={setAddress} errors={errors} fees={fees} />
+          <h2 className="font-display text-lg font-bold">Delivery address</h2>
+          <AddressFields value={address} onChange={setAddress} errors={errors} fees={fees ? (liveFees ?? fees) : undefined} />
           <div>
-            <Label htmlFor="co-note">ডেলিভারি নির্দেশনা (ঐচ্ছিক)</Label>
+            <Label htmlFor="co-note">Delivery notes (optional)</Label>
             <Input
               id="co-note"
               value={contact.note}
-              placeholder="যেমন: অফিস সময়ে কল করবেন"
+              placeholder="e.g. Call during office hours"
               onChange={(e) => setContact({ ...contact, note: e.target.value })}
               maxLength={1000}
             />
@@ -248,8 +262,8 @@ export function CheckoutForm({
         {summaryPosition === "inline" ? summary : null}
 
         <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
-          <h2 className="font-display text-lg font-bold">পেমেন্ট</h2>
-          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="পেমেন্ট পদ্ধতি">
+          <h2 className="font-display text-lg font-bold">Payment</h2>
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Payment method">
             {Object.keys(methodLabel).map((m) => {
               const on = enabled.includes(m);
               return (
@@ -267,7 +281,7 @@ export function CheckoutForm({
                     className="accent-[var(--brand-primary)]"
                   />
                   <span className="font-medium">{methodLabel[m]}</span>
-                  {!on ? <span className="ml-auto text-xs text-muted-foreground">শিগগিরই</span> : null}
+                  {!on ? <span className="ml-auto text-xs text-muted-foreground">Coming soon</span> : null}
                 </label>
               );
             })}
@@ -276,11 +290,11 @@ export function CheckoutForm({
           <div className="flex gap-2">
             <div className="flex-1">
               <Label htmlFor="co-coupon" className="sr-only">
-                কুপন কোড
+                Coupon code
               </Label>
               <Input
                 id="co-coupon"
-                placeholder="কুপন কোড"
+                placeholder="Coupon code"
                 value={coupon}
                 aria-invalid={!!errors.coupon}
                 onChange={(e) => setCoupon(e.target.value.toUpperCase())}
@@ -295,7 +309,7 @@ export function CheckoutForm({
                 setAppliedCoupon(coupon.trim());
               }}
             >
-              প্রয়োগ করুন
+              Apply
             </Button>
           </div>
           {fieldErr("coupon")}
@@ -303,8 +317,8 @@ export function CheckoutForm({
 
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          অর্ডার সম্পন্ন না হলেও আপনার দেওয়া নাম, নম্বর ও ঠিকানা সংরক্ষিত থাকতে পারে, যাতে প্রয়োজনে আমরা অর্ডারটি সম্পন্ন করতে
-          আপনাকে কল করতে পারি। আমরা এই তথ্য অন্য কারো সাথে শেয়ার করি না।
+          Even if you don’t finish the order, the name, number and address you enter may be saved so we can call to help you complete
+          the order. We never share this information with anyone.
         </p>
 
         {formError ? (
@@ -324,7 +338,7 @@ export function CheckoutForm({
           disabled={placing || !items.length}
         >
           {placing ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          {placing ? "অর্ডার নেওয়া হচ্ছে…" : `${submitLabel}${quote?.zone ? ` (${formatBDT(quote.total)})` : ""}`}
+          {placing ? "Placing order…" : `${submitLabel}${quote?.zone ? ` (${formatBDT(quote.total)})` : ""}`}
         </Button>
       </div>
       {summaryPosition === "side" ? <aside className="lg:sticky lg:top-24 lg:self-start">{summary}</aside> : null}

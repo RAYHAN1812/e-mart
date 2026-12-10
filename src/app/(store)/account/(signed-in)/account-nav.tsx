@@ -5,10 +5,10 @@ import { Suspense } from "react";
 import { cn } from "@/lib/utils";
 
 const links = [
-  { href: "/account", label: "অর্ডার" },
-  { href: "/account/addresses", label: "ঠিকানা" },
-  { href: "/account/profile", label: "প্রোফাইল" },
-  { href: "/wishlist", label: "উইশলিস্ট" },
+  { href: "/account", label: "Orders" },
+  { href: "/account/addresses", label: "Addresses" },
+  { href: "/account/profile", label: "Profile" },
+  { href: "/wishlist", label: "Wishlist" },
 ];
 
 export function AccountNav() {

@@ -30,6 +30,7 @@ export async function saveBrandSettings(_: SettingsState, f: FormData): Promise<
     legalName: s(f, "legalName") || s(f, "name"),
     tagline: s(f, "tagline"),
     announcement: s(f, "announcement").slice(0, 400),
+    about: s(f, "about").slice(0, 300),
     contact: {
       phone: s(f, "phone"),
       whatsapp: s(f, "whatsapp"),
@@ -62,13 +63,13 @@ export async function saveBrandSettings(_: SettingsState, f: FormData): Promise<
     return { error: `${parsed.error.issues[0]?.path.join(" ")}: ${parsed.error.issues[0]?.message}` };
   const c = parsed.data.colors;
   if (contrastRatio(c.primary, c.primaryForeground) < 4.5)
-    return { error: "প্রধান রং সাদা লেখার জন্য খুব হালকা। আরও গাঢ় রং বাছাই করুন।" };
+    return { error: "The main colour is too light for white text. Choose a darker shade." };
   if (contrastRatio(c.sale, "#FFFFFF") < 4.5)
-    return { error: "সেলের রং সাদা লেখার জন্য খুব হালকা। আরও গাঢ় রং বাছাই করুন।" };
+    return { error: "The sale colour is too light for white text. Choose a darker shade." };
   const error = await writeSetting("brand", parsed.data);
-  if (error) return { error: "দোকানের তথ্য সংরক্ষণ করা যায়নি।" };
+  if (error) return { error: "Couldn't save the store details." };
   updateTag(BRAND_CACHE_TAG);
-  return { ok: "দোকানের তথ্য সংরক্ষণ হয়েছে।" };
+  return { ok: "Store details saved." };
 }
 
 export async function savePaymentSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
@@ -77,10 +78,10 @@ export async function savePaymentSettings(_: SettingsState, f: FormData): Promis
   const methods = Object.fromEntries(
     (Object.keys(ready) as (keyof typeof ready)[]).map((m) => [m, f.get(m) === "on" && ready[m]]),
   );
-  if (!Object.values(methods).some(Boolean)) return { error: "অন্তত একটি পেমেন্ট পদ্ধতি চালু রাখুন।" };
+  if (!Object.values(methods).some(Boolean)) return { error: "Keep at least one payment method on." };
   const tax = z.coerce.number().min(0).max(25).safeParse(f.get("vat"));
   const maxCod = z.coerce.number().int().min(0).max(10_000_000).safeParse(f.get("max_cod"));
-  if (!tax.success || !maxCod.success) return { error: "ভ্যাটের হার ও ক্যাশ অন ডেলিভারির সীমা দেখে নিন।" };
+  if (!tax.success || !maxCod.success) return { error: "Check the VAT rate and cash on delivery limit." };
   const errors = await Promise.all([
     writeSetting("checkout.payment_methods", methods),
     writeSetting("checkout.tax", { rate_bps: Math.round(tax.data * 100), inclusive: f.get("vat_inclusive") === "on" }),
@@ -90,10 +91,10 @@ export async function savePaymentSettings(_: SettingsState, f: FormData): Promis
       return writeSetting("checkout.rules", { ...(data?.value as object), max_cod_total: maxCod.data * 100 });
     })(),
   ]);
-  if (errors.some(Boolean)) return { error: "চেকআউট সেটিংস সংরক্ষণ করা যায়নি।" };
+  if (errors.some(Boolean)) return { error: "Couldn't save checkout settings." };
   updateTag(CATALOG_TAG);
   revalidatePath("/admin/settings");
-  return { ok: "চেকআউট সেটিংস সংরক্ষণ হয়েছে।" };
+  return { ok: "Checkout settings saved." };
 }
 
 export async function saveZones(_: SettingsState, f: FormData): Promise<SettingsState> {
@@ -114,7 +115,7 @@ export async function saveZones(_: SettingsState, f: FormData): Promise<Settings
         max_days: f.get(`max-${id}`),
       });
     if (!row.success || row.data.max_days < row.data.min_days)
-      return { error: "ডেলিভারি চার্জ ও দিন দেখে নিন। সর্বোচ্চ সময় সর্বনিম্ন সময়ের চেয়ে কম হতে পারে না।" };
+      return { error: "Check the delivery charges and days. The longest time can't be shorter than the shortest." };
     const { error } = await db
       .from("delivery_zones")
       .update({
@@ -125,11 +126,11 @@ export async function saveZones(_: SettingsState, f: FormData): Promise<Settings
         is_active: f.get(`active-${id}`) === "on",
       })
       .eq("id", id);
-    if (error) return { error: "ডেলিভারি চার্জ সংরক্ষণ করা যায়নি। ডিফল্ট জোন চালু রাখতে হবে।" };
+    if (error) return { error: "Couldn't save delivery charges. The default zone must stay active." };
   }
   updateTag(CATALOG_TAG);
   revalidatePath("/admin/settings");
-  return { ok: "ডেলিভারি চার্জ সংরক্ষণ হয়েছে।" };
+  return { ok: "Delivery charges saved." };
 }
 
 export async function saveNotificationSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
@@ -144,7 +145,7 @@ export async function saveNotificationSettings(_: SettingsState, f: FormData): P
     low_stock_emails: list("low_stock"),
     daily_report_emails: list("daily_report"),
   };
-  if (!Object.values(value).every((v) => emails.safeParse(v).success)) return { error: "একটি ইমেইল ঠিকানা সঠিক নয়।" };
+  if (!Object.values(value).every((v) => emails.safeParse(v).success)) return { error: "One of the email addresses isn't valid." };
   const error = await writeSetting("notifications.staff", value);
-  return error ? { error: "সংরক্ষণ করা যায়নি।" } : { ok: "নোটিফিকেশন ইমেইল সংরক্ষণ হয়েছে।" };
+  return error ? { error: "Couldn't save." } : { ok: "Notification emails saved." };
 }

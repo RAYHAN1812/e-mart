@@ -27,7 +27,7 @@ export function Price({
       {off > 0 && compareAt ? (
         <>
           <s className="text-sm text-muted-foreground">{formatBDT(compareAt)}</s>
-          <span className="text-sm font-medium text-sale">{bnNum(off)}% ছাড়</span>
+          <span className="text-sm font-medium text-sale">{bnNum(off)}% off</span>
         </>
       ) : null}
     </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { CompareTable } from "@/components/store/compare-table";
 
-export const metadata: Metadata = { title: "পণ্য তুলনা", robots: { index: false } };
+export const metadata: Metadata = { title: "Compare products", robots: { index: false } };
 
 export default function ComparePage() {
   return (

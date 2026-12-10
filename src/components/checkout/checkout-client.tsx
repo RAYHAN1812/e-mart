@@ -30,11 +30,11 @@ export function CheckoutClient({ methods, fees }: { methods: Record<string, bool
       <>
         {lines.some((l) => l.variantId !== buyNow.variant_id) ? (
           <p className="mb-4 rounded-md bg-secondary px-3 py-2 text-sm">
-            এই অর্ডারে শুধু এই পণ্যটি থাকবে। কার্টের অন্য পণ্যগুলো{" "}
+            This order will only contain this product. The other products stay in your{" "}
             <Link href="/cart" className="font-medium text-primary underline">
-              কার্টে
-            </Link>{" "}
-            রাখা থাকবে।
+              cart
+            </Link>
+            .
           </p>
         ) : null}
         <CheckoutForm
@@ -49,9 +49,9 @@ export function CheckoutClient({ methods, fees }: { methods: Record<string, bool
   if (!lines.length)
     return (
       <div className="rounded-lg border bg-card p-8 text-center">
-        <p className="text-lg font-medium">আপনার কার্ট খালি।</p>
+        <p className="text-lg font-medium">Your cart is empty.</p>
         <Button asChild className="mt-4">
-          <Link href="/products">কেনাকাটা শুরু করুন</Link>
+          <Link href="/products">Start shopping</Link>
         </Button>
       </div>
     );

@@ -48,11 +48,11 @@ export type PriceStockRow = { line: number; sku: string; price?: number; compare
 export function parsePriceStock(text: string): { rows: PriceStockRow[]; errors: string[] } {
   const all = parseCsv(text);
   const errors: string[] = [];
-  if (!all.length) return { rows: [], errors: ["ফাইল খালি।"] };
+  if (!all.length) return { rows: [], errors: ["The file is empty."] };
   const header = all[0].map((h) => h.trim().toLowerCase());
   const col = (name: string) => header.indexOf(name);
   const iSku = col("sku");
-  if (iSku < 0) return { rows: [], errors: ["প্রথম লাইনে sku কলাম থাকতে হবে।"] };
+  if (iSku < 0) return { rows: [], errors: ["The first line must have an sku column."] };
   const iPrice = col("price");
   const iCompare = col("compare_at_price");
   const iStock = col("stock");
@@ -62,15 +62,15 @@ export function parsePriceStock(text: string): { rows: PriceStockRow[]; errors: 
   all.slice(1).forEach((r, idx) => {
     const line = idx + 2;
     const sku = (r[iSku] ?? "").trim();
-    if (!sku) return errors.push(`লাইন ${line}: SKU নেই`);
+    if (!sku) return errors.push(`Line ${line}: missing SKU`);
     const price = iPrice >= 0 ? num(r[iPrice]) : undefined;
     const compare = iCompare >= 0 ? num(r[iCompare]) : undefined;
     const stock = iStock >= 0 ? num(r[iStock]) : undefined;
-    if (price !== undefined && !(Number.isFinite(price) && price >= 0)) return errors.push(`লাইন ${line}: দাম ঠিক নেই`);
+    if (price !== undefined && !(Number.isFinite(price) && price >= 0)) return errors.push(`Line ${line}: invalid price`);
     if (compare !== undefined && !(Number.isFinite(compare) && compare >= 0))
-      return errors.push(`লাইন ${line}: আগের দাম ঠিক নেই`);
+      return errors.push(`Line ${line}: invalid compare-at price`);
     if (stock !== undefined && !(Number.isInteger(stock) && stock >= 0))
-      return errors.push(`লাইন ${line}: স্টক ঠিক নেই`);
+      return errors.push(`Line ${line}: invalid stock`);
     rows.push({
       line,
       sku,

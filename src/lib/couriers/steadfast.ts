@@ -135,17 +135,17 @@ export function orderStatusForSteadfast(status: string): OrderStatus | null {
 }
 
 export const steadfastStatusLabel: Record<string, string> = {
-  in_review: "যাচাই চলছে",
-  pending: "পিকআপ/ডেলিভারির অপেক্ষায়",
-  hold: "স্থগিত",
-  delivered: "ডেলিভারি হয়েছে",
-  partial_delivered: "আংশিক ডেলিভারি",
-  cancelled: "বাতিল",
-  delivered_approval_pending: "ডেলিভারি অনুমোদনের অপেক্ষায়",
-  partial_delivered_approval_pending: "আংশিক ডেলিভারি অনুমোদনের অপেক্ষায়",
-  cancelled_approval_pending: "বাতিল অনুমোদনের অপেক্ষায়",
-  unknown_approval_pending: "অনুমোদনের অপেক্ষায়",
-  unknown: "অজানা",
+  in_review: "Verifying",
+  pending: "Awaiting pickup/delivery",
+  hold: "On hold",
+  delivered: "Delivered",
+  partial_delivered: "Partially delivered",
+  cancelled: "Cancelled",
+  delivered_approval_pending: "Delivery awaiting approval",
+  partial_delivered_approval_pending: "Partial delivery awaiting approval",
+  cancelled_approval_pending: "Cancellation awaiting approval",
+  unknown_approval_pending: "Awaiting approval",
+  unknown: "Unknown",
 };
 
 /** Checks the Bearer token Steadfast sends with delivery updates, in constant time. */

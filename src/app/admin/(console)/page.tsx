@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { bnNum } from "@/lib/bn";
+import { bnNum, countOf } from "@/lib/bn";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,7 +13,7 @@ import { formatBDT } from "@/lib/money";
 import { orderStatusLabel, type OrderStatus } from "@/lib/order-status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "ড্যাশবোর্ড" };
+export const metadata: Metadata = { title: "Dashboard" };
 
 type Dashboard = {
   days: number;
@@ -58,14 +58,14 @@ async function Dashboard() {
   if (!can(ctx, "orders.read") && !can(ctx, "reports.read")) {
     return (
       <div className="mx-auto max-w-3xl space-y-3">
-        <h1 className="text-xl font-semibold">স্বাগতম</h1>
-        <p className="text-muted-foreground">আপনার দায়িত্বের অংশে যেতে মেনু ব্যবহার করুন।</p>
+        <h1 className="text-xl font-semibold">Welcome</h1>
+        <p className="text-muted-foreground">Use the menu to get to the parts of the store you look after.</p>
       </div>
     );
   }
   const db = await createSupabaseServerClient();
   const { data, error } = await db.rpc("admin_dashboard", { p_days: 14 });
-  if (error || !data) return <p className="text-destructive">ড্যাশবোর্ড লোড হয়নি। আবার চেষ্টা করতে রিফ্রেশ করুন।</p>;
+  if (error || !data) return <p className="text-destructive">The dashboard couldn&apos;t load. Refresh to try again.</p>;
   const d = data as Dashboard;
   const aov =
     d.money && d.period.orders
@@ -74,45 +74,45 @@ async function Dashboard() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <h1 className="text-xl font-semibold">ড্যাশবোর্ড</h1>
+      <h1 className="text-xl font-semibold">Dashboard</h1>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
-          label="আজকের অর্ডার"
+          label="Orders today"
           value={bnNum(d.today.orders)}
           detail={d.money ? formatBDT(d.today.revenue ?? 0) : undefined}
         />
         <StatCard
-          label={`অর্ডার, গত ${bnNum(d.days)} দিন`}
+          label={`Orders, last ${d.days} days`}
           value={bnNum(d.period.orders)}
           trend={change(d.period.orders, d.previous.orders)}
-          detail={d.previous.orders ? "আগের সময়ের তুলনায়" : undefined}
+          detail={d.previous.orders ? "vs previous period" : undefined}
         />
         {d.money ? (
           <>
             <StatCard
-              label={`বিক্রি, গত ${bnNum(d.days)} দিন`}
+              label={`Revenue, last ${d.days} days`}
               value={formatBDT(d.period.revenue ?? 0)}
               trend={change(d.period.revenue ?? 0, d.previous.revenue ?? 0)}
-              detail="বাতিল বাদে"
+              detail="excludes cancelled"
             />
-            <StatCard label="গড় অর্ডার" value={aov ? formatBDT(aov) : "–"} />
+            <StatCard label="Average order" value={aov ? formatBDT(aov) : "–"} />
           </>
         ) : (
           <>
-            <StatCard label="ডেলিভারি হয়েছে" value={bnNum(d.period.delivered)} />
-            <StatCard label="বাতিল বা ফেরত" value={bnNum(d.period.cancelled)} />
+            <StatCard label="Delivered" value={bnNum(d.period.delivered)} />
+            <StatCard label="Cancelled or returned" value={bnNum(d.period.cancelled)} />
           </>
         )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <section className="rounded-lg border bg-card p-4">
-          <h2 className="text-sm font-medium">দৈনিক {d.money ? "বিক্রি" : "অর্ডার"}</h2>
+          <h2 className="text-sm font-medium">Daily {d.money ? "revenue" : "orders"}</h2>
           <DailyChart series={d.series} measure={d.money ? "revenue" : "orders"} />
         </section>
         <section className="rounded-lg border bg-card p-4">
-          <h2 className="mb-3 text-sm font-medium">যে অর্ডারগুলো দেখতে হবে</h2>
+          <h2 className="mb-3 text-sm font-medium">Orders to handle</h2>
           <ul className="divide-y text-sm">
             {queueOrder.map((s) => (
               <li key={s}>
@@ -132,13 +132,13 @@ async function Dashboard() {
                 href="/admin/inventory?filter=low"
                 className="flex items-center gap-2 rounded-md bg-warning/10 px-3 py-2 text-warning"
               >
-                <AlertTriangle className="size-4" aria-hidden="true" /> {bnNum(d.low_stock_count)}টি পণ্যের স্টক কম
+                <AlertTriangle className="size-4" aria-hidden="true" /> {countOf(d.low_stock_count, "product")} low on stock
               </Link>
             ) : null}
             {d.reviews_pending > 0 ? (
               <Link href="/admin/reviews" className="flex items-center gap-2 rounded-md bg-secondary px-3 py-2">
-                <MessageSquareText className="size-4" aria-hidden="true" /> {bnNum(d.reviews_pending)}টি রিভিউ অনুমোদনের
-                অপেক্ষায়
+                <MessageSquareText className="size-4" aria-hidden="true" /> {countOf(d.reviews_pending, "review")} awaiting
+                approval
               </Link>
             ) : null}
           </div>
@@ -149,19 +149,19 @@ async function Dashboard() {
         {can(ctx, "orders.read") ? (
           <section className="rounded-lg border bg-card">
             <div className="flex items-center justify-between p-4 pb-2">
-              <h2 className="text-sm font-medium">সাম্প্রতিক অর্ডার</h2>
+              <h2 className="text-sm font-medium">Recent orders</h2>
               <Link href="/admin/orders" className="text-sm text-primary hover:underline">
-                সব অর্ডার
+                All orders
               </Link>
             </div>
             {d.recent.length ? (
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-2 font-normal">অর্ডার</th>
-                    <th className="px-4 py-2 font-normal">গ্রাহক</th>
-                    <th className="px-4 py-2 font-normal">অবস্থা</th>
-                    <th className="px-4 py-2 text-right font-normal">মোট</th>
+                    <th className="px-4 py-2 font-normal">Order</th>
+                    <th className="px-4 py-2 font-normal">Customer</th>
+                    <th className="px-4 py-2 font-normal">Status</th>
+                    <th className="px-4 py-2 text-right font-normal">Total</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y border-t">
@@ -189,22 +189,22 @@ async function Dashboard() {
           </section>
         ) : null}
         <section className="rounded-lg border bg-card p-4">
-          <h2 className="mb-3 text-sm font-medium">বেস্ট সেলার, গত {bnNum(d.days)} দিন</h2>
+          <h2 className="mb-3 text-sm font-medium">Best sellers, last {bnNum(d.days)} days</h2>
           {d.top_products.length ? (
             <ol className="space-y-2 text-sm">
               {d.top_products.map((p) => (
                 <li key={p.name} className="flex justify-between gap-3">
                   <span className="truncate">{p.name}</span>
-                  <span className="tabular shrink-0 text-muted-foreground">{bnNum(p.units)}টি বিক্রি</span>
+                  <span className="tabular shrink-0 text-muted-foreground">{bnNum(p.units)} sold</span>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="text-sm text-muted-foreground">অর্ডার এলে বিক্রি এখানে দেখা যাবে।</p>
+            <p className="text-sm text-muted-foreground">Sales will show here once orders come in.</p>
           )}
           {d.low_stock.length ? (
             <>
-              <h2 className="mt-6 mb-3 text-sm font-medium">স্টক কম</h2>
+              <h2 className="mt-6 mb-3 text-sm font-medium">Low stock</h2>
               <ul className="space-y-2 text-sm">
                 {d.low_stock.map((v) => (
                   <li key={v.sku} className="flex justify-between gap-3">
@@ -213,7 +213,7 @@ async function Dashboard() {
                       {v.title !== "Default" ? `, ${v.title}` : ""}
                     </span>
                     <span className={`tabular shrink-0 ${v.available <= 0 ? "text-destructive" : "text-warning"}`}>
-                      {bnNum(v.available)}টি বাকি
+                      {bnNum(v.available)} left
                     </span>
                   </li>
                 ))}

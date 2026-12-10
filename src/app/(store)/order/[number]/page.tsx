@@ -13,7 +13,7 @@ import { orderStatusLabel, type OrderStatus } from "@/lib/order-status";
 import { payMethod } from "@/lib/payment-labels";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-export const metadata: Metadata = { title: "অর্ডার নিশ্চিত", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Order confirmed", robots: { index: false, follow: false } };
 
 type Order = {
   number: string;
@@ -64,20 +64,20 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
     <div className="space-y-6">
       <div className="rounded-lg border bg-card p-6 text-center">
         <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
-        <h1 className="mt-3 font-display text-2xl font-bold">ধন্যবাদ, আপনার অর্ডার নেওয়া হয়েছে!</h1>
+        <h1 className="mt-3 font-display text-2xl font-bold">Thank you, your order has been placed!</h1>
         <p className="mt-2 text-muted-foreground">
-          অর্ডার নম্বর <strong className="text-foreground">{o.number}</strong>। অর্ডার নিশ্চিত করতে আমরা শিগগিরই{" "}
-          {bnDigits(o.phone)} নম্বরে কল করব।
+          Order number <strong className="text-foreground">{o.number}</strong>. We’ll call you shortly on{" "}
+          {bnDigits(o.phone)} to confirm the order.
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          বর্তমান অবস্থা: {orderStatusLabel[o.status]}। আনুমানিক ডেলিভারি {bnNum(o.delivery_min_days)}–
-          {bnNum(o.delivery_max_days)} দিনে
+          Current status: {orderStatusLabel[o.status]}. Estimated delivery in {bnNum(o.delivery_min_days)}–
+          {bnNum(o.delivery_max_days)} days
         </p>
       </div>
 
       <section className="rounded-lg border bg-card p-5">
         <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold">
-          <Package className="size-5 text-primary" aria-hidden /> অর্ডারের বিবরণ
+          <Package className="size-5 text-primary" aria-hidden /> Order details
         </h2>
         <ul className="divide-y text-sm">
           {o.order_items.map((i, idx) => (
@@ -92,32 +92,32 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
         </ul>
         <dl className="mt-3 space-y-1 border-t pt-3 text-sm">
           <div className="flex justify-between">
-            <dt>সাবটোটাল</dt>
+            <dt>Subtotal</dt>
             <dd>{formatBDT(o.subtotal)}</dd>
           </div>
           {o.discount_total ? (
             <div className="flex justify-between text-success">
-              <dt>ছাড়</dt>
+              <dt>Discount</dt>
               <dd>-{formatBDT(o.discount_total)}</dd>
             </div>
           ) : null}
           <div className="flex justify-between">
-            <dt>ডেলিভারি চার্জ</dt>
-            <dd>{o.delivery_fee ? formatBDT(o.delivery_fee) : "ফ্রি"}</dd>
+            <dt>Delivery charges</dt>
+            <dd>{o.delivery_fee ? formatBDT(o.delivery_fee) : "Free"}</dd>
           </div>
           <div className="flex justify-between text-base font-bold">
-            <dt>মোট</dt>
+            <dt>Total</dt>
             <dd>{formatBDT(o.grand_total)}</dd>
           </div>
           <div className="flex justify-between text-muted-foreground">
-            <dt>পেমেন্ট</dt>
+            <dt>Payment</dt>
             <dd>{payMethod(o.payment_method)}</dd>
           </div>
         </dl>
       </section>
 
       <section className="rounded-lg border bg-card p-5 text-sm">
-        <h2 className="mb-2 font-display text-lg font-bold">ডেলিভারির ঠিকানা</h2>
+        <h2 className="mb-2 font-display text-lg font-bold">Delivery address</h2>
         <p>{o.customer_name}</p>
         <p>{o.address_line}</p>
         <p>
@@ -127,10 +127,10 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
 
       <div className="flex flex-wrap justify-center gap-3">
         <Button asChild>
-          <Link href={`/track-order?order=${encodeURIComponent(o.number)}`}>অর্ডার ট্র্যাক করুন</Link>
+          <Link href={`/track-order?order=${encodeURIComponent(o.number)}`}>Track your order</Link>
         </Button>
         <Button asChild variant="outline">
-          <Link href="/products">আরও কেনাকাটা করুন</Link>
+          <Link href="/products">Continue shopping</Link>
         </Button>
         {brand.contact.phone ? (
           <Button asChild variant="ghost">

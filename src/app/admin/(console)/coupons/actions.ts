@@ -10,7 +10,7 @@ const taka = z
   .string()
   .trim()
   .transform((v) => (v === "" ? null : Math.round(Number(v) * 100)))
-  .refine((v) => v === null || (Number.isFinite(v) && v >= 0), "টাকার পরিমাণ লিখুন");
+  .refine((v) => v === null || (Number.isFinite(v) && v >= 0), "Enter an amount in taka");
 const date = z
   .string()
   .trim()
@@ -27,7 +27,7 @@ const schema = z
       .string()
       .trim()
       .toUpperCase()
-      .regex(/^[A-Z0-9_-]{3,32}$/, "কোড ৩ থেকে ৩২ অক্ষরের: ইংরেজি অক্ষর, সংখ্যা, ড্যাশ বা আন্ডারস্কোর"),
+      .regex(/^[A-Z0-9_-]{3,32}$/, "Codes are 3 to 32 letters, numbers, dashes or underscores"),
     description: z.string().trim().max(200),
     kind: z.enum(["percent", "fixed", "free_shipping"]),
     percent: z.string().optional(),
@@ -47,10 +47,10 @@ const schema = z
   })
   .superRefine((c, ctx) => {
     if (c.kind === "percent" && !(Number(c.percent) >= 1 && Number(c.percent) <= 90))
-      ctx.addIssue({ code: "custom", message: "ছাড়ের শতাংশ ১ থেকে ৯০-এর মধ্যে হতে হবে" });
-    if (c.kind === "fixed" && !c.amount) ctx.addIssue({ code: "custom", message: "ছাড়ের পরিমাণ লিখুন" });
+      ctx.addIssue({ code: "custom", message: "Percent off must be between 1 and 90" });
+    if (c.kind === "fixed" && !c.amount) ctx.addIssue({ code: "custom", message: "Enter the amount off" });
     if (c.starts_at && c.ends_at && c.ends_at <= c.starts_at)
-      ctx.addIssue({ code: "custom", message: "শেষের সময় শুরুর পরে হতে হবে" });
+      ctx.addIssue({ code: "custom", message: "The end must be after the start" });
   });
 
 export async function saveCoupon(_: CouponState, form: FormData): Promise<CouponState> {
@@ -75,7 +75,7 @@ export async function saveCoupon(_: CouponState, form: FormData): Promise<Coupon
   };
   const db = await createSupabaseServerClient();
   const { error } = c.id ? await db.from("coupons").update(row).eq("id", c.id) : await db.from("coupons").insert(row);
-  if (error) return { error: error.message.includes("code") ? "এই কোড আগেই ব্যবহার হয়েছে।" : "কুপন সংরক্ষণ করা যায়নি।" };
+  if (error) return { error: error.message.includes("code") ? "That code is already used." : "Couldn't save the coupon." };
   revalidatePath("/admin/coupons");
-  return { ok: c.id ? "কুপন সংরক্ষণ হয়েছে।" : `কুপন ${c.code} তৈরি হয়েছে।` };
+  return { ok: c.id ? "Coupon saved." : `Coupon ${c.code} created.` };
 }

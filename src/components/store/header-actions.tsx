@@ -12,7 +12,7 @@ function CountBadge({ n }: { n: number }) {
       key={n}
       className="tabular absolute -top-1.5 -right-2 grid h-4.5 min-w-4.5 animate-pop place-items-center rounded-full bg-sale px-1 text-[10px] leading-none font-semibold text-white"
     >
-      {n > 99 ? "৯৯+" : bnNum(n)}
+      {n > 99 ? "99+" : bnNum(n)}
     </span>
   );
 }
@@ -21,29 +21,29 @@ export function HeaderActions() {
   const cart = useCartCount();
   const wish = wishlistStore.use().length;
   return (
-    <nav aria-label="অ্যাকাউন্ট ও কার্ট" className="flex items-center gap-1 sm:gap-2">
+    <nav aria-label="Account and cart" className="flex items-center gap-1 sm:gap-2">
       <Link
         href="/account"
         className="hidden items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-secondary sm:flex"
       >
         <User className="size-6 text-primary" aria-hidden="true" />
         <span className="hidden text-left leading-tight lg:block">
-          <span className="block text-[11px] text-muted-foreground">হ্যালো, সাইন ইন</span>
-          <span className="block text-sm font-semibold">অ্যাকাউন্ট</span>
+          <span className="block text-[11px] text-muted-foreground">Hello, sign in</span>
+          <span className="block text-sm font-semibold">Account</span>
         </span>
-        <span className="sr-only lg:hidden">আমার অ্যাকাউন্ট</span>
+        <span className="sr-only lg:hidden">Account</span>
       </Link>
       <Link
         href="/account/orders"
         className="hidden rounded-md px-2 py-1.5 leading-tight transition-colors hover:bg-secondary xl:block"
       >
-        <span className="block text-[11px] text-muted-foreground">রিটার্ন ও</span>
-        <span className="block text-sm font-semibold">অর্ডার</span>
+        <span className="block text-[11px] text-muted-foreground">Returns &</span>
+        <span className="block text-sm font-semibold">Orders</span>
       </Link>
       <Link
         href="/wishlist"
         className="relative hidden size-10 place-items-center rounded-md transition-colors hover:bg-secondary sm:grid"
-        aria-label={`উইশলিস্ট, ${bnNum(wish)}টি পণ্য`}
+        aria-label={`Wishlist, ${wish} items`}
       >
         <Heart className="size-6 text-primary" />
         <CountBadge n={wish} />
@@ -51,13 +51,13 @@ export function HeaderActions() {
       <Link
         href="/cart"
         className="flex items-center gap-1.5 rounded-md px-2 py-1.5 transition-colors hover:bg-secondary"
-        aria-label={`কার্ট, ${bnNum(cart)}টি পণ্য`}
+        aria-label={`Cart, ${cart} items`}
       >
         <span className="relative">
           <ShoppingBag className="size-7 text-primary" />
           <CountBadge n={cart} />
         </span>
-        <span className="hidden text-sm font-semibold lg:inline">কার্ট</span>
+        <span className="hidden text-sm font-semibold lg:inline">Cart</span>
       </Link>
     </nav>
   );

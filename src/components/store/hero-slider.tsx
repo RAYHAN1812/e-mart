@@ -50,7 +50,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
   return (
     <section
       aria-roledescription="carousel"
-      aria-label="অফার"
+      aria-label="Promotions"
       className={cn("relative isolate overflow-hidden rounded-2xl bg-primary text-white", className)}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -112,7 +112,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
                       className="mt-3 inline-flex h-10 w-fit animate-rise items-center rounded-full bg-accent px-5 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent/90 sm:mt-6 sm:h-12 sm:px-7 sm:text-base"
                       style={{ animationDelay: "240ms" }}
                     >
-                      {s.cta ?? "এখনই কিনুন"}
+                      {s.cta ?? "Buy now"}
                     </Link>
                   ) : null}
                 </div>
@@ -130,7 +130,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
                 key={s.id}
                 type="button"
                 onClick={() => go(i)}
-                aria-label={`${bnNum(i + 1)} নম্বর স্লাইড দেখুন`}
+                aria-label={`Show slide ${i + 1}`}
                 aria-current={i === index}
                 className="group/dot relative h-6 flex-1 sm:max-w-20"
               >
@@ -152,7 +152,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
             <button
               type="button"
               onClick={() => go(index - 1)}
-              aria-label="আগের স্লাইড"
+              aria-label="Previous slide"
               className="hidden size-10 place-items-center rounded-full border border-white/30 bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground sm:grid"
             >
               <ChevronLeft className="size-5" />
@@ -160,7 +160,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
             <button
               type="button"
               onClick={() => go(index + 1)}
-              aria-label="পরের স্লাইড"
+              aria-label="Next slide"
               className="hidden size-10 place-items-center rounded-full border border-white/30 bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground sm:grid"
             >
               <ChevronRight className="size-5" />

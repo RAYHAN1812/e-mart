@@ -14,7 +14,7 @@ import { mediaUrl } from "@/lib/media";
 
 export async function generateMetadata({ params }: PageProps<"/lp/[slug]">): Promise<Metadata> {
   const lp = await getLandingPage((await params).slug);
-  if (!lp) return { title: "পাওয়া যায়নি", robots: { index: false } };
+  if (!lp) return { title: "Not found", robots: { index: false } };
   return {
     title: lp.title,
     description: lp.subheadline ?? lp.headline,
@@ -71,7 +71,7 @@ async function Landing({ params }: Pick<PageProps<"/lp/[slug]">, "params">) {
           {product.rating_count > 0 ? (
             <div className="flex items-center gap-2 text-sm">
               <Rating value={product.rating_avg} count={product.rating_count} className="text-sm" />
-              <span>রিভিউ</span>
+              <span>Reviews</span>
             </div>
           ) : null}
           {lp.offer_text ? (
@@ -103,9 +103,9 @@ async function Landing({ params }: Pick<PageProps<"/lp/[slug]">, "params">) {
 
       <ul className="grid grid-cols-3 gap-2 text-center text-xs sm:text-sm">
         {[
-          [Truck, "সারা দেশে হোম ডেলিভারি"],
-          [ShieldCheck, "পণ্য দেখে টাকা দিন"],
-          [Undo2, "সহজ রিটার্ন"],
+          [Truck, "Home delivery across the country"],
+          [ShieldCheck, "Check before you pay"],
+          [Undo2, "Easy returns"],
         ].map(([Icon, text]) => {
           const I = Icon as typeof Truck;
           return (
@@ -119,7 +119,7 @@ async function Landing({ params }: Pick<PageProps<"/lp/[slug]">, "params">) {
 
       {lp.benefits.length ? (
         <section className="rounded-xl border bg-card p-5 sm:p-6">
-          <h2 className="mb-4 font-display text-2xl font-bold">কেন এই পণ্যটি নেবেন</h2>
+          <h2 className="mb-4 font-display text-2xl font-bold">Why buy this product</h2>
           <ul className="grid gap-3 sm:grid-cols-2">
             {lp.benefits.map((b, i) => (
               <li key={i} className="flex gap-2">
@@ -135,7 +135,7 @@ async function Landing({ params }: Pick<PageProps<"/lp/[slug]">, "params">) {
         <section className="overflow-hidden rounded-xl border bg-black">
           <iframe
             src={video}
-            title={`${product.name} ভিডিও`}
+            title={`${product.name} video`}
             className="aspect-video w-full"
             loading="lazy"
             allow="encrypted-media; picture-in-picture"
@@ -169,7 +169,7 @@ async function Landing({ params }: Pick<PageProps<"/lp/[slug]">, "params">) {
 
       {reviews.length ? (
         <section className="space-y-3">
-          <h2 className="font-display text-2xl font-bold">গ্রাহকরা যা বলছেন</h2>
+          <h2 className="font-display text-2xl font-bold">What customers say</h2>
           <ul className="grid gap-3 sm:grid-cols-2">
             {reviews.slice(0, 6).map((r) => (
               <li key={r.id} className="rounded-lg border bg-card p-4 text-sm">
@@ -180,7 +180,7 @@ async function Landing({ params }: Pick<PageProps<"/lp/[slug]">, "params">) {
                 {r.body ? <p className="mt-2 whitespace-pre-line">{r.body}</p> : null}
                 <p className="mt-2 text-xs text-muted-foreground">
                   {r.author}
-                  {r.is_verified ? ", যাচাইকৃত ক্রেতা" : ""}
+                  {r.is_verified ? ", verified buyer" : ""}
                 </p>
               </li>
             ))}
@@ -189,14 +189,14 @@ async function Landing({ params }: Pick<PageProps<"/lp/[slug]">, "params">) {
       ) : null}
 
       <section id="order" className="scroll-mt-4 rounded-xl border-2 border-primary bg-white p-4 sm:p-6">
-        <h2 className="mb-1 text-center font-display text-2xl font-bold">অর্ডার করতে নিচের ফর্মটি পূরণ করুন</h2>
-        <p className="mb-5 text-center text-sm text-muted-foreground">অর্ডার নিশ্চিত করতে আমরা আপনাকে কল করব।</p>
+        <h2 className="mb-1 text-center font-display text-2xl font-bold">Fill in the form below to order</h2>
+        <p className="mb-5 text-center text-sm text-muted-foreground">We’ll call you to confirm the order.</p>
         <LandingOrder variants={variants} methods={methods} fees={fees} slug={lp.slug} ctaLabel={lp.cta_label} />
       </section>
 
       {lp.faqs.length ? (
         <section className="space-y-2">
-          <h2 className="font-display text-2xl font-bold">সাধারণ জিজ্ঞাসা</h2>
+          <h2 className="font-display text-2xl font-bold">Frequently asked questions</h2>
           {lp.faqs.map((f, i) => (
             <details key={i} className="rounded-lg border bg-card p-4">
               <summary className="cursor-pointer font-medium">{f.q}</summary>

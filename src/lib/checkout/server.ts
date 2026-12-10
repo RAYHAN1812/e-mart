@@ -60,7 +60,7 @@ export async function placeOrder(raw: CheckoutInput, userId: string | null): Pro
   const parsed = checkoutSchema.safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    return { ok: false, error: issue?.message ?? "তথ্য ঠিক নেই।", field: String(issue?.path[0] ?? "") };
+    return { ok: false, error: issue?.message ?? "Details are not valid.", field: String(issue?.path[0] ?? "") };
   }
   const v = parsed.data;
   const admin = createSupabaseAdminClient();
@@ -130,9 +130,9 @@ export async function placeOrder(raw: CheckoutInput, userId: string | null): Pro
       if (error.message.includes(k)) return { ok: false, error: quoteErrorText[k] };
     }
     if (error.message.includes("customer_blocked"))
-      return { ok: false, error: "এই নম্বর থেকে অর্ডার নেওয়া যাচ্ছে না। আমাদের সাথে যোগাযোগ করুন।" };
+      return { ok: false, error: "We can't take orders from this number. Please contact us." };
     console.error("place_order failed", error.code, error.message);
-    return { ok: false, error: "অর্ডার নেওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।" };
+    return { ok: false, error: "Couldn't place the order. Please try again in a moment." };
   }
 
   const r = data as { number: string; tracking_token: string; grand_total: number };

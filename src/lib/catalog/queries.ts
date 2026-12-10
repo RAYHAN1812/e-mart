@@ -134,7 +134,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
   const { data } = await db
     .from("products")
     .select(
-      `id,slug,name,short_description,description,warranty,delivery_note,extra_delivery_fee,seo_title,seo_description,rating_avg,rating_count,
+      `id,slug,name,short_description,description,warranty,delivery_note,extra_delivery_fee,delivery_fee_inside,delivery_fee_outside,free_delivery_min_qty,seo_title,seo_description,rating_avg,rating_count,
        category:categories!inner(id,parent_id,name,slug,description,image_path,position,seo_title,seo_description),
        brand:brands(name,slug),
        variants:product_variants(id,sku,title,options,price,compare_at_price,is_default,position,is_active,inventory:inventory_levels(on_hand,reserved,track_inventory)),

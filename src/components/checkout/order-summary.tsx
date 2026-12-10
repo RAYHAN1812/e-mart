@@ -33,28 +33,31 @@ export function OrderSummary({ quote, pending }: { quote: Quote | null; pending?
       </ul>
       <dl className="space-y-1.5 border-t pt-3 text-sm">
         <div className="flex justify-between">
-          <dt>সাবটোটাল</dt>
+          <dt>Subtotal</dt>
           <dd className="tabular-nums">{formatBDT(quote.subtotal)}</dd>
         </div>
         {quote.discount > 0 ? (
           <div className="flex justify-between text-success">
-            <dt>ছাড়{quote.coupon ? ` (${quote.coupon.code})` : ""}</dt>
+            <dt>Discount{quote.coupon ? ` (${quote.coupon.code})` : ""}</dt>
             <dd className="tabular-nums">-{formatBDT(quote.discount)}</dd>
           </div>
         ) : null}
         <div className="flex justify-between">
-          <dt>ডেলিভারি চার্জ{hasZone ? ` (${quote.zone!.name})` : ""}</dt>
+          <dt>Delivery charges{hasZone ? ` (${quote.zone!.name})` : ""}</dt>
           <dd className="tabular-nums">
-            {hasZone ? (quote.delivery_fee === 0 ? "ফ্রি" : formatBDT(quote.delivery_fee)) : "জেলা বেছে নিন"}
+            {hasZone ? (quote.delivery_fee === 0 ? "Free" : formatBDT(quote.delivery_fee)) : "Choose a district"}
           </dd>
         </div>
+        {hasZone && quote.free_delivery_offer ? (
+          <p className="text-xs font-medium text-success">Free delivery offer applied</p>
+        ) : null}
         {hasZone ? (
           <p className="text-xs text-muted-foreground">
-            ডেলিভারি সময়: {bnNum(quote.zone!.min_days)}–{bnNum(quote.zone!.max_days)} দিন
+            Delivery time: {bnNum(quote.zone!.min_days)}–{bnNum(quote.zone!.max_days)} days
           </p>
         ) : null}
         <div className="flex justify-between border-t pt-2 text-base font-bold">
-          <dt>মোট</dt>
+          <dt>Total</dt>
           <dd className="tabular-nums">{formatBDT(quote.total)}</dd>
         </div>
       </dl>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Banknote, RotateCcw, ShieldCheck, Sparkles, Truck } from "lucide-react";
-import { bnNum } from "@/lib/bn";
+import { countOf } from "@/lib/bn";
 import { Reveal } from "@/components/motion/reveal";
 import { Countdown } from "@/components/store/countdown";
 import { HeroSlider } from "@/components/store/hero-slider";
@@ -70,16 +70,16 @@ async function Hero() {
               <span className="relative flex size-2">
                 <span className="relative inline-flex size-2 rounded-full bg-accent" />
               </span>
-              এখন চলছে
+              Live now
             </span>
-            <span className="mt-2 font-display text-2xl leading-tight font-medium sm:text-3xl">ফ্ল্যাশ সেল</span>
+            <span className="mt-2 font-display text-2xl leading-tight font-medium sm:text-3xl">Flash sale</span>
             {ends ? (
               <span className="relative z-10 mt-3 hidden sm:block">
                 <Countdown endsAt={ends} tone="light" />
               </span>
             ) : null}
             <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-medium">
-              অফার দেখুন
+              Shop the sale
               <ArrowUpRight
                 className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                 aria-hidden="true"
@@ -99,11 +99,11 @@ async function Hero() {
           >
             <span className="flex items-center gap-2 text-sm font-medium opacity-80">
               <Sparkles className="size-4" aria-hidden="true" />
-              সদ্য এসেছে
+              Just landed
             </span>
-            <span className="mt-2 font-display text-2xl leading-tight font-medium sm:text-3xl">নতুন পণ্য</span>
+            <span className="mt-2 font-display text-2xl leading-tight font-medium sm:text-3xl">New product</span>
             <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-medium">
-              নতুন কী এল দেখুন
+              See what’s new
               <ArrowUpRight
                 className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                 aria-hidden="true"
@@ -137,7 +137,7 @@ async function Categories({ title }: { title: string }) {
   );
   return (
     <section>
-      <SectionHeading title={title} href="/categories" linkLabel="সব ক্যাটাগরি" />
+      <SectionHeading title={title} href="/categories" linkLabel="All categories" />
       <ul className="grid grid-cols-4 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-8">
         {tiles.map(({ c, image, total }) => (
           <li key={c.id}>
@@ -157,7 +157,7 @@ async function Categories({ title }: { title: string }) {
                 ) : null}
               </span>
               <span className="line-clamp-2 text-xs leading-tight font-medium sm:text-sm">{c.name}</span>
-              <span className="hidden text-[11px] text-muted-foreground sm:block">{bnNum(total)}টি পণ্য</span>
+              <span className="hidden text-[11px] text-muted-foreground sm:block">{countOf(total, "product")}</span>
             </Link>
           </li>
         ))}
@@ -172,7 +172,7 @@ async function Flash({ title }: { title: string }) {
   const ends = items.map((i) => i.flash_ends_at!).sort()[0];
   return (
     <section className="relative overflow-hidden rounded-lg border border-t-4 border-t-sale bg-card p-3 sm:p-5">
-      <SectionHeading title={title} note="এই দামে স্টক সীমিত" href="/flash-sale" aside={<Countdown endsAt={ends} />} />
+      <SectionHeading title={title} note="Limited stock at these prices" href="/flash-sale" aside={<Countdown endsAt={ends} />} />
       <ProductRail products={items} />
     </section>
   );
@@ -216,7 +216,7 @@ async function AllProducts({ searchParams }: { searchParams: PageProps<"/">["sea
   if (!items.length) return null;
   return (
     <section id="all-products" className="rounded-lg border bg-card p-3 sm:p-5">
-      <SectionHeading title="সব পণ্য" href="/products" linkLabel="সব পণ্যের পাতা" />
+      <SectionHeading title="All products" href="/products" linkLabel="All products page" />
       <ProductGrid products={items} />
       <div className="mt-5">
         <Pagination page={page} total={total} perPage={ALL_PER_PAGE} basePath="/" params={{}} />
@@ -256,10 +256,10 @@ async function Collections({ title }: { title: string }) {
     listProducts({ flashOnly: true, perPage: 4 }),
   ]);
   const tiles = [
-    { title: "৳১,০০০-এর নিচে", href: "/products?max=1000&stock=1", r: under },
-    { title: "৩০% বা বেশি ছাড়", href: "/offers?discount=30", r: big },
-    { title: "নতুন এসেছে", href: "/products?sort=newest", r: fresh },
-    { title: "ফ্ল্যাশ সেল", href: "/flash-sale", r: flash },
+    { title: "Under ৳1,000", href: "/products?max=1000&stock=1", r: under },
+    { title: "30% or more off", href: "/offers?discount=30", r: big },
+    { title: "New arrivals", href: "/products?sort=newest", r: fresh },
+    { title: "Flash sale", href: "/flash-sale", r: flash },
   ].filter((t) => t.r.items.length >= 2);
   if (!tiles.length) return null;
   return (
@@ -289,7 +289,7 @@ async function Collections({ title }: { title: string }) {
             ))}
           </ul>
           <Link href={t.href} className="mt-3 text-sm font-medium text-primary hover:underline">
-            সব দেখুন
+            View all
           </Link>
         </div>
       ))}
@@ -325,27 +325,27 @@ async function Trust() {
   const items = [
     {
       icon: Truck,
-      title: "সারা দেশে ডেলিভারি",
+      title: "Delivery across Bangladesh",
       text: fastest
-        ? `${fastest.name}: ${bnNum(fastest.min_days)}-${bnNum(fastest.max_days)} দিন${threshold ? `। ${formatBDT(threshold)}-এর বেশি কেনাকাটায় ডেলিভারি ফ্রি` : ""}`
-        : "দেশের ৬৪ জেলায় ডেলিভারি",
+        ? `${fastest.name}: ${fastest.min_days} to ${fastest.max_days} days${threshold ? `. Free delivery over ${formatBDT(threshold)}` : ""}`
+        : "Delivery to all 64 districts",
     },
     {
       icon: Banknote,
-      title: "ক্যাশ অন ডেলিভারি",
-      text: "পণ্য হাতে পেয়ে টাকা দিন, অথবা বিকাশ, নগদ, রকেট বা কার্ডে অনলাইনে পেমেন্ট করুন",
+      title: "Cash on delivery",
+      text: "Pay when your order arrives, or pay online with bKash, Nagad, Rocket or card",
     },
-    { icon: RotateCcw, title: "সহজ রিটার্ন", text: "রিটার্ন নীতি অনুযায়ী যোগ্য পণ্য সহজে ফেরত দিন" },
+    { icon: RotateCcw, title: "Easy returns", text: "Return eligible items as set out in our return policy" },
     {
       icon: ShieldCheck,
-      title: "নিরাপদ পেমেন্ট",
-      text: "অর্ডার নিশ্চিত করার আগে প্রতিটি পেমেন্ট পেমেন্ট প্রতিষ্ঠান থেকে যাচাই করা হয়",
+      title: "Secure checkout",
+      text: "Payments are verified with the provider before an order is confirmed",
     },
   ];
   return (
     <section aria-labelledby="why-us">
       <h2 id="why-us" data-reveal="" className="mb-4 font-display text-xl leading-tight font-bold sm:text-2xl">
-        কেন {brand.name}
+        Why {brand.name}
       </h2>
       <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         {items.map(({ icon: Icon, title, text }, i) => (
@@ -374,9 +374,9 @@ async function Newsletter() {
   return (
     <section className="relative isolate grid gap-6 overflow-hidden rounded-lg bg-primary p-6 text-primary-foreground sm:p-10 lg:grid-cols-2 lg:items-center">
       <div data-reveal="">
-        <h2 className="font-display text-2xl font-bold sm:text-3xl">অফারের খবর সবার আগে পান</h2>
+        <h2 className="font-display text-2xl font-bold sm:text-3xl">Hear about offers first</h2>
         <p className="mt-2 text-primary-foreground/80">
-          {brand.name}-এর ফ্ল্যাশ সেল, নতুন পণ্য আর গ্রাহকদের জন্য বিশেষ কুপন। সপ্তাহে এক বা দুটি ইমেইল।
+          {brand.name} flash sales, new products and special coupons for subscribers. One or two emails a week.
         </p>
       </div>
       <div data-reveal="" style={{ "--i": 2 } as React.CSSProperties}>
@@ -391,20 +391,20 @@ async function Social() {
   const brand = await getBrand();
   const links = (
     [
-      ["ফেসবুক", brand.social.facebook],
-      ["ইনস্টাগ্রাম", brand.social.instagram],
-      ["ইউটিউব", brand.social.youtube],
-      ["টিকটক", brand.social.tiktok],
+      ["Facebook", brand.social.facebook],
+      ["Instagram", brand.social.instagram],
+      ["YouTube", brand.social.youtube],
+      ["TikTok", brand.social.tiktok],
     ] as const
   ).filter(([, url]) => url);
   if (!links.length) return null;
   return (
     <section aria-labelledby="social" className="rounded-lg border bg-card p-6 text-center sm:p-8">
       <h2 id="social" data-reveal="" className="font-display text-2xl font-bold sm:text-3xl">
-        আমাদের সাথে থাকুন
+        Stay with us
       </h2>
       <p data-reveal="" className="mt-2 text-muted-foreground">
-        নতুন পণ্য, অফার আর লাইভ সেলের খবর পেতে {brand.name}-কে ফলো করুন
+        For new products, offers and live sale news, follow {brand.name}
       </p>
       <ul className="mt-6 flex flex-wrap justify-center gap-3">
         {links.map(([label, url]) => (
@@ -442,29 +442,29 @@ function sectionBody(s: HomeSection) {
     case "hero":
       return <Hero key={s.id} />;
     case "categories":
-      return <Categories key={s.id} title={t("ক্যাটাগরি")} />;
+      return <Categories key={s.id} title={t("Categories")} />;
     case "flash_sale":
-      return <Flash key={s.id} title={t("ফ্ল্যাশ সেল")} />;
+      return <Flash key={s.id} title={t("Flash sale")} />;
     case "featured":
-      return <Rail key={s.id} title={t("বাছাই করা পণ্য")} href="/products" kind="featured" />;
+      return <Rail key={s.id} title={t("Featured products")} href="/products" kind="featured" />;
     case "best_sellers":
-      return <Rail key={s.id} title={t("বেস্ট সেলার")} href="/products?sort=best" kind="best" />;
+      return <Rail key={s.id} title={t("Best sellers")} href="/products?sort=best" kind="best" />;
     case "new_arrivals":
-      return <Rail key={s.id} title={t("নতুন এসেছে")} href="/products?sort=newest" kind="newest" />;
+      return <Rail key={s.id} title={t("New arrivals")} href="/products?sort=newest" kind="newest" />;
     case "trending":
-      return <Trending key={s.id} title={t("এখন জনপ্রিয়")} />;
+      return <Trending key={s.id} title={t("Trending now")} />;
     case "recommended":
-      return <Recommended key={s.id} title={t("আপনার জন্য")} />;
+      return <Recommended key={s.id} title={t("Recommended for you")} />;
     case "promo":
-      return <Collections key={s.id} title={t("অফার কালেকশন")} />;
+      return <Collections key={s.id} title={t("Offer collections")} />;
     case "testimonials":
-      return <Testimonials key={s.id} title={t("গ্রাহকদের মতামত")} />;
+      return <Testimonials key={s.id} title={t("What customers say")} />;
     case "trust":
       return <Trust key={s.id} />;
     case "newsletter":
       return <Newsletter key={s.id} />;
     case "product_list":
-      return <ProductList key={s.id} title={t("পণ্য")} config={s.config} />;
+      return <ProductList key={s.id} title={t("Products")} config={s.config} />;
     default:
       return null;
   }

@@ -9,14 +9,14 @@ export function ReviewForm({ productId }: { productId: string }) {
   const [state, action, pending] = useActionState<ReviewState, FormData>(submitReview, {});
   const [rating, setRating] = useState(0);
   if (state.ok)
-    return <p className="rounded-lg bg-success/10 p-4 text-success">ধন্যবাদ। যাচাইয়ের পর আপনার রিভিউ দেখা যাবে।</p>;
+    return <p className="rounded-lg bg-success/10 p-4 text-success">Thanks. Your review will appear after a quick check.</p>;
   return (
     <form action={action} className="grid gap-4 rounded-xl border p-5">
-      <h3 className="font-medium">রিভিউ লিখুন</h3>
+      <h3 className="font-medium">Write a review</h3>
       <input type="hidden" name="productId" value={productId} />
       <input type="hidden" name="rating" value={rating} />
       <fieldset>
-        <legend className="mb-1 text-sm">আপনার রেটিং</legend>
+        <legend className="mb-1 text-sm">Your rating</legend>
         <div className="flex gap-1">
           {[1, 2, 3, 4, 5].map((n) => (
             <button
@@ -36,7 +36,7 @@ export function ReviewForm({ productId }: { productId: string }) {
         <input name="title" maxLength={120} className="h-10 rounded-md border border-input px-3" />
       </label>
       <label className="grid gap-1.5 text-sm">
-        আপনার রিভিউ
+        Your review
         <textarea
           name="body"
           required
@@ -52,7 +52,7 @@ export function ReviewForm({ productId }: { productId: string }) {
         </p>
       ) : null}
       <Button type="submit" disabled={pending} className="w-fit">
-        {pending ? "পাঠানো হচ্ছে…" : "রিভিউ জমা দিন"}
+        {pending ? "Sending…" : "Submit review"}
       </Button>
     </form>
   );

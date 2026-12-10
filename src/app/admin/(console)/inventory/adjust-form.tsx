@@ -11,30 +11,30 @@ export function AdjustForm({ variantId }: { variantId: string }) {
         name="change"
         inputMode="numeric"
         placeholder="+10 or -2"
-        aria-label="পরিবর্তন"
+        aria-label="Change"
         className="h-8 w-20 rounded-md border border-input bg-background px-2 text-sm"
         required
       />
       <select
         name="reason"
-        aria-label="কারণ"
+        aria-label="Reason"
         className="h-8 rounded-md border border-input bg-background px-1.5 text-sm"
         defaultValue="purchase"
       >
-        <option value="purchase">পাওয়া গেছে</option>
-        <option value="adjustment">গণনা সংশোধন</option>
-        <option value="damage">নষ্ট</option>
-        <option value="return_restock">গ্রাহকের ফেরত</option>
+        <option value="purchase">Received</option>
+        <option value="adjustment">Count correction</option>
+        <option value="damage">Damaged</option>
+        <option value="return_restock">Customer return</option>
       </select>
       <input
         name="note"
-        placeholder="নোট"
-        aria-label="নোট"
+        placeholder="Note"
+        aria-label="Note"
         maxLength={300}
         className="h-8 w-28 rounded-md border border-input bg-background px-2 text-sm"
       />
       <button type="submit" disabled={pending} className="h-8 rounded-md border px-2.5 text-sm hover:bg-secondary">
-        সংরক্ষণ
+        Save
       </button>
       {state.error ? (
         <span role="alert" className="text-xs text-destructive">

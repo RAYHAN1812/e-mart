@@ -9,22 +9,22 @@ export type LandingState = { ok?: string; error?: string };
 
 const schema = z.object({
   id: z.string().uuid().optional().or(z.literal("")),
-  product_id: z.string().uuid("পণ্য বেছে নিন"),
+  product_id: z.string().uuid("Choose a product"),
   slug: z
     .string()
     .trim()
     .toLowerCase()
-    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "লিংক শুধু ইংরেজি ছোট হাতের অক্ষর, সংখ্যা ও - দিয়ে লিখুন")
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use only lowercase English letters, numbers and - for the link")
     .max(80),
-  title: z.string().trim().min(2, "শিরোনাম লিখুন").max(120),
-  headline: z.string().trim().min(2, "মূল শিরোনাম লিখুন").max(200),
+  title: z.string().trim().min(2, "Enter a title").max(120),
+  headline: z.string().trim().min(2, "Enter a headline").max(200),
   subheadline: z.string().trim().max(400).optional(),
   hero_image_path: z.string().trim().max(500).optional(),
   video_url: z
     .string()
     .trim()
     .max(500)
-    .refine((v) => !v || v.startsWith("https://"), "ভিডিও লিংক https:// দিয়ে শুরু হতে হবে")
+    .refine((v) => !v || v.startsWith("https://"), "Video link must start with https://")
     .optional(),
   benefits: z.string().max(4000).optional(),
   faqs: z.string().max(8000).optional(),
@@ -61,7 +61,7 @@ export async function saveLandingPage(_: LandingState, form: FormData): Promise<
   const { benefits, faqs } = await parseBlocks(v.benefits, v.faqs);
   // datetime-local is Bangladesh time (UTC+6).
   const offerEnds = v.offer_ends_at ? new Date(`${v.offer_ends_at}:00+06:00`) : null;
-  if (offerEnds && Number.isNaN(offerEnds.getTime())) return { error: "অফারের শেষ সময় ঠিক নেই।" };
+  if (offerEnds && Number.isNaN(offerEnds.getTime())) return { error: "The offer end time is not valid." };
   const row = {
     product_id: v.product_id,
     slug: v.slug,
@@ -87,11 +87,11 @@ export async function saveLandingPage(_: LandingState, form: FormData): Promise<
         .select("id, slug")
         .single();
   if (res.error) {
-    return { error: res.error.code === "23505" ? "এই লিংকটি আগেই ব্যবহার হয়েছে। অন্য লিংক দিন।" : "সংরক্ষণ করা যায়নি।" };
+    return { error: res.error.code === "23505" ? "This link is already used. Choose another." : "Couldn't save." };
   }
   updateTag(`landing:${res.data.slug}`);
   if (!v.id) redirect(`/admin/landing-pages/${res.data.id}?saved=1`);
-  return { ok: "সংরক্ষিত হয়েছে।" };
+  return { ok: "Saved." };
 }
 
 export async function deleteLandingPage(form: FormData) {

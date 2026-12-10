@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export function SectionHeading({
   title,
   href,
-  linkLabel = "সব দেখুন",
+  linkLabel = "View all",
   aside,
   note,
   className,

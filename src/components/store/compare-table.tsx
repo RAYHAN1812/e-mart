@@ -33,10 +33,10 @@ export function CompareTable() {
         <GitCompare className="size-8 text-primary" />
         <h2 className="mt-3 font-display text-xl">No products to compare</h2>
         <p className="mt-1 max-w-sm text-muted-foreground">
-          কোনো পণ্য খুলে “তুলনা করুন” চাপুন। একবারে সর্বোচ্চ ৪টি পণ্য তুলনা করা যায়।
+          Open a product and choose Compare. You can compare up to 4 at a time.
         </p>
         <Button asChild className="mt-5">
-          <Link href="/products">পণ্য দেখুন</Link>
+          <Link href="/products">Browse products</Link>
         </Button>
       </div>
     );
@@ -68,7 +68,7 @@ export function CompareTable() {
                     type="button"
                     onClick={() => toggleCompare(c.id)}
                     className="absolute top-2 right-2 grid size-8 place-items-center rounded-full bg-white shadow-sm"
-                    aria-label={`${c.name} তুলনা থেকে সরান`}
+                    aria-label={`Remove ${c.name} from compare`}
                   >
                     <X className="size-4" />
                   </button>
@@ -81,31 +81,31 @@ export function CompareTable() {
           </tr>
         </thead>
         <tbody className="divide-y border-y">
-          <Row label="দাম">
+          <Row label="Price">
             {cards.map((c) => (
               <td key={c.id} className="p-3">
                 <Price price={c.price} compareAt={c.compare_at_price} />
               </td>
             ))}
           </Row>
-          <Row label="রেটিং">
+          <Row label="Rating">
             {cards.map((c) => (
               <td key={c.id} className="p-3">
-                {c.rating_count ? <Rating value={Number(c.rating_avg)} count={c.rating_count} /> : "এখনো রিভিউ নেই"}
+                {c.rating_count ? <Rating value={Number(c.rating_avg)} count={c.rating_count} /> : "No reviews yet"}
               </td>
             ))}
           </Row>
-          <Row label="ব্র্যান্ড">
+          <Row label="Brand">
             {cards.map((c) => (
               <td key={c.id} className="p-3">
                 {c.brand_name ?? "–"}
               </td>
             ))}
           </Row>
-          <Row label="স্টক">
+          <Row label="Stock">
             {cards.map((c) => (
               <td key={c.id} className="p-3">
-                {c.available > 0 ? "স্টকে আছে" : "স্টক শেষ"}
+                {c.available > 0 ? "In stock" : "Out of stock"}
               </td>
             ))}
           </Row>

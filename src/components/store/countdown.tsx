@@ -24,19 +24,19 @@ export function Countdown({ endsAt, tone = "sale" }: { endsAt: string; tone?: "s
   const { d, h, m, s } = parts(Date.parse(endsAt) - now);
   const pad = (n: number) => String(n).padStart(2, "0");
   const units = [
-    ...(d > 0 ? [[d, "দিন", "days"] as const] : []),
-    [h, "ঘ", "hours"],
-    [m, "মি", "minutes"],
-    [s, "সে", "seconds"],
+    ...(d > 0 ? [[d, "d", "days"] as const] : []),
+    [h, "h", "hours"],
+    [m, "m", "minutes"],
+    [s, "s", "seconds"],
   ] as const;
   return (
     <p
       role="timer"
       className={cn("tabular flex items-center gap-1.5 text-sm", tone === "sale" ? "text-sale" : "text-white")}
-      aria-label={`শেষ হবে ${d ? `${bnNum(d)} দিন ` : ""}${bnNum(h)} ঘণ্টা ${bnNum(m)} মিনিটে`}
+      aria-label={`Ends in ${d ? `${bnNum(d)} days ` : ""}${bnNum(h)} hours ${bnNum(m)} minutes`}
     >
       <span className={cn("mr-0.5", tone === "sale" ? "text-muted-foreground" : "text-white")} aria-hidden="true">
-        শেষ হবে
+        Ends in
       </span>
       {units.map(([v, short, label], i) => (
         <span key={label} className="flex items-center gap-1.5" aria-hidden="true">
@@ -50,7 +50,7 @@ export function Countdown({ endsAt, tone = "sale" }: { endsAt: string; tone?: "s
             )}
           >
             <span key={v} className="block animate-in duration-300 fade-in-0 slide-in-from-top-2">
-              {short === "দিন" ? bnNum(v) : bnDigits(pad(v))}
+              {short === "d" ? bnNum(v) : bnDigits(pad(v))}
               <span className="ml-px text-[10px] font-medium">{short}</span>
             </span>
           </span>

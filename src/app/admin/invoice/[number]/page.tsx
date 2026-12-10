@@ -10,14 +10,14 @@ import { areaLabel, districtLabel } from "@/lib/bd-locations";
 import { formatBDT } from "@/lib/money";
 import { PrintButton } from "./print-button";
 
-export const metadata: Metadata = { title: "ইনভয়েস", robots: { index: false } };
+export const metadata: Metadata = { title: "Invoice", robots: { index: false } };
 
 const payLabel: Record<string, string> = {
-  cod: "ক্যাশ অন ডেলিভারি",
-  sslcommerz: "কার্ড / ব্যাংক",
-  bkash: "বিকাশ",
-  nagad: "নগদ",
-  rocket: "রকেট",
+  cod: "Cash on delivery",
+  sslcommerz: "Card / bank",
+  bkash: "bKash",
+  nagad: "Nagad",
+  rocket: "Rocket",
 };
 
 export default function InvoicePage({ params }: PageProps<"/admin/invoice/[number]">) {
@@ -45,9 +45,9 @@ async function Invoice({ params }: Pick<PageProps<"/admin/invoice/[number]">, "p
   if (!o) notFound();
   const items = o.items as Item[];
   const rows: [string, number][] = [
-    ["সাবটোটাল", o.subtotal],
-    ...(o.discount_total ? [["ছাড়", -o.discount_total] as [string, number]] : []),
-    ["ডেলিভারি চার্জ", o.delivery_fee],
+    ["Subtotal", o.subtotal],
+    ...(o.discount_total ? [["Discount", -o.discount_total] as [string, number]] : []),
+    ["Delivery charges", o.delivery_fee],
   ];
   const due = o.payment_method === "cod" && o.payment_status !== "paid" ? o.grand_total : 0;
   return (
@@ -66,14 +66,14 @@ async function Invoice({ params }: Pick<PageProps<"/admin/invoice/[number]">, "p
           </div>
         </div>
         <div className="text-right">
-          <div className="text-xl font-bold">ইনভয়েস</div>
+          <div className="text-xl font-bold">Invoice</div>
           <div className="font-mono">{o.number}</div>
           <div className="text-xs text-neutral-600">{bnDate(o.placed_at)}</div>
         </div>
       </header>
       <section className="grid grid-cols-2 gap-6 py-4">
         <div>
-          <div className="text-xs text-neutral-500">প্রাপক</div>
+          <div className="text-xs text-neutral-500">Ship to</div>
           <div className="font-medium">{o.customer_name}</div>
           <div>{o.phone}</div>
           <div>{o.address_line}</div>
@@ -83,17 +83,17 @@ async function Invoice({ params }: Pick<PageProps<"/admin/invoice/[number]">, "p
           </div>
         </div>
         <div className="text-right">
-          <div className="text-xs text-neutral-500">পেমেন্ট</div>
+          <div className="text-xs text-neutral-500">Payment</div>
           <div>{payLabel[o.payment_method] ?? o.payment_method}</div>
         </div>
       </section>
       <table className="w-full border-collapse">
         <thead>
           <tr className="border-y text-left text-xs text-neutral-600">
-            <th className="py-2 font-medium">পণ্য</th>
-            <th className="py-2 text-right font-medium">দাম</th>
-            <th className="py-2 text-right font-medium">পরিমাণ</th>
-            <th className="py-2 text-right font-medium">মোট</th>
+            <th className="py-2 font-medium">Item</th>
+            <th className="py-2 text-right font-medium">Price</th>
+            <th className="py-2 text-right font-medium">Quantity</th>
+            <th className="py-2 text-right font-medium">Total</th>
           </tr>
         </thead>
         <tbody>
@@ -105,7 +105,7 @@ async function Invoice({ params }: Pick<PageProps<"/admin/invoice/[number]">, "p
                 <div className="font-mono text-[10px] text-neutral-500">{i.sku}</div>
               </td>
               <td className="tabular py-2 text-right">{formatBDT(i.unit_price)}</td>
-              <td className="tabular py-2 text-right">{i.quantity.toLocaleString("bn-BD")}</td>
+              <td className="tabular py-2 text-right">{i.quantity.toLocaleString("en-GB")}</td>
               <td className="tabular py-2 text-right">{formatBDT(i.line_total)}</td>
             </tr>
           ))}
@@ -119,18 +119,18 @@ async function Invoice({ params }: Pick<PageProps<"/admin/invoice/[number]">, "p
           </div>
         ))}
         <div className="flex justify-between border-t pt-1 font-bold">
-          <dt>সর্বমোট</dt>
+          <dt>Grand total</dt>
           <dd className="tabular">{formatBDT(o.grand_total)}</dd>
         </div>
         {due ? (
           <div className="flex justify-between rounded bg-neutral-100 px-2 py-1 font-bold">
-            <dt>ডেলিভারিতে আদায়যোগ্য</dt>
+            <dt>Collect on delivery</dt>
             <dd className="tabular">{formatBDT(due)}</dd>
           </div>
         ) : null}
       </dl>
       <footer className="mt-10 border-t pt-3 text-center text-xs text-neutral-500">
-        {brand.name} থেকে কেনাকাটার জন্য ধন্যবাদ। পণ্য হাতে পেয়ে মিলিয়ে নিন।
+        {brand.name} Thank you for shopping with
       </footer>
     </main>
   );

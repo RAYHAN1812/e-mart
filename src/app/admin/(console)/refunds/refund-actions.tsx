@@ -10,11 +10,11 @@ export function RefundActions({ id }: { id: string }) {
           <div className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="id" value={id} />
             <label className="grid gap-1 text-xs text-muted-foreground">
-              লেনদেন নম্বর (bKash/Nagad/ব্যাংক)
+              Transaction ID (bKash/Nagad/bank)
               <input name="reference" className={field} />
             </label>
             <button type="submit" disabled={pending} className={submitBtn}>
-              ফেরত সম্পন্ন
+              Refund complete
             </button>
           </div>
         )}
@@ -28,7 +28,7 @@ export function RefundActions({ id }: { id: string }) {
               disabled={pending}
               className="inline-flex h-9 items-center rounded-md border px-3 text-sm hover:bg-muted"
             >
-              বাতিল
+              Rejected
             </button>
           </>
         )}
@@ -44,7 +44,7 @@ export function RefundRequestForm({ orderId, max }: { orderId: string; max: numb
         <>
           <input type="hidden" name="order_id" value={orderId} />
           <label className="grid gap-1 text-xs text-muted-foreground">
-            টাকার পরিমাণ (৳)
+            Amount (৳)
             <input
               name="amount"
               type="number"
@@ -56,11 +56,11 @@ export function RefundRequestForm({ orderId, max }: { orderId: string; max: numb
             />
           </label>
           <label className="grid gap-1 text-xs text-muted-foreground">
-            কারণ
-            <input name="reason" required placeholder="যেমন: ভাঙা পণ্য ফেরত এসেছে" className={field} />
+            Reason
+            <input name="reason" required placeholder="e.g. Broken product returned" className={field} />
           </label>
           <button type="submit" disabled={pending} className={submitBtn}>
-            ফেরতের অনুরোধ যোগ করুন
+            Add refund request
           </button>
         </>
       )}

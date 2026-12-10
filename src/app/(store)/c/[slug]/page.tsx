@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Prom
   return {
     title: category.seo_title ?? category.name,
     description:
-      category.seo_description ?? category.description ?? `${category.name} অনলাইনে কিনুন। সারা বাংলাদেশে ডেলিভারি।`,
+      category.seo_description ?? category.description ?? `Shop ${category.name} online with delivery across Bangladesh.`,
     alternates: { canonical: `/c/${category.slug}` },
   };
 }
@@ -56,7 +56,7 @@ async function CategoryContent({ params, searchParams }: Pick<PageProps<"/c/[slu
       <h1 className="mt-3 font-display text-4xl font-medium tracking-[-0.02em]">{category.name}</h1>
       {category.description ? <p className="mt-2 max-w-2xl text-muted-foreground">{category.description}</p> : null}
       {children.length ? (
-        <nav aria-label="উপ-ক্যাটাগরি" className="mt-5 flex flex-wrap gap-2">
+        <nav aria-label="Subcategories" className="mt-5 flex flex-wrap gap-2">
           {children.map((c) => (
             <Link
               key={c.id}

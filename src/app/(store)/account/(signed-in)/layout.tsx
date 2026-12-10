@@ -14,7 +14,7 @@ export default function AccountLayout({ children }: LayoutProps<"/account">) {
         <AccountNav />
         <form action={signOut} className="hidden md:block">
           <button type="submit" className="px-3 text-sm text-muted-foreground hover:text-foreground">
-            সাইন আউট
+            Sign out
           </button>
         </form>
       </aside>

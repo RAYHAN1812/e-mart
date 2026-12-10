@@ -4,7 +4,7 @@ import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { HomeButton } from "@/components/store/home-button";
 import { getCategories } from "@/lib/catalog/queries";
 
-export const metadata: Metadata = { title: "সব ক্যাটাগরি", alternates: { canonical: "/categories" } };
+export const metadata: Metadata = { title: "All categories", alternates: { canonical: "/categories" } };
 
 export default async function CategoriesPage() {
   const categories = await getCategories();
@@ -12,7 +12,7 @@ export default async function CategoriesPage() {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Breadcrumbs items={[{ name: "সব ক্যাটাগরি", href: "/categories" }]} />
+        <Breadcrumbs items={[{ name: "All categories", href: "/categories" }]} />
         <HomeButton />
       </div>
       <h1 className="mt-3 mb-8 font-display text-4xl font-medium tracking-[-0.02em]">All categories</h1>

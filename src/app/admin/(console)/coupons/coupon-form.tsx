@@ -32,25 +32,25 @@ export function CouponForm({ coupon, categories }: { coupon?: CouponRow; categor
     <form action={action} className="grid gap-3 text-sm sm:grid-cols-4">
       <input type="hidden" name="id" value={coupon?.id ?? ""} />
       <label className="grid gap-1">
-        কোড
+        Code
         <input name="code" defaultValue={coupon?.code} className={`${field} uppercase`} required />
       </label>
       <label className="grid gap-1 sm:col-span-3">
-        বিবরণ (শুধু স্টাফ দেখবে)
+        Description (staff only)
         <input name="description" defaultValue={coupon?.description ?? ""} className={field} />
       </label>
       <label className="grid gap-1">
-        ধরন
+        Type
         <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={field}>
-          <option value="percent">শতাংশ ছাড়</option>
-          <option value="fixed">নির্দিষ্ট টাকা ছাড়</option>
-          <option value="free_shipping">ফ্রি ডেলিভারি</option>
+          <option value="percent">Percent off</option>
+          <option value="fixed">Amount off</option>
+          <option value="free_shipping">Free delivery</option>
         </select>
       </label>
       {kind === "percent" ? (
         <>
           <label className="grid gap-1">
-            শতাংশ ছাড়
+            Percent off
             <input
               name="percent"
               type="number"
@@ -61,7 +61,7 @@ export function CouponForm({ coupon, categories }: { coupon?: CouponRow; categor
             />
           </label>
           <label className="grid gap-1">
-            সর্বোচ্চ ছাড় (৳, ঐচ্ছিক)
+            Cap (৳, optional)
             <input
               name="max_discount"
               inputMode="decimal"
@@ -75,7 +75,7 @@ export function CouponForm({ coupon, categories }: { coupon?: CouponRow; categor
       )}
       {kind === "fixed" ? (
         <label className="grid gap-1">
-          ছাড়ের পরিমাণ (৳)
+          Amount off (৳)
           <input
             name="amount"
             inputMode="decimal"
@@ -87,15 +87,15 @@ export function CouponForm({ coupon, categories }: { coupon?: CouponRow; categor
         <input type="hidden" name="amount" value="" />
       )}
       <label className="grid gap-1">
-        সর্বনিম্ন অর্ডার (৳)
+        Minimum order (৳)
         <input name="min_subtotal" inputMode="decimal" defaultValue={taka(coupon?.min_subtotal)} className={field} />
       </label>
       <label className="grid gap-1">
-        মোট ব্যবহার (খালি: সীমাহীন)
+        Total uses (blank: no limit)
         <input name="usage_limit" type="number" min={1} defaultValue={coupon?.usage_limit ?? ""} className={field} />
       </label>
       <label className="grid gap-1">
-        প্রতি গ্রাহকের ব্যবহার
+        Uses per customer
         <input
           name="per_customer_limit"
           type="number"
@@ -105,7 +105,7 @@ export function CouponForm({ coupon, categories }: { coupon?: CouponRow; categor
         />
       </label>
       <label className="grid gap-1">
-        শুরু (ঢাকার সময়)
+        Starts (Dhaka time)
         <input
           name="starts_at"
           type="datetime-local"
@@ -114,11 +114,11 @@ export function CouponForm({ coupon, categories }: { coupon?: CouponRow; categor
         />
       </label>
       <label className="grid gap-1">
-        শেষ
+        Ends
         <input name="ends_at" type="datetime-local" defaultValue={local(coupon?.ends_at ?? null)} className={field} />
       </label>
       <label className="grid gap-1 sm:col-span-2">
-        শুধু এই ক্যাটাগরিগুলোতে (কিছু না বাছলে পুরো দোকানে)
+        Only for these categories (none: whole store)
         <select name="category_ids" multiple defaultValue={coupon?.category_ids ?? []} className={`${field} h-24 py-1`}>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
@@ -129,15 +129,15 @@ export function CouponForm({ coupon, categories }: { coupon?: CouponRow; categor
       </label>
       <div className="flex flex-col justify-center gap-2 sm:col-span-2">
         <label className="flex items-center gap-2">
-          <input type="checkbox" name="first_order_only" defaultChecked={coupon?.first_order_only} /> শুধু প্রথম অর্ডারে
+          <input type="checkbox" name="first_order_only" defaultChecked={coupon?.first_order_only} /> First order only
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" name="is_active" defaultChecked={coupon?.is_active ?? true} /> চালু
+          <input type="checkbox" name="is_active" defaultChecked={coupon?.is_active ?? true} /> Active
         </label>
       </div>
       <div className="flex items-center gap-3 sm:col-span-4">
         <Button type="submit" size="sm" disabled={pending}>
-          {coupon ? "কুপন সংরক্ষণ" : "কুপন তৈরি করুন"}
+          {coupon ? "Save coupon" : "Create coupon"}
         </Button>
         {state.error ? (
           <span role="alert" className="text-destructive">

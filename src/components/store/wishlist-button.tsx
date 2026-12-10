@@ -20,7 +20,7 @@ export function WishlistButton({
       type="button"
       onClick={() => toggleWishlist(productId)}
       aria-pressed={saved}
-      aria-label={withLabel ? undefined : saved ? `${name} উইশলিস্ট থেকে সরান` : `${name} উইশলিস্টে রাখুন`}
+      aria-label={withLabel ? undefined : saved ? `Remove ${name} from wishlist` : `Save ${name} to wishlist`}
       className={cn(
         "relative z-10 grid place-items-center rounded-full transition-colors",
         withLabel
@@ -31,7 +31,7 @@ export function WishlistButton({
       )}
     >
       <Heart key={String(saved)} className={cn("size-4", saved && "animate-pop fill-current")} aria-hidden="true" />
-      {withLabel ? (saved ? "উইশলিস্টে আছে" : "উইশলিস্টে রাখুন") : null}
+      {withLabel ? (saved ? "Saved" : "Save to wishlist") : null}
     </button>
   );
 }

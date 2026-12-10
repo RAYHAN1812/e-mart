@@ -9,9 +9,9 @@ export function PoActions({ id }: { id: string }) {
         {(pending) => (
           <>
             <input type="hidden" name="id" value={id} />
-            <p className="text-sm text-muted-foreground">মাল হাতে পেলে চাপুন। সব পণ্যের স্টক এই পরিমাণে বাড়বে।</p>
+            <p className="text-sm text-muted-foreground">Press when the goods arrive. Stock for every product goes up by these quantities.</p>
             <button type="submit" disabled={pending} className={submitBtn}>
-              মাল বুঝে নিন
+              Receive goods
             </button>
           </>
         )}
@@ -25,7 +25,7 @@ export function PoActions({ id }: { id: string }) {
               disabled={pending}
               className="inline-flex h-9 items-center rounded-md border px-4 text-sm hover:bg-muted"
             >
-              অর্ডার বাতিল করুন
+              Cancel order
             </button>
           </>
         )}

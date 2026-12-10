@@ -11,15 +11,15 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { RefundActions } from "./refund-actions";
 import { refundStatusLabel, refundStatusTone } from "./status";
 
-export const metadata: Metadata = { title: "রিটার্ন ও রিফান্ড" };
+export const metadata: Metadata = { title: "Returns & refunds" };
 
 export default function RefundsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">রিটার্ন ও রিফান্ড</h1>
+        <h1 className="text-xl font-semibold">Returns & refunds</h1>
         <p className="text-sm text-muted-foreground">
-          অর্ডারের পাতা থেকে ফেরতের অনুরোধ যোগ করুন। গ্রাহককে টাকা পাঠানোর পর এখানে সম্পন্ন করুন।
+          Add refund requests from the order page. Complete them here after sending the money to the customer.
         </p>
       </div>
       <Suspense fallback={<Skeleton className="h-96" />}>
@@ -70,14 +70,14 @@ async function Refunds() {
           </div>
           <p>{r.reason}</p>
           <p className="text-xs text-muted-foreground">
-            অনুরোধ: {bnDate(r.created_at)}
-            {r.processed_at ? `, নিষ্পত্তি: ${bnDate(r.processed_at)}` : ""}
-            {r.provider_refund_id ? `, রেফারেন্স: ${r.provider_refund_id}` : ""}
+            Requested: {bnDate(r.created_at)}
+            {r.processed_at ? `, settled: ${bnDate(r.processed_at)}` : ""}
+            {r.provider_refund_id ? `, reference: ${r.provider_refund_id}` : ""}
           </p>
           {canRefund && (r.status === "requested" || r.status === "processing") ? <RefundActions id={r.id} /> : null}
         </li>
       ))}
-      {!data?.length ? <li className="p-8 text-center text-muted-foreground">কোনো ফেরতের অনুরোধ নেই।</li> : null}
+      {!data?.length ? <li className="p-8 text-center text-muted-foreground">No refund requests.</li> : null}
     </ul>
   );
 }
