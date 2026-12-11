@@ -44,3 +44,4 @@ next-env.d.ts
 /test-results
 *.tmp.mjs
 /.local-storage/
+live-data.sql
