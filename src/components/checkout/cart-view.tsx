@@ -28,7 +28,14 @@ export function CartView() {
   useEffect(() => {
     const items = (JSON.parse(key) as [string, number][]).map(([variant_id, quantity]) => ({ variant_id, quantity }));
     if (!items.length) return;
-    start(async () => setQuote(await quoteAction(items, "", "")));
+    let alive = true; // ignore an older answer that arrives after a newer one
+    start(async () => {
+      const q = await quoteAction(items, "", "");
+      if (alive) setQuote(q);
+    });
+    return () => {
+      alive = false;
+    };
   }, [key]);
 
   if (!hydrated) return <div className="h-64 animate-pulse rounded-lg bg-secondary" />;
@@ -45,6 +52,10 @@ export function CartView() {
 
   const errorFor = (variantId: string) => quote?.errors.find((e) => e.variant_id === variantId);
   const byVariant = new Map(quote?.lines.map((l) => [l.variant_id, l]));
+  // Price changes show at once from the unit prices; the database's own quote follows and decides the real total.
+  const localSubtotal = lines.every((l) => byVariant.has(l.variantId))
+    ? lines.reduce((n, l) => n + byVariant.get(l.variantId)!.unit_price * l.quantity, 0)
+    : null;
   const blocking = quote?.errors.filter((e) => e.code !== "no_delivery_zone") ?? [];
 
   return (
@@ -84,8 +95,9 @@ export function CartView() {
                   <div className="inline-flex items-center rounded-md border">
                     <button
                       type="button"
-                      className="grid size-9 place-items-center hover:bg-secondary"
+                      className="grid size-9 place-items-center hover:bg-secondary disabled:opacity-40"
                       aria-label="কমান"
+                      disabled={l.quantity <= 1}
                       onClick={() => setQuantity(l.variantId, l.quantity - 1)}
                     >
                       <Minus className="size-4" />
@@ -112,7 +124,7 @@ export function CartView() {
                   </button>
                 </div>
               </div>
-              <p className="font-semibold tabular-nums">{q ? formatBDT(q.line_total) : ""}</p>
+              <p className="font-semibold tabular-nums">{q ? formatBDT(q.unit_price * l.quantity) : ""}</p>
             </li>
           );
         })}
@@ -120,7 +132,7 @@ export function CartView() {
       <aside className="space-y-3 rounded-lg border bg-card p-4 lg:sticky lg:top-24 lg:self-start">
         <div className="flex justify-between text-base">
           <span>সাবটোটাল ({bnNum(lines.reduce((n, l) => n + l.quantity, 0))}টি পণ্য)</span>
-          <span className="font-bold tabular-nums">{quote ? formatBDT(quote.subtotal) : "…"}</span>
+          <span className="font-bold tabular-nums">{quote ? formatBDT(localSubtotal ?? quote.subtotal) : "…"}</span>
         </div>
         <p className="flex items-start gap-2 text-sm text-muted-foreground">
           <Truck className="mt-0.5 size-4 shrink-0" aria-hidden />

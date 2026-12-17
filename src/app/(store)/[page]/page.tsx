@@ -43,7 +43,9 @@ async function Content({ params }: Pick<PageProps<"/[page]">, "params">) {
   const isTemplate = blocks.length === 0;
   return (
     <article>
-      <h1 className="font-display text-3xl font-bold sm:text-4xl">{stored?.title ?? pageTitles[page]}</h1>
+      <h1 className="font-display text-3xl font-bold sm:text-4xl">
+        {isTemplate ? pageTitles[page] : (stored?.title ?? pageTitles[page])}
+      </h1>
       {stored && !isTemplate ? (
         <p className="mt-2 text-sm text-muted-foreground">Last updated {bnDate(stored.updated_at)}</p>
       ) : null}

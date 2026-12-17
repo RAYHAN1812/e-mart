@@ -82,40 +82,15 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
               <div key={active ? `on-${index}` : "off"} className="absolute inset-0">
                 <Image
                   src={s.image}
-                  alt=""
+                  alt={s.title || "Offer"}
                   fill
                   priority={i === 0}
                   sizes="(min-width: 1024px) 820px, 100vw"
                   className="object-cover"
                 />
               </div>
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent sm:bg-gradient-to-r sm:from-black/65 sm:via-black/25" />
-              {active ? (
-                <div
-                  key={index}
-                  className="absolute inset-x-0 bottom-0 p-4 pb-10 sm:top-0 sm:flex sm:max-w-lg sm:flex-col sm:justify-center sm:p-10"
-                >
-                  <h2 className="animate-rise font-display text-2xl leading-tight font-bold text-balance sm:text-4xl lg:text-[2.75rem]">
-                    {s.title}
-                  </h2>
-                  {s.subtitle ? (
-                    <p
-                      className="mt-2 hidden max-w-md animate-rise text-base text-white/90 sm:block"
-                      style={{ animationDelay: "120ms" }}
-                    >
-                      {s.subtitle}
-                    </p>
-                  ) : null}
-                  {s.href ? (
-                    <Link
-                      href={s.href}
-                      className="mt-3 inline-flex h-10 w-fit animate-rise items-center rounded-full bg-accent px-5 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent/90 sm:mt-6 sm:h-12 sm:px-7 sm:text-base"
-                      style={{ animationDelay: "240ms" }}
-                    >
-                      {s.cta ?? "Buy now"}
-                    </Link>
-                  ) : null}
-                </div>
+              {s.href && active ? (
+                <Link href={s.href} aria-label="Open offer" className="absolute inset-0 z-10" />
               ) : null}
             </div>
           );

@@ -99,3 +99,19 @@ test("unknown order confirmation links are not found", async ({ page }) => {
   await expect(page.getByText("404").first()).toBeVisible();
   expect(res).not.toBeNull();
 });
+
+test("cart + / − change quantity and price at once, and never go below 1", async ({ page }) => {
+  await page.goto("/product/sample-steel-water-bottle");
+  await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
+  await page.goto("/cart");
+  const lineTotal = page.locator("li p.tabular-nums").first();
+  await expect(lineTotal).toBeVisible();
+  const one = await lineTotal.textContent();
+  await page.getByRole("button", { name: "বাড়ান" }).click();
+  await expect(page.locator("li span[aria-live]").first()).toHaveText("2");
+  await expect(lineTotal).not.toHaveText(one!);
+  await page.getByRole("button", { name: "কমান" }).click();
+  await expect(page.locator("li span[aria-live]").first()).toHaveText("1");
+  await expect(lineTotal).toHaveText(one!);
+  await expect(page.getByRole("button", { name: "কমান" })).toBeDisabled();
+});
