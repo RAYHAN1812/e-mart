@@ -4,6 +4,7 @@ import { bnNum } from "@/lib/bn";
 import type { Quote } from "@/lib/checkout/types";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
+import { MAX_QTY } from "@/lib/stores/cart";
 
 /** Delivery zone names come from the database in English; show them in Bangla. */
 const zoneNames: Record<string, string> = {
@@ -15,11 +16,14 @@ const zoneName = (n: string) => zoneNames[n] ?? n;
 
 export function OrderSummary({
   quote,
+  items,
   pending,
   onQuantity,
   onRemove,
 }: {
   quote: Quote | null;
+  /** What the shopper has chosen right now. Lines show this at once; the server's answer follows. */
+  items?: { variant_id: string; quantity: number }[];
   pending?: boolean;
   /** When given, each line gets − / + buttons; the totals are re-quoted by the server. */
   onQuantity?: (variantId: string, quantity: number) => void;
@@ -28,10 +32,21 @@ export function OrderSummary({
 }) {
   if (!quote) return <div className="h-40 animate-pulse rounded-lg bg-secondary" aria-busy="true" />;
   const hasZone = !!quote.zone;
+  // Show a changed quantity and its price at once (display only; the database re-quotes and decides the real total).
+  const want = new Map(items?.map((i) => [i.variant_id, i.quantity]));
+  const lines = quote.lines
+    .filter((l) => !items || want.has(l.variant_id))
+    .map((l) => {
+      const quantity = want.get(l.variant_id) ?? l.quantity;
+      return { ...l, quantity, line_total: quantity === l.quantity ? l.line_total : l.unit_price * quantity };
+    });
+  const stale = lines.some((l) => l.quantity !== quote.lines.find((q) => q.variant_id === l.variant_id)?.quantity);
+  const subtotal = stale ? lines.reduce((n, l) => n + l.line_total, 0) : quote.subtotal;
+  const total = stale ? Math.max(0, subtotal - quote.discount + quote.delivery_fee) : quote.total;
   return (
     <div className="space-y-4" aria-busy={pending}>
       <ul className="divide-y">
-        {quote.lines.map((l) => {
+        {lines.map((l) => {
           const src = mediaUrl(l.image_path);
           return (
             <li key={l.variant_id} className="flex gap-3 py-4 first:pt-0">
@@ -63,7 +78,7 @@ export function OrderSummary({
                       type="button"
                       aria-label="পরিমাণ কমান"
                       className="grid size-7 place-items-center rounded hover:bg-secondary disabled:opacity-40"
-                      disabled={pending || l.quantity <= 1}
+                      disabled={l.quantity <= 1}
                       onClick={() => onQuantity(l.variant_id, l.quantity - 1)}
                     >
                       <Minus className="size-4" aria-hidden />
@@ -73,7 +88,7 @@ export function OrderSummary({
                       type="button"
                       aria-label="পরিমাণ বাড়ান"
                       className="grid size-7 place-items-center rounded hover:bg-secondary disabled:opacity-40"
-                      disabled={pending}
+                      disabled={l.quantity >= MAX_QTY}
                       onClick={() => onQuantity(l.variant_id, l.quantity + 1)}
                     >
                       <Plus className="size-4" aria-hidden />
@@ -90,7 +105,7 @@ export function OrderSummary({
       <dl className="space-y-1.5 border-t pt-3 text-sm">
         <div className="flex justify-between">
           <dt>সাবটোটাল</dt>
-          <dd className="tabular-nums">{formatBDT(quote.subtotal)}</dd>
+          <dd className="tabular-nums">{formatBDT(subtotal)}</dd>
         </div>
         {quote.discount > 0 ? (
           <div className="flex justify-between text-success">
@@ -114,7 +129,7 @@ export function OrderSummary({
         ) : null}
         <div className="flex justify-between border-t pt-2 text-base font-bold">
           <dt>সর্বমোট</dt>
-          <dd className="tabular-nums">{formatBDT(quote.total)}</dd>
+          <dd className="tabular-nums">{formatBDT(total)}</dd>
         </div>
       </dl>
     </div>

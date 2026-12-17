@@ -94,11 +94,16 @@ export function CheckoutForm({
   useEffect(() => {
     const parsed = JSON.parse(itemsKey) as Item[];
     if (!parsed.length) return;
+    let alive = true; // ignore an older answer that arrives after a newer one
     startQuoting(async () => {
       const q = await quoteAction(parsed, address.district, address.area, appliedCoupon || undefined);
+      if (!alive) return;
       setQuote(q);
       if (q?.coupon_error) setErrors((e) => ({ ...e, coupon: "এই কুপনটি এই অর্ডারে প্রযোজ্য নয়।" }));
     });
+    return () => {
+      alive = false;
+    };
   }, [itemsKey, address.district, address.area, appliedCoupon]);
 
   // Save what the shopper typed so staff can follow up if they leave (see the privacy note).
@@ -152,7 +157,9 @@ export function CheckoutForm({
       document.getElementById(`co-${Object.keys(e)[0]}`)?.focus();
       return;
     }
-    if (!quote || quote.errors.length || !quote.zone) {
+    const inSync =
+      !!quote && quote.lines.every((l) => items.find((i) => i.variant_id === l.variant_id)?.quantity === l.quantity);
+    if (!quote || quoting || !inSync || quote.errors.length || !quote.zone) {
       setFormError(
         quote?.errors[0] ? (quoteErrorText[quote.errors[0].code] ?? "") : "মোট দাম হিসাব হচ্ছে, একটু অপেক্ষা করুন।",
       );
@@ -200,7 +207,7 @@ export function CheckoutForm({
   const summary = (
     <div className="rounded-lg border bg-card p-4">
       <h2 className="mb-4 font-display text-xl font-bold">অর্ডারের সারসংক্ষেপ</h2>
-      <OrderSummary quote={quote} pending={quoting} onQuantity={onQuantity} onRemove={onRemove} />
+      <OrderSummary quote={quote} items={items} pending={quoting} onQuantity={onQuantity} onRemove={onRemove} />
     </div>
   );
 

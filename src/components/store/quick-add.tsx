@@ -28,11 +28,11 @@ export function QuickAdd({
 }) {
   const router = useRouter();
   if (soldOut) return null;
-  const label = `অপশন বেছে অর্ডার করুন: ${name}`;
+  const label = `অর্ডার করুন: ${name}`;
   const content = (
     <>
       <ShoppingBag className="hidden size-4 shrink-0 sm:block" aria-hidden="true" />
-      <span>অপশন বেছে অর্ডার করুন</span>
+      <span>অর্ডার করুন</span>
     </>
   );
   if (hasOptions || !variantId)
