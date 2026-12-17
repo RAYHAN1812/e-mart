@@ -49,6 +49,8 @@ const nextConfig: NextConfig = {
   experimental: { authInterrupts: true },
   poweredByHeader: false,
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 60 * 60 * 24 * 30,
     // Uploaded photos are served from Supabase Storage (or the local stand-in on this computer).
     remotePatterns: supabase ? [new URL(`${supabase.replace(/\/$/, "")}/storage/v1/object/public/**`)] : [],
     // Only the local stack lives on this computer's own address; production storage is never a local IP.

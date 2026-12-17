@@ -151,7 +151,7 @@
   }
 }
 .announcement-track {
-  animation: pasara-marquee 45s linear infinite;
+  animation: pasara-marquee 40s linear infinite;
 }
 .announcement-track:hover {
   animation-play-state: paused;

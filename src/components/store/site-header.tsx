@@ -30,7 +30,7 @@ export async function SiteHeader() {
   const roots = categories.filter((c) => !c.parent_id).map((c) => ({ slug: c.slug, name: c.name }));
   return (
     <>
-      <AnnouncementBar text={announcement} phone={brand.contact.phone} />
+      <AnnouncementBar text={announcement} />
       <StickyHeader>
         <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5 sm:gap-5 sm:px-6">
           <MobileMenu categories={categories} brandName={brand.name} />

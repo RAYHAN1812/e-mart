@@ -1,5 +1,5 @@
 "use client";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deliveryFeesAction, placeOrderAction, quoteAction, saveDraftAction } from "@/app/(store)/checkout/actions";
@@ -10,7 +10,7 @@ import { bdPhone, quoteErrorText } from "@/lib/checkout/schema";
 import type { Quote } from "@/lib/checkout/types";
 import { formatBDT } from "@/lib/money";
 import { readAttribution, resetSessionId, sessionId } from "@/lib/stores/attribution";
-import { AddressFields, type DeliveryFees, type AddressValue } from "./address-fields";
+import { AddressFields, simpleValues, type DeliveryFees, type AddressValue } from "./address-fields";
 import { OrderSummary } from "./order-summary";
 
 type Item = { variant_id: string; quantity: number };
@@ -51,15 +51,17 @@ export function CheckoutForm({
   const [contact, setContact] = useState({
     name: prefill?.name ?? "",
     phone: prefill?.phone ?? "",
-    email: prefill?.email ?? "",
+    email: "",
     note: "",
   });
   const [address, setAddress] = useState<AddressValue>(
-    prefill?.address ?? { division: "", district: "", area: "", address: "" },
+    prefill?.address && (prefill.address.district === "Dhaka" || prefill.address.district === "Outside Dhaka")
+      ? prefill.address
+      : { ...simpleValues.outside, address: prefill?.address?.address ?? "" },
   );
   // Keep the fixed order of methodLabel, whatever order the server lists the methods in.
   const enabled = Object.keys(methodLabel).filter((k) => methods[k]);
-  const [payment, setPayment] = useState(enabled[0] ?? "cod");
+  const [payment] = useState(enabled[0] ?? "cod");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
@@ -261,68 +263,19 @@ export function CheckoutForm({
             simple
             fees={fees ? (liveFees ?? fees) : undefined}
           />
-          <details className="text-sm" open={errors.email ? true : undefined}>
-            <summary className="cursor-pointer font-medium text-muted-foreground">
-              ইমেইল বা ডেলিভারি নোট যোগ করুন (ঐচ্ছিক)
-            </summary>
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="co-email">ইমেইল</Label>
-                <Input
-                  id="co-email"
-                  type="email"
-                  autoComplete="email"
-                  value={contact.email}
-                  aria-invalid={!!errors.email}
-                  onChange={(e) => setContact({ ...contact, email: e.target.value })}
-                  maxLength={200}
-                />
-                {fieldErr("email")}
-              </div>
-              <div>
-                <Label htmlFor="co-note">ডেলিভারি নোট</Label>
-                <Input
-                  id="co-note"
-                  value={contact.note}
-                  placeholder="যেমন: অফিস সময়ে ফোন করবেন"
-                  onChange={(e) => setContact({ ...contact, note: e.target.value })}
-                  maxLength={1000}
-                />
-              </div>
-            </div>
-          </details>
+          <div>
+            <Label htmlFor="co-note">ডেলিভারি নোট</Label>
+            <Input
+              id="co-note"
+              value={contact.note}
+              placeholder="যেমন: অফিস সময়ে ফোন করবেন"
+              onChange={(e) => setContact({ ...contact, note: e.target.value })}
+              maxLength={1000}
+            />
+          </div>
         </section>
 
         {summaryPosition === "inline" ? summary : null}
-
-        <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
-          <h2 className="font-display text-lg font-bold">পেমেন্ট</h2>
-          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="পেমেন্ট পদ্ধতি">
-            {enabled.map((m) => (
-              <label
-                key={m}
-                className="flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm has-checked:border-primary has-checked:bg-primary/5"
-              >
-                <input
-                  type="radio"
-                  name="payment"
-                  value={m}
-                  checked={payment === m}
-                  onChange={() => setPayment(m)}
-                  className="accent-[var(--brand-primary)]"
-                />
-                <span className="font-medium">{methodLabel[m] ?? m}</span>
-              </label>
-            ))}
-          </div>
-          {fieldErr("payment")}
-        </section>
-
-        <p className="flex items-start gap-2 text-xs text-muted-foreground">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          অর্ডার সম্পূর্ণ না করলেও আপনার দেওয়া নাম, নম্বর ও ঠিকানা সংরক্ষিত হতে পারে, যাতে আমরা ফোন করে অর্ডার সম্পূর্ণ করতে
-          সাহায্য করতে পারি। এই তথ্য আমরা কারো সাথে শেয়ার করি না।
-        </p>
 
         {formError ? (
           <p

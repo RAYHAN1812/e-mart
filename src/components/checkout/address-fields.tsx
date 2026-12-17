@@ -26,7 +26,7 @@ function scopeOf(v: AddressValue): Scope {
 }
 
 /** The two choices at checkout. The database picks the delivery charge from these values. */
-const simpleValues = {
+export const simpleValues = {
   inside: { division: "Dhaka", district: "Dhaka", area: "Dhaka city" },
   outside: { division: "Outside Dhaka", district: "Outside Dhaka", area: "Outside Dhaka" },
 };
