@@ -150,6 +150,17 @@
     transform: translateX(-50%);
   }
 }
+.announcement-track {
+  animation: pasara-marquee 45s linear infinite;
+}
+.announcement-track:hover {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .announcement-track {
+    animation: none;
+  }
+}
 @keyframes pasara-pop {
   0% {
     transform: scale(1);

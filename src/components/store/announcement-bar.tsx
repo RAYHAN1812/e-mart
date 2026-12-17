@@ -17,9 +17,9 @@ export function AnnouncementBar({ text, phone }: { text?: string; phone?: string
     </span>
   );
   return (
-    <aside aria-label="Announcement" className="group overflow-hidden border-y border-black/30 bg-white text-black">
+    <aside aria-label="Announcement" className="overflow-hidden border-y border-black/30 bg-white text-black">
       <div className="mx-auto flex min-h-10 max-w-[1440px] items-center overflow-hidden text-xs font-medium sm:text-sm">
-        <div className="flex w-max animate-[pasara-marquee_45s_linear_infinite] group-hover:[animation-play-state:paused] motion-reduce:animate-none">
+        <div className="announcement-track flex w-max">
           {line}
           <span aria-hidden="true" className="flex">
             {line}

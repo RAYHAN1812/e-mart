@@ -111,7 +111,8 @@ test("announcement bar scrolls and shows the hotline", async ({ page }) => {
   await page.goto("/");
   const bar = page.getByRole("complementary", { name: "Announcement" });
   await expect(bar).toContainText("হটলাইন:");
-  const track = bar.locator("div.flex.w-max");
+  const track = bar.locator(".announcement-track");
+  await expect(track).toHaveCSS("animation-name", "pasara-marquee");
   const x1 = await track.evaluate((el) => el.getBoundingClientRect().x);
   await page.waitForTimeout(600);
   const x2 = await track.evaluate((el) => el.getBoundingClientRect().x);
