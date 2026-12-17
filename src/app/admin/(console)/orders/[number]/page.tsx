@@ -106,7 +106,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
   const productIds = [
     ...new Set(o.items.map((i: { product_id: string | null }) => i.product_id).filter(Boolean)),
   ] as string[];
-  const { data: variantRows } = productIds.length
+  const { data: variantRows, error: variantRowsError } = productIds.length
     ? await (
         await createSupabaseServerClient()
       )
@@ -114,7 +114,8 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
         .select("id,product_id,title,is_active")
         .in("product_id", productIds)
         .order("position")
-    : { data: [] };
+    : { data: [], error: null };
+  if (variantRowsError) throw new Error("Couldn't load the product variants for this order.");
   const customer = o.customer as {
     id: string;
     full_name: string;

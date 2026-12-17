@@ -109,7 +109,7 @@ export async function refreshShipment(_: ActionState, form: FormData): Promise<A
 
 const lineSchema = z.object({
   id: z.string().uuid(),
-  variant_id: z.string().uuid(),
+  variant_id: z.union([z.literal(""), z.string().uuid()]),
   quantity: z.number().int().min(1).max(999),
   unit_price: z.number().int().min(0).max(100_000_000),
 });
@@ -170,26 +170,36 @@ export async function saveOrderEdit(_: ActionState, form: FormData): Promise<Act
     return { error: "The order changed while you were editing. Reload and try again." };
 
   // Variants may only be swapped within the same product.
-  const variantIds = [...new Set(lines.map((l) => l.variant_id))];
-  const { data: variants } = await db.from("product_variants").select("id,product_id,title,sku").in("id", variantIds);
+  // A line whose variant was deleted comes back with an empty variant and keeps its stored values.
+  const variantIds = [...new Set(lines.map((l) => l.variant_id).filter(Boolean))];
+  const { data: variants, error: variantError } = variantIds.length
+    ? await db.from("product_variants").select("id,product_id,title,sku").in("id", variantIds)
+    : { data: [], error: null };
+  if (variantError) return { error: "Couldn't check the variants. Try again." };
   const vmap = new Map((variants ?? []).map((v) => [v.id as string, v]));
   for (const l of lines) {
     const it = byId.get(l.id)!;
+    if (!l.variant_id) {
+      if (it.variant_id) return { error: `Pick a variant of "${it.product_name}" for that line.` };
+      continue;
+    }
     const v = vmap.get(l.variant_id);
-    if (!v || (it.product_id && v.product_id !== it.product_id))
+    if (!v || !it.product_id || v.product_id !== it.product_id) {
+      if (v && l.variant_id === it.variant_id) continue;
       return { error: `Pick a variant of "${it.product_name}" for that line.` };
+    }
   }
 
   const next = lines.map((l) => {
     const it = byId.get(l.id)!;
-    const v = vmap.get(l.variant_id)!;
+    const v = l.variant_id ? vmap.get(l.variant_id)! : null;
     const lineTotal = l.unit_price * l.quantity;
     return {
       id: l.id,
       old: it,
-      variant_id: l.variant_id,
-      variant_title: v.title as string,
-      sku: String(v.sku),
+      variant_id: l.variant_id || null,
+      variant_title: v ? (v.title as string) : (it.variant_title as string | null),
+      sku: v ? String(v.sku) : (it.sku as string | null),
       unit_price: l.unit_price,
       quantity: l.quantity,
       line_total: lineTotal,
@@ -206,6 +216,7 @@ export async function saveOrderEdit(_: ActionState, form: FormData): Promise<Act
   if (holdsStock) {
     for (const l of next) {
       const oldVariant = l.old.variant_id as string | null;
+      if (!l.variant_id) continue;
       if (oldVariant === l.variant_id) {
         if (l.quantity !== l.old.quantity)
           moves.push({ variant: l.variant_id, delta: l.quantity - Number(l.old.quantity) });
@@ -249,6 +260,23 @@ export async function saveOrderEdit(_: ActionState, form: FormData): Promise<Act
     applied.push(m);
   }
 
+  const restoreItems = async () => {
+    for (const l of next) {
+      const o = l.old;
+      await db
+        .from("order_items")
+        .update({
+          variant_id: o.variant_id,
+          variant_title: o.variant_title,
+          sku: o.sku,
+          unit_price: o.unit_price,
+          quantity: o.quantity,
+          line_total: o.line_total,
+          discount_allocated: o.discount_allocated,
+        })
+        .eq("id", l.id);
+    }
+  };
   for (const l of next) {
     const { error } = await db
       .from("order_items")
@@ -263,8 +291,9 @@ export async function saveOrderEdit(_: ActionState, form: FormData): Promise<Act
       })
       .eq("id", l.id);
     if (error) {
+      await restoreItems();
       await undo();
-      return { error: "The order lines couldn't be saved. Nothing else was changed." };
+      return { error: "The order lines couldn't be saved. Your earlier details were restored." };
     }
   }
   const patch = {
@@ -279,7 +308,11 @@ export async function saveOrderEdit(_: ActionState, form: FormData): Promise<Act
     grand_total: grand,
   };
   const { error: orderError } = await db.from("orders").update(patch).eq("id", orderId);
-  if (orderError) return { error: "The order totals couldn't be saved. Check the lines and try again." };
+  if (orderError) {
+    await restoreItems();
+    await undo();
+    return { error: "The order totals couldn't be saved. Your earlier details were restored." };
+  }
 
   const old = order as unknown as Record<string, string | number | null>;
   const changes: string[] = [];
@@ -298,10 +331,12 @@ export async function saveOrderEdit(_: ActionState, form: FormData): Promise<Act
     changes.push(`delivery ${taka(Number(old.delivery_fee))} → ${taka(delivery_fee)}`);
   if (Number(old.grand_total) !== grand) changes.push(`total ${taka(Number(old.grand_total))} → ${taka(grand)}`);
   if (!changes.length) return { ok: "Nothing changed." };
-  await db
+  const { error: noteError } = await db
     .from("order_notes")
     .insert({ order_id: orderId, author_id: ctx.userId, body: `${HISTORY_PREFIX}Order edited. ${changes.join("; ")}` });
   revalidatePath(`/admin/orders/${number}`);
+  if (noteError)
+    return { ok: "Order updated, but the edit history note couldn't be saved. Add a comment describing the change." };
   return { ok: "Order updated." };
 }
 

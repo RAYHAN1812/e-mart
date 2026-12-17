@@ -216,7 +216,11 @@ export function EditOrder({
 }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [state, action, pending] = useActionState(saveOrderEdit, {});
+  const [state, action, pending] = useActionState(async (prev: ActionState, fd: FormData) => {
+    const res = await saveOrderEdit(prev, fd);
+    if (res.ok) setConfirming(false);
+    return res;
+  }, {});
   const [lines, setLines] = useState(() =>
     initial.map((l) => ({ ...l, price: toTaka(l.unit_price), qty: String(l.quantity) })),
   );
@@ -238,13 +242,7 @@ export function EditOrder({
         </Button>
       </div>
       {open ? (
-        <form
-          action={(fd) => {
-            setConfirming(false);
-            return action(fd);
-          }}
-          className="mt-3 space-y-3"
-        >
+        <form action={action} className="mt-3 space-y-3">
           <input type="hidden" name="orderId" value={orderId} />
           <input type="hidden" name="number" value={number} />
           <input
@@ -408,7 +406,11 @@ export function OrderComments({
   when: Record<string, string>;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const [editState, editAction, editPending] = useActionState(editOrderComment, {});
+  const [editState, editAction, editPending] = useActionState(async (prev: ActionState, fd: FormData) => {
+    const res = await editOrderComment(prev, fd);
+    if (res.ok) setEditing(null);
+    return res;
+  }, {});
   const [delState, delAction] = useActionState(deleteOrderComment, {});
   return (
     <>
@@ -417,13 +419,7 @@ export function OrderComments({
           {comments.map((n) => (
             <li key={n.id} className={n.system ? "rounded-md border bg-card p-3" : "rounded-md bg-secondary p-3"}>
               {editing === n.id ? (
-                <form
-                  action={(fd) => {
-                    setEditing(null);
-                    return editAction(fd);
-                  }}
-                  className="grid gap-2"
-                >
+                <form action={editAction} className="grid gap-2">
                   <input type="hidden" name="id" value={n.id} />
                   <input type="hidden" name="number" value={number} />
                   <textarea
