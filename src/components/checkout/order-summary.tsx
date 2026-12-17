@@ -51,7 +51,7 @@ export function OrderSummary({
                       type="button"
                       aria-label="পরিমাণ কমান"
                       className="grid size-7 place-items-center text-base hover:bg-secondary disabled:opacity-40"
-                      disabled={l.quantity <= 1}
+                      disabled={pending || l.quantity <= 1}
                       onClick={() => onQuantity(l.variant_id, l.quantity - 1)}
                     >
                       −
@@ -60,7 +60,8 @@ export function OrderSummary({
                     <button
                       type="button"
                       aria-label="পরিমাণ বাড়ান"
-                      className="grid size-7 place-items-center text-base hover:bg-secondary"
+                      className="grid size-7 place-items-center text-base hover:bg-secondary disabled:opacity-40"
+                      disabled={pending}
                       onClick={() => onQuantity(l.variant_id, l.quantity + 1)}
                     >
                       +

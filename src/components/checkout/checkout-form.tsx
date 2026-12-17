@@ -47,9 +47,8 @@ export function CheckoutForm({
   const [address, setAddress] = useState<AddressValue>({ division: "", district: "", area: "", address: "" });
   const [coupon, setCoupon] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
-  const enabled = Object.entries(methods)
-    .filter(([, on]) => on)
-    .map(([k]) => k);
+  // Keep the fixed order of methodLabel, whatever order the server lists the methods in.
+  const enabled = Object.keys(methodLabel).filter((k) => methods[k]);
   const [payment, setPayment] = useState(enabled[0] ?? "cod");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});

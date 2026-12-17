@@ -140,7 +140,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
         <p>{o.customer_name}</p>
         <p>{o.address_line}</p>
         <p>
-          {o.district === "Dhaka" ? bnPlace(o.area) : o.area}, {bnPlace(o.district)}
+          {bnPlace(o.area)}, {bnPlace(o.district)}
         </p>
       </section>
 

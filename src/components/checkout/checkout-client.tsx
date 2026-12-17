@@ -27,7 +27,7 @@ export function CheckoutClient({ methods, fees }: { methods: Record<string, bool
   if (!lines.length)
     return (
       <div className="rounded-lg border bg-card p-8 text-center">
-        <p className="text-lg font-medium">আপনার কার্ট খালি।</p>
+        <p className="text-lg font-medium">{buyNow ? "কোনো পণ্য বেছে নেওয়া হয়নি।" : "আপনার কার্ট খালি।"}</p>
         <Button asChild className="mt-4">
           <Link href="/products">কেনাকাটা শুরু করুন</Link>
         </Button>
@@ -38,6 +38,7 @@ export function CheckoutClient({ methods, fees }: { methods: Record<string, bool
       items={lines.map((l) => ({ variant_id: l.variantId, quantity: l.quantity }))}
       methods={methods}
       fees={fees}
+      source={buyNow ? "buy_now" : "checkout"}
       onPlaced={buyNow ? clearBuyNow : clearCart}
       onQuantity={buyNow ? setBuyNowQuantity : setQuantity}
     />
