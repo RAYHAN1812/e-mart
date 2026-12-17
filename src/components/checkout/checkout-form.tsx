@@ -31,6 +31,7 @@ export function CheckoutForm({
   onPlaced,
   onQuantity,
   onRemove,
+  prefill,
   summaryPosition = "side",
   submitLabel = "অর্ডার নিশ্চিত করুন",
 }: {
@@ -41,12 +42,21 @@ export function CheckoutForm({
   onPlaced?: () => void;
   onQuantity?: (variantId: string, quantity: number) => void;
   onRemove?: (variantId: string) => void;
+  /** Saved details of a signed-in customer; the shopper can still change every field. */
+  prefill?: { name: string; phone: string; email: string; address: AddressValue };
   summaryPosition?: "side" | "inline";
   submitLabel?: string;
 }) {
   const router = useRouter();
-  const [contact, setContact] = useState({ name: "", phone: "", email: "", note: "" });
-  const [address, setAddress] = useState<AddressValue>({ division: "", district: "", area: "", address: "" });
+  const [contact, setContact] = useState({
+    name: prefill?.name ?? "",
+    phone: prefill?.phone ?? "",
+    email: prefill?.email ?? "",
+    note: "",
+  });
+  const [address, setAddress] = useState<AddressValue>(
+    prefill?.address ?? { division: "", district: "", area: "", address: "" },
+  );
   const [coupon, setCoupon] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
   // Keep the fixed order of methodLabel, whatever order the server lists the methods in.

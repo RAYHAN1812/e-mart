@@ -63,6 +63,21 @@ export function BrandForm({ brand, readOnly }: { brand: Brand; readOnly: boolean
             placeholder="health-personal-care"
           />
         </div>
+        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            name="customerMemory"
+            defaultChecked={brand.customerMemory}
+            className="mt-1 size-4 accent-primary"
+          />
+          <span>
+            <span className="font-medium">Smart Customer Memory</span>
+            <span className="block text-muted-foreground">
+              Signed-in customers get their saved name, phone and address at checkout and a Reorder button on past
+              orders. Nothing is ever ordered automatically.
+            </span>
+          </span>
+        </label>
         <F label="Support email" name="email" type="email" defaultValue={brand.contact.email} required />
         <F label="Phone" name="phone" defaultValue={brand.contact.phone} />
         <F label="WhatsApp" name="whatsapp" defaultValue={brand.contact.whatsapp} />

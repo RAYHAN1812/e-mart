@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { buyNowStore, cartStore, clearBuyNow, clearCart, setBuyNowQuantity, setQuantity } from "@/lib/stores/cart";
 import type { DeliveryFees } from "./address-fields";
+import type { CheckoutPrefill } from "@/lib/account/prefill";
 import { CheckoutForm } from "./checkout-form";
 
 const subscribeNoop = () => () => {};
@@ -13,7 +14,15 @@ const subscribeNoop = () => () => {};
  * The checkout at /checkout. It orders the cart, or, at /checkout?now=1 (the অর্ডার করুন buttons), only the one
  * product that was picked. Either way the − / + buttons change the quantity and the server re-quotes the totals.
  */
-export function CheckoutClient({ methods, fees }: { methods: Record<string, boolean>; fees?: DeliveryFees }) {
+export function CheckoutClient({
+  methods,
+  fees,
+  prefill,
+}: {
+  methods: Record<string, boolean>;
+  fees?: DeliveryFees;
+  prefill?: CheckoutPrefill | null;
+}) {
   const buyNow = useSearchParams().get("now") === "1";
   const cartLines = cartStore.use();
   const nowLines = buyNowStore.use();
@@ -38,6 +47,7 @@ export function CheckoutClient({ methods, fees }: { methods: Record<string, bool
       items={lines.map((l) => ({ variant_id: l.variantId, quantity: l.quantity }))}
       methods={methods}
       fees={fees}
+      prefill={prefill ?? undefined}
       source={buyNow ? "buy_now" : "checkout"}
       onPlaced={buyNow ? clearBuyNow : clearCart}
       onQuantity={buyNow ? setBuyNowQuantity : setQuantity}

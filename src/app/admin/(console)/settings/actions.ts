@@ -31,6 +31,7 @@ export async function saveBrandSettings(_: SettingsState, f: FormData): Promise<
     tagline: s(f, "tagline"),
     announcement: s(f, "announcement").slice(0, 400),
     about: s(f, "about").slice(0, 300),
+    customerMemory: f.get("customerMemory") === "on",
     footerHiddenCategories: s(f, "footerHiddenCategories")
       .split(",")
       .map((x) => x.trim().toLowerCase())

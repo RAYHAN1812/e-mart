@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { sortOptions } from "@/lib/catalog/filters";
 import type { ProductSort } from "@/lib/catalog/types";
 import { mediaUrl } from "@/lib/media";
+import { publicEnv } from "@/lib/env";
 import { formatBDT } from "@/lib/money";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -455,8 +456,37 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   // A paginated "All products" grid only works once per page; extra copies are skipped.
   const layout = onlyOnce(sections ?? defaultLayout, ["all_products"]);
   const brand = await getBrand();
+  const site = publicEnv.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  const sameAs = Object.values(brand.social).filter((u): u is string => !!u);
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: brand.name,
+      url: site,
+      email: brand.contact.email,
+      telephone: brand.contact.phone,
+      address: { "@type": "PostalAddress", streetAddress: brand.contact.address, addressCountry: "BD" },
+      ...(sameAs.length ? { sameAs } : {}),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: brand.name,
+      url: site,
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${site}/search?q={search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
+    },
+  ];
   return (
     <div className="mx-auto max-w-[1440px] space-y-4 overflow-x-clip px-3 pt-3 pb-8 sm:space-y-6 sm:px-6 sm:pt-4">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
       <h1 className="sr-only">{brand.seo.defaultTitle}</h1>
       {layout.map((s) => renderSection(s, searchParams))}
     </div>
