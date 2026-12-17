@@ -105,7 +105,7 @@ export function PurchasePanel({
                     onClick={() => setSelected((s) => ({ ...s, [key]: val }))}
                     aria-pressed={selected[key] === val}
                     className={cn(
-                      "min-w-12 rounded-full border px-4 py-2 text-sm transition-all duration-200 active:scale-95",
+                      "min-w-12 rounded-md border px-4 py-2 text-sm transition-all duration-200 active:scale-95",
                       selected[key] === val
                         ? "border-primary bg-primary font-medium text-primary-foreground shadow-[0_8px_18px_-10px_rgb(0_60_38/0.8)]"
                         : "border-input hover:-translate-y-0.5 hover:border-foreground",
