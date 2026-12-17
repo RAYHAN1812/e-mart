@@ -110,7 +110,7 @@ test("old /products/slug links redirect to /product/slug", async ({ page }) => {
 test("announcement bar scrolls like a headline", async ({ page }) => {
   await page.goto("/");
   const bar = page.getByRole("complementary", { name: "Announcement" });
-  await expect(bar).not.toContainText("হটলাইন");
+  await expect(bar).toContainText("হটলাইন:");
   const track = bar.locator(".announcement-track");
   await expect(track).toHaveCSS("animation-name", "pasara-marquee");
   const x1 = await track.evaluate((el) => el.getBoundingClientRect().x);

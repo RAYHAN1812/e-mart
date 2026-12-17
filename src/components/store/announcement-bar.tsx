@@ -3,11 +3,18 @@ const DEFAULT_TEXT =
 
 /**
  * Scrolling headline bar on a brand green band with white text. The text is the "Announcement bar"
- * banner in admin Content (a built-in line until one is added).
+ * banner in admin Content (a built-in line until one is added); the hotline is the shop phone in admin Settings.
  */
-export function AnnouncementBar({ text }: { text?: string }) {
+export function AnnouncementBar({ text, phone }: { text?: string; phone?: string | null }) {
   const line = (
-    <span className="mx-10 inline-flex shrink-0 items-center whitespace-nowrap">{text ?? DEFAULT_TEXT}</span>
+    <span className="mx-10 inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
+      <span>{text ?? DEFAULT_TEXT}</span>
+      {phone ? (
+        <a href={`tel:${phone}`} className="font-bold underline-offset-2 hover:underline">
+          হটলাইন: {phone}
+        </a>
+      ) : null}
+    </span>
   );
   return (
     <aside aria-label="Announcement" className="overflow-hidden bg-primary text-primary-foreground">
