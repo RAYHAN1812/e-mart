@@ -31,6 +31,7 @@ export const adminNav: NavGroup[] = [
     items: [
       { href: "/admin/coupons", label: "Coupons", icon: "coupons", perm: "marketing.read" },
       { href: "/admin/landing-pages", label: "Landing pages", icon: "landing", perm: "marketing.read" },
+      { href: "/admin/analytics", label: "Live analytics", icon: "analytics", perm: "reports.read" },
       { href: "/admin/campaigns", label: "Campaigns", icon: "campaigns", perm: "marketing.read" },
       { href: "/admin/content", label: "Storefront content", icon: "content", perm: "content.write" },
     ],
