@@ -154,8 +154,8 @@ test("package selection: must pick a package, price follows the pick, order save
     await page.goto(`/product/${slug}`);
     await expect(page.getByText("প্যাকেজ নির্বাচন করুন *").first()).toBeVisible();
     const order = page.getByRole("button", { name: "অর্ডার করুন" }).first();
-    await expect(page.getByText("Best for a small family")).toBeVisible();
-    await expect(page.getByText("Best Family Choice")).toBeVisible();
+    await expect(page.getByText("Best for a small family").first()).toBeVisible();
+    await expect(page.getByText("Best Family Choice").first()).toBeVisible();
     await expect(order).toBeDisabled();
     // Retry the click until the page has hydrated.
     await expect(async () => {

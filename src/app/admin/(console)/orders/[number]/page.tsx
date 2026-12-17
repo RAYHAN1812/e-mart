@@ -232,7 +232,6 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
           </section>
           {can(ctx, "orders.write") ? (
             <EditOrder
-              key={`${o.updated_at ?? ""}${o.phone}${o.address_line}`}
               orderId={o.id}
               number={o.number}
               values={{
