@@ -106,3 +106,15 @@ test("old /products/slug links redirect to /product/slug", async ({ page }) => {
   await page.goto("/products/sample-cotton-shirt");
   await expect(page).toHaveURL(/\/product\/sample-cotton-shirt$/);
 });
+
+test("announcement bar scrolls and shows the hotline", async ({ page }) => {
+  await page.goto("/");
+  const bar = page.getByRole("complementary", { name: "Announcement" });
+  await expect(bar).toContainText("Sadid Mart Online Shop-এ আপনাকে স্বাগতম");
+  await expect(bar).toContainText("হটলাইন:");
+  const track = bar.locator("div.flex.w-max");
+  const x1 = await track.evaluate((el) => el.getBoundingClientRect().x);
+  await page.waitForTimeout(600);
+  const x2 = await track.evaluate((el) => el.getBoundingClientRect().x);
+  expect(x2).toBeLessThan(x1);
+});

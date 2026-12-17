@@ -67,6 +67,22 @@ test("owner sees the dashboard and moves an order forward", async ({ page, isMob
   await expect(page.getByText("Called the customer, confirmed address.").last()).toBeVisible();
 });
 
+test("owner edits an order's contact and address and the edit is noted", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Admin is tested on desktop");
+  await signIn(page, owner);
+  await page.goto("/admin/orders");
+  const row = page.getByRole("row").nth(1);
+  const number = (await row.getByRole("cell").first().textContent())!.trim();
+  await row.getByRole("link", { name: `View order ${number}` }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const address = `E2E edited address ${Date.now()}`;
+  await page.getByLabel("Full address").fill(address);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Order updated.")).toBeVisible();
+  await expect(page.getByText(address).first()).toBeVisible();
+  await expect(page.getByText("Order details edited.").first()).toBeVisible();
+});
+
 test("owner creates a draft product with opening stock", async ({ page, isMobile }) => {
   test.skip(isMobile, "Admin is tested on desktop");
   await signIn(page, owner);

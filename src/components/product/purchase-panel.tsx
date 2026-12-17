@@ -36,7 +36,11 @@ export function PurchasePanel({
   gallery: ReactNode;
 }) {
   const router = useRouter();
-  const optionKeys = useMemo(() => [...new Set(variants.flatMap((v) => Object.keys(v.options)))], [variants]);
+  // Keys starting with "_" are package notes (_note, _badge), not choosable options.
+  const optionKeys = useMemo(
+    () => [...new Set(variants.flatMap((v) => Object.keys(v.options)))].filter((k) => !k.startsWith("_")),
+    [variants],
+  );
   const initial =
     variants.find((v) => v.is_default && v.available > 0) ?? variants.find((v) => v.available > 0) ?? variants[0];
   const [selected, setSelected] = useState<Record<string, string>>(initial?.options ?? {});
@@ -78,7 +82,12 @@ export function PurchasePanel({
     {
       setAdded(true);
       setTimeout(() => setAdded(false), 2500);
-      const opts = packageSelect ? variant.title : Object.values(variant.options).join(", ");
+      const opts = packageSelect
+        ? variant.title
+        : Object.entries(variant.options)
+            .filter(([k]) => !k.startsWith("_"))
+            .map(([, val]) => val)
+            .join(", ");
       showToast({
         title: "Added to cart successfully",
         body: opts ? `${name} (${opts})` : name,
@@ -158,7 +167,17 @@ export function PurchasePanel({
                     >
                       {on ? <Check className="size-3" /> : null}
                     </span>
-                    <span className="text-sm font-medium">{out ? `${v.title} (শেষ)` : v.title}</span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="text-sm font-medium">{out ? `${v.title} (শেষ)` : v.title}</span>
+                      {v.options._note ? (
+                        <span className="text-xs text-muted-foreground">{v.options._note}</span>
+                      ) : null}
+                      {v.options._badge ? (
+                        <span className="mt-0.5 w-fit rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">
+                          {v.options._badge}
+                        </span>
+                      ) : null}
+                    </span>
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="tabular block text-base font-bold text-primary">{formatBDT(v.price)}</span>

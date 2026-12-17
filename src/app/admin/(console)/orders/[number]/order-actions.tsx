@@ -2,7 +2,14 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { orderStatusLabel, type OrderStatus } from "@/lib/order-status";
-import { addOrderNote, bookShipment, changeOrderStatus, refreshShipment, type ActionState } from "../actions";
+import {
+  addOrderNote,
+  bookShipment,
+  changeOrderStatus,
+  refreshShipment,
+  updateOrderDetails,
+  type ActionState,
+} from "../actions";
 
 function Result({ state }: { state: ActionState }) {
   if (state.error)
@@ -172,5 +179,71 @@ export function RefreshShipment({ shipmentId, number }: { shipmentId: string; nu
       </Button>
       <Result state={state} />
     </form>
+  );
+}
+
+export function EditOrder({
+  orderId,
+  number,
+  values,
+}: {
+  orderId: string;
+  number: string;
+  values: { customer_name: string; phone: string; email: string; address_line: string; customer_note: string };
+}) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(updateOrderDetails, {});
+  const field = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
+  return (
+    <section className="rounded-lg border bg-card p-4 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-medium">Edit order details</h2>
+        <Button type="button" size="sm" variant="outline" onClick={() => setOpen((o) => !o)}>
+          {open ? "Close" : "Edit"}
+        </Button>
+      </div>
+      {open ? (
+        <form action={action} className="mt-3 space-y-3">
+          <input type="hidden" name="orderId" value={orderId} />
+          <input type="hidden" name="number" value={number} />
+          <label className="block space-y-1">
+            <span className="text-muted-foreground">Customer name</span>
+            <input name="customer_name" className={field} defaultValue={values.customer_name} required />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-muted-foreground">Mobile number</span>
+            <input name="phone" className={field} defaultValue={values.phone} inputMode="numeric" required />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-muted-foreground">Email (optional)</span>
+            <input name="email" type="email" className={field} defaultValue={values.email} />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-muted-foreground">Full address</span>
+            <textarea
+              name="address_line"
+              className="min-h-20 w-full rounded-md border border-input bg-background p-3 text-sm"
+              defaultValue={values.address_line}
+              required
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-muted-foreground">Customer note</span>
+            <textarea
+              name="customer_note"
+              className="min-h-16 w-full rounded-md border border-input bg-background p-3 text-sm"
+              defaultValue={values.customer_note}
+            />
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Items, prices and totals are not changed. The edit is added to the order notes.
+          </p>
+          <Result state={state} />
+          <Button type="submit" size="sm" disabled={pending}>
+            {pending ? "Saving…" : "Save changes"}
+          </Button>
+        </form>
+      ) : null}
+    </section>
   );
 }

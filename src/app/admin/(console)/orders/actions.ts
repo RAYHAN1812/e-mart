@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/session";
 import { orderStatuses } from "@/lib/order-status";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type ActionState = { ok?: string; error?: string };
@@ -103,4 +104,61 @@ export async function refreshShipment(_: ActionState, form: FormData): Promise<A
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Couldn't check the courier." };
   }
+}
+
+const editSchema = z.object({
+  orderId: z.string().uuid(),
+  number: z.string(),
+  customer_name: z.string().trim().min(2, "Enter the customer name").max(120),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^01[3-9][0-9]{8}$/, "Enter a valid 11 digit mobile number"),
+  email: z.union([z.literal(""), z.string().trim().email("Enter a valid email").max(200)]),
+  address_line: z.string().trim().min(5, "Enter the full address").max(500),
+  customer_note: z.string().trim().max(1000),
+});
+
+const editLabels: Record<string, string> = {
+  customer_name: "name",
+  phone: "phone",
+  email: "email",
+  address_line: "address",
+  customer_note: "customer note",
+};
+
+/**
+ * Edits the contact and address details of an order. Items, prices and totals are never changed here, so
+ * the order's history stays intact. The change is written to the order's notes with who made it.
+ */
+export async function updateOrderDetails(_: ActionState, form: FormData): Promise<ActionState> {
+  const ctx = await requirePermission("orders.write");
+  const parsed = editSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const { orderId, number, ...next } = parsed.data;
+  const db = createSupabaseAdminClient();
+  const { data: before, error: readError } = await db
+    .from("orders")
+    .select("customer_name,phone,email,address_line,customer_note")
+    .eq("id", orderId)
+    .single();
+  if (readError || !before) return { error: "Order not found." };
+  const patch = {
+    customer_name: next.customer_name,
+    phone: next.phone,
+    email: next.email || null,
+    address_line: next.address_line,
+    customer_note: next.customer_note || null,
+  };
+  const old = before as Record<string, string | null>;
+  const changed = (Object.keys(patch) as (keyof typeof patch)[]).filter((k) => (old[k] ?? null) !== patch[k]);
+  if (!changed.length) return { ok: "Nothing changed." };
+  const { error } = await db.from("orders").update(patch).eq("id", orderId);
+  if (error) return { error: "The order couldn't be updated." };
+  const lines = changed.map((k) => `${editLabels[k]}: "${old[k] ?? ""}" → "${patch[k] ?? ""}"`);
+  await db
+    .from("order_notes")
+    .insert({ order_id: orderId, author_id: ctx.userId, body: `Order details edited. ${lines.join("; ")}` });
+  revalidatePath(`/admin/orders/${number}`);
+  return { ok: "Order updated." };
 }

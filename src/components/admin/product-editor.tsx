@@ -14,6 +14,9 @@ type VariantDraft = {
   sku: string;
   title: string;
   options: string;
+  /** Package note and badge (kept in the variant's options as _note / _badge). */
+  note: string;
+  badge: string;
   price: string;
   compare: string;
   cost: string;
@@ -43,6 +46,7 @@ const parseOptions = (s: string): Record<string, string> =>
   );
 const optionsStr = (o: Record<string, string>) =>
   Object.entries(o)
+    .filter(([k]) => !k.startsWith("_"))
     .map(([k, v]) => `${k}: ${v}`)
     .join(", ");
 
@@ -119,6 +123,8 @@ export function ProductEditor({
       sku: v?.sku ?? "",
       title: v?.title ?? "Default",
       options: v ? optionsStr(v.options) : "",
+      note: v?.options._note ?? "",
+      badge: v?.options._badge ?? "",
       price: takaStr(v?.price),
       compare: takaStr(v?.compare_at_price),
       cost: takaStr(v?.cost_price),
@@ -179,7 +185,11 @@ export function ProductEditor({
         id: v.id,
         sku: v.sku,
         title: v.title || "Default",
-        options: parseOptions(v.options),
+        options: {
+          ...parseOptions(v.options),
+          ...(p.package_select && v.note.trim() ? { _note: v.note.trim() } : {}),
+          ...(p.package_select && v.badge.trim() ? { _badge: v.badge.trim() } : {}),
+        },
         price: toPaisa(v.price)!,
         compare_at_price: toPaisa(v.compare),
         cost_price: toPaisa(v.cost),
@@ -390,6 +400,28 @@ export function ProductEditor({
                       placeholder="Size: M"
                     />
                   </Labeled>
+                  {p.package_select ? (
+                    <>
+                      <Labeled label="Package note (shown under the name)" className="sm:col-span-6">
+                        <input
+                          className={field}
+                          value={v.note}
+                          maxLength={120}
+                          onChange={(e) => setVariant(i, { note: e.target.value })}
+                          placeholder="Best for a small family"
+                        />
+                      </Labeled>
+                      <Labeled label="Badge (highlight)" className="sm:col-span-4">
+                        <input
+                          className={field}
+                          value={v.badge}
+                          maxLength={40}
+                          onChange={(e) => setVariant(i, { badge: e.target.value })}
+                          placeholder="Best Family Choice"
+                        />
+                      </Labeled>
+                    </>
+                  ) : null}
                   <Labeled label="Price (৳)" className="sm:col-span-3">
                     <input
                       className={field}
@@ -498,6 +530,8 @@ export function ProductEditor({
                     sku,
                     title: first?.title && first.title !== "Default" ? first.title : "",
                     options: first?.options ?? "",
+                    note: "",
+                    badge: "",
                     price: first?.price ?? "",
                     compare: first?.compare ?? "",
                     cost: first?.cost ?? "",

@@ -17,7 +17,7 @@ import { nextStatuses, orderStatusLabel, type OrderStatus } from "@/lib/order-st
 import { pathaoConfigured } from "@/lib/couriers/pathao";
 import { steadfastConfigured } from "@/lib/couriers/steadfast";
 import { OrderRefunds } from "../../refunds/order-refunds";
-import { CourierBooking, NoteForm, RefreshShipment, StatusActions } from "./order-actions";
+import { CourierBooking, EditOrder, NoteForm, RefreshShipment, StatusActions } from "./order-actions";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -230,6 +230,20 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
               </p>
             ) : null}
           </section>
+          {can(ctx, "orders.write") ? (
+            <EditOrder
+              key={`${o.updated_at ?? ""}${o.phone}${o.address_line}`}
+              orderId={o.id}
+              number={o.number}
+              values={{
+                customer_name: o.customer_name,
+                phone: o.phone,
+                email: o.email ?? "",
+                address_line: o.address_line,
+                customer_note: o.customer_note ?? "",
+              }}
+            />
+          ) : null}
           <section className="rounded-lg border bg-card p-4 text-sm">
             <h2 className="mb-2 font-medium">Delivery address</h2>
             <p>{o.address_line}</p>
