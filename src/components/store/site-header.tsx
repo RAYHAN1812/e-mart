@@ -16,6 +16,10 @@ import { StickyHeader } from "./sticky-header";
  */
 export async function SiteHeader() {
   const [brand, categories, nav] = await Promise.all([getBrand(), getCategories(), getNavigation()]);
+  // Up to three category buttons chosen in admin Categories; until one is chosen, the first three top categories.
+  const topLevel = categories.filter((c) => !c.parent_id);
+  const chosen = topLevel.filter((c) => c.show_in_nav);
+  const navCats = (chosen.length ? chosen : topLevel).slice(0, 3);
   const headerNav = nav.filter((n) => n.menu === "header");
   const roots = categories.filter((c) => !c.parent_id).map((c) => ({ slug: c.slug, name: c.name }));
   return (
@@ -65,18 +69,31 @@ export async function SiteHeader() {
         <div className="px-4 pb-2.5 md:hidden">
           <SearchBox label="Search products on mobile" />
         </div>
+        <nav aria-label="Categories" className="flex gap-2 overflow-x-auto px-4 pb-2.5 lg:hidden">
+          {navCats.map((c) => (
+            <Link
+              key={c.slug}
+              href={`/c/${c.slug}`}
+              className="shrink-0 rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground"
+            >
+              {c.name}
+            </Link>
+          ))}
+        </nav>
         <nav aria-label="Main" className="hidden bg-primary text-primary-foreground lg:block">
           <div className="mx-auto flex h-10 max-w-[1440px] items-center gap-6 px-6 text-sm">
             <CategoryMenu categories={categories} />
             <ul className="flex min-w-0 items-center gap-5 overflow-hidden">
-              <li>
-                <Link
-                  href="/offers"
-                  className="rounded bg-accent px-2 py-0.5 font-semibold whitespace-nowrap text-accent-foreground hover:bg-accent/90"
-                >
-                  Today’s offers
-                </Link>
-              </li>
+              {navCats.map((c) => (
+                <li key={c.slug}>
+                  <Link
+                    href={`/c/${c.slug}`}
+                    className="whitespace-nowrap text-primary-foreground/90 hover:text-white hover:underline"
+                  >
+                    {c.name}
+                  </Link>
+                </li>
+              ))}
               {headerNav.map((n) => (
                 <li key={n.id}>
                   <Link
@@ -87,22 +104,6 @@ export async function SiteHeader() {
                   </Link>
                 </li>
               ))}
-              <li>
-                <Link
-                  href="/products?sort=newest"
-                  className="whitespace-nowrap text-primary-foreground/90 hover:text-white hover:underline"
-                >
-                  New arrivals
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/products?sort=best"
-                  className="whitespace-nowrap text-primary-foreground/90 hover:text-white hover:underline"
-                >
-                  Best sellers
-                </Link>
-              </li>
             </ul>
           </div>
         </nav>

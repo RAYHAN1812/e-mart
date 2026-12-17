@@ -1,9 +1,7 @@
 "use client";
-import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import type { DeliveryFees } from "@/components/checkout/address-fields";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
-import { bnNum } from "@/lib/bn";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -74,32 +72,10 @@ export function LandingOrder({
             <p className="text-sm text-muted-foreground line-through">{formatBDT(v.compare_at_price)}</p>
           ) : null}
         </div>
-        <div className="inline-flex items-center rounded-md border" role="group" aria-label="Quantity">
-          <button
-            type="button"
-            className="grid size-10 place-items-center hover:bg-secondary disabled:opacity-40"
-            aria-label="Decrease"
-            disabled={qty <= 1}
-            onClick={() => setQty(qty - 1)}
-          >
-            <Minus className="size-4" />
-          </button>
-          <span className="w-10 text-center font-semibold tabular-nums" aria-live="polite">
-            {bnNum(qty)}
-          </span>
-          <button
-            type="button"
-            className="grid size-10 place-items-center hover:bg-secondary disabled:opacity-40"
-            aria-label="Increase"
-            disabled={qty >= max}
-            onClick={() => setQty(qty + 1)}
-          >
-            <Plus className="size-4" />
-          </button>
-        </div>
       </div>
       <CheckoutForm
         items={[{ variant_id: v.id, quantity: qty }]}
+        onQuantity={(_, q) => setQty(Math.max(1, Math.min(max, q)))}
         methods={methods}
         fees={fees}
         source={`landing:${slug}`}

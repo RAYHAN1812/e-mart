@@ -1,14 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Banknote, Check, GitCompare, Minus, Plus, ShoppingBag } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Check, ShoppingBag } from "lucide-react";
 import { Price } from "@/components/store/price";
-import { WishlistButton } from "@/components/store/wishlist-button";
 import { Button } from "@/components/ui/button";
 import type { ProductVariant } from "@/lib/catalog/types";
 import type { Paisa } from "@/lib/money";
 import { addToCart, setBuyNow } from "@/lib/stores/cart";
-import { compareStore, rememberViewed, toggleCompare } from "@/lib/stores/lists";
+import { rememberViewed } from "@/lib/stores/lists";
 import { showToast } from "@/lib/stores/toast";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -21,22 +20,28 @@ export function PurchasePanel({
   variants,
   flash,
   image,
+  packageSelect = false,
+  heading,
+  gallery,
 }: {
   productId: string;
   name: string;
   variants: ProductVariant[];
   flash: Flash[];
   image?: string;
+  /** Show the variants as packages the shopper must pick from. */
+  packageSelect?: boolean;
+  /** Product name block and image gallery, placed by this layout (server-rendered). */
+  heading: ReactNode;
+  gallery: ReactNode;
 }) {
   const router = useRouter();
   const optionKeys = useMemo(() => [...new Set(variants.flatMap((v) => Object.keys(v.options)))], [variants]);
   const initial =
     variants.find((v) => v.is_default && v.available > 0) ?? variants.find((v) => v.available > 0) ?? variants[0];
   const [selected, setSelected] = useState<Record<string, string>>(initial?.options ?? {});
-  const [qty, setQty] = useState(1);
+  const [pkgId, setPkgId] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
-  const [compareMsg, setCompareMsg] = useState<string | null>(null);
-  const comparing = compareStore.use().includes(productId);
   const buttons = useRef<HTMLDivElement>(null);
   const [showBar, setShowBar] = useState(false);
   useEffect(() => {
@@ -50,29 +55,32 @@ export function PurchasePanel({
 
   useEffect(() => rememberViewed(productId), [productId]);
 
-  const variant = optionKeys.length
-    ? variants.find((v) => optionKeys.every((k) => v.options[k] === selected[k]))
-    : variants[0];
+  const variant = packageSelect
+    ? variants.find((v) => v.id === pkgId)
+    : optionKeys.length
+      ? variants.find((v) => optionKeys.every((k) => v.options[k] === selected[k]))
+      : variants[0];
+  const needsPackage = packageSelect && !variant;
+  const cheapest = [...variants].sort((a, b) => a.price - b.price)[0];
   const sale = variant ? flash.find((f) => f.variant_id === variant.id) : undefined;
-  const price = sale ? sale.sale_price : (variant?.price ?? 0);
+  const price = sale ? sale.sale_price : (variant?.price ?? cheapest?.price ?? 0);
   const compareAt = sale ? Math.max(variant?.compare_at_price ?? 0, variant?.price ?? 0) : variant?.compare_at_price;
   const available = variant?.available ?? 0;
-  const maxQty = Math.min(available, 10);
 
   const add = (thenCheckout: boolean) => {
     if (!variant || available <= 0) return;
     if (thenCheckout) {
-      setBuyNow({ variantId: variant.id, productId, quantity: qty });
+      setBuyNow({ variantId: variant.id, productId, quantity: 1 });
       router.push("/checkout?now=1");
       return;
     }
-    addToCart({ variantId: variant.id, productId, quantity: qty });
+    addToCart({ variantId: variant.id, productId, quantity: 1 });
     {
       setAdded(true);
       setTimeout(() => setAdded(false), 2500);
-      const opts = Object.values(variant.options).join(", ");
+      const opts = packageSelect ? variant.title : Object.values(variant.options).join(", ");
       showToast({
-        title: qty > 1 ? `${qty} added to cart successfully` : "Added to cart successfully",
+        title: "Added to cart successfully",
         body: opts ? `${name} (${opts})` : name,
         image,
         href: "/cart",
@@ -81,142 +89,133 @@ export function PurchasePanel({
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <Price price={price} compareAt={compareAt} size="lg" />
-
-      {optionKeys.map((key) => {
-        const values = [...new Set(variants.map((v) => v.options[key]).filter(Boolean))];
-        return (
-          <fieldset key={key}>
-            <legend className="mb-2 text-sm font-medium">
-              {key}: <span className="text-muted-foreground">{selected[key]}</span>
-            </legend>
-            <div className="flex flex-wrap gap-2">
-              {values.map((val) => {
-                const candidate = variants.find(
-                  (v) => v.options[key] === val && optionKeys.every((k) => k === key || v.options[k] === selected[k]),
-                );
-                const out = !candidate || candidate.available <= 0;
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setSelected((s) => ({ ...s, [key]: val }))}
-                    aria-pressed={selected[key] === val}
-                    className={cn(
-                      "min-w-12 rounded-md border px-4 py-2 text-sm transition-all duration-200 active:scale-95",
-                      selected[key] === val
-                        ? "border-primary bg-primary font-medium text-primary-foreground shadow-[0_8px_18px_-10px_rgb(0_60_38/0.8)]"
-                        : "border-input hover:-translate-y-0.5 hover:border-foreground",
-                      out && "text-muted-foreground line-through decoration-1",
-                    )}
-                  >
-                    {val}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-        );
-      })}
-
-      <p
-        className={cn(
-          "text-sm font-medium",
-          available <= 0 ? "text-destructive" : available <= 5 ? "text-warning" : "text-success",
-        )}
-        aria-live="polite"
-      >
-        {!variant
-          ? "This combination isn't available"
-          : available <= 0
-            ? "Out of stock"
-            : available <= 5
-              ? `Only ${available} left in stock`
-              : "In stock"}
-        {variant ? <span className="ml-2 font-normal text-muted-foreground">SKU {variant.sku}</span> : null}
-      </p>
-
-      <div ref={buttons} className="flex flex-wrap items-center gap-3">
-        <div className="flex h-12 items-center rounded-full border border-input">
-          <button
-            type="button"
-            onClick={() => setQty((q) => Math.max(1, q - 1))}
-            disabled={qty <= 1}
-            className="grid h-full w-11 place-items-center disabled:opacity-40"
-            aria-label="Decrease quantity"
-          >
-            <Minus className="size-4" />
-          </button>
-          <output className="tabular w-8 overflow-hidden text-center" aria-label="Quantity">
-            <span key={qty} className="block animate-in duration-200 fade-in-0 zoom-in-75">
-              {qty}
-            </span>
-          </output>
-          <button
-            type="button"
-            onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
-            disabled={qty >= maxQty}
-            className="grid h-full w-11 place-items-center disabled:opacity-40"
-            aria-label="Increase quantity"
-          >
-            <Plus className="size-4" />
-          </button>
-        </div>
-        <Button
-          size="lg"
-          variant="accent"
-          className="shine flex-1 rounded-full transition-transform active:scale-[0.98]"
-          disabled={!variant || available <= 0}
-          onClick={() => add(true)}
-        >
-          <ShoppingBag /> অর্ডার করুন
-        </Button>
-        <Button
-          size="lg"
-          variant="outline"
-          className="flex-1 rounded-full transition-transform active:scale-[0.98]"
-          disabled={!variant || available <= 0}
-          onClick={() => add(false)}
-        >
-          {added ? (
-            <>
-              <Check className="animate-pop" /> Added to cart
-            </>
-          ) : (
-            "কার্টে যোগ করুন"
-          )}
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        <WishlistButton productId={productId} name={name} withLabel />
-        <button
-          type="button"
-          aria-pressed={comparing}
-          onClick={() =>
-            setCompareMsg(toggleCompare(productId) ? null : "You can compare up to 4 products. Remove one first.")
-          }
-          className={cn(
-            "inline-flex h-12 items-center gap-2 rounded-full border border-input px-5 text-sm font-medium transition-colors hover:bg-secondary",
-            comparing && "border-primary text-primary",
-          )}
-        >
-          <GitCompare className="size-4" aria-hidden="true" />
-          {comparing ? "Added to compare" : "Compare"}
-        </button>
-      </div>
-      <p className="flex items-center gap-2 rounded-2xl bg-success/[0.07] px-4 py-3 text-sm text-success">
-        <Banknote className="size-4 shrink-0" aria-hidden="true" />
-        Cash on delivery available: pay when your order arrives.
-      </p>
-
-      {compareMsg ? (
-        <p role="status" className="text-sm text-warning">
-          {compareMsg}
+  const unavailable = !variant || available <= 0;
+  const buyButtons = (
+    <div ref={buttons} className="grid gap-3">
+      {needsPackage ? (
+        <p role="status" className="text-sm font-medium text-destructive">
+          অর্ডার করার আগে একটি প্যাকেজ নির্বাচন করুন।
         </p>
       ) : null}
+      <Button
+        size="lg"
+        variant="accent"
+        className="shine h-12 w-full rounded-full text-base transition-transform active:scale-[0.98]"
+        disabled={unavailable}
+        onClick={() => add(true)}
+      >
+        <ShoppingBag /> অর্ডার করুন
+      </Button>
+      <Button
+        size="lg"
+        variant="outline"
+        className="h-12 w-full rounded-full text-base transition-transform active:scale-[0.98]"
+        disabled={unavailable}
+        onClick={() => add(false)}
+      >
+        {added ? (
+          <>
+            <Check className="animate-pop" /> কার্টে যোগ হয়েছে
+          </>
+        ) : (
+          "কার্টে যোগ করুন"
+        )}
+      </Button>
+    </div>
+  );
+
+  // Phones: name, packages, images, price, buttons. Laptops: images | name, price, buttons | packages.
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,340px)] lg:gap-6">
+      <div className="order-1 lg:col-start-2 lg:row-start-1">{heading}</div>
+      {packageSelect ? (
+        <fieldset className="order-2 rounded-lg border bg-card p-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-start">
+          <legend className="px-1 text-base font-semibold">প্যাকেজ নির্বাচন করুন *</legend>
+          <div className="grid gap-2" role="radiogroup" aria-label="প্যাকেজ নির্বাচন করুন">
+            {variants.map((v) => {
+              const on = v.id === pkgId;
+              const out = v.available <= 0;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  disabled={out}
+                  onClick={() => setPkgId(v.id)}
+                  className={cn(
+                    "flex items-center justify-between gap-3 rounded-lg border-2 p-3 text-left transition-colors disabled:opacity-50",
+                    on ? "border-primary bg-primary/5" : "border-input hover:border-foreground/40",
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={cn(
+                        "grid size-5 shrink-0 place-items-center rounded-full border-2",
+                        on ? "border-primary bg-primary text-primary-foreground" : "border-input",
+                      )}
+                      aria-hidden="true"
+                    >
+                      {on ? <Check className="size-3" /> : null}
+                    </span>
+                    <span className="text-sm font-medium">{out ? `${v.title} (শেষ)` : v.title}</span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="tabular block text-base font-bold text-primary">{formatBDT(v.price)}</span>
+                    {v.compare_at_price && v.compare_at_price > v.price ? (
+                      <span className="tabular block text-xs text-muted-foreground line-through">
+                        {formatBDT(v.compare_at_price)}
+                      </span>
+                    ) : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : null}
+      <div className="order-3 lg:col-start-1 lg:row-span-3 lg:row-start-1">{gallery}</div>
+      <div className="order-4 space-y-4 lg:col-start-2 lg:row-start-2 lg:self-start">
+        <Price price={price} compareAt={needsPackage ? undefined : compareAt} size="lg" />
+        {!packageSelect &&
+          optionKeys.map((key) => {
+            const values = [...new Set(variants.map((v) => v.options[key]).filter(Boolean))];
+            return (
+              <fieldset key={key}>
+                <legend className="mb-2 text-sm font-medium">
+                  {key}: <span className="text-muted-foreground">{selected[key]}</span>
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {values.map((val) => {
+                    const candidate = variants.find(
+                      (v) =>
+                        v.options[key] === val && optionKeys.every((k) => k === key || v.options[k] === selected[k]),
+                    );
+                    const out = !candidate || candidate.available <= 0;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setSelected((s) => ({ ...s, [key]: val }))}
+                        aria-pressed={selected[key] === val}
+                        className={cn(
+                          "min-w-12 rounded-md border px-4 py-2 text-sm transition-all duration-200 active:scale-95",
+                          selected[key] === val
+                            ? "border-primary bg-primary font-medium text-primary-foreground shadow-[0_8px_18px_-10px_rgb(0_60_38/0.8)]"
+                            : "border-input hover:-translate-y-0.5 hover:border-foreground",
+                          out && "text-muted-foreground line-through decoration-1",
+                        )}
+                      >
+                        {val}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            );
+          })}
+        {buyButtons}
+      </div>
       <div
         className={cn(
           "fixed inset-x-0 bottom-16 z-30 border-t bg-background/95 px-4 py-3 shadow-[0_-12px_30px_-18px_rgb(0_60_38/0.5)] backdrop-blur transition-transform duration-300 md:bottom-0 lg:hidden",
@@ -232,7 +231,7 @@ export function PurchasePanel({
           <Button
             size="lg"
             className="rounded-full"
-            disabled={!variant || available <= 0}
+            disabled={unavailable}
             variant="accent"
             tabIndex={showBar ? 0 : -1}
             onClick={() => add(true)}

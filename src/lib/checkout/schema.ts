@@ -28,7 +28,10 @@ export const checkoutSchema = z.object({
     .transform((v) => v || undefined)
     .pipe(z.string().email("সঠিক ইমেইল ঠিকানা দিন").optional()),
   division: z.string().trim().min(1, "বিভাগ নির্বাচন করুন").max(60),
-  district: z.string().trim().refine(isKnownDistrict, "জেলা নির্বাচন করুন"),
+  district: z
+    .string()
+    .trim()
+    .refine((d) => d === "Outside Dhaka" || isKnownDistrict(d), "ডেলিভারি এলাকা নির্বাচন করুন"),
   area: z.string().trim().min(2, "এলাকা বা উপজেলা লিখুন").max(120),
   address: z.string().trim().min(5, "আপনার সম্পূর্ণ ঠিকানা লিখুন").max(300),
   note: z.string().trim().max(1000).optional(),

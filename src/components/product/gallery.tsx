@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
 import { ChevronLeft, ChevronRight, Play, X, ZoomIn } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -36,12 +36,20 @@ export function ProductGallery({
   ];
   const current = media[index];
   const step = (d: number) => setIndex((i) => (i + d + media.length) % media.length);
+  // Slide on its own every 4 seconds. Hovering, zooming, the full-size view and reduced motion stop it.
+  const [hover, setHover] = useState(false);
+  const playing = current?.kind === "image" && media.length > 1 && !hover && !zoom && !open;
+  useEffect(() => {
+    if (!playing || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setTimeout(() => setIndex((i) => (i + 1) % media.length), 4000);
+    return () => clearTimeout(t);
+  }, [playing, index, media.length]);
   if (!current) return <div className="aspect-[4/5] rounded-xl bg-surface" />;
 
   return (
-    <div className="flex flex-col-reverse gap-3 md:flex-row">
+    <div className="flex flex-col-reverse gap-3">
       {media.length > 1 ? (
-        <ul className="flex gap-2 overflow-x-auto md:flex-col md:overflow-visible" aria-label="Product media">
+        <ul className="flex gap-2 overflow-x-auto pb-1" aria-label="Product media">
           {media.map((m, i) => (
             <li key={`${m.kind}-${i}`}>
               <button
@@ -80,7 +88,11 @@ export function ProductGallery({
                 const r = e.currentTarget.getBoundingClientRect();
                 setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
               }}
-              onMouseLeave={() => setZoom(null)}
+              onMouseEnter={() => setHover(true)}
+              onMouseLeave={() => {
+                setZoom(null);
+                setHover(false);
+              }}
               onClick={() => setOpen(true)}
             >
               <Image

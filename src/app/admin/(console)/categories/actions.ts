@@ -35,6 +35,7 @@ const categorySchema = z.object({
     .or(z.literal("").transform(() => undefined)),
   position: z.coerce.number().int().min(0).max(10000),
   is_active: bool,
+  show_in_nav: bool,
   description: opt(1000),
   seo_title: opt(70),
   seo_description: opt(170),
@@ -49,11 +50,21 @@ const dbError = (msg: string) =>
 
 export async function saveCategory(_: FormState, form: FormData): Promise<FormState> {
   await requirePermission("products.write");
-  const parsed = categorySchema.safeParse({ ...Object.fromEntries(form), is_active: form.get("is_active") ?? "false" });
+  const parsed = categorySchema.safeParse({
+    ...Object.fromEntries(form),
+    is_active: form.get("is_active") ?? "false",
+    show_in_nav: form.get("show_in_nav") ?? "false",
+  });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const { id, parent_id, ...row } = parsed.data;
   if (id && parent_id === id) return { error: "A category can't be inside itself." };
   const db = await createSupabaseServerClient();
+  if (row.show_in_nav) {
+    let q = db.from("categories").select("id", { count: "exact", head: true }).eq("show_in_nav", true);
+    if (id) q = q.neq("id", id);
+    const { count } = await q;
+    if ((count ?? 0) >= 3) return { error: "Only 3 categories can be in the navigation bar. Turn one off first." };
+  }
   const { error } = id
     ? await db
         .from("categories")

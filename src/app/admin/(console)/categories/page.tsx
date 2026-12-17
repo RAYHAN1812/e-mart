@@ -28,7 +28,7 @@ async function Content() {
   const [{ data: cats }, { data: brandRows }, { data: products }] = await Promise.all([
     db
       .from("categories")
-      .select("id, name, slug, parent_id, position, is_active, description, seo_title, seo_description")
+      .select("id, name, slug, parent_id, position, is_active, show_in_nav, description, seo_title, seo_description")
       .order("position")
       .order("name"),
     db.from("brands").select("id, name, slug, is_active").order("name"),

@@ -7,7 +7,6 @@ const phone = () => `017${String(Date.now()).slice(-8)}`;
 
 async function fillAddress(page: Page, prefix = "co") {
   await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
-  await page.locator(`#${prefix}-area`).selectOption("dhanmondi");
   await page.locator(`#${prefix}-address`).fill("House 10, Road 5, Dhanmondi");
 }
 
@@ -50,8 +49,7 @@ test("অর্ডার করুন opens /checkout with only that product, pr
   await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("pasara.cart.v1"))).toBeNull();
   await page.getByRole("radio", { name: /ঢাকার বাইরে/ }).check();
-  await page.locator("#co-division").selectOption("Chattogram");
-  await page.locator("#co-district").selectOption("Cumilla");
+  await expect(page.locator("#co-division, #co-district, #co-area, #co-coupon")).toHaveCount(0);
   await expect(page.getByText("৳100").first()).toBeVisible();
   const total = page.locator("dd").last();
   const before = await total.textContent();
@@ -114,4 +112,29 @@ test("cart + / − change quantity and price at once, and never go below 1", asy
   await expect(page.locator("li span[aria-live]").first()).toHaveText("1");
   await expect(lineTotal).toHaveText(one!);
   await expect(page.getByRole("button", { name: "কমান" })).toBeDisabled();
+});
+
+test("package selection: must pick a package, price follows the pick, order saves that package", async ({
+  page,
+  isMobile,
+}) => {
+  // A product no other test opens, so a cached page from an earlier test cannot hide the change.
+  const slug = isMobile ? "sample-true-wireless-earbuds" : "sample-travel-backpack";
+  const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
+  await db.connect();
+  await db.query("update products set package_select = true where slug = $1", [slug]);
+  try {
+    await page.goto(`/product/${slug}`);
+    await expect(page.getByText("প্যাকেজ নির্বাচন করুন *").first()).toBeVisible();
+    const order = page.getByRole("button", { name: "অর্ডার করুন" }).first();
+    await expect(order).toBeDisabled();
+    await page.getByRole("radio").first().click();
+    await expect(order).toBeEnabled();
+    await order.click();
+    await expect(page).toHaveURL(/\/checkout\?now=1$/);
+    await expect(page.getByText("সর্বমোট")).toBeVisible();
+  } finally {
+    await db.query("update products set package_select = false where slug = $1", [slug]);
+    await db.end();
+  }
 });

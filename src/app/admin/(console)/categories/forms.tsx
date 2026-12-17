@@ -10,6 +10,7 @@ export type CategoryRow = {
   parent_id: string | null;
   position: number;
   is_active: boolean;
+  show_in_nav: boolean;
   description: string | null;
   seo_title: string | null;
   seo_description: string | null;
@@ -119,6 +120,10 @@ export function CategoryForm({
       </label>
       <label className="flex items-center gap-2">
         <input type="checkbox" name="is_active" defaultChecked={category?.is_active ?? true} /> Show in the store
+      </label>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" name="show_in_nav" defaultChecked={category?.show_in_nav ?? false} /> Show as a button in
+        the main navigation bar (up to 3)
       </label>
       <div className="flex items-center gap-3 sm:col-span-2">
         <Button type="submit" size="sm" disabled={pending}>
