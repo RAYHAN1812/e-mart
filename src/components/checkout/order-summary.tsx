@@ -1,3 +1,4 @@
+import { Minus, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { bnNum } from "@/lib/bn";
 import type { Quote } from "@/lib/checkout/types";
@@ -16,11 +17,14 @@ export function OrderSummary({
   quote,
   pending,
   onQuantity,
+  onRemove,
 }: {
   quote: Quote | null;
   pending?: boolean;
   /** When given, each line gets − / + buttons; the totals are re-quoted by the server. */
   onQuantity?: (variantId: string, quantity: number) => void;
+  /** When given, each line gets a delete button. */
+  onRemove?: (variantId: string) => void;
 }) {
   if (!quote) return <div className="h-40 animate-pulse rounded-lg bg-secondary" aria-busy="true" />;
   const hasZone = !!quote.zone;
@@ -30,44 +34,54 @@ export function OrderSummary({
         {quote.lines.map((l) => {
           const src = mediaUrl(l.image_path);
           return (
-            <li key={l.variant_id} className="flex gap-3 py-3 first:pt-0">
-              <div className="relative size-14 shrink-0 overflow-hidden rounded-md border bg-secondary">
-                {src ? <Image src={src} alt="" fill sizes="56px" className="object-cover" /> : null}
-                <span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">
-                  {bnNum(l.quantity)}
-                </span>
+            <li key={l.variant_id} className="flex gap-3 py-4 first:pt-0">
+              <div className="relative size-20 shrink-0 overflow-hidden rounded-md border bg-secondary">
+                {src ? <Image src={src} alt="" fill sizes="80px" className="object-cover" /> : null}
               </div>
-              <div className="min-w-0 flex-1 text-sm">
-                <p className="line-clamp-2 font-medium">{l.name}</p>
+              <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="line-clamp-2 font-semibold">{l.name}</p>
+                  {onRemove ? (
+                    <button
+                      type="button"
+                      aria-label="সরিয়ে ফেলুন"
+                      className="shrink-0 text-destructive hover:opacity-70 disabled:opacity-40"
+                      disabled={pending}
+                      onClick={() => onRemove(l.variant_id)}
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                    </button>
+                  ) : null}
+                </div>
                 {l.variant_title && l.variant_title !== "Default" ? (
                   <p className="text-muted-foreground">{l.variant_title}</p>
                 ) : null}
-              </div>
-              <div className="flex flex-col items-end gap-1.5">
-                <p className="text-sm font-medium tabular-nums">{formatBDT(l.line_total)}</p>
+                <p className="font-bold text-primary tabular-nums">{formatBDT(l.line_total)}</p>
                 {onQuantity ? (
-                  <div className="inline-flex items-center rounded-md border" role="group" aria-label="পরিমাণ">
+                  <div className="inline-flex items-center gap-3" role="group" aria-label="পরিমাণ">
                     <button
                       type="button"
                       aria-label="পরিমাণ কমান"
-                      className="grid size-7 place-items-center text-base hover:bg-secondary disabled:opacity-40"
+                      className="grid size-7 place-items-center rounded hover:bg-secondary disabled:opacity-40"
                       disabled={pending || l.quantity <= 1}
                       onClick={() => onQuantity(l.variant_id, l.quantity - 1)}
                     >
-                      −
+                      <Minus className="size-4" aria-hidden />
                     </button>
-                    <span className="min-w-6 text-center text-sm tabular-nums">{bnNum(l.quantity)}</span>
+                    <span className="min-w-4 text-center font-medium tabular-nums">{bnNum(l.quantity)}</span>
                     <button
                       type="button"
                       aria-label="পরিমাণ বাড়ান"
-                      className="grid size-7 place-items-center text-base hover:bg-secondary disabled:opacity-40"
+                      className="grid size-7 place-items-center rounded hover:bg-secondary disabled:opacity-40"
                       disabled={pending}
                       onClick={() => onQuantity(l.variant_id, l.quantity + 1)}
                     >
-                      +
+                      <Plus className="size-4" aria-hidden />
                     </button>
                   </div>
-                ) : null}
+                ) : (
+                  <p className="text-muted-foreground">পরিমাণ: {bnNum(l.quantity)}</p>
+                )}
               </div>
             </li>
           );
@@ -99,7 +113,7 @@ export function OrderSummary({
           </p>
         ) : null}
         <div className="flex justify-between border-t pt-2 text-base font-bold">
-          <dt>মোট</dt>
+          <dt>সর্বমোট</dt>
           <dd className="tabular-nums">{formatBDT(quote.total)}</dd>
         </div>
       </dl>

@@ -66,8 +66,8 @@ export function AddressFields({
     ) : null;
   const scopeRadios = fees ? (
     <fieldset className="sm:col-span-3">
-      <legend className="mb-2 text-sm font-medium">ডেলিভারি এলাকা</legend>
-      <div className="grid grid-cols-2 gap-3">
+      <legend className="mb-2 font-semibold">ডেলিভারি এলাকা</legend>
+      <div className="grid gap-2">
         {(
           [
             ["inside", "ঢাকার ভেতরে", fees.inside],
@@ -76,7 +76,7 @@ export function AddressFields({
         ).map(([k, label, fee]) => (
           <label
             key={k}
-            className="flex cursor-pointer items-center gap-3 rounded-md border p-3 has-checked:border-primary has-checked:bg-primary/5"
+            className="flex cursor-pointer items-center gap-3 rounded-md border border-transparent bg-secondary p-3.5 has-checked:border-primary has-checked:bg-primary/5"
           >
             <input
               type="radio"
@@ -87,10 +87,8 @@ export function AddressFields({
               className="size-4 accent-primary"
               required
             />
-            <span>
-              <span className="block font-medium">{label}</span>
-              <span className="tabular text-sm text-muted-foreground">{formatBDT(fee)}</span>
-            </span>
+            <span className="flex-1 font-bold">{label}</span>
+            <span className="tabular font-bold text-primary">{formatBDT(fee)}</span>
           </label>
         ))}
       </div>
@@ -98,6 +96,22 @@ export function AddressFields({
   ) : null;
   return (
     <div className="grid gap-4 sm:grid-cols-3">
+      <div className="sm:col-span-3">
+        <Label htmlFor={`${idPrefix}-address`} className="text-base font-semibold">
+          আপনার ঠিকানা<span className="text-destructive">*</span>
+        </Label>
+        <textarea
+          id={`${idPrefix}-address`}
+          className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive md:text-sm"
+          value={value.address}
+          aria-invalid={!!errors.address}
+          placeholder="বাড়ি নম্বর, রাস্তা, মহল্লা, কাছাকাছি পরিচিত স্থান"
+          maxLength={300}
+          onChange={(e) => onChange({ ...value, address: e.target.value })}
+          required
+        />
+        {err("address")}
+      </div>
       {scopeRadios}
       {fees && !scope ? null : (
         <>
@@ -171,20 +185,6 @@ export function AddressFields({
               />
             )}
             {err("area")}
-          </div>
-          <div className="sm:col-span-3">
-            <Label htmlFor={`${idPrefix}-address`}>সম্পূর্ণ ঠিকানা</Label>
-            <textarea
-              id={`${idPrefix}-address`}
-              className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive md:text-sm"
-              value={value.address}
-              aria-invalid={!!errors.address}
-              placeholder="বাড়ি নম্বর, রাস্তা, মহল্লা, কাছাকাছি পরিচিত স্থান"
-              maxLength={300}
-              onChange={(e) => onChange({ ...value, address: e.target.value })}
-              required
-            />
-            {err("address")}
           </div>
         </>
       )}

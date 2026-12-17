@@ -30,6 +30,7 @@ export function CheckoutForm({
   fees,
   onPlaced,
   onQuantity,
+  onRemove,
   summaryPosition = "side",
   submitLabel = "অর্ডার নিশ্চিত করুন",
 }: {
@@ -39,6 +40,7 @@ export function CheckoutForm({
   fees?: DeliveryFees;
   onPlaced?: () => void;
   onQuantity?: (variantId: string, quantity: number) => void;
+  onRemove?: (variantId: string) => void;
   summaryPosition?: "side" | "inline";
   submitLabel?: string;
 }) {
@@ -187,8 +189,8 @@ export function CheckoutForm({
 
   const summary = (
     <div className="rounded-lg border bg-card p-4">
-      <h2 className="mb-3 font-display text-lg font-bold">অর্ডারের সারসংক্ষেপ</h2>
-      <OrderSummary quote={quote} pending={quoting} onQuantity={onQuantity} />
+      <h2 className="mb-4 font-display text-xl font-bold">অর্ডারের সারসংক্ষেপ</h2>
+      <OrderSummary quote={quote} pending={quoting} onQuantity={onQuantity} onRemove={onRemove} />
     </div>
   );
 
@@ -199,72 +201,84 @@ export function CheckoutForm({
       className={summaryPosition === "side" ? "grid gap-6 lg:grid-cols-[1fr_380px]" : "space-y-6"}
     >
       <div className="space-y-6">
-        <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
-          <h2 className="font-display text-lg font-bold">আপনার তথ্য</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="co-name">নাম</Label>
-              <Input
-                id="co-name"
-                autoComplete="name"
-                value={contact.name}
-                aria-invalid={!!errors.name}
-                onChange={(e) => setContact({ ...contact, name: e.target.value })}
-                maxLength={120}
-                required
-              />
-              {fieldErr("name")}
-            </div>
-            <div>
-              <Label htmlFor="co-phone">মোবাইল নম্বর</Label>
+        <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">
+          <div>
+            <Label htmlFor="co-name" className="text-base font-semibold">
+              আপনার নাম<span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="co-name"
+              autoComplete="name"
+              className="h-12 text-base"
+              placeholder="আপনার সম্পূর্ণ নাম লিখুন"
+              value={contact.name}
+              aria-invalid={!!errors.name}
+              onChange={(e) => setContact({ ...contact, name: e.target.value })}
+              maxLength={120}
+              required
+            />
+            {fieldErr("name")}
+          </div>
+          <div>
+            <Label htmlFor="co-phone" className="text-base font-semibold">
+              আপনার মোবাইল নম্বর<span className="text-destructive">*</span>
+            </Label>
+            <div className="flex">
+              <span className="grid h-12 place-items-center rounded-l-md border border-r-0 bg-secondary px-4 font-medium">
+                +88
+              </span>
               <Input
                 id="co-phone"
                 type="tel"
                 inputMode="numeric"
                 autoComplete="tel"
-                placeholder="01XXXXXXXXX"
+                className="h-12 rounded-l-none text-base"
+                placeholder="১১ ডিজিটের মোবাইল নম্বর লিখুন"
                 value={contact.phone}
                 aria-invalid={!!errors.phone}
                 onChange={(e) => setContact({ ...contact, phone: e.target.value })}
                 maxLength={14}
                 required
               />
-              {fieldErr("phone")}
             </div>
-            <div className="sm:col-span-2">
-              <Label htmlFor="co-email">ইমেইল (ঐচ্ছিক)</Label>
-              <Input
-                id="co-email"
-                type="email"
-                autoComplete="email"
-                value={contact.email}
-                aria-invalid={!!errors.email}
-                onChange={(e) => setContact({ ...contact, email: e.target.value })}
-                maxLength={200}
-              />
-              {fieldErr("email")}
-            </div>
+            {fieldErr("phone")}
           </div>
-        </section>
-
-        <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
-          <h2 className="font-display text-lg font-bold">ডেলিভারি ঠিকানা</h2>
           <AddressFields
             value={address}
             onChange={setAddress}
             errors={errors}
             fees={fees ? (liveFees ?? fees) : undefined}
           />
-          <div>
-            <Label htmlFor="co-note">ডেলিভারি নোট (ঐচ্ছিক)</Label>
-            <Input
-              id="co-note"
-              value={contact.note}
-              placeholder="যেমন: অফিস সময়ে ফোন করবেন"
-              onChange={(e) => setContact({ ...contact, note: e.target.value })}
-              maxLength={1000}
-            />
-          </div>
+          <details className="text-sm" open={errors.email ? true : undefined}>
+            <summary className="cursor-pointer font-medium text-muted-foreground">
+              ইমেইল বা ডেলিভারি নোট যোগ করুন (ঐচ্ছিক)
+            </summary>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="co-email">ইমেইল</Label>
+                <Input
+                  id="co-email"
+                  type="email"
+                  autoComplete="email"
+                  value={contact.email}
+                  aria-invalid={!!errors.email}
+                  onChange={(e) => setContact({ ...contact, email: e.target.value })}
+                  maxLength={200}
+                />
+                {fieldErr("email")}
+              </div>
+              <div>
+                <Label htmlFor="co-note">ডেলিভারি নোট</Label>
+                <Input
+                  id="co-note"
+                  value={contact.note}
+                  placeholder="যেমন: অফিস সময়ে ফোন করবেন"
+                  onChange={(e) => setContact({ ...contact, note: e.target.value })}
+                  maxLength={1000}
+                />
+              </div>
+            </div>
+          </details>
         </section>
 
         {summaryPosition === "inline" ? summary : null}
@@ -337,7 +351,7 @@ export function CheckoutForm({
           type="submit"
           variant="accent"
           size="lg"
-          className="w-full text-base font-bold"
+          className="h-12 w-full text-base font-bold"
           disabled={placing || !items.length}
         >
           {placing ? <Loader2 className="animate-spin" aria-hidden /> : null}

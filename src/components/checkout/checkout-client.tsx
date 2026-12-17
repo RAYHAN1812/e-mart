@@ -41,6 +41,7 @@ export function CheckoutClient({ methods, fees }: { methods: Record<string, bool
       source={buyNow ? "buy_now" : "checkout"}
       onPlaced={buyNow ? clearBuyNow : clearCart}
       onQuantity={buyNow ? setBuyNowQuantity : setQuantity}
+      onRemove={buyNow ? clearBuyNow : (id) => setQuantity(id, 0)}
     />
   );
 }
