@@ -116,7 +116,7 @@ function FilterFields({ brands, onDone }: { brands: Brand[]; onDone?: () => void
               onChange={() => update({ rating: String(r) })}
               className="size-4 accent-[var(--brand-primary)]"
             />
-            {bnNum(r)}  stars or more
+            {bnNum(r)} stars or more
           </label>
         ))}
         {params.get("rating") ? (
@@ -208,7 +208,9 @@ export function MobileFilters({ brands }: { brands: Brand[] }) {
               <X className="size-5" />
             </Dialog.Close>
           </div>
-          <Dialog.Description className="sr-only">Narrow down products by price, availability, rating and brand</Dialog.Description>
+          <Dialog.Description className="sr-only">
+            Narrow down products by price, availability, rating and brand
+          </Dialog.Description>
           <FilterFields brands={brands} onDone={() => setOpen(false)} />
           <div className="mt-8 grid grid-cols-2 gap-3">
             <Button

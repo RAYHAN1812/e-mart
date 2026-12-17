@@ -328,57 +328,59 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                     <h2 id="delivery-policy" className="text-lg font-semibold text-primary">
                       ডেলিভারি এবং রিটার্ন পলিসি
                     </h2>
-                  <div>
-                    <h3 className="font-semibold">ডেলিভারি চার্জ ও সময়</h3>
-                    <ul className="mt-2 space-y-1.5">
-                      {product.free_delivery_min_qty ? (
-                        <li className="font-medium text-success">
-                          ✅ {product.free_delivery_min_qty}টি বা বেশি অর্ডার করলে ডেলিভারি ফ্রি
-                        </li>
-                      ) : null}
-                      {zones.map((z) => {
-                        const own =
-                          z.code === "dhaka_city" ? product.delivery_fee_inside : product.delivery_fee_outside;
-                        return (
-                          <li key={z.code}>
-                            ✅ {zoneBangla[z.code] ?? z.name}: {formatBDT(own ?? z.base_fee)} ({z.min_days}-{z.max_days}{" "}
-                            দিনে ডেলিভারি)
-                            {z.free_shipping_threshold
-                              ? `, ${formatBDT(z.free_shipping_threshold)}-এর বেশি অর্ডারে ফ্রি`
-                              : ""}
-                          </li>
-                        );
-                      })}
-                      {product.extra_delivery_fee > 0 ? (
-                        <li>✅ বড় বা ভারী পণ্য: ডেলিভারি চার্জের সাথে অতিরিক্ত {formatBDT(product.extra_delivery_fee)}</li>
-                      ) : null}
-                      {product.delivery_note ? <li>✅ {product.delivery_note}</li> : null}
-                    </ul>
-                  </div>
-                  <div>
-                    <h3 className="font-semibold">ক্যাশ অন ডেলিভারি</h3>
-                    <p className="mt-2">✅ সারা বাংলাদেশে ক্যাশ অন ডেলিভারি। পণ্য হাতে পেয়ে দেখে টাকা দিন।</p>
-                  </div>
-                  {product.warranty ? (
                     <div>
-                      <h3 className="font-semibold">ওয়ারেন্টি</h3>
-                      <p className="mt-2">✅ {product.warranty}</p>
+                      <h3 className="font-semibold">ডেলিভারি চার্জ ও সময়</h3>
+                      <ul className="mt-2 space-y-1.5">
+                        {product.free_delivery_min_qty ? (
+                          <li className="font-medium text-success">
+                            ✅ {product.free_delivery_min_qty}টি বা বেশি অর্ডার করলে ডেলিভারি ফ্রি
+                          </li>
+                        ) : null}
+                        {zones.map((z) => {
+                          const own =
+                            z.code === "dhaka_city" ? product.delivery_fee_inside : product.delivery_fee_outside;
+                          return (
+                            <li key={z.code}>
+                              ✅ {zoneBangla[z.code] ?? z.name}: {formatBDT(own ?? z.base_fee)} ({z.min_days}-
+                              {z.max_days} দিনে ডেলিভারি)
+                              {z.free_shipping_threshold
+                                ? `, ${formatBDT(z.free_shipping_threshold)}-এর বেশি অর্ডারে ফ্রি`
+                                : ""}
+                            </li>
+                          );
+                        })}
+                        {product.extra_delivery_fee > 0 ? (
+                          <li>
+                            ✅ বড় বা ভারী পণ্য: ডেলিভারি চার্জের সাথে অতিরিক্ত {formatBDT(product.extra_delivery_fee)}
+                          </li>
+                        ) : null}
+                        {product.delivery_note ? <li>✅ {product.delivery_note}</li> : null}
+                      </ul>
                     </div>
-                  ) : null}
-                  <div>
-                    <h3 className="font-semibold">রিটার্ন পলিসি</h3>
-                    <p className="mt-2">
-                      ✅ ডেলিভারির সময় পণ্য দেখে নিন। পণ্যে ত্রুটি থাকলে বা ভুল পণ্য পেলে ডেলিভারিম্যানের সামনেই ফেরত দিতে
-                      পারবেন। বিস্তারিত জানতে{" "}
-                      <Link
-                        href="/return-refund-policy"
-                        className="font-medium text-primary underline-offset-4 hover:underline"
-                      >
-                        রিটার্ন ও রিফান্ড নীতি
-                      </Link>{" "}
-                      দেখুন।
-                    </p>
-                  </div>
+                    <div>
+                      <h3 className="font-semibold">ক্যাশ অন ডেলিভারি</h3>
+                      <p className="mt-2">✅ সারা বাংলাদেশে ক্যাশ অন ডেলিভারি। পণ্য হাতে পেয়ে দেখে টাকা দিন।</p>
+                    </div>
+                    {product.warranty ? (
+                      <div>
+                        <h3 className="font-semibold">ওয়ারেন্টি</h3>
+                        <p className="mt-2">✅ {product.warranty}</p>
+                      </div>
+                    ) : null}
+                    <div>
+                      <h3 className="font-semibold">রিটার্ন পলিসি</h3>
+                      <p className="mt-2">
+                        ✅ ডেলিভারির সময় পণ্য দেখে নিন। পণ্যে ত্রুটি থাকলে বা ভুল পণ্য পেলে ডেলিভারিম্যানের সামনেই ফেরত দিতে
+                        পারবেন। বিস্তারিত জানতে{" "}
+                        <Link
+                          href="/return-refund-policy"
+                          className="font-medium text-primary underline-offset-4 hover:underline"
+                        >
+                          রিটার্ন ও রিফান্ড নীতি
+                        </Link>{" "}
+                        দেখুন।
+                      </p>
+                    </div>
                   </section>
                 </div>
               ),

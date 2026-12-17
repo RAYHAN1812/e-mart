@@ -109,7 +109,8 @@ export async function receivePurchaseOrder(_: FormState, form: FormData): Promis
   const id = String(form.get("id") ?? "");
   const db = await createSupabaseServerClient();
   const { error } = await db.rpc("receive_purchase_order", { p_po: id });
-  if (error) return { error: error.message.includes("po_closed") ? "This order is already closed." : "Couldn't add stock." };
+  if (error)
+    return { error: error.message.includes("po_closed") ? "This order is already closed." : "Couldn't add stock." };
   revalidatePath(`/admin/suppliers/po/${id}`);
   revalidatePath("/admin/inventory");
   return { ok: "Goods received, stock increased." };

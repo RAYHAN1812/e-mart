@@ -38,7 +38,8 @@ export function BoughtTogether({ items }: { items: Item[] }) {
       </ul>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         <p>
-          {countOf(buyable.length, "product")}, total price: <span className="tabular font-semibold">{formatBDT(total)}</span>
+          {countOf(buyable.length, "product")}, total price:{" "}
+          <span className="tabular font-semibold">{formatBDT(total)}</span>
         </p>
         <Button
           onClick={() => {
