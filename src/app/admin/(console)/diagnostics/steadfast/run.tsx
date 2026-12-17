@@ -1,14 +1,21 @@
 "use client";
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
-import { runSteadfastDiagnostic, type DiagState } from "./actions";
+import { runSteadfastCreateProbe, runSteadfastDiagnostic, type DiagState } from "./actions";
 
 export function RunDiagnostic() {
-  const [state, action, pending] = useActionState(async (): Promise<DiagState> => runSteadfastDiagnostic(), {});
+  const [state, action, pending] = useActionState(
+    async (_: DiagState, fd: FormData): Promise<DiagState> =>
+      fd.get("which") === "post" ? runSteadfastCreateProbe() : runSteadfastDiagnostic(),
+    {},
+  );
   return (
     <form action={action} className="space-y-3">
       <Button type="submit" disabled={pending}>
         {pending ? "Checking…" : "Run GET /get_balance"}
+      </Button>
+      <Button type="submit" name="which" value="post" variant="outline" disabled={pending} className="ml-2">
+        Probe POST /create_order (invalid data, no booking)
       </Button>
       {state.environment ? (
         <dl className="grid max-w-md grid-cols-2 gap-1 text-sm">
