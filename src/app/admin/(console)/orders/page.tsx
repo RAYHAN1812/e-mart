@@ -138,7 +138,11 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
           <tbody className="divide-y">
             {rows.map((o) => (
               <tr key={o.id} className="hover:bg-secondary/60">
-                <td className="px-3 py-2.5 font-medium whitespace-nowrap sm:px-4">{o.number}</td>
+                <td className="px-3 py-2.5 font-medium whitespace-nowrap sm:px-4">
+                  <Link href={`/admin/orders/${o.number}`} className="hover:underline">
+                    {o.number}
+                  </Link>
+                </td>
                 <td className="px-3 py-2.5 sm:px-4">
                   <span className="line-clamp-1 break-all">{o.customer_name}</span>
                   <span className="mt-1 block sm:hidden">
