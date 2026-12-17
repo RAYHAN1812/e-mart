@@ -4,6 +4,14 @@ import type { Quote } from "@/lib/checkout/types";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 
+/** Delivery zone names come from the database in English; show them in Bangla. */
+const zoneNames: Record<string, string> = {
+  "Inside Dhaka city": "ঢাকা সিটির ভেতরে",
+  "Dhaka suburbs": "ঢাকার আশেপাশে",
+  "Outside Dhaka": "ঢাকার বাইরে",
+};
+const zoneName = (n: string) => zoneNames[n] ?? n;
+
 export function OrderSummary({ quote, pending }: { quote: Quote | null; pending?: boolean }) {
   if (!quote) return <div className="h-40 animate-pulse rounded-lg bg-secondary" aria-busy="true" />;
   const hasZone = !!quote.zone;
@@ -33,31 +41,31 @@ export function OrderSummary({ quote, pending }: { quote: Quote | null; pending?
       </ul>
       <dl className="space-y-1.5 border-t pt-3 text-sm">
         <div className="flex justify-between">
-          <dt>Subtotal</dt>
+          <dt>সাবটোটাল</dt>
           <dd className="tabular-nums">{formatBDT(quote.subtotal)}</dd>
         </div>
         {quote.discount > 0 ? (
           <div className="flex justify-between text-success">
-            <dt>Discount{quote.coupon ? ` (${quote.coupon.code})` : ""}</dt>
+            <dt>ছাড়{quote.coupon ? ` (${quote.coupon.code})` : ""}</dt>
             <dd className="tabular-nums">-{formatBDT(quote.discount)}</dd>
           </div>
         ) : null}
         <div className="flex justify-between">
-          <dt>Delivery charges{hasZone ? ` (${quote.zone!.name})` : ""}</dt>
+          <dt>ডেলিভারি চার্জ{hasZone ? ` (${zoneName(quote.zone!.name)})` : ""}</dt>
           <dd className="tabular-nums">
-            {hasZone ? (quote.delivery_fee === 0 ? "Free" : formatBDT(quote.delivery_fee)) : "Choose a district"}
+            {hasZone ? (quote.delivery_fee === 0 ? "ফ্রি" : formatBDT(quote.delivery_fee)) : "জেলা নির্বাচন করুন"}
           </dd>
         </div>
         {hasZone && quote.free_delivery_offer ? (
-          <p className="text-xs font-medium text-success">Free delivery offer applied</p>
+          <p className="text-xs font-medium text-success">ফ্রি ডেলিভারি অফার প্রযোজ্য</p>
         ) : null}
         {hasZone ? (
           <p className="text-xs text-muted-foreground">
-            Delivery time: {bnNum(quote.zone!.min_days)}–{bnNum(quote.zone!.max_days)} days
+            ডেলিভারি সময়: {bnNum(quote.zone!.min_days)}–{bnNum(quote.zone!.max_days)} দিন
           </p>
         ) : null}
         <div className="flex justify-between border-t pt-2 text-base font-bold">
-          <dt>Total</dt>
+          <dt>মোট</dt>
           <dd className="tabular-nums">{formatBDT(quote.total)}</dd>
         </div>
       </dl>

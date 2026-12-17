@@ -16,11 +16,11 @@ import { OrderSummary } from "./order-summary";
 type Item = { variant_id: string; quantity: number };
 
 const methodLabel: Record<string, string> = {
-  cod: "Cash on delivery",
-  bkash: "bKash",
-  nagad: "Nagad",
-  rocket: "Rocket",
-  sslcommerz: "Card / bank (SSLCommerz)",
+  cod: "ক্যাশ অন ডেলিভারি",
+  bkash: "বিকাশ",
+  nagad: "নগদ",
+  rocket: "রকেট",
+  sslcommerz: "কার্ড / ব্যাংক (SSLCommerz)",
 };
 
 export function CheckoutForm({
@@ -30,7 +30,7 @@ export function CheckoutForm({
   fees,
   onPlaced,
   summaryPosition = "side",
-  submitLabel = "Confirm order",
+  submitLabel = "অর্ডার নিশ্চিত করুন",
 }: {
   items: Item[];
   methods: Record<string, boolean>;
@@ -84,7 +84,7 @@ export function CheckoutForm({
     startQuoting(async () => {
       const q = await quoteAction(parsed, address.district, address.area, appliedCoupon || undefined);
       setQuote(q);
-      if (q?.coupon_error) setErrors((e) => ({ ...e, coupon: "This coupon doesn't apply to this order." }));
+      if (q?.coupon_error) setErrors((e) => ({ ...e, coupon: "এই কুপনটি এই অর্ডারে প্রযোজ্য নয়।" }));
     });
   }, [itemsKey, address.district, address.area, appliedCoupon]);
 
@@ -120,13 +120,13 @@ export function CheckoutForm({
 
   const validate = useCallback(() => {
     const e: Record<string, string> = {};
-    if (contact.name.trim().length < 2) e.name = "Enter a name";
-    if (!bdPhone.safeParse(contact.phone).success) e.phone = "Enter a valid mobile number (01XXXXXXXXX)";
-    if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = "Enter a valid email";
-    if (!address.division) e.division = "Choose a division";
-    if (!address.district) e.district = "Choose a district";
-    if (address.area.trim().length < 2) e.area = "Enter area/upazila";
-    if (address.address.trim().length < 5) e.address = "Enter your full address";
+    if (contact.name.trim().length < 2) e.name = "আপনার নাম লিখুন";
+    if (!bdPhone.safeParse(contact.phone).success) e.phone = "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)";
+    if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = "সঠিক ইমেইল ঠিকানা দিন";
+    if (!address.division) e.division = "বিভাগ নির্বাচন করুন";
+    if (!address.district) e.district = "জেলা নির্বাচন করুন";
+    if (address.area.trim().length < 2) e.area = "এলাকা বা উপজেলা লিখুন";
+    if (address.address.trim().length < 5) e.address = "আপনার সম্পূর্ণ ঠিকানা লিখুন";
     return e;
   }, [contact, address]);
 
@@ -140,7 +140,9 @@ export function CheckoutForm({
       return;
     }
     if (!quote || quote.errors.length || !quote.zone) {
-      setFormError(quote?.errors[0] ? (quoteErrorText[quote.errors[0].code] ?? "") : "Calculating the total, please wait.");
+      setFormError(
+        quote?.errors[0] ? (quoteErrorText[quote.errors[0].code] ?? "") : "মোট দাম হিসাব হচ্ছে, একটু অপেক্ষা করুন।",
+      );
       return;
     }
     startPlacing(async () => {
@@ -184,7 +186,7 @@ export function CheckoutForm({
 
   const summary = (
     <div className="rounded-lg border bg-card p-4">
-      <h2 className="mb-3 font-display text-lg font-bold">Order summary</h2>
+      <h2 className="mb-3 font-display text-lg font-bold">অর্ডারের সারসংক্ষেপ</h2>
       <OrderSummary quote={quote} pending={quoting} />
     </div>
   );
@@ -197,10 +199,10 @@ export function CheckoutForm({
     >
       <div className="space-y-6">
         <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
-          <h2 className="font-display text-lg font-bold">Your details</h2>
+          <h2 className="font-display text-lg font-bold">আপনার তথ্য</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="co-name">Name</Label>
+              <Label htmlFor="co-name">নাম</Label>
               <Input
                 id="co-name"
                 autoComplete="name"
@@ -213,7 +215,7 @@ export function CheckoutForm({
               {fieldErr("name")}
             </div>
             <div>
-              <Label htmlFor="co-phone">Mobile number</Label>
+              <Label htmlFor="co-phone">মোবাইল নম্বর</Label>
               <Input
                 id="co-phone"
                 type="tel"
@@ -229,7 +231,7 @@ export function CheckoutForm({
               {fieldErr("phone")}
             </div>
             <div className="sm:col-span-2">
-              <Label htmlFor="co-email">Email (optional)</Label>
+              <Label htmlFor="co-email">ইমেইল (ঐচ্ছিক)</Label>
               <Input
                 id="co-email"
                 type="email"
@@ -245,14 +247,19 @@ export function CheckoutForm({
         </section>
 
         <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
-          <h2 className="font-display text-lg font-bold">Delivery address</h2>
-          <AddressFields value={address} onChange={setAddress} errors={errors} fees={fees ? (liveFees ?? fees) : undefined} />
+          <h2 className="font-display text-lg font-bold">ডেলিভারি ঠিকানা</h2>
+          <AddressFields
+            value={address}
+            onChange={setAddress}
+            errors={errors}
+            fees={fees ? (liveFees ?? fees) : undefined}
+          />
           <div>
-            <Label htmlFor="co-note">Delivery notes (optional)</Label>
+            <Label htmlFor="co-note">ডেলিভারি নোট (ঐচ্ছিক)</Label>
             <Input
               id="co-note"
               value={contact.note}
-              placeholder="e.g. Call during office hours"
+              placeholder="যেমন: অফিস সময়ে ফোন করবেন"
               onChange={(e) => setContact({ ...contact, note: e.target.value })}
               maxLength={1000}
             />
@@ -262,39 +269,34 @@ export function CheckoutForm({
         {summaryPosition === "inline" ? summary : null}
 
         <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
-          <h2 className="font-display text-lg font-bold">Payment</h2>
-          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Payment method">
-            {Object.keys(methodLabel).map((m) => {
-              const on = enabled.includes(m);
-              return (
-                <label
-                  key={m}
-                  className={`flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm has-checked:border-primary has-checked:bg-primary/5 ${on ? "" : "cursor-not-allowed opacity-50"}`}
-                >
-                  <input
-                    type="radio"
-                    name="payment"
-                    value={m}
-                    checked={payment === m}
-                    disabled={!on}
-                    onChange={() => setPayment(m)}
-                    className="accent-[var(--brand-primary)]"
-                  />
-                  <span className="font-medium">{methodLabel[m]}</span>
-                  {!on ? <span className="ml-auto text-xs text-muted-foreground">Coming soon</span> : null}
-                </label>
-              );
-            })}
+          <h2 className="font-display text-lg font-bold">পেমেন্ট</h2>
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="পেমেন্ট পদ্ধতি">
+            {enabled.map((m) => (
+              <label
+                key={m}
+                className="flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm has-checked:border-primary has-checked:bg-primary/5"
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  value={m}
+                  checked={payment === m}
+                  onChange={() => setPayment(m)}
+                  className="accent-[var(--brand-primary)]"
+                />
+                <span className="font-medium">{methodLabel[m] ?? m}</span>
+              </label>
+            ))}
           </div>
           {fieldErr("payment")}
           <div className="flex gap-2">
             <div className="flex-1">
               <Label htmlFor="co-coupon" className="sr-only">
-                Coupon code
+                কুপন কোড
               </Label>
               <Input
                 id="co-coupon"
-                placeholder="Coupon code"
+                placeholder="কুপন কোড"
                 value={coupon}
                 aria-invalid={!!errors.coupon}
                 onChange={(e) => setCoupon(e.target.value.toUpperCase())}
@@ -309,7 +311,7 @@ export function CheckoutForm({
                 setAppliedCoupon(coupon.trim());
               }}
             >
-              Apply
+              প্রয়োগ করুন
             </Button>
           </div>
           {fieldErr("coupon")}
@@ -317,8 +319,8 @@ export function CheckoutForm({
 
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          Even if you don’t finish the order, the name, number and address you enter may be saved so we can call to help you complete
-          the order. We never share this information with anyone.
+          অর্ডার সম্পূর্ণ না করলেও আপনার দেওয়া নাম, নম্বর ও ঠিকানা সংরক্ষিত হতে পারে, যাতে আমরা ফোন করে অর্ডার সম্পূর্ণ করতে
+          সাহায্য করতে পারি। এই তথ্য আমরা কারো সাথে শেয়ার করি না।
         </p>
 
         {formError ? (
@@ -338,7 +340,7 @@ export function CheckoutForm({
           disabled={placing || !items.length}
         >
           {placing ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          {placing ? "Placing order…" : `${submitLabel}${quote?.zone ? ` (${formatBDT(quote.total)})` : ""}`}
+          {placing ? "অর্ডার হচ্ছে…" : `${submitLabel}${quote?.zone ? ` (${formatBDT(quote.total)})` : ""}`}
         </Button>
       </div>
       {summaryPosition === "side" ? <aside className="lg:sticky lg:top-24 lg:self-start">{summary}</aside> : null}

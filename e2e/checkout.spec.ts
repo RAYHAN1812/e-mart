@@ -6,7 +6,7 @@ test.skip(!process.env.E2E_DATA || !process.env.E2E_DB_URL, "Needs sample data a
 const phone = () => `017${String(Date.now()).slice(-8)}`;
 
 async function fillAddress(page: Page, prefix = "co") {
-  await page.getByRole("radio", { name: /Inside Dhaka/ }).check();
+  await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
   await page.locator(`#${prefix}-area`).selectOption("dhanmondi");
   await page.locator(`#${prefix}-address`).fill("House 10, Road 5, Dhanmondi");
 }
@@ -16,18 +16,18 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   await page.goto("/cart");
   await expect(page.getByText("Sample silicone phone case").first()).toBeVisible();
-  await page.getByRole("link", { name: "Checkout" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Checkout" })).toBeVisible();
+  await page.getByRole("link", { name: "চেকআউট করুন" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "চেকআউট" })).toBeVisible();
   // No delivery charge is assumed before the shopper picks inside or outside Dhaka.
-  await expect(page.getByRole("radio", { name: /Outside Dhaka/ })).not.toBeChecked();
+  await expect(page.getByRole("radio", { name: /ঢাকার বাইরে/ })).not.toBeChecked();
   const p = phone();
   await page.locator("#co-name").fill("E2E Customer");
   await page.locator("#co-phone").fill(p);
   await fillAddress(page);
-  await expect(page.getByText(/Delivery charges \(Inside Dhaka city\)/)).toBeVisible();
-  await page.getByRole("button", { name: /Confirm order/ }).click();
+  await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
+  await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
   await expect(page).toHaveURL(/\/order\/SM-/, { timeout: 20_000 });
-  await expect(page.getByRole("heading", { name: /your order has been placed/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /আপনার অর্ডার গ্রহণ করা হয়েছে/ })).toBeVisible();
 
   const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
   await db.connect();
@@ -41,19 +41,20 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   expect([null, "converted"]).toContain(rows[0].status);
 });
 
-test("অর্ডার করুন opens the order page with only that product, priced for outside Dhaka", async ({ page }) => {
-  await page.goto("/products/sample-silicone-phone-case");
-  await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
+test("অর্ডার করুন adds the product to the cart and opens /checkout, priced for outside Dhaka", async ({ page }) => {
   await page.goto("/products/sample-steel-water-bottle");
   await page.getByRole("button", { name: "অর্ডার করুন" }).first().click();
-  await expect(page).toHaveURL(/\/order\?buy=/);
-  await expect(page.getByText("This order will only contain this product")).toBeVisible();
+  await expect(page).toHaveURL(/\/checkout$/);
   await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
-  await expect(page.getByText("Sample silicone phone case")).toHaveCount(0);
-  await page.getByRole("radio", { name: /Outside Dhaka/ }).check();
+  await page.getByRole("radio", { name: /ঢাকার বাইরে/ }).check();
   await page.locator("#co-division").selectOption("Chattogram");
   await page.locator("#co-district").selectOption("Cumilla");
   await expect(page.getByText("৳100").first()).toBeVisible();
+});
+
+test("the old /order page goes to /checkout", async ({ page }) => {
+  await page.goto("/order?buy=x");
+  await expect(page).toHaveURL(/\/checkout$/);
 });
 
 test("checkout rejects an invalid phone number", async ({ page }) => {
@@ -63,8 +64,8 @@ test("checkout rejects an invalid phone number", async ({ page }) => {
   await page.locator("#co-name").fill("Wrong Number");
   await page.locator("#co-phone").fill("12345");
   await fillAddress(page);
-  await page.getByRole("button", { name: /Confirm order/ }).click();
-  await expect(page.getByText("Enter a valid mobile number (01XXXXXXXXX)")).toBeVisible();
+  await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
+  await expect(page.getByText("সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)")).toBeVisible();
   await expect(page).toHaveURL(/\/checkout/);
 });
 

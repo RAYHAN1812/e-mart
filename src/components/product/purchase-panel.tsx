@@ -61,12 +61,11 @@ export function PurchasePanel({
 
   const add = (thenCheckout: boolean) => {
     if (!variant || available <= 0) return;
+    addToCart({ variantId: variant.id, productId, quantity: qty });
     if (thenCheckout) {
-      // Order now: the order page shows only this product, so other cart items are never mixed in.
-      router.push(`/order?buy=${variant.id}&qty=${qty}`);
+      router.push("/checkout");
       return;
     }
-    addToCart({ variantId: variant.id, productId, quantity: qty });
     {
       setAdded(true);
       setTimeout(() => setAdded(false), 2500);

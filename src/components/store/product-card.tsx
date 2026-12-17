@@ -121,6 +121,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         <div className="mt-auto pt-2">
           {soldOut ? null : (
             <QuickAdd
+              productId={product.id}
               variantId={product.variantId}
               slug={product.slug}
               name={product.name}

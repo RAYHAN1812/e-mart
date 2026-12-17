@@ -3,7 +3,9 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getQuote, placeOrder, saveDraft } from "@/lib/checkout/server";
 import type { CheckoutInput, DraftInput } from "@/lib/checkout/schema";
 import { cartItems } from "@/lib/checkout/schema";
-import { allow, clientIp, tooMany } from "@/lib/rate-limit";
+import { allow, clientIp } from "@/lib/rate-limit";
+
+const tooManyOrders = "অনেকবার চেষ্টা করা হয়েছে। কয়েক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।";
 
 export async function quoteAction(
   items: { variant_id: string; quantity: number }[],
@@ -41,7 +43,7 @@ export async function placeOrderAction(input: CheckoutInput) {
     .replace(/\D/g, "")
     .slice(-11);
   if (!(await allow("order-ip", ip, 8, 600)) || (phone && !(await allow("order-phone", phone, 5, 3600))))
-    return { ok: false as const, error: tooMany, field: "" };
+    return { ok: false as const, error: tooManyOrders, field: "" };
   const user = await getCurrentUser();
   return placeOrder(input, user?.id ?? null);
 }
