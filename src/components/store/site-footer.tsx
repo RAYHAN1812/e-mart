@@ -16,12 +16,12 @@ const quickLinks = [
 const linkClass =
   "inline-block transition-[color,transform] duration-300 hover:translate-x-1 hover:text-primary-foreground";
 
-const paymentMarks = ["Cash on delivery", "bKash", "Nagad", "Rocket", "Visa", "Mastercard"];
-
 export async function SiteFooter() {
   const [brand, categories] = await Promise.all([getBrand(), getCategories()]);
-  const rootCategories = categories.filter((c) => !c.parent_id).slice(0, 8);
-  const year = 2026;
+  const hidden = new Set(brand.footerHiddenCategories.map((h) => h.toLowerCase()));
+  const rootCategories = categories
+    .filter((c) => !c.parent_id && !hidden.has(String(c.slug).toLowerCase()))
+    .slice(0, 8);
   const socials = (
     [
       ["Facebook", brand.social.facebook],
@@ -35,7 +35,11 @@ export async function SiteFooter() {
       ? { icon: Mail, text: `Email: ${brand.contact.email}`, href: `mailto:${brand.contact.email}` }
       : null,
     brand.contact.phone
-      ? { icon: Phone, text: `Phone: ${brand.contact.phone}`, href: `tel:${brand.contact.phone.replace(/[^\d+]/g, "")}` }
+      ? {
+          icon: Phone,
+          text: `Phone: ${brand.contact.phone}`,
+          href: `tel:${brand.contact.phone.replace(/[^\d+]/g, "")}`,
+        }
       : null,
     brand.contact.whatsapp
       ? {
@@ -119,27 +123,9 @@ export async function SiteFooter() {
       </div>
 
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
-        <div className="flex flex-col gap-4 border-t border-primary-foreground/15 py-6 sm:flex-row sm:items-center sm:justify-between">
-          <ul className="flex flex-wrap gap-2" aria-label="Payment methods">
-            {paymentMarks.map((m) => (
-              <li
-                key={m}
-                className="rounded-lg bg-primary-foreground/[0.08] px-3 py-1.5 text-xs font-medium text-primary-foreground/85"
-              >
-                {m}
-              </li>
-            ))}
-          </ul>
-          <BackToTop />
-        </div>
-      </div>
-
-      <div className="relative bg-black/20">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-4 py-4 text-xs text-primary-foreground/70 sm:flex-row sm:justify-between sm:px-6">
-          <p>
-            © {year} {brand.legalName}. All rights reserved.
-          </p>
+        <div className="flex flex-col-reverse gap-4 border-t border-primary-foreground/15 py-6 text-xs text-primary-foreground/70 sm:flex-row sm:items-center sm:justify-between">
           <p>All prices in Bangladeshi taka (৳)</p>
+          <BackToTop />
         </div>
       </div>
     </footer>

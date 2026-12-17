@@ -195,7 +195,9 @@ export function PurchasePanel({
         <button
           type="button"
           aria-pressed={comparing}
-          onClick={() => setCompareMsg(toggleCompare(productId) ? null : "You can compare up to 4 products. Remove one first.")}
+          onClick={() =>
+            setCompareMsg(toggleCompare(productId) ? null : "You can compare up to 4 products. Remove one first.")
+          }
           className={cn(
             "inline-flex h-12 items-center gap-2 rounded-full border border-input px-5 text-sm font-medium transition-colors hover:bg-secondary",
             comparing && "border-primary text-primary",
@@ -207,7 +209,7 @@ export function PurchasePanel({
       </div>
       <p className="flex items-center gap-2 rounded-2xl bg-success/[0.07] px-4 py-3 text-sm text-success">
         <Banknote className="size-4 shrink-0" aria-hidden="true" />
-        Cash on delivery available. You can also pay with bKash, Nagad, Rocket or card.
+        Cash on delivery available: pay when your order arrives.
       </p>
 
       {compareMsg ? (

@@ -1,8 +1,7 @@
 "use client";
 import Link from "next/link";
-import { Heart, ShoppingBag, User } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { useCartCount } from "@/lib/stores/cart";
-import { wishlistStore } from "@/lib/stores/lists";
 import { bnNum } from "@/lib/bn";
 
 function CountBadge({ n }: { n: number }) {
@@ -19,35 +18,8 @@ function CountBadge({ n }: { n: number }) {
 
 export function HeaderActions() {
   const cart = useCartCount();
-  const wish = wishlistStore.use().length;
   return (
-    <nav aria-label="Account and cart" className="flex items-center gap-1 sm:gap-2">
-      <Link
-        href="/account"
-        className="hidden items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-secondary sm:flex"
-      >
-        <User className="size-6 text-primary" aria-hidden="true" />
-        <span className="hidden text-left leading-tight lg:block">
-          <span className="block text-[11px] text-muted-foreground">Hello, sign in</span>
-          <span className="block text-sm font-semibold">Account</span>
-        </span>
-        <span className="sr-only lg:hidden">Account</span>
-      </Link>
-      <Link
-        href="/account/orders"
-        className="hidden rounded-md px-2 py-1.5 leading-tight transition-colors hover:bg-secondary xl:block"
-      >
-        <span className="block text-[11px] text-muted-foreground">Returns &</span>
-        <span className="block text-sm font-semibold">Orders</span>
-      </Link>
-      <Link
-        href="/wishlist"
-        className="relative hidden size-10 place-items-center rounded-md transition-colors hover:bg-secondary sm:grid"
-        aria-label={`Wishlist, ${wish} items`}
-      >
-        <Heart className="size-6 text-primary" />
-        <CountBadge n={wish} />
-      </Link>
+    <nav aria-label="Cart" className="flex items-center gap-1 sm:gap-2">
       <Link
         href="/cart"
         className="flex items-center gap-1.5 rounded-md px-2 py-1.5 transition-colors hover:bg-secondary"

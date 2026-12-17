@@ -31,4 +31,12 @@ describe("ProductCard", () => {
     render(<ProductCard product={base} />);
     expect(screen.getByRole("link", { name: "Test kettle" })).toHaveAttribute("href", "/products/x");
   });
+  it("has one order button that goes to the order page, or the product page when there are options", () => {
+    const { rerender } = render(<ProductCard product={{ ...base, variantId: "v1", variantCount: 1 }} />);
+    const button = () => screen.getByRole("link", { name: /অপশন বেছে অর্ডার করুন/ });
+    expect(button()).toHaveAttribute("href", "/order?buy=v1&qty=1");
+    rerender(<ProductCard product={{ ...base, variantId: "v1", variantCount: 3 }} />);
+    expect(button()).toHaveAttribute("href", "/products/x");
+    expect(screen.queryByRole("button", { name: /wishlist/i })).toBeNull();
+  });
 });

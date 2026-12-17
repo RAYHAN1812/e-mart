@@ -55,9 +55,9 @@ test("owner sees the dashboard and moves an order forward", async ({ page, isMob
   await signIn(page, owner);
   await expect(page.getByText("Orders to handle")).toBeVisible();
   await page.goto("/admin/orders?status=pending");
-  const first = page.getByRole("row").nth(1).getByRole("link");
-  const number = (await first.textContent())!.trim();
-  await first.click();
+  const row = page.getByRole("row").nth(1);
+  const number = (await row.getByRole("cell").first().textContent())!.trim();
+  await row.getByRole("link", { name: `View order ${number}` }).click();
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(number) })).toBeVisible();
   await page.getByRole("button", { name: "Confirm order" }).click();
   await expect(page.getByRole("button", { name: "Start processing" })).toBeVisible();

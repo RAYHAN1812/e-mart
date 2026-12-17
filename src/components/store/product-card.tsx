@@ -6,7 +6,6 @@ import { Rating } from "./rating";
 import type { Paisa } from "@/lib/money";
 import type { ProductCardRow } from "@/lib/catalog/types";
 import { mediaUrl } from "@/lib/media";
-import { WishlistButton } from "./wishlist-button";
 import { QuickAdd } from "./quick-add";
 import { discountPercent } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -86,7 +85,6 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             <Badge tone="progress">New</Badge>
           ) : null}
         </div>
-        <WishlistButton productId={product.id} name={product.name} className="absolute top-1 right-1" />
         {soldOut ? (
           <span className="absolute inset-x-2 bottom-2 rounded-md bg-background/90 py-1.5 text-center text-xs font-medium">
             Out of stock
@@ -113,9 +111,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
               />
             </div>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              {lowStock
-                ? `Only ${product.stock} left`
-                : `${Math.round(product.soldShare * 100)}% claimed`}
+              {lowStock ? `Only ${product.stock} left` : `${Math.round(product.soldShare * 100)}% claimed`}
             </p>
           </div>
         ) : lowStock ? (

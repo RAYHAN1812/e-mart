@@ -153,7 +153,7 @@ async function ProductList({ title, config }: { title: string; config: Record<st
   );
 }
 
-const ALL_PER_PAGE = 48;
+const ALL_PER_PAGE = 18;
 
 /** Every product in the shop, always shown at the end of the homepage, page by page. */
 async function AllProducts({ title, searchParams }: { title: string; searchParams: PageProps<"/">["searchParams"] }) {
@@ -283,7 +283,7 @@ async function Trust({ title, config }: { title: string | null; config: Record<s
     {
       icon: Banknote,
       title: text(config, "item2_title", "Cash on delivery"),
-      text: text(config, "item2_text", "Pay when your order arrives, or pay online with bKash, Nagad, Rocket or card"),
+      text: text(config, "item2_text", "Pay in cash when your order arrives"),
     },
     {
       icon: RotateCcw,
@@ -438,11 +438,22 @@ function sectionBody(s: HomeSection, searchParams: SP) {
   }
 }
 
+function onlyOnce(sections: HomeSection[], kinds: string[]) {
+  const seen = new Set<string>();
+  return sections.filter((s) => {
+    if (!kinds.includes(s.kind)) return true;
+    if (seen.has(s.kind)) return false;
+    seen.add(s.kind);
+    return true;
+  });
+}
+
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const sections = await getHomeSections();
   // "All products" and "Follow us" are rows like any other (added by the 20261211 migration),
   // so hiding one in the admin really hides it.
-  const layout = sections ?? defaultLayout;
+  // A paginated "All products" grid only works once per page; extra copies are skipped.
+  const layout = onlyOnce(sections ?? defaultLayout, ["all_products"]);
   const brand = await getBrand();
   return (
     <div className="mx-auto max-w-[1440px] space-y-4 overflow-x-clip px-3 pt-3 pb-8 sm:space-y-6 sm:px-6 sm:pt-4">
