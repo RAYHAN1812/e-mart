@@ -67,20 +67,38 @@ test("owner sees the dashboard and moves an order forward", async ({ page, isMob
   await expect(page.getByText("Called the customer, confirmed address.").last()).toBeVisible();
 });
 
-test("owner edits an order's contact and address and the edit is noted", async ({ page, isMobile }) => {
+test("owner edits an order, totals follow, history is kept, comments can be edited and deleted", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "Admin is tested on desktop");
   await signIn(page, owner);
   await page.goto("/admin/orders");
   const row = page.getByRole("row").nth(1);
   const number = (await row.getByRole("cell").first().textContent())!.trim();
   await row.getByRole("link", { name: `View order ${number}` }).click();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator("section", { hasText: "Edit order" }).getByRole("button", { name: "Edit", exact: true }).click();
   const address = `E2E edited address ${Date.now()}`;
   await page.getByLabel("Full address").fill(address);
+  await page.getByLabel("Delivery charge").fill("123");
+  const qty = page.getByRole("textbox", { name: /^Quantity of / }).first();
+  await qty.fill(String(Number(await qty.inputValue()) + 1));
   await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Confirm and save" }).click();
   await expect(page.getByText("Order updated.")).toBeVisible();
   await expect(page.getByText(address).first()).toBeVisible();
-  await expect(page.getByText("Order details edited.").first()).toBeVisible();
+  await expect(page.getByText("Order edited.").first()).toBeVisible();
+  // Comments: add, edit, delete.
+  await page.getByLabel("Internal note").fill("E2E first comment");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.getByText("E2E first comment")).toBeVisible();
+  await page.locator("li").getByRole("button", { name: "Edit", exact: true }).last().click();
+  await page.getByLabel("Edit comment").fill("E2E changed comment");
+  await page.getByRole("button", { name: "Save comment" }).click();
+  await expect(page.getByText("E2E changed comment")).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Delete" }).last().click();
+  await expect(page.getByText("E2E changed comment")).toHaveCount(0);
 });
 
 test("owner creates a draft product with opening stock", async ({ page, isMobile }) => {

@@ -17,7 +17,19 @@ import { nextStatuses, orderStatusLabel, type OrderStatus } from "@/lib/order-st
 import { pathaoConfigured } from "@/lib/couriers/pathao";
 import { steadfastConfigured } from "@/lib/couriers/steadfast";
 import { OrderRefunds } from "../../refunds/order-refunds";
-import { CourierBooking, EditOrder, NoteForm, RefreshShipment, StatusActions } from "./order-actions";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { HISTORY_PREFIX } from "@/lib/order-history";
+import {
+  CourierBooking,
+  EditOrder,
+  NoteForm,
+  OrderComments,
+  RefreshShipment,
+  SteadfastCheck,
+  StatusActions,
+  type Comment,
+} from "./order-actions";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -68,9 +80,42 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
       created_at: string;
     }[]),
   ].sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const notes = [...(o.notes as { id: string; body: string; created_at: string }[])].sort((a, b) =>
-    b.created_at.localeCompare(a.created_at),
+  const rawNotes = [...(o.notes as { id: string; body: string; created_at: string; author_id: string | null }[])].sort(
+    (a, b) => a.created_at.localeCompare(b.created_at),
   );
+  const authorIds = [...new Set(rawNotes.map((n) => n.author_id).filter((x): x is string => !!x))];
+  const adminDb = createSupabaseAdminClient();
+  const names = new Map<string, string>();
+  await Promise.all(
+    authorIds.map(async (id) => {
+      const { data } = await adminDb.auth.admin.getUserById(id);
+      const email = data.user?.email;
+      names.set(id, email ? email.split("@")[0]! : "Admin");
+    }),
+  );
+  const comments: Comment[] = rawNotes.map((n) => ({
+    id: n.id,
+    body: n.body.startsWith(HISTORY_PREFIX) ? n.body.slice(HISTORY_PREFIX.length) : n.body,
+    created_at: n.created_at,
+    author: n.author_id ? (names.get(n.author_id) ?? "Admin") : "System",
+    mine: n.author_id === ctx.userId,
+    system: n.body.startsWith(HISTORY_PREFIX),
+  }));
+  const commentTimes = Object.fromEntries(rawNotes.map((n) => [n.id, when(n.created_at)]));
+  // Variants of each ordered product, for swapping a package or variant on an order line.
+  const productIds = [
+    ...new Set(o.items.map((i: { product_id: string | null }) => i.product_id).filter(Boolean)),
+  ] as string[];
+  const { data: variantRows, error: variantRowsError } = productIds.length
+    ? await (
+        await createSupabaseServerClient()
+      )
+        .from("product_variants")
+        .select("id,product_id,title,is_active")
+        .in("product_id", productIds)
+        .order("position")
+    : { data: [], error: null };
+  if (variantRowsError) throw new Error("Couldn't load the product variants for this order.");
   const customer = o.customer as {
     id: string;
     full_name: string;
@@ -181,18 +226,9 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
           </section>
 
           <section className="rounded-lg border bg-card p-4">
-            <h2 className="mb-3 text-sm font-medium">Internal note</h2>
+            <h2 className="mb-3 text-sm font-medium">Order comments (internal, customers never see these)</h2>
             <NoteForm orderId={o.id} number={o.number} />
-            {notes.length ? (
-              <ul className="mt-4 space-y-3 text-sm">
-                {notes.map((n) => (
-                  <li key={n.id} className="rounded-md bg-secondary p-3">
-                    <p className="whitespace-pre-line">{n.body}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{when(n.created_at)}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            <OrderComments number={o.number} comments={comments} when={commentTimes} />
           </section>
         </div>
 
@@ -241,6 +277,29 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                 address_line: o.address_line,
                 customer_note: o.customer_note ?? "",
               }}
+              deliveryFee={Number(o.delivery_fee)}
+              discount={Number(o.discount_total)}
+              taxAdded={o.tax_included ? 0 : Number(o.tax_total)}
+              lines={o.items.map(
+                (i: {
+                  id: string;
+                  product_id: string | null;
+                  product_name: string;
+                  variant_id?: string | null;
+                  unit_price: number;
+                  quantity: number;
+                  variant_title: string;
+                }) => ({
+                  id: i.id,
+                  name: i.product_name,
+                  variant_id: String(i.variant_id ?? ""),
+                  quantity: i.quantity,
+                  unit_price: Number(i.unit_price),
+                  variants: (variantRows ?? [])
+                    .filter((v) => v.product_id === i.product_id && (v.is_active || v.id === i.variant_id))
+                    .map((v) => ({ id: v.id as string, title: v.title as string })),
+                }),
+              )}
             />
           ) : null}
           <section className="rounded-lg border bg-card p-4 text-sm">
@@ -325,6 +384,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                   ) : !shipments.length ? (
                     <p className="text-muted-foreground">Not booked yet. Confirm the order to book a courier.</p>
                   ) : null}
+                  {canWrite ? <SteadfastCheck /> : null}
                 </div>
               );
             })()}

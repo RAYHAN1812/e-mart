@@ -17,8 +17,10 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   await expect(page.getByText("Sample silicone phone case").first()).toBeVisible();
   await page.getByRole("link", { name: "চেকআউট করুন" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "চেকআউট" })).toBeVisible();
-  // No delivery charge is assumed before the shopper picks inside or outside Dhaka.
-  await expect(page.getByRole("radio", { name: /ঢাকার বাইরে/ })).not.toBeChecked();
+  // Outside Dhaka is chosen by default; there is no email field and no payment section.
+  await expect(page.getByRole("radio", { name: /ঢাকার বাইরে/ })).toBeChecked();
+  await expect(page.locator("#co-email")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "পেমেন্ট" })).toHaveCount(0);
   const p = phone();
   await page.locator("#co-name").fill("E2E Customer");
   await page.locator("#co-phone").fill(p);

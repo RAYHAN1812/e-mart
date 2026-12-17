@@ -44,7 +44,7 @@ export function ProductGallery({
     const t = setTimeout(() => setIndex((i) => (i + 1) % media.length), 4000);
     return () => clearTimeout(t);
   }, [playing, index, media.length]);
-  if (!current) return <div className="aspect-[4/5] rounded-xl bg-surface" />;
+  if (!current) return <div className="aspect-square rounded-xl bg-surface" />;
 
   return (
     <div className="flex flex-col-reverse gap-3">
@@ -63,7 +63,7 @@ export function ProductGallery({
                 )}
               >
                 {m.kind === "image" ? (
-                  <Image src={m.url} alt="" fill sizes="80px" className="object-cover" />
+                  <Image src={m.url} alt="" fill sizes="80px" className="bg-white object-contain" />
                 ) : (
                   <Play className="absolute inset-0 m-auto size-6 text-primary" />
                 )}
@@ -76,7 +76,7 @@ export function ProductGallery({
         {current.kind === "image" ? (
           <>
             <div
-              className="relative aspect-[4/5] cursor-zoom-in overflow-hidden rounded-3xl bg-surface"
+              className="relative aspect-square cursor-zoom-in touch-pan-y overflow-hidden rounded-2xl bg-white"
               onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
               onTouchEnd={(e) => {
                 if (touch.current === null) return;
@@ -102,7 +102,7 @@ export function ProductGallery({
                 fill
                 priority
                 sizes="(min-width: 1024px) 45vw, 100vw"
-                className="animate-in object-cover transition-transform duration-200 fade-in-0 zoom-in-[1.02] motion-reduce:transition-none"
+                className="animate-in object-contain transition-transform duration-200 fade-in-0 zoom-in-[1.02] motion-reduce:transition-none"
                 style={zoom ? { transform: "scale(2)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
               />
             </div>

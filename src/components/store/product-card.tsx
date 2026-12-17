@@ -117,7 +117,6 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         ) : lowStock ? (
           <p className="text-xs font-medium text-sale">Only {bnNum(product.stock)} left</p>
         ) : null}
-        {!soldOut ? <p className="text-[11px] text-muted-foreground">Cash on delivery</p> : null}
         <div className="mt-auto pt-2">
           {soldOut ? null : (
             <QuickAdd

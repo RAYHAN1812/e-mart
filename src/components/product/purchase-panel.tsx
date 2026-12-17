@@ -23,6 +23,7 @@ export function PurchasePanel({
   packageSelect = false,
   heading,
   gallery,
+  details,
 }: {
   productId: string;
   name: string;
@@ -34,6 +35,8 @@ export function PurchasePanel({
   /** Product name block and image gallery, placed by this layout (server-rendered). */
   heading: ReactNode;
   gallery: ReactNode;
+  /** The details tabs, placed by this layout so phones can show them before the buy buttons. */
+  details: ReactNode;
 }) {
   const router = useRouter();
   // Keys starting with "_" are package notes (_note, _badge), not choosable options.
@@ -117,8 +120,7 @@ export function PurchasePanel({
       </Button>
       <Button
         size="lg"
-        variant="outline"
-        className="h-12 w-full rounded-full text-base transition-transform active:scale-[0.98]"
+        className="h-12 w-full rounded-full text-base font-semibold transition-transform active:scale-[0.98]"
         disabled={unavailable}
         onClick={() => add(false)}
       >
@@ -133,12 +135,63 @@ export function PurchasePanel({
     </div>
   );
 
-  // Phones: name, packages, images, price, buttons. Laptops: images | name, price, buttons | packages.
+  // Phones, plain product: images, name, price, details, buttons. Package product: images, name, details,
+  // packages, buttons. Laptops: images | name, price, buttons | packages, with the details underneath.
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,340px)] lg:gap-6">
-      <div className="order-1 lg:col-start-2 lg:row-start-1">{heading}</div>
+      <div className="order-1 lg:col-start-1 lg:row-span-3 lg:row-start-1">{gallery}</div>
+      <div className="order-2 lg:col-start-2 lg:row-start-1">{heading}</div>
+      {!packageSelect ? (
+        <div className="order-3 space-y-4 lg:col-start-2 lg:row-start-2 lg:self-start">
+          <Price price={price} compareAt={compareAt} size="lg" />
+          {optionKeys.map((key) => {
+            const values = [...new Set(variants.map((v) => v.options[key]).filter(Boolean))];
+            return (
+              <fieldset key={key}>
+                <legend className="mb-2 text-sm font-medium">
+                  {key}: <span className="text-muted-foreground">{selected[key]}</span>
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {values.map((val) => {
+                    const candidate = variants.find(
+                      (v) =>
+                        v.options[key] === val && optionKeys.every((k) => k === key || v.options[k] === selected[k]),
+                    );
+                    const out = !candidate || candidate.available <= 0;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setSelected((s) => ({ ...s, [key]: val }))}
+                        aria-pressed={selected[key] === val}
+                        className={cn(
+                          "min-w-12 rounded-md border px-4 py-2 text-sm transition-all duration-200 active:scale-95",
+                          selected[key] === val
+                            ? "border-primary bg-primary font-medium text-primary-foreground shadow-[0_8px_18px_-10px_rgb(0_60_38/0.8)]"
+                            : "border-input hover:-translate-y-0.5 hover:border-foreground",
+                          out && "text-muted-foreground line-through decoration-1",
+                        )}
+                      >
+                        {val}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            );
+          })}
+        </div>
+      ) : null}
+      <div
+        className={cn(
+          "min-w-0 lg:order-none lg:col-span-3 lg:col-start-1 lg:row-start-4 lg:mt-4",
+          packageSelect ? "order-3" : "order-4",
+        )}
+      >
+        {details}
+      </div>
       {packageSelect ? (
-        <fieldset className="order-2 rounded-lg border bg-card p-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-start">
+        <fieldset className="order-4 rounded-lg border bg-card p-4 lg:col-start-3 lg:row-span-3 lg:row-start-1 lg:self-start">
           <legend className="px-1 text-base font-semibold">প্যাকেজ নির্বাচন করুন *</legend>
           <div className="grid gap-2" role="radiogroup" aria-label="প্যাকেজ নির্বাচন করুন">
             {variants.map((v) => {
@@ -193,46 +246,8 @@ export function PurchasePanel({
           </div>
         </fieldset>
       ) : null}
-      <div className="order-3 lg:col-start-1 lg:row-span-3 lg:row-start-1">{gallery}</div>
-      <div className="order-4 space-y-4 lg:col-start-2 lg:row-start-2 lg:self-start">
-        <Price price={price} compareAt={needsPackage ? undefined : compareAt} size="lg" />
-        {!packageSelect &&
-          optionKeys.map((key) => {
-            const values = [...new Set(variants.map((v) => v.options[key]).filter(Boolean))];
-            return (
-              <fieldset key={key}>
-                <legend className="mb-2 text-sm font-medium">
-                  {key}: <span className="text-muted-foreground">{selected[key]}</span>
-                </legend>
-                <div className="flex flex-wrap gap-2">
-                  {values.map((val) => {
-                    const candidate = variants.find(
-                      (v) =>
-                        v.options[key] === val && optionKeys.every((k) => k === key || v.options[k] === selected[k]),
-                    );
-                    const out = !candidate || candidate.available <= 0;
-                    return (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setSelected((s) => ({ ...s, [key]: val }))}
-                        aria-pressed={selected[key] === val}
-                        className={cn(
-                          "min-w-12 rounded-md border px-4 py-2 text-sm transition-all duration-200 active:scale-95",
-                          selected[key] === val
-                            ? "border-primary bg-primary font-medium text-primary-foreground shadow-[0_8px_18px_-10px_rgb(0_60_38/0.8)]"
-                            : "border-input hover:-translate-y-0.5 hover:border-foreground",
-                          out && "text-muted-foreground line-through decoration-1",
-                        )}
-                      >
-                        {val}
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            );
-          })}
+      <div className="order-5 space-y-3 lg:col-start-2 lg:row-start-3 lg:self-start">
+        {packageSelect ? <Price price={price} compareAt={needsPackage ? undefined : compareAt} size="lg" /> : null}
         {buyButtons}
       </div>
       <div

@@ -61,7 +61,7 @@ export default function ProductPage({ params }: PageProps<"/product/[slug]">) {
 function ProductSkeleton() {
   return (
     <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-6 sm:px-6 lg:grid-cols-2">
-      <Skeleton className="aspect-[4/5] rounded-xl" />
+      <Skeleton className="aspect-square rounded-xl" />
       <div className="space-y-4">
         <Skeleton className="h-10 w-3/4" />
         <Skeleton className="h-6 w-40" />
@@ -135,6 +135,52 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
           flash={product.flash}
           image={images[0]?.url}
           packageSelect={product.package_select}
+          details={
+            <ProductTabs
+              tabs={[
+                {
+                  id: "details",
+                  label: "পণ্যের বিস্তারিত",
+                  content: (
+                    <div className="space-y-6">
+                      {product.description || product.short_description ? (
+                        <TickList
+                          lines={(product.description || product.short_description || "").split("\n")}
+                          className="max-w-prose text-base leading-relaxed text-foreground sm:text-lg"
+                        />
+                      ) : (
+                        <p className="text-muted-foreground">এই পণ্যের বিস্তারিত শিগগিরই যোগ করা হবে।</p>
+                      )}
+                      {product.specs.length ? (
+                        <div className="max-w-2xl">
+                          {groups.map((g) => (
+                            <table key={g} className="mt-4 w-full text-sm">
+                              {groups.length > 1 ? <caption className="mb-2 text-left font-medium">{g}</caption> : null}
+                              <tbody className="divide-y border-y">
+                                {product.specs
+                                  .filter((s) => s.group_name === g)
+                                  .map((s) => (
+                                    <tr key={s.label}>
+                                      <th
+                                        scope="row"
+                                        className="w-2/5 py-2.5 pr-4 text-left font-normal text-muted-foreground"
+                                      >
+                                        {s.label}
+                                      </th>
+                                      <td className="py-2.5">{s.value}</td>
+                                    </tr>
+                                  ))}
+                              </tbody>
+                            </table>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          }
           gallery={
             <div className="rounded-lg border bg-card p-3">
               <ProductGallery images={images} videos={product.videos} name={product.name} />
@@ -154,51 +200,6 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
               ) : null}
             </div>
           }
-        />
-        <ProductTabs
-          className="max-lg:order-2 lg:mt-6"
-          tabs={[
-            {
-              id: "details",
-              label: "পণ্যের বিস্তারিত",
-              content: (
-                <div className="space-y-6">
-                  {product.description || product.short_description ? (
-                    <TickList
-                      lines={(product.description || product.short_description || "").split("\n")}
-                      className="max-w-prose text-base leading-relaxed text-foreground sm:text-lg"
-                    />
-                  ) : (
-                    <p className="text-muted-foreground">এই পণ্যের বিস্তারিত শিগগিরই যোগ করা হবে।</p>
-                  )}
-                  {product.specs.length ? (
-                    <div className="max-w-2xl">
-                      {groups.map((g) => (
-                        <table key={g} className="mt-4 w-full text-sm">
-                          {groups.length > 1 ? <caption className="mb-2 text-left font-medium">{g}</caption> : null}
-                          <tbody className="divide-y border-y">
-                            {product.specs
-                              .filter((s) => s.group_name === g)
-                              .map((s) => (
-                                <tr key={s.label}>
-                                  <th
-                                    scope="row"
-                                    className="w-2/5 py-2.5 pr-4 text-left font-normal text-muted-foreground"
-                                  >
-                                    {s.label}
-                                  </th>
-                                  <td className="py-2.5">{s.value}</td>
-                                </tr>
-                              ))}
-                          </tbody>
-                        </table>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              ),
-            },
-          ]}
         />
       </div>
 
