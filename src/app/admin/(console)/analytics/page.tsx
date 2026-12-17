@@ -77,7 +77,16 @@ function List({ title, rows }: { title: string; rows: [string, number][] }) {
 async function Content() {
   await requirePermission("reports.read");
   const { data, error } = await createSupabaseAdminClient().rpc("analytics_overview");
-  if (error || !data)
+  if (error) console.error("analytics_overview failed", error.code, error.message);
+  const missing =
+    !!error && (error.code === "PGRST202" || error.code === "42883" || /analytics_overview/.test(error.message));
+  if (error && !missing)
+    return (
+      <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-6 text-sm text-destructive">
+        Live analytics couldn&apos;t be loaded just now. Check the server log for &quot;analytics_overview failed&quot;.
+      </p>
+    );
+  if (!data)
     return (
       <p className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
         Live analytics isn&apos;t set up on this database yet. Apply the migration{" "}
@@ -100,7 +109,7 @@ async function Content() {
         <Stat label="Page views today" value={o.page_views_today} />
         <Stat label="Product page views" value={o.product_views_today} />
         <Stat label="Checkout visits" value={o.checkout_visits_today} hint="Distinct sessions" />
-        <Stat label="Orders placed" value={o.orders_today} hint="Sessions that reached the confirmation" />
+        <Stat label="Orders placed" value={o.orders_today} hint="From the orders table" />
         <Stat label="Sessions today" value={o.sessions_today} />
       </div>
       <div className="grid gap-3 lg:grid-cols-2">

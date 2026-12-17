@@ -35,23 +35,27 @@ begin
     'page_views_today', (select count(*) from public.analytics_events where created_at >= v_today),
     'product_views_today', (select count(*) from public.analytics_events where created_at >= v_today and kind = 'product'),
     'checkout_visits_today', (select count(distinct session_id) from public.analytics_events where created_at >= v_today and kind = 'checkout'),
-    'orders_today', (select count(distinct session_id) from public.analytics_events where created_at >= v_today and kind = 'order_complete'),
+    -- Real orders, not page events, so nobody can inflate it through the public beacon.
+    'orders_today', (select count(*) from public.orders where placed_at >= v_today),
     'new_visitors_today', (select count(distinct visitor_id) from public.analytics_events where created_at >= v_today and is_new_visitor),
-    'top_pages', coalesce((select jsonb_agg(t) from (
+    'top_pages', coalesce((select jsonb_agg(t order by t.views desc) from (
         select path, count(*) as views from public.analytics_events where created_at >= v_today group by path order by views desc limit 10) t), '[]'::jsonb),
-    'sources', coalesce((select jsonb_agg(t) from (
+    'sources', coalesce((select jsonb_agg(t order by t.sessions desc) from (
         select source, count(distinct session_id) as sessions from public.analytics_events where created_at >= v_today group by source order by sessions desc limit 8) t), '[]'::jsonb),
-    'devices', coalesce((select jsonb_agg(t) from (
+    'devices', coalesce((select jsonb_agg(t order by t.sessions desc) from (
         select device, count(distinct session_id) as sessions from public.analytics_events where created_at >= v_today group by device order by sessions desc) t), '[]'::jsonb),
-    'countries', coalesce((select jsonb_agg(t) from (
+    'countries', coalesce((select jsonb_agg(t order by t.sessions desc) from (
         select country, count(distinct session_id) as sessions from public.analytics_events where created_at >= v_today and country is not null group by country order by sessions desc limit 6) t), '[]'::jsonb),
     'daily', coalesce((select jsonb_agg(t order by t.day) from (
-        select to_char(created_at at time zone 'Asia/Dhaka', 'YYYY-MM-DD') as day,
-               count(distinct visitor_id) as visitors, count(*) as page_views
-        from public.analytics_events where created_at >= v_today - interval '6 days' group by 1) t), '[]'::jsonb),
-    'feed', coalesce((select jsonb_agg(t) from (
+        select to_char(d.day, 'YYYY-MM-DD') as day, coalesce(x.visitors, 0) as visitors, coalesce(x.page_views, 0) as page_views
+        from (select g::date as day from generate_series(
+              (v_today at time zone 'Asia/Dhaka')::date - 6, (v_today at time zone 'Asia/Dhaka')::date, interval '1 day') g) d
+        left join (
+          select (created_at at time zone 'Asia/Dhaka')::date as day, count(distinct visitor_id) as visitors, count(*) as page_views
+          from public.analytics_events where created_at >= v_today - interval '6 days' group by 1) x on x.day = d.day) t), '[]'::jsonb),
+    'feed', coalesce((select jsonb_agg(t order by t.created_at desc) from (
         select left(session_id, 6) as session, kind, path, device, created_at
-        from public.analytics_events order by id desc limit 30) t), '[]'::jsonb)
+        from public.analytics_events order by created_at desc, id desc limit 30) t), '[]'::jsonb)
   ) into r;
   return r;
 end $$;

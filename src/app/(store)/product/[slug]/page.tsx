@@ -122,8 +122,8 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
     offers: {
       "@type": "AggregateOffer",
       priceCurrency: "BDT",
-      lowPrice: (Math.min(...prices) / 100).toFixed(2),
-      highPrice: (Math.max(...prices) / 100).toFixed(2),
+      lowPrice: (Math.min(...(prices.length ? prices : [0])) / 100).toFixed(2),
+      highPrice: (Math.max(...(prices.length ? prices : [0])) / 100).toFixed(2),
       offerCount: product.variants.length,
       availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url,
@@ -285,7 +285,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                 <div className="space-y-6">
                   {product.description || product.short_description ? (
                     <TickList
-                      lines={(product.description ?? product.short_description ?? "").split("\n")}
+                      lines={(product.description || product.short_description || "").split("\n")}
                       className="max-w-prose text-base leading-relaxed text-foreground sm:text-lg"
                     />
                   ) : (
@@ -467,7 +467,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
         />
       </div>
 
-      {together.length ? (
+      {together.length && product.variants[0] ? (
         <Reveal as="section" className="mt-6 rounded-lg border bg-card p-4 sm:p-5">
           <SectionHeading title="Frequently bought together" />
           <BoughtTogether

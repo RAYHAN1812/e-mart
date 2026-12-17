@@ -26,7 +26,7 @@ function scopeOf(v: AddressValue): Scope {
 }
 
 /**
- * Delivery area first (inside or outside Dhaka city, with each charge), then division, district and area. Nothing is pre-selected, so the shopper always chooses where the
+ * The full address first, then the delivery area (inside or outside Dhaka city, with each charge), then division, district and area. Nothing is pre-selected, so the shopper always chooses where the
  * parcel goes and no delivery charge is assumed.
  */
 export function AddressFields({
