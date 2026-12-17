@@ -145,10 +145,17 @@ test("package selection: must pick a package, price follows the pick, order save
      select v.id, 50 from product_variants v join products p on p.id = v.product_id where p.slug = $1`,
     [slug],
   );
+  await db.query(
+    `update product_variants v set options = jsonb_build_object('_note', 'Best for a small family', '_badge', 'Best Family Choice')
+     from products p where p.id = v.product_id and p.slug = $1`,
+    [slug],
+  );
   try {
     await page.goto(`/product/${slug}`);
     await expect(page.getByText("প্যাকেজ নির্বাচন করুন *").first()).toBeVisible();
     const order = page.getByRole("button", { name: "অর্ডার করুন" }).first();
+    await expect(page.getByText("Best for a small family").first()).toBeVisible();
+    await expect(page.getByText("Best Family Choice").first()).toBeVisible();
     await expect(order).toBeDisabled();
     // Retry the click until the page has hydrated.
     await expect(async () => {

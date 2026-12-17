@@ -19,12 +19,13 @@ export class SteadfastError extends Error {
 }
 
 export function steadfastConfigured() {
-  return !!process.env.STEADFAST_API_KEY && !!process.env.STEADFAST_SECRET_KEY;
+  return !!process.env.STEADFAST_API_KEY?.trim() && !!process.env.STEADFAST_SECRET_KEY?.trim();
 }
 
 function headers() {
-  const apiKey = process.env.STEADFAST_API_KEY;
-  const secret = process.env.STEADFAST_SECRET_KEY;
+  // Pasted keys often carry a trailing space or line break, which Steadfast answers with 401.
+  const apiKey = process.env.STEADFAST_API_KEY?.trim();
+  const secret = process.env.STEADFAST_SECRET_KEY?.trim();
   if (!apiKey || !secret) throw new SteadfastError("Steadfast keys are not set on the server.");
   return { "Api-Key": apiKey, "Secret-Key": secret, "Content-Type": "application/json", Accept: "application/json" };
 }
@@ -51,7 +52,12 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
             .flat()
             .join(" ")
         : body?.message;
-    throw new SteadfastError(detail || `Steadfast returned ${res.status}.`, res.status);
+    throw new SteadfastError(
+      res.status === 401
+        ? "Steadfast rejected the API key or secret key set on the server (HTTP 401)."
+        : detail || `Steadfast returned ${res.status}.`,
+      res.status,
+    );
   }
   return body;
 }

@@ -54,50 +54,55 @@ export function OrderSummary({
                 {src ? <Image src={src} alt="" fill sizes="80px" className="object-cover" /> : null}
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="line-clamp-2 font-semibold">{l.name}</p>
+                <p className="line-clamp-2 font-semibold">{l.name}</p>
+                {l.variant_title && l.variant_title !== "Default" ? (
+                  <p className="text-muted-foreground">{l.variant_title}</p>
+                ) : null}
+                <p className="font-bold text-primary tabular-nums">{formatBDT(l.line_total)}</p>
+                {!onQuantity ? <p className="text-muted-foreground">পরিমাণ: {bnNum(l.quantity)}</p> : null}
+              </div>
+              {onQuantity || onRemove ? (
+                <div className="flex shrink-0 flex-col items-end justify-between gap-2">
                   {onRemove ? (
                     <button
                       type="button"
                       aria-label="সরিয়ে ফেলুন"
-                      className="shrink-0 text-destructive hover:opacity-70 disabled:opacity-40"
+                      className="text-destructive hover:opacity-70 disabled:opacity-40"
                       disabled={pending}
                       onClick={() => onRemove(l.variant_id)}
                     >
                       <Trash2 className="size-4" aria-hidden />
                     </button>
+                  ) : (
+                    <span />
+                  )}
+                  {onQuantity ? (
+                    <div className="inline-flex items-center rounded-md border" role="group" aria-label="পরিমাণ">
+                      <button
+                        type="button"
+                        aria-label="পরিমাণ কমান"
+                        className="grid size-9 place-items-center rounded-l-md hover:bg-secondary disabled:opacity-40"
+                        disabled={l.quantity <= 1}
+                        onClick={() => onQuantity(l.variant_id, l.quantity - 1)}
+                      >
+                        <Minus className="size-4" aria-hidden />
+                      </button>
+                      <span className="min-w-8 text-center font-medium tabular-nums" aria-live="polite">
+                        {bnNum(l.quantity)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="পরিমাণ বাড়ান"
+                        className="grid size-9 place-items-center rounded-r-md hover:bg-secondary disabled:opacity-40"
+                        disabled={l.quantity >= MAX_QTY}
+                        onClick={() => onQuantity(l.variant_id, l.quantity + 1)}
+                      >
+                        <Plus className="size-4" aria-hidden />
+                      </button>
+                    </div>
                   ) : null}
                 </div>
-                {l.variant_title && l.variant_title !== "Default" ? (
-                  <p className="text-muted-foreground">{l.variant_title}</p>
-                ) : null}
-                <p className="font-bold text-primary tabular-nums">{formatBDT(l.line_total)}</p>
-                {onQuantity ? (
-                  <div className="inline-flex items-center gap-3" role="group" aria-label="পরিমাণ">
-                    <button
-                      type="button"
-                      aria-label="পরিমাণ কমান"
-                      className="grid size-7 place-items-center rounded hover:bg-secondary disabled:opacity-40"
-                      disabled={l.quantity <= 1}
-                      onClick={() => onQuantity(l.variant_id, l.quantity - 1)}
-                    >
-                      <Minus className="size-4" aria-hidden />
-                    </button>
-                    <span className="min-w-4 text-center font-medium tabular-nums">{bnNum(l.quantity)}</span>
-                    <button
-                      type="button"
-                      aria-label="পরিমাণ বাড়ান"
-                      className="grid size-7 place-items-center rounded hover:bg-secondary disabled:opacity-40"
-                      disabled={l.quantity >= MAX_QTY}
-                      onClick={() => onQuantity(l.variant_id, l.quantity + 1)}
-                    >
-                      <Plus className="size-4" aria-hidden />
-                    </button>
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground">পরিমাণ: {bnNum(l.quantity)}</p>
-                )}
-              </div>
+              ) : null}
             </li>
           );
         })}
