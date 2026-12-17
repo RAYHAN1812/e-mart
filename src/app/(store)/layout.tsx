@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { MobileTabBar } from "@/components/store/mobile-tab-bar";
 import { SiteFooter } from "@/components/store/site-footer";
 import { SiteHeader } from "@/components/store/site-header";
@@ -22,7 +23,9 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       <MobileTabBar />
       <Toaster />
       <AttributionCapture />
-      <AnalyticsTracker />
+      <Suspense fallback={null}>
+        <AnalyticsTracker />
+      </Suspense>
     </div>
   );
 }
