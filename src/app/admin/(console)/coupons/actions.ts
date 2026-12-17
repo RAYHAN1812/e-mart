@@ -75,7 +75,8 @@ export async function saveCoupon(_: CouponState, form: FormData): Promise<Coupon
   };
   const db = await createSupabaseServerClient();
   const { error } = c.id ? await db.from("coupons").update(row).eq("id", c.id) : await db.from("coupons").insert(row);
-  if (error) return { error: error.message.includes("code") ? "That code is already used." : "Couldn't save the coupon." };
+  if (error)
+    return { error: error.message.includes("code") ? "That code is already used." : "Couldn't save the coupon." };
   revalidatePath("/admin/coupons");
   return { ok: c.id ? "Coupon saved." : `Coupon ${c.code} created.` };
 }

@@ -37,7 +37,7 @@ export async function generateStaticParams() {
   return items.length ? items.map((p) => ({ slug: p.slug })) : [{ slug: "__none" }];
 }
 
-export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const p = await getProductBySlug(slug);
   if (!p) return { title: "Product not found" };
@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
   return {
     title: p.seo_title ?? p.name,
     description,
-    alternates: { canonical: `/products/${p.slug}` },
+    alternates: { canonical: `/product/${p.slug}` },
     openGraph: {
       title: p.name,
       description,
@@ -63,7 +63,7 @@ const zoneBangla: Record<string, string> = {
   outside_dhaka: "ঢাকার বাহিরে",
 };
 
-export default function ProductPage({ params }: PageProps<"/products/[slug]">) {
+export default function ProductPage({ params }: PageProps<"/product/[slug]">) {
   return (
     <Suspense fallback={<ProductSkeleton />}>
       <ProductContent params={params} />
@@ -84,7 +84,7 @@ function ProductSkeleton() {
   );
 }
 
-async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "params">) {
+async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "params">) {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   if (!product) notFound();
@@ -103,7 +103,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
   const groups = [...new Set(product.specs.map((s) => s.group_name))];
   const prices = product.variants.map((v) => product.flash.find((f) => f.variant_id === v.id)?.sale_price ?? v.price);
   const inStock = product.variants.some((v) => v.available > 0);
-  const url = new URL(`/products/${product.slug}`, publicEnv.NEXT_PUBLIC_SITE_URL).toString();
+  const url = new URL(`/product/${product.slug}`, publicEnv.NEXT_PUBLIC_SITE_URL).toString();
   const flashEnds = product.flash.map((f) => f.ends_at).sort()[0];
   // The star breakdown is only drawn when every review behind the average is on the page.
   const breakdown =
@@ -122,8 +122,8 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
     offers: {
       "@type": "AggregateOffer",
       priceCurrency: "BDT",
-      lowPrice: (Math.min(...prices) / 100).toFixed(2),
-      highPrice: (Math.max(...prices) / 100).toFixed(2),
+      lowPrice: (Math.min(...(prices.length ? prices : [0])) / 100).toFixed(2),
+      highPrice: (Math.max(...(prices.length ? prices : [0])) / 100).toFixed(2),
       offerCount: product.variants.length,
       availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url,
@@ -144,7 +144,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
       <Breadcrumbs
         items={[
           ...trail.map((c) => ({ name: c.name, href: `/c/${c.slug}` })),
-          { name: product.name, href: `/products/${product.slug}` },
+          { name: product.name, href: `/product/${product.slug}` },
         ]}
       />
       {/* Phones: image, then the details tabs, then name and price, then the buttons. */}
@@ -285,7 +285,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                 <div className="space-y-6">
                   {product.description || product.short_description ? (
                     <TickList
-                      lines={(product.description ?? product.short_description ?? "").split("\n")}
+                      lines={(product.description || product.short_description || "").split("\n")}
                       className="max-w-prose text-base leading-relaxed text-foreground sm:text-lg"
                     />
                   ) : (
@@ -328,57 +328,59 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
                     <h2 id="delivery-policy" className="text-lg font-semibold text-primary">
                       ডেলিভারি এবং রিটার্ন পলিসি
                     </h2>
-                  <div>
-                    <h3 className="font-semibold">ডেলিভারি চার্জ ও সময়</h3>
-                    <ul className="mt-2 space-y-1.5">
-                      {product.free_delivery_min_qty ? (
-                        <li className="font-medium text-success">
-                          ✅ {product.free_delivery_min_qty}টি বা বেশি অর্ডার করলে ডেলিভারি ফ্রি
-                        </li>
-                      ) : null}
-                      {zones.map((z) => {
-                        const own =
-                          z.code === "dhaka_city" ? product.delivery_fee_inside : product.delivery_fee_outside;
-                        return (
-                          <li key={z.code}>
-                            ✅ {zoneBangla[z.code] ?? z.name}: {formatBDT(own ?? z.base_fee)} ({z.min_days}-{z.max_days}{" "}
-                            দিনে ডেলিভারি)
-                            {z.free_shipping_threshold
-                              ? `, ${formatBDT(z.free_shipping_threshold)}-এর বেশি অর্ডারে ফ্রি`
-                              : ""}
-                          </li>
-                        );
-                      })}
-                      {product.extra_delivery_fee > 0 ? (
-                        <li>✅ বড় বা ভারী পণ্য: ডেলিভারি চার্জের সাথে অতিরিক্ত {formatBDT(product.extra_delivery_fee)}</li>
-                      ) : null}
-                      {product.delivery_note ? <li>✅ {product.delivery_note}</li> : null}
-                    </ul>
-                  </div>
-                  <div>
-                    <h3 className="font-semibold">ক্যাশ অন ডেলিভারি</h3>
-                    <p className="mt-2">✅ সারা বাংলাদেশে ক্যাশ অন ডেলিভারি। পণ্য হাতে পেয়ে দেখে টাকা দিন।</p>
-                  </div>
-                  {product.warranty ? (
                     <div>
-                      <h3 className="font-semibold">ওয়ারেন্টি</h3>
-                      <p className="mt-2">✅ {product.warranty}</p>
+                      <h3 className="font-semibold">ডেলিভারি চার্জ ও সময়</h3>
+                      <ul className="mt-2 space-y-1.5">
+                        {product.free_delivery_min_qty ? (
+                          <li className="font-medium text-success">
+                            ✅ {product.free_delivery_min_qty}টি বা বেশি অর্ডার করলে ডেলিভারি ফ্রি
+                          </li>
+                        ) : null}
+                        {zones.map((z) => {
+                          const own =
+                            z.code === "dhaka_city" ? product.delivery_fee_inside : product.delivery_fee_outside;
+                          return (
+                            <li key={z.code}>
+                              ✅ {zoneBangla[z.code] ?? z.name}: {formatBDT(own ?? z.base_fee)} ({z.min_days}-
+                              {z.max_days} দিনে ডেলিভারি)
+                              {z.free_shipping_threshold
+                                ? `, ${formatBDT(z.free_shipping_threshold)}-এর বেশি অর্ডারে ফ্রি`
+                                : ""}
+                            </li>
+                          );
+                        })}
+                        {product.extra_delivery_fee > 0 ? (
+                          <li>
+                            ✅ বড় বা ভারী পণ্য: ডেলিভারি চার্জের সাথে অতিরিক্ত {formatBDT(product.extra_delivery_fee)}
+                          </li>
+                        ) : null}
+                        {product.delivery_note ? <li>✅ {product.delivery_note}</li> : null}
+                      </ul>
                     </div>
-                  ) : null}
-                  <div>
-                    <h3 className="font-semibold">রিটার্ন পলিসি</h3>
-                    <p className="mt-2">
-                      ✅ ডেলিভারির সময় পণ্য দেখে নিন। পণ্যে ত্রুটি থাকলে বা ভুল পণ্য পেলে ডেলিভারিম্যানের সামনেই ফেরত দিতে
-                      পারবেন। বিস্তারিত জানতে{" "}
-                      <Link
-                        href="/return-refund-policy"
-                        className="font-medium text-primary underline-offset-4 hover:underline"
-                      >
-                        রিটার্ন ও রিফান্ড নীতি
-                      </Link>{" "}
-                      দেখুন।
-                    </p>
-                  </div>
+                    <div>
+                      <h3 className="font-semibold">ক্যাশ অন ডেলিভারি</h3>
+                      <p className="mt-2">✅ সারা বাংলাদেশে ক্যাশ অন ডেলিভারি। পণ্য হাতে পেয়ে দেখে টাকা দিন।</p>
+                    </div>
+                    {product.warranty ? (
+                      <div>
+                        <h3 className="font-semibold">ওয়ারেন্টি</h3>
+                        <p className="mt-2">✅ {product.warranty}</p>
+                      </div>
+                    ) : null}
+                    <div>
+                      <h3 className="font-semibold">রিটার্ন পলিসি</h3>
+                      <p className="mt-2">
+                        ✅ ডেলিভারির সময় পণ্য দেখে নিন। পণ্যে ত্রুটি থাকলে বা ভুল পণ্য পেলে ডেলিভারিম্যানের সামনেই ফেরত দিতে
+                        পারবেন। বিস্তারিত জানতে{" "}
+                        <Link
+                          href="/return-refund-policy"
+                          className="font-medium text-primary underline-offset-4 hover:underline"
+                        >
+                          রিটার্ন ও রিফান্ড নীতি
+                        </Link>{" "}
+                        দেখুন।
+                      </p>
+                    </div>
                   </section>
                 </div>
               ),
@@ -465,7 +467,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
         />
       </div>
 
-      {together.length ? (
+      {together.length && product.variants[0] ? (
         <Reveal as="section" className="mt-6 rounded-lg border bg-card p-4 sm:p-5">
           <SectionHeading title="Frequently bought together" />
           <BoughtTogether

@@ -35,7 +35,9 @@ export function LandingOrder({
   const [qty, setQty] = useState(1);
   const v = variants.find((x) => x.id === variantId);
   if (!v || !inStock.length)
-    return <p className="rounded-lg border bg-card p-6 text-center font-medium">Sorry, this product is out of stock.</p>;
+    return (
+      <p className="rounded-lg border bg-card p-6 text-center font-medium">Sorry, this product is out of stock.</p>
+    );
   const max = Math.min(v.available, 10);
   const price = v.sale_price ?? v.price;
   return (

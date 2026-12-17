@@ -228,7 +228,7 @@ export function ProductEditor({
               maxLength={200}
             />
           </Labeled>
-          <Labeled label="Web address" hint={`sadidmartbd.com/products/${p.slug || "…"}`}>
+          <Labeled label="Web address" hint={`sadidmartbd.com/product/${p.slug || "…"}`}>
             <input
               className={field}
               value={p.slug}
@@ -590,7 +590,7 @@ export function ProductEditor({
             </Button>
             {product && p.status === "active" ? (
               <a
-                href={`/products/${p.slug}`}
+                href={`/product/${p.slug}`}
                 target="_blank"
                 className="block text-center text-sm text-primary hover:underline"
               >

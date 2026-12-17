@@ -24,7 +24,7 @@ export function BoughtTogether({ items }: { items: Item[] }) {
         {buyable.map((i, n) => (
           <li key={i.id} className="flex items-center gap-3">
             {n > 0 ? <Plus className="size-4 text-muted-foreground" aria-hidden="true" /> : null}
-            <Link href={`/products/${i.slug}`} className="flex items-center gap-3">
+            <Link href={`/product/${i.slug}`} className="flex items-center gap-3">
               <span className="relative size-16 overflow-hidden rounded-md bg-surface">
                 {i.image ? <Image src={i.image} alt="" fill sizes="64px" className="object-cover" /> : null}
               </span>
@@ -38,7 +38,8 @@ export function BoughtTogether({ items }: { items: Item[] }) {
       </ul>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         <p>
-          {countOf(buyable.length, "product")}, total price: <span className="tabular font-semibold">{formatBDT(total)}</span>
+          {countOf(buyable.length, "product")}, total price:{" "}
+          <span className="tabular font-semibold">{formatBDT(total)}</span>
         </p>
         <Button
           onClick={() => {

@@ -6,6 +6,7 @@ import { Pagination } from "@/components/store/pagination";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requirePermission } from "@/lib/auth/session";
+import { segmentLabels, segmentOf, type Segment } from "@/lib/customers/segments";
 import { formatBDT } from "@/lib/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -22,6 +23,14 @@ export default function CustomersPage({ searchParams }: PageProps<"/admin/custom
     </div>
   );
 }
+
+const segmentTone: Record<Segment, "neutral" | "success" | "warning" | "danger"> = {
+  new: "neutral",
+  returning: "success",
+  frequent: "success",
+  vip: "warning",
+  inactive: "danger",
+};
 
 const sorts = {
   recent: ["last_order_at", "Last order"],
@@ -101,7 +110,8 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/customers">, "se
                   <Link href={`/admin/customers/${c.id}`} className="font-medium hover:underline">
                     {c.full_name}
                   </Link>{" "}
-                  {c.is_blocked ? <Badge tone="danger">Blocked</Badge> : null}
+                  {c.is_blocked ? <Badge tone="danger">Blocked</Badge> : null}{" "}
+                  <Badge tone={segmentTone[segmentOf(c)]}>{segmentLabels[segmentOf(c)]}</Badge>
                   <span className="block text-xs text-muted-foreground">
                     {c.phone}
                     {c.email ? `, ${c.email}` : ""}

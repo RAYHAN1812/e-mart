@@ -18,6 +18,10 @@ export const brandSchema = z.object({
   announcement: z.string().max(400).default(""),
   /** Short text under the logo in the footer. */
   about: z.string().max(300).default("Your one-stop shop for all your needs. Quality products at affordable prices."),
+  /** Category slugs left out of the footer's category list. */
+  footerHiddenCategories: z.array(z.string().max(80)).max(50).default([]),
+  /** Smart Customer Memory: signed-in shoppers get their saved details at checkout and one-click reorder. */
+  customerMemory: z.boolean().default(true),
   logo: z.object({
     wordmarkUrl: z.string().nullable(),
     markUrl: z.string().nullable(),
@@ -68,6 +72,9 @@ export const defaultBrand: Brand = {
   tagline: "Shop Smart, Live Better.",
   announcement: "",
   about: "Your one-stop shop for all your needs. Quality products at affordable prices.",
+  // The owner asked for this one to be left out of the footer (Dec 2026). Editable in Settings.
+  footerHiddenCategories: ["health-personal-care"],
+  customerMemory: true,
   logo: { wordmarkUrl: null, markUrl: null, alt: "Sadid Mart" },
   colors: {
     // Premium palette: deep emerald with antique gold, on a soft pearl surface.

@@ -9,13 +9,11 @@ import {
   listOrders,
   parseOrderFilters,
   paymentLabel,
-  paymentStatusLabel,
   paymentMethods,
   PER_PAGE,
 } from "@/lib/admin/orders";
 import { requirePermission } from "@/lib/auth/session";
 import { bnNum, countOf } from "@/lib/bn";
-import { formatBDT } from "@/lib/money";
 import { orderStatuses, orderStatusLabel } from "@/lib/order-status";
 import { cn } from "@/lib/utils";
 
@@ -31,15 +29,6 @@ export default function OrdersPage({ searchParams }: PageProps<"/admin/orders">)
     </div>
   );
 }
-
-const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "Asia/Dhaka",
-  });
 
 async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "searchParams">) {
   await requirePermission("orders.read");
@@ -133,68 +122,45 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
         </p>
       ) : null}
 
-      <ul className="divide-y rounded-lg border bg-card text-sm md:hidden">
-        {rows.map((o) => (
-          <li key={o.id}>
-            <Link href={`/admin/orders/${o.number}`} className="block space-y-1.5 p-3 active:bg-secondary/60">
-              <span className="flex items-center justify-between gap-2">
-                <span className="font-medium">{o.number}</span>
-                <OrderStatusBadge status={o.status} />
-              </span>
-              <span className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate">{o.customer_name}</span>
-                <span className="tabular shrink-0 font-medium">{formatBDT(o.grand_total)}</span>
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                {o.phone}, {o.district}, {paymentLabel[o.payment_method] ?? o.payment_method},{" "}
-                {paymentStatusLabel[o.payment_status] ?? o.payment_status}
-              </span>
-              <span className="block text-xs text-muted-foreground">{when(o.placed_at)}</span>
-            </Link>
-          </li>
-        ))}
-        {rows.length === 0 ? (
-          <li className="p-8 text-center text-muted-foreground">No orders match these filters.</li>
-        ) : null}
-      </ul>
-
-      <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
-        <table className="w-full min-w-[820px] text-sm">
+      {/* The list stays short on purpose: order, customer, status and View. Everything else is on the order page. */}
+      <div className="overflow-hidden rounded-lg border bg-card">
+        <table className="w-full text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-2.5 font-normal">Order</th>
-              <th className="px-4 py-2.5 font-normal">Placed</th>
-              <th className="px-4 py-2.5 font-normal">Customer</th>
-              <th className="px-4 py-2.5 font-normal">Payment</th>
-              <th className="px-4 py-2.5 font-normal">Status</th>
-              <th className="px-4 py-2.5 text-right font-normal">Total</th>
+              <th className="px-3 py-2.5 font-normal sm:px-4">Order ID</th>
+              <th className="px-3 py-2.5 font-normal sm:px-4">Customer</th>
+              <th className="hidden px-4 py-2.5 font-normal sm:table-cell">Status</th>
+              <th className="px-3 py-2.5 text-right font-normal sm:px-4">
+                <span className="sr-only">Open</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {rows.map((o) => (
               <tr key={o.id} className="hover:bg-secondary/60">
-                <td className="px-4 py-2.5">
-                  <Link href={`/admin/orders/${o.number}`} className="font-medium hover:underline">
+                <td className="px-3 py-2.5 font-medium whitespace-nowrap sm:px-4">
+                  <Link href={`/admin/orders/${o.number}`} className="hover:underline">
                     {o.number}
                   </Link>
                 </td>
-                <td className="px-4 py-2.5 text-muted-foreground">{when(o.placed_at)}</td>
-                <td className="px-4 py-2.5">
-                  {o.customer_name}
-                  <span className="block text-xs text-muted-foreground">
-                    {o.phone}, {o.district}
+                <td className="px-3 py-2.5 sm:px-4">
+                  <span className="line-clamp-1 break-all">{o.customer_name}</span>
+                  <span className="mt-1 block sm:hidden">
+                    <OrderStatusBadge status={o.status} />
                   </span>
                 </td>
-                <td className="px-4 py-2.5">
-                  {paymentLabel[o.payment_method] ?? o.payment_method}
-                  <span className="block text-xs text-muted-foreground">
-                    {paymentStatusLabel[o.payment_status] ?? o.payment_status}
-                  </span>
-                </td>
-                <td className="px-4 py-2.5">
+                <td className="hidden px-4 py-2.5 sm:table-cell">
                   <OrderStatusBadge status={o.status} />
                 </td>
-                <td className="tabular px-4 py-2.5 text-right">{formatBDT(o.grand_total)}</td>
+                <td className="px-3 py-2.5 text-right sm:px-4">
+                  <Link
+                    href={`/admin/orders/${o.number}`}
+                    className="inline-flex h-9 items-center rounded-md bg-primary px-4 font-medium text-primary-foreground hover:bg-primary/90"
+                    aria-label={`View order ${o.number}`}
+                  >
+                    View
+                  </Link>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -204,9 +170,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
         ) : null}
       </div>
       <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span>
-          Total {countOf(total, "order")}
-        </span>
+        <span>Total {countOf(total, "order")}</span>
         <Pagination page={f.page} total={total} perPage={PER_PAGE} basePath="/admin/orders" params={sp} />
       </div>
     </>

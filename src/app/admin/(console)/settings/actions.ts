@@ -31,6 +31,12 @@ export async function saveBrandSettings(_: SettingsState, f: FormData): Promise<
     tagline: s(f, "tagline"),
     announcement: s(f, "announcement").slice(0, 400),
     about: s(f, "about").slice(0, 300),
+    customerMemory: f.get("customerMemory") === "on",
+    footerHiddenCategories: s(f, "footerHiddenCategories")
+      .split(",")
+      .map((x) => x.trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 50),
     contact: {
       phone: s(f, "phone"),
       whatsapp: s(f, "whatsapp"),
@@ -145,7 +151,8 @@ export async function saveNotificationSettings(_: SettingsState, f: FormData): P
     low_stock_emails: list("low_stock"),
     daily_report_emails: list("daily_report"),
   };
-  if (!Object.values(value).every((v) => emails.safeParse(v).success)) return { error: "One of the email addresses isn't valid." };
+  if (!Object.values(value).every((v) => emails.safeParse(v).success))
+    return { error: "One of the email addresses isn't valid." };
   const error = await writeSetting("notifications.staff", value);
   return error ? { error: "Couldn't save." } : { ok: "Notification emails saved." };
 }

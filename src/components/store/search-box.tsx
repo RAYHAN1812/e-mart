@@ -67,7 +67,7 @@ export function SearchBox({
 
   const go = (s: Suggestion) => {
     setOpen(false);
-    router.push(s.type === "product" ? `/products/${s.slug}` : `/c/${s.slug}`);
+    router.push(s.type === "product" ? `/product/${s.slug}` : `/c/${s.slug}`);
   };
 
   return (

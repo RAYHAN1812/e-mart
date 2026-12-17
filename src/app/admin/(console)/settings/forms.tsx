@@ -55,6 +55,29 @@ export function BrandForm({ brand, readOnly }: { brand: Brand; readOnly: boolean
         <div className="sm:col-span-2">
           <F label="Footer text (under the logo)" name="about" defaultValue={brand.about} maxLength={300} />
         </div>
+        <div className="sm:col-span-2">
+          <F
+            label="Categories to leave out of the footer (web addresses after /c/, separated by commas)"
+            name="footerHiddenCategories"
+            defaultValue={brand.footerHiddenCategories.join(", ")}
+            placeholder="health-personal-care"
+          />
+        </div>
+        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            name="customerMemory"
+            defaultChecked={brand.customerMemory}
+            className="mt-1 size-4 accent-primary"
+          />
+          <span>
+            <span className="font-medium">Smart Customer Memory</span>
+            <span className="block text-muted-foreground">
+              Signed-in customers get their saved name, phone and address at checkout and a Reorder button on past
+              orders. Nothing is ever ordered automatically.
+            </span>
+          </span>
+        </label>
         <F label="Support email" name="email" type="email" defaultValue={brand.contact.email} required />
         <F label="Phone" name="phone" defaultValue={brand.contact.phone} />
         <F label="WhatsApp" name="whatsapp" defaultValue={brand.contact.whatsapp} />
@@ -211,7 +234,9 @@ export function PaymentsForm({
               <input type="checkbox" name={m} defaultChecked={!!methods[m] && ready[m]} disabled={!ready[m]} />
               {methodLabel[m]}
               {!ready[m] ? (
-                <span className="text-xs text-muted-foreground">Needs merchant credentials before it can be turned on</span>
+                <span className="text-xs text-muted-foreground">
+                  Needs merchant credentials before it can be turned on
+                </span>
               ) : null}
             </label>
           ))}

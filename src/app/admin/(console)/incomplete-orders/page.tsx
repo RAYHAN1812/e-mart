@@ -20,7 +20,8 @@ export default function IncompleteOrdersPage({ searchParams }: PageProps<"/admin
       <div>
         <h1 className="text-xl font-semibold">Incomplete orders</h1>
         <p className="text-sm text-muted-foreground">
-          People who entered details at checkout or on a landing page but didn’t finish ordering. Call them to complete the order.
+          People who entered details at checkout or on a landing page but didn’t finish ordering. Call them to complete
+          the order.
         </p>
       </div>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>

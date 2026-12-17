@@ -45,7 +45,8 @@ export async function convertDraft(_: DraftActionState, form: FormData): Promise
   if (!draft.items.length) return { error: "It has no products. Ask the customer to order again." };
 
   const quote = await getQuote(draft.items, v.district, v.area);
-  if (!quote || quote.errors.length) return { error: "There's a problem with the products or stock. Check the products." };
+  if (!quote || quote.errors.length)
+    return { error: "There's a problem with the products or stock. Check the products." };
 
   const result = await placeOrder(
     {

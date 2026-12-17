@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Star } from "lucide-react";
-import { submitReview, type ReviewState } from "@/app/(store)/products/[slug]/review-actions";
+import { submitReview, type ReviewState } from "@/app/(store)/product/[slug]/review-actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -9,7 +9,9 @@ export function ReviewForm({ productId }: { productId: string }) {
   const [state, action, pending] = useActionState<ReviewState, FormData>(submitReview, {});
   const [rating, setRating] = useState(0);
   if (state.ok)
-    return <p className="rounded-lg bg-success/10 p-4 text-success">Thanks. Your review will appear after a quick check.</p>;
+    return (
+      <p className="rounded-lg bg-success/10 p-4 text-success">Thanks. Your review will appear after a quick check.</p>
+    );
   return (
     <form action={action} className="grid gap-4 rounded-xl border p-5">
       <h3 className="font-medium">Write a review</h3>

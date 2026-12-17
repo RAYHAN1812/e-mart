@@ -6,7 +6,6 @@ import { Rating } from "./rating";
 import type { Paisa } from "@/lib/money";
 import type { ProductCardRow } from "@/lib/catalog/types";
 import { mediaUrl } from "@/lib/media";
-import { WishlistButton } from "./wishlist-button";
 import { QuickAdd } from "./quick-add";
 import { discountPercent } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -73,7 +72,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           )}
         />
         {/* The picture opens the product too; the title link below is the one in the tab order. */}
-        <Link href={`/products/${product.slug}`} tabIndex={-1} aria-hidden="true" className="absolute inset-0" />
+        <Link href={`/product/${product.slug}`} tabIndex={-1} aria-hidden="true" className="absolute inset-0" />
         <div className="absolute top-1.5 left-1.5 flex flex-col items-start gap-1">
           {off >= 5 ? (
             <span className="tabular rounded-sm bg-sale px-1.5 py-0.5 text-[11px] font-bold text-white">
@@ -86,7 +85,6 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             <Badge tone="progress">New</Badge>
           ) : null}
         </div>
-        <WishlistButton productId={product.id} name={product.name} className="absolute top-1 right-1" />
         {soldOut ? (
           <span className="absolute inset-x-2 bottom-2 rounded-md bg-background/90 py-1.5 text-center text-xs font-medium">
             Out of stock
@@ -96,7 +94,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       <div className="flex flex-1 flex-col gap-1 pt-2.5">
         <h3 className="line-clamp-2 min-h-[2.5em] text-sm leading-snug">
           <Link
-            href={`/products/${product.slug}`}
+            href={`/product/${product.slug}`}
             className="after:absolute after:inset-0 hover:text-primary hover:underline focus-visible:outline-none"
           >
             {product.name}
@@ -113,9 +111,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
               />
             </div>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              {lowStock
-                ? `Only ${product.stock} left`
-                : `${Math.round(product.soldShare * 100)}% claimed`}
+              {lowStock ? `Only ${product.stock} left` : `${Math.round(product.soldShare * 100)}% claimed`}
             </p>
           </div>
         ) : lowStock ? (
@@ -125,6 +121,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         <div className="mt-auto pt-2">
           {soldOut ? null : (
             <QuickAdd
+              productId={product.id}
               variantId={product.variantId}
               slug={product.slug}
               name={product.name}

@@ -8,7 +8,7 @@ import { Pagination } from "./pagination";
 import { ProductGrid } from "./product-grid";
 
 type SP = Record<string, string | string[] | undefined>;
-const PER_PAGE = 24;
+const PER_PAGE = 18;
 
 async function Results({
   base,

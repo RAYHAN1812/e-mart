@@ -3,6 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import {
+  Activity,
+  Video,
   Boxes,
   ClipboardList,
   FileText,
@@ -46,6 +48,8 @@ const icons = {
   suppliers: Truck,
   campaigns: ChartColumn,
   importexport: FileSpreadsheet,
+  analytics: Activity,
+  video: Video,
 } as const;
 
 export function AdminSidebarNav({ groups }: { groups: NavGroup[] }) {

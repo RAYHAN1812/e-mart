@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { dhakaAreas, divisions } from "@/lib/bd-locations";
+import { bnPlace } from "@/lib/bd-locations-bn";
 import { formatBDT } from "@/lib/money";
 
 export type AddressValue = { division: string; district: string; area: string; address: string };
@@ -25,7 +26,7 @@ function scopeOf(v: AddressValue): Scope {
 }
 
 /**
- * Delivery area first (inside or outside Dhaka city, with each charge), then division, district and area. Nothing is pre-selected, so the shopper always chooses where the
+ * The full address first, then the delivery area (inside or outside Dhaka city, with each charge), then division, district and area. Nothing is pre-selected, so the shopper always chooses where the
  * parcel goes and no delivery charge is assumed.
  */
 export function AddressFields({
@@ -65,17 +66,17 @@ export function AddressFields({
     ) : null;
   const scopeRadios = fees ? (
     <fieldset className="sm:col-span-3">
-      <legend className="mb-2 text-sm font-medium">Delivery area</legend>
-      <div className="grid grid-cols-2 gap-3">
+      <legend className="mb-2 font-semibold">ডেলিভারি এলাকা</legend>
+      <div className="grid gap-2">
         {(
           [
-            ["inside", "Inside Dhaka", fees.inside],
-            ["outside", "Outside Dhaka", fees.outside],
+            ["inside", "ঢাকার ভেতরে", fees.inside],
+            ["outside", "ঢাকার বাইরে", fees.outside],
           ] as const
         ).map(([k, label, fee]) => (
           <label
             key={k}
-            className="flex cursor-pointer items-center gap-3 rounded-md border p-3 has-checked:border-primary has-checked:bg-primary/5"
+            className="flex cursor-pointer items-center gap-3 rounded-md border border-transparent bg-secondary p-3.5 has-checked:border-primary has-checked:bg-primary/5"
           >
             <input
               type="radio"
@@ -86,10 +87,8 @@ export function AddressFields({
               className="size-4 accent-primary"
               required
             />
-            <span>
-              <span className="block font-medium">{label}</span>
-              <span className="tabular text-sm text-muted-foreground">{formatBDT(fee)}</span>
-            </span>
+            <span className="flex-1 font-bold">{label}</span>
+            <span className="tabular font-bold text-primary">{formatBDT(fee)}</span>
           </label>
         ))}
       </div>
@@ -97,11 +96,27 @@ export function AddressFields({
   ) : null;
   return (
     <div className="grid gap-4 sm:grid-cols-3">
+      <div className="sm:col-span-3">
+        <Label htmlFor={`${idPrefix}-address`} className="text-base font-semibold">
+          আপনার ঠিকানা<span className="text-destructive">*</span>
+        </Label>
+        <textarea
+          id={`${idPrefix}-address`}
+          className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive md:text-sm"
+          value={value.address}
+          aria-invalid={!!errors.address}
+          placeholder="বাড়ি নম্বর, রাস্তা, মহল্লা, কাছাকাছি পরিচিত স্থান"
+          maxLength={300}
+          onChange={(e) => onChange({ ...value, address: e.target.value })}
+          required
+        />
+        {err("address")}
+      </div>
       {scopeRadios}
       {fees && !scope ? null : (
         <>
           <div className={inside ? "hidden" : undefined}>
-            <Label htmlFor={`${idPrefix}-division`}>Division</Label>
+            <Label htmlFor={`${idPrefix}-division`}>বিভাগ</Label>
             <select
               id={`${idPrefix}-division`}
               className={selectClass}
@@ -110,17 +125,17 @@ export function AddressFields({
               onChange={(e) => onChange({ ...value, division: e.target.value, district: "", area: "" })}
               required
             >
-              <option value="">Choose a division</option>
+              <option value="">বিভাগ নির্বাচন করুন</option>
               {divisions.map((d) => (
                 <option key={d.value} value={d.value}>
-                  {d.label}
+                  {bnPlace(d.value, d.label)}
                 </option>
               ))}
             </select>
             {err("division")}
           </div>
           <div className={inside ? "hidden" : undefined}>
-            <Label htmlFor={`${idPrefix}-district`}>District</Label>
+            <Label htmlFor={`${idPrefix}-district`}>জেলা</Label>
             <select
               id={`${idPrefix}-district`}
               className={selectClass}
@@ -130,17 +145,17 @@ export function AddressFields({
               onChange={(e) => onChange({ ...value, district: e.target.value, area: "" })}
               required
             >
-              <option value="">{division ? "Choose a district" : "Choose a division first"}</option>
+              <option value="">{division ? "জেলা নির্বাচন করুন" : "আগে বিভাগ নির্বাচন করুন"}</option>
               {division?.districts.map((d) => (
                 <option key={d.value} value={d.value}>
-                  {d.label}
+                  {bnPlace(d.value, d.label)}
                 </option>
               ))}
             </select>
             {err("district")}
           </div>
           <div>
-            <Label htmlFor={`${idPrefix}-area`}>{isDhaka ? "Thana / area" : "Upazila / area"}</Label>
+            <Label htmlFor={`${idPrefix}-area`}>{isDhaka ? "থানা / এলাকা" : "উপজেলা / এলাকা"}</Label>
             {isDhaka ? (
               <select
                 id={`${idPrefix}-area`}
@@ -150,10 +165,10 @@ export function AddressFields({
                 onChange={(e) => onChange({ ...value, area: e.target.value })}
                 required
               >
-                <option value="">Choose an area</option>
+                <option value="">এলাকা নির্বাচন করুন</option>
                 {areaOptions.map((a) => (
                   <option key={a.value} value={a.value}>
-                    {a.label}
+                    {bnPlace(a.value, a.label)}
                   </option>
                 ))}
               </select>
@@ -163,27 +178,13 @@ export function AddressFields({
                 value={value.area}
                 disabled={!value.district}
                 aria-invalid={!!errors.area}
-                placeholder="e.g. Sadar"
+                placeholder="যেমন: সদর"
                 maxLength={120}
                 onChange={(e) => onChange({ ...value, area: e.target.value })}
                 required
               />
             )}
             {err("area")}
-          </div>
-          <div className="sm:col-span-3">
-            <Label htmlFor={`${idPrefix}-address`}>Full address</Label>
-            <textarea
-              id={`${idPrefix}-address`}
-              className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive md:text-sm"
-              value={value.address}
-              aria-invalid={!!errors.address}
-              placeholder="House number, road, neighbourhood, nearby landmark"
-              maxLength={300}
-              onChange={(e) => onChange({ ...value, address: e.target.value })}
-              required
-            />
-            {err("address")}
           </div>
         </>
       )}

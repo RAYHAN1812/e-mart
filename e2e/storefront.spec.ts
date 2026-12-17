@@ -5,7 +5,7 @@ import pg from "pg";
 // served through the local stack or a staging Supabase project. Set E2E_DATA=1 to run them.
 test.skip(!process.env.E2E_DATA, "Needs sample storefront data (E2E_DATA=1)");
 
-const shirt = "/products/sample-cotton-shirt";
+const shirt = "/product/sample-cotton-shirt";
 
 test("shopper finds a product from the homepage and adds a size to the cart", async ({ page, isMobile }) => {
   await page.goto("/");
@@ -37,7 +37,7 @@ test("search suggestions lead to the product", async ({ page, isMobile }) => {
   await page.goto("/");
   await page.getByRole("combobox", { name: "Search products" }).first().fill("sneaker");
   await page.getByRole("option", { name: /Sample canvas sneakers/ }).click();
-  await expect(page).toHaveURL(/\/products\/sample-canvas-sneakers/);
+  await expect(page).toHaveURL(/\/product\/sample-canvas-sneakers/);
 });
 
 test("category listing sorts by price", async ({ page }) => {
@@ -54,7 +54,7 @@ test("wishlist and compare keep products across pages", async ({ page }) => {
   await page.goto(shirt);
   await page.getByRole("button", { name: "Save to wishlist", exact: true }).click();
   await page.getByRole("button", { name: "Compare" }).click();
-  await page.goto("/products/sample-canvas-sneakers");
+  await page.goto("/product/sample-canvas-sneakers");
   await page.getByRole("button", { name: "Compare" }).click();
   await page.goto("/wishlist");
   await expect(page.getByRole("link", { name: /Sample cotton shirt/ }).first()).toBeVisible();
@@ -74,7 +74,7 @@ test("policy pages render and unknown pages are not found", async ({ page }) => 
   const res = await page.goto("/no-such-page");
   expect(res?.status()).toBe(404);
   await expect(page.getByText(/not found/i).first()).toBeVisible();
-  expect((await page.goto("/products/no-such-product"))?.status()).toBe(404);
+  expect((await page.goto("/product/no-such-product"))?.status()).toBe(404);
 });
 
 test("account pages send signed-out visitors to sign in", async ({ page }) => {
@@ -113,4 +113,9 @@ test.describe("order tracking", () => {
     await expect(page.getByRole("heading", { name: `Order ${number}` })).toBeVisible();
     await expect(page.getByText("Pending (current status)")).toBeAttached();
   });
+});
+
+test("old /products/slug links redirect to /product/slug", async ({ page }) => {
+  await page.goto("/products/sample-cotton-shirt");
+  await expect(page).toHaveURL(/\/product\/sample-cotton-shirt$/);
 });
