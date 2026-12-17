@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+import { courierEventKey } from "./event-key";
 import { buildPathaoPayload, orderStatusForPathao, verifyPathaoWebhook } from "./pathao";
 import {
   buildCreatePayload,
@@ -129,5 +130,18 @@ describe("Pathao", () => {
     vi.stubEnv("PATHAO_WEBHOOK_SECRET", "abc");
     expect(verifyPathaoWebhook("abc")).toBe(true);
     expect(verifyPathaoWebhook("abd")).toBe(false);
+  });
+});
+
+describe("courier event key", () => {
+  it("is the same for a retried delivery, whatever the key order", () => {
+    const a = courierEventKey("delivered", { consignment_id: 1, status: "delivered", meta: { x: 1, y: [1, 2] } });
+    const b = courierEventKey("delivered", { meta: { y: [1, 2], x: 1 }, status: "delivered", consignment_id: 1 });
+    expect(a).toBe(b);
+  });
+  it("differs for another status or another payload", () => {
+    const base = courierEventKey("in_review", { consignment_id: 1 });
+    expect(courierEventKey("delivered", { consignment_id: 1 })).not.toBe(base);
+    expect(courierEventKey("in_review", { consignment_id: 1, updated_at: "later" })).not.toBe(base);
   });
 });

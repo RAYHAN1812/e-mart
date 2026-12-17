@@ -2,6 +2,7 @@ import "server-only";
 import { canTransition, type OrderStatus } from "@/lib/order-status";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { courierEventKey } from "./event-key";
 import { createPathaoOrder, orderStatusForPathao, PathaoError, pathaoTrackingUrl } from "./pathao";
 import { createSteadfastOrder, orderStatusForSteadfast, SteadfastError, steadfastTrackingUrl } from "./steadfast";
 
@@ -167,12 +168,19 @@ export async function applyCourierUpdate(
 
   const occurredAt = new Date().toISOString();
   await admin.from("shipments").update({ status }).eq("id", shipment.id);
-  await admin
+  // The same delivery retried by the courier has the same key and is ignored, so history has one row.
+  const event = { shipment_id: shipment.id, status, occurred_at: occurredAt, raw: raw ?? {} };
+  const { error: eventError } = await admin
     .from("shipment_events")
     .upsert(
-      { shipment_id: shipment.id, status, occurred_at: occurredAt, raw: raw ?? {} },
-      { onConflict: "shipment_id,status,occurred_at", ignoreDuplicates: true },
+      { ...event, event_key: courierEventKey(status, raw) },
+      { onConflict: "shipment_id,event_key", ignoreDuplicates: true },
     );
+  // Before the dedupe migration is applied the column is missing; keep recording history the old way.
+  if (eventError)
+    await admin
+      .from("shipment_events")
+      .upsert(event, { onConflict: "shipment_id,status,occurred_at", ignoreDuplicates: true });
 
   const target = courier === "steadfast" ? orderStatusForSteadfast(status) : orderStatusForPathao(status);
   const from = shipment.orders?.status;
