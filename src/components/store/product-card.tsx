@@ -72,7 +72,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           )}
         />
         {/* The picture opens the product too; the title link below is the one in the tab order. */}
-        <Link href={`/products/${product.slug}`} tabIndex={-1} aria-hidden="true" className="absolute inset-0" />
+        <Link href={`/product/${product.slug}`} tabIndex={-1} aria-hidden="true" className="absolute inset-0" />
         <div className="absolute top-1.5 left-1.5 flex flex-col items-start gap-1">
           {off >= 5 ? (
             <span className="tabular rounded-sm bg-sale px-1.5 py-0.5 text-[11px] font-bold text-white">
@@ -94,7 +94,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       <div className="flex flex-1 flex-col gap-1 pt-2.5">
         <h3 className="line-clamp-2 min-h-[2.5em] text-sm leading-snug">
           <Link
-            href={`/products/${product.slug}`}
+            href={`/product/${product.slug}`}
             className="after:absolute after:inset-0 hover:text-primary hover:underline focus-visible:outline-none"
           >
             {product.name}

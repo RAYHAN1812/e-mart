@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Star } from "lucide-react";
-import { submitReview, type ReviewState } from "@/app/(store)/products/[slug]/review-actions";
+import { submitReview, type ReviewState } from "@/app/(store)/product/[slug]/review-actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 

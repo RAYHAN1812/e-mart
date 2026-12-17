@@ -217,7 +217,7 @@ async function Collections({ title }: { title: string }) {
           <ul className="grid flex-1 grid-cols-2 gap-2">
             {t.r.items.slice(0, 4).map((p) => (
               <li key={p.id}>
-                <Link href={`/products/${p.slug}`} className="group block">
+                <Link href={`/product/${p.slug}`} className="group block">
                   <span className="relative block aspect-square overflow-hidden rounded-md bg-surface">
                     {p.image_path ? (
                       <Image

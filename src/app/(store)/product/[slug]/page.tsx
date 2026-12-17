@@ -37,7 +37,7 @@ export async function generateStaticParams() {
   return items.length ? items.map((p) => ({ slug: p.slug })) : [{ slug: "__none" }];
 }
 
-export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const p = await getProductBySlug(slug);
   if (!p) return { title: "Product not found" };
@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
   return {
     title: p.seo_title ?? p.name,
     description,
-    alternates: { canonical: `/products/${p.slug}` },
+    alternates: { canonical: `/product/${p.slug}` },
     openGraph: {
       title: p.name,
       description,
@@ -63,7 +63,7 @@ const zoneBangla: Record<string, string> = {
   outside_dhaka: "ঢাকার বাহিরে",
 };
 
-export default function ProductPage({ params }: PageProps<"/products/[slug]">) {
+export default function ProductPage({ params }: PageProps<"/product/[slug]">) {
   return (
     <Suspense fallback={<ProductSkeleton />}>
       <ProductContent params={params} />
@@ -84,7 +84,7 @@ function ProductSkeleton() {
   );
 }
 
-async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "params">) {
+async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "params">) {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   if (!product) notFound();
@@ -103,7 +103,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
   const groups = [...new Set(product.specs.map((s) => s.group_name))];
   const prices = product.variants.map((v) => product.flash.find((f) => f.variant_id === v.id)?.sale_price ?? v.price);
   const inStock = product.variants.some((v) => v.available > 0);
-  const url = new URL(`/products/${product.slug}`, publicEnv.NEXT_PUBLIC_SITE_URL).toString();
+  const url = new URL(`/product/${product.slug}`, publicEnv.NEXT_PUBLIC_SITE_URL).toString();
   const flashEnds = product.flash.map((f) => f.ends_at).sort()[0];
   // The star breakdown is only drawn when every review behind the average is on the page.
   const breakdown =
@@ -144,7 +144,7 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
       <Breadcrumbs
         items={[
           ...trail.map((c) => ({ name: c.name, href: `/c/${c.slug}` })),
-          { name: product.name, href: `/products/${product.slug}` },
+          { name: product.name, href: `/product/${product.slug}` },
         ]}
       />
       {/* Phones: image, then the details tabs, then name and price, then the buttons. */}

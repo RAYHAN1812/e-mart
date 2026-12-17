@@ -12,7 +12,7 @@ async function fillAddress(page: Page, prefix = "co") {
 }
 
 test("guest checks out with cash on delivery and sees the confirmation", async ({ page }) => {
-  await page.goto("/products/sample-silicone-phone-case?utm_source=e2e");
+  await page.goto("/product/sample-silicone-phone-case?utm_source=e2e");
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   await page.goto("/cart");
   await expect(page.getByText("Sample silicone phone case").first()).toBeVisible();
@@ -44,7 +44,7 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
 test("অর্ডার করুন opens /checkout with only that product, priced for outside Dhaka, and +/− recalculates", async ({
   page,
 }) => {
-  await page.goto("/products/sample-steel-water-bottle");
+  await page.goto("/product/sample-steel-water-bottle");
   await page.getByRole("button", { name: "অর্ডার করুন" }).first().click();
   await expect(page).toHaveURL(/\/checkout\?now=1$/);
   await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
@@ -65,7 +65,7 @@ test("the old /order page goes to /checkout", async ({ page }) => {
 });
 
 test("checkout rejects an invalid phone number", async ({ page }) => {
-  await page.goto("/products/sample-silicone-phone-case");
+  await page.goto("/product/sample-silicone-phone-case");
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   await page.goto("/checkout");
   await page.locator("#co-name").fill("Wrong Number");
@@ -77,7 +77,7 @@ test("checkout rejects an invalid phone number", async ({ page }) => {
 });
 
 test("an abandoned checkout is saved as an incomplete order", async ({ page }) => {
-  await page.goto("/products/sample-silicone-phone-case");
+  await page.goto("/product/sample-silicone-phone-case");
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   await page.goto("/checkout");
   const p = phone();

@@ -37,7 +37,7 @@ export function QuickAdd({
   );
   if (hasOptions || !variantId)
     return (
-      <Link href={`/products/${slug}`} aria-label={label} className={base}>
+      <Link href={`/product/${slug}`} aria-label={label} className={base}>
         {content}
       </Link>
     );

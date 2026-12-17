@@ -20,6 +20,7 @@ export const topLevelRoutes = new Set([
   "lp",
   "offers",
   "order",
+  "product",
   "products",
   "recently-viewed",
   "search",
@@ -51,7 +52,8 @@ export function lookupFor(path: string): Lookup {
         return p;
       }
     });
-  if (parts.length === 2 && parts[0] === "products") return { table: "products", slug: parts[1] };
+  if (parts.length === 2 && (parts[0] === "product" || parts[0] === "products"))
+    return { table: "products", slug: parts[1] };
   if (parts.length === 2 && parts[0] === "c") return { table: "categories", slug: parts[1] };
   if (parts.length === 2 && parts[0] === "lp") return { table: "landing_pages", slug: parts[1] };
   if (parts.length === 1 && !topLevelRoutes.has(parts[0]) && !fileRoutes.has(parts[0]) && !pageTitles[parts[0]])
