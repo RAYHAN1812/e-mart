@@ -8,6 +8,7 @@ export type Category = {
   description: string | null;
   image_path: string | null;
   position: number;
+  show_in_nav: boolean;
   seo_title: string | null;
   seo_description: string | null;
 };
@@ -57,6 +58,7 @@ export type ProductDetail = {
   name: string;
   short_description: string | null;
   description: string | null;
+  package_select: boolean;
   warranty: string | null;
   delivery_note: string | null;
   extra_delivery_fee: Paisa;

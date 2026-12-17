@@ -13,12 +13,13 @@ test("shopper finds a product from the homepage and adds a size to the cart", as
   await page.goto(shirt);
   await expect(page.getByRole("heading", { level: 1, name: "Sample cotton shirt" })).toBeVisible();
   await page.getByRole("button", { name: "XL" }).click();
-  await expect(page.getByText("SKU SMP-COTTON-SHI-XL")).toBeVisible();
   await expect(page.getByText("৳1,340").first()).toBeVisible();
-  await page.getByRole("button", { name: "Increase quantity" }).click();
+  // No quantity picker, SKU or wishlist/compare on the product page; quantity is changed at checkout.
+  await expect(page.getByRole("button", { name: "Increase quantity" })).toHaveCount(0);
+  await expect(page.getByText(/Sold by|SKU|Availability/)).toHaveCount(0);
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
-  await expect(page.getByRole("button", { name: "Added to cart" })).toBeVisible();
-  if (!isMobile) await expect(page.getByRole("link", { name: "Cart, 2 items" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "কার্টে যোগ হয়েছে" })).toBeVisible();
+  if (!isMobile) await expect(page.getByRole("link", { name: "Cart, 1 item" })).toBeVisible();
 });
 
 test("product page has Product and Breadcrumb structured data", async ({ page }) => {
@@ -48,20 +49,6 @@ test("category listing sorts by price", async ({ page }) => {
     .evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-price"))));
   expect(prices.length).toBeGreaterThan(2);
   expect(prices).toEqual([...prices].sort((a, b) => a - b));
-});
-
-test("wishlist and compare keep products across pages", async ({ page }) => {
-  await page.goto(shirt);
-  await page.getByRole("button", { name: "Save to wishlist", exact: true }).click();
-  await page.getByRole("button", { name: "Compare" }).click();
-  await page.goto("/product/sample-canvas-sneakers");
-  await page.getByRole("button", { name: "Compare" }).click();
-  await page.goto("/wishlist");
-  await expect(page.getByRole("link", { name: /Sample cotton shirt/ }).first()).toBeVisible();
-  await page.goto("/compare");
-  await expect(page.getByRole("columnheader", { name: /Sample cotton shirt/ })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: /Sample canvas sneakers/ })).toBeVisible();
-  await expect(page.getByRole("rowheader", { name: "কাপড়" })).toBeVisible();
 });
 
 test("policy pages render and unknown pages are not found", async ({ page }) => {

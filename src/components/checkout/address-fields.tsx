@@ -25,6 +25,14 @@ function scopeOf(v: AddressValue): Scope {
       : "outside";
 }
 
+/** The two choices at checkout. The database picks the delivery charge from these values. */
+const simpleValues = {
+  inside: { division: "Dhaka", district: "Dhaka", area: "Dhaka city" },
+  outside: { division: "Outside Dhaka", district: "Outside Dhaka", area: "Outside Dhaka" },
+};
+const simpleScope = (v: AddressValue): Scope =>
+  v.district === "Dhaka" ? "inside" : v.district === "Outside Dhaka" ? "outside" : "";
+
 /**
  * The full address first, then the delivery area (inside or outside Dhaka city, with each charge), then division, district and area. Nothing is pre-selected, so the shopper always chooses where the
  * parcel goes and no delivery charge is assumed.
@@ -35,6 +43,7 @@ export function AddressFields({
   errors = {},
   idPrefix = "co",
   fees,
+  simple = false,
 }: {
   value: AddressValue;
   onChange: (next: AddressValue) => void;
@@ -42,8 +51,10 @@ export function AddressFields({
   idPrefix?: string;
   /** When given, the shopper first picks inside or outside Dhaka, priced from the delivery settings. */
   fees?: DeliveryFees;
+  /** Checkout: only the two delivery-area choices and the full address, no division, district or area fields. */
+  simple?: boolean;
 }) {
-  const [scope, setScope] = useState<Scope>(() => scopeOf(value));
+  const [scope, setScope] = useState<Scope>(() => (simple ? simpleScope(value) : scopeOf(value)));
   const division = divisions.find((d) => d.value === value.division);
   const isDhaka = value.district === "Dhaka";
   const inside = fees && scope === "inside";
@@ -52,6 +63,7 @@ export function AddressFields({
     : dhakaAreas.filter((a) => (scope === "inside" ? !dhakaOuterAreas.has(a.value) : dhakaOuterAreas.has(a.value)));
   const pick = (next: Scope) => {
     setScope(next);
+    if (simple && next) return onChange({ ...value, ...simpleValues[next] });
     onChange(
       next === "inside"
         ? { ...value, division: "Dhaka", district: "Dhaka", area: "" }
@@ -64,36 +76,36 @@ export function AddressFields({
         {errors[k]}
       </p>
     ) : null;
-  const scopeRadios = fees ? (
-    <fieldset className="sm:col-span-3">
-      <legend className="mb-2 font-semibold">ডেলিভারি এলাকা</legend>
-      <div className="grid gap-2">
-        {(
-          [
-            ["inside", "ঢাকার ভেতরে", fees.inside],
-            ["outside", "ঢাকার বাইরে", fees.outside],
-          ] as const
-        ).map(([k, label, fee]) => (
-          <label
-            key={k}
-            className="flex cursor-pointer items-center gap-3 rounded-md border border-transparent bg-secondary p-3.5 has-checked:border-primary has-checked:bg-primary/5"
-          >
-            <input
-              type="radio"
-              name={`${idPrefix}-scope`}
-              value={k}
-              checked={scope === k}
-              onChange={() => pick(k)}
-              className="size-4 accent-primary"
-              required
-            />
-            <span className="flex-1 font-bold">{label}</span>
-            <span className="tabular font-bold text-primary">{formatBDT(fee)}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  ) : null;
+  const outsideChoice = ["outside", "ঢাকার বাইরে", fees?.outside] as const;
+  const insideChoice = ["inside", "ঢাকার ভেতরে", fees?.inside] as const;
+  const choices = simple ? [outsideChoice, insideChoice] : [insideChoice, outsideChoice];
+  const scopeRadios =
+    fees || simple ? (
+      <fieldset className="sm:col-span-3">
+        <legend className="mb-2 font-semibold">ডেলিভারি এলাকা</legend>
+        <div className="grid gap-2">
+          {choices.map(([k, label, fee]) => (
+            <label
+              key={k}
+              className="flex cursor-pointer items-center gap-3 rounded-md border border-transparent bg-secondary p-3.5 has-checked:border-primary has-checked:bg-primary/5"
+            >
+              <input
+                type="radio"
+                name={`${idPrefix}-scope`}
+                value={k}
+                checked={scope === k}
+                onChange={() => pick(k)}
+                className="size-4 accent-primary"
+                required
+              />
+              <span className="flex-1 font-bold">{label}</span>
+              {fee !== undefined ? <span className="tabular font-bold text-primary">{formatBDT(fee)}</span> : null}
+            </label>
+          ))}
+        </div>
+        {err("district")}
+      </fieldset>
+    ) : null;
   return (
     <div className="grid gap-4 sm:grid-cols-3">
       <div className="sm:col-span-3">
@@ -113,7 +125,7 @@ export function AddressFields({
         {err("address")}
       </div>
       {scopeRadios}
-      {fees && !scope ? null : (
+      {simple || (fees && !scope) ? null : (
         <>
           <div className={inside ? "hidden" : undefined}>
             <Label htmlFor={`${idPrefix}-division`}>বিভাগ</Label>

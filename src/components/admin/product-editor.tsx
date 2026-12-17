@@ -103,6 +103,7 @@ export function ProductEditor({
     description: product?.description ?? "",
     status: product?.status ?? "draft",
     is_featured: product?.is_featured ?? false,
+    package_select: product?.package_select ?? false,
     warranty: product?.warranty ?? "",
     delivery_note: product?.delivery_note ?? "",
     extra_delivery_fee: takaStr(product?.extra_delivery_fee ?? 0),
@@ -165,6 +166,7 @@ export function ProductEditor({
       description: p.description,
       status: p.status,
       is_featured: p.is_featured,
+      package_select: p.package_select,
       warranty: p.warranty,
       delivery_note: p.delivery_note,
       extra_delivery_fee: toPaisa(p.extra_delivery_fee) ?? 0,
@@ -574,6 +576,22 @@ export function ProductEditor({
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={p.is_featured} onChange={(e) => set("is_featured", e.target.checked)} />{" "}
               Feature on the homepage
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={p.package_select}
+                onChange={(e) => set("package_select", e.target.checked)}
+              />
+              <span>
+                Package selection (প্যাকেজ নির্বাচন করুন *)
+                <span className="block text-xs text-muted-foreground">
+                  When on, each active variant below is shown as a package: the variant title is the package name, and
+                  its price, compare-at price, active switch and position apply to that package. Customers must pick
+                  one.
+                </span>
+              </span>
             </label>
             {error ? (
               <p role="alert" className="text-sm text-destructive">

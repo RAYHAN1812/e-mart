@@ -45,6 +45,7 @@ const productSchema = z
     description: text(20000),
     status: z.enum(["draft", "active", "archived"]),
     is_featured: z.boolean(),
+    package_select: z.boolean().optional(),
     warranty: text(300),
     delivery_note: text(300),
     extra_delivery_fee: paisa,
@@ -91,6 +92,14 @@ export async function saveProduct(input: ProductInput): Promise<SaveState> {
   const db = await createSupabaseServerClient();
   const { data, error } = await db.rpc("admin_save_product", { p: parsed.data });
   if (error) return { error: friendly(error.message) };
+  if (parsed.data.package_select !== undefined) {
+    const r = await db
+      .from("products")
+      .update({ package_select: parsed.data.package_select })
+      .eq("id", data as string);
+    if (r.error)
+      return { error: "Saved, but package selection could not be updated. Apply the latest database update." };
+  }
   updateTag(CATALOG_TAG);
   return { savedId: data as string };
 }

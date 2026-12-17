@@ -164,7 +164,7 @@ async function AllProducts({ title, searchParams }: { title: string; searchParam
   if (!items.length) return null;
   return (
     <section id="all-products" className="rounded-lg border bg-card p-3 sm:p-5">
-      <SectionHeading title={title} href="/products" linkLabel="All products page" />
+      <SectionHeading title={title} />
       <ProductGrid products={items} />
       <div className="mt-5">
         <Pagination page={page} total={total} perPage={ALL_PER_PAGE} basePath="/" params={{}} />

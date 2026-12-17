@@ -57,8 +57,6 @@ export function CheckoutForm({
   const [address, setAddress] = useState<AddressValue>(
     prefill?.address ?? { division: "", district: "", area: "", address: "" },
   );
-  const [coupon, setCoupon] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState("");
   // Keep the fixed order of methodLabel, whatever order the server lists the methods in.
   const enabled = Object.keys(methodLabel).filter((k) => methods[k]);
   const [payment, setPayment] = useState(enabled[0] ?? "cod");
@@ -82,13 +80,13 @@ export function CheckoutForm({
     const parsed = JSON.parse(itemsKey) as Item[];
     if (!parsed.length || !fees) return;
     let alive = true;
-    deliveryFeesAction(parsed, appliedCoupon || undefined).then((f) => {
+    deliveryFeesAction(parsed).then((f) => {
       if (alive && f) setLiveFees(f);
     });
     return () => {
       alive = false;
     };
-  }, [itemsKey, appliedCoupon, fees]);
+  }, [itemsKey, fees]);
 
   // The one price and delivery calculation lives in the database; ask it whenever inputs change.
   useEffect(() => {
@@ -96,15 +94,14 @@ export function CheckoutForm({
     if (!parsed.length) return;
     let alive = true; // ignore an older answer that arrives after a newer one
     startQuoting(async () => {
-      const q = await quoteAction(parsed, address.district, address.area, appliedCoupon || undefined);
+      const q = await quoteAction(parsed, address.district, address.area);
       if (!alive) return;
       setQuote(q);
-      if (q?.coupon_error) setErrors((e) => ({ ...e, coupon: "এই কুপনটি এই অর্ডারে প্রযোজ্য নয়।" }));
     });
     return () => {
       alive = false;
     };
-  }, [itemsKey, address.district, address.area, appliedCoupon]);
+  }, [itemsKey, address.district, address.area]);
 
   // Save what the shopper typed so staff can follow up if they leave (see the privacy note).
   const draft = useMemo(
@@ -141,9 +138,7 @@ export function CheckoutForm({
     if (contact.name.trim().length < 2) e.name = "আপনার নাম লিখুন";
     if (!bdPhone.safeParse(contact.phone).success) e.phone = "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)";
     if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = "সঠিক ইমেইল ঠিকানা দিন";
-    if (!address.division) e.division = "বিভাগ নির্বাচন করুন";
-    if (!address.district) e.district = "জেলা নির্বাচন করুন";
-    if (address.area.trim().length < 2) e.area = "এলাকা বা উপজেলা লিখুন";
+    if (!address.district) e.district = "ডেলিভারি এলাকা নির্বাচন করুন";
     if (address.address.trim().length < 5) e.address = "আপনার সম্পূর্ণ ঠিকানা লিখুন";
     return e;
   }, [contact, address]);
@@ -177,7 +172,6 @@ export function CheckoutForm({
         district: address.district,
         area: address.area,
         address: address.address,
-        coupon: appliedCoupon || undefined,
         payment: payment as "cod",
         items: JSON.parse(itemsKey) as Item[],
         expectedTotal: quote.total,
@@ -264,6 +258,7 @@ export function CheckoutForm({
             value={address}
             onChange={setAddress}
             errors={errors}
+            simple
             fees={fees ? (liveFees ?? fees) : undefined}
           />
           <details className="text-sm" open={errors.email ? true : undefined}>
@@ -321,32 +316,6 @@ export function CheckoutForm({
             ))}
           </div>
           {fieldErr("payment")}
-          <div className="flex gap-2">
-            <div className="flex-1">
-              <Label htmlFor="co-coupon" className="sr-only">
-                কুপন কোড
-              </Label>
-              <Input
-                id="co-coupon"
-                placeholder="কুপন কোড"
-                value={coupon}
-                aria-invalid={!!errors.coupon}
-                onChange={(e) => setCoupon(e.target.value.toUpperCase())}
-                maxLength={32}
-              />
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setErrors(({ coupon: _drop, ...rest }) => rest);
-                setAppliedCoupon(coupon.trim());
-              }}
-            >
-              প্রয়োগ করুন
-            </Button>
-          </div>
-          {fieldErr("coupon")}
         </section>
 
         <p className="flex items-start gap-2 text-xs text-muted-foreground">

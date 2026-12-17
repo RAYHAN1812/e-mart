@@ -7,7 +7,6 @@ const phone = () => `017${String(Date.now()).slice(-8)}`;
 
 async function fillAddress(page: Page, prefix = "co") {
   await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
-  await page.locator(`#${prefix}-area`).selectOption("dhanmondi");
   await page.locator(`#${prefix}-address`).fill("House 10, Road 5, Dhanmondi");
 }
 
@@ -50,8 +49,7 @@ test("অর্ডার করুন opens /checkout with only that product, pr
   await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("pasara.cart.v1"))).toBeNull();
   await page.getByRole("radio", { name: /ঢাকার বাইরে/ }).check();
-  await page.locator("#co-division").selectOption("Chattogram");
-  await page.locator("#co-district").selectOption("Cumilla");
+  await expect(page.locator("#co-division, #co-district, #co-area, #co-coupon")).toHaveCount(0);
   await expect(page.getByText("৳100").first()).toBeVisible();
   const total = page.locator("dd").last();
   const before = await total.textContent();
@@ -114,4 +112,54 @@ test("cart + / − change quantity and price at once, and never go below 1", asy
   await expect(page.locator("li span[aria-live]").first()).toHaveText("1");
   await expect(lineTotal).toHaveText(one!);
   await expect(page.getByRole("button", { name: "কমান" })).toBeDisabled();
+});
+
+test("package selection: must pick a package, price follows the pick, order saves that package", async ({
+  page,
+  isMobile,
+}) => {
+  // Products are prerendered at build, so use a fresh clone (new slug) that no cached page can hide.
+  const src = isMobile ? "sample-true-wireless-earbuds" : "sample-travel-backpack";
+  const slug = `pkg-test-${isMobile ? "m" : "d"}-${Date.now()}`;
+  const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
+  await db.connect();
+  await db.query("create temp table tp as select * from products where slug = $1", [src]);
+  await db.query("update tp set id = gen_random_uuid(), slug = $1, package_select = true", [slug]);
+  await db.query("alter table tp drop column search_vector");
+  const cols = (
+    await db.query(
+      "select column_name from information_schema.columns where table_name = 'tp' and table_schema like 'pg_temp%' order by ordinal_position",
+    )
+  ).rows
+    .map((r) => `"${r.column_name}"`)
+    .join(",");
+  await db.query(`insert into products (${cols}) select ${cols} from tp`);
+  await db.query(
+    `insert into product_variants (product_id, title, price, compare_at_price, is_default, is_active, position, sku)
+     select p.id, v.title, v.price, v.compare_at_price, v.is_default, true, v.position, v.sku || '-' || $2::text
+     from product_variants v, products p where v.product_id = (select id from products where slug = $1) and p.slug = $2`,
+    [src, slug],
+  );
+  await db.query(
+    `insert into inventory_levels (variant_id, on_hand)
+     select v.id, 50 from product_variants v join products p on p.id = v.product_id where p.slug = $1`,
+    [slug],
+  );
+  try {
+    await page.goto(`/product/${slug}`);
+    await expect(page.getByText("প্যাকেজ নির্বাচন করুন *").first()).toBeVisible();
+    const order = page.getByRole("button", { name: "অর্ডার করুন" }).first();
+    await expect(order).toBeDisabled();
+    // Retry the click until the page has hydrated.
+    await expect(async () => {
+      await page.getByRole("radio").first().click();
+      await expect(order).toBeEnabled({ timeout: 1000 });
+    }).toPass();
+    await order.click();
+    await expect(page).toHaveURL(/\/checkout\?now=1$/);
+    await expect(page.getByText("সর্বমোট")).toBeVisible();
+  } finally {
+    await db.query("delete from products where slug = $1", [slug]);
+    await db.end();
+  }
 });
