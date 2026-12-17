@@ -29,6 +29,7 @@ export function CheckoutForm({
   source = "checkout",
   fees,
   onPlaced,
+  onQuantity,
   summaryPosition = "side",
   submitLabel = "অর্ডার নিশ্চিত করুন",
 }: {
@@ -37,6 +38,7 @@ export function CheckoutForm({
   source?: string;
   fees?: DeliveryFees;
   onPlaced?: () => void;
+  onQuantity?: (variantId: string, quantity: number) => void;
   summaryPosition?: "side" | "inline";
   submitLabel?: string;
 }) {
@@ -187,7 +189,7 @@ export function CheckoutForm({
   const summary = (
     <div className="rounded-lg border bg-card p-4">
       <h2 className="mb-3 font-display text-lg font-bold">অর্ডারের সারসংক্ষেপ</h2>
-      <OrderSummary quote={quote} pending={quoting} />
+      <OrderSummary quote={quote} pending={quoting} onQuantity={onQuantity} />
     </div>
   );
 

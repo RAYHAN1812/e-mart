@@ -1,16 +1,23 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import { cartStore, clearCart } from "@/lib/stores/cart";
+import { buyNowStore, cartStore, clearBuyNow, clearCart, setBuyNowQuantity, setQuantity } from "@/lib/stores/cart";
 import type { DeliveryFees } from "./address-fields";
 import { CheckoutForm } from "./checkout-form";
 
 const subscribeNoop = () => () => {};
 
-/** The checkout at /checkout: it orders what is in the cart. The অর্ডার করুন buttons add the product to the cart and come here. */
+/**
+ * The checkout at /checkout. It orders the cart, or, at /checkout?now=1 (the অর্ডার করুন buttons), only the one
+ * product that was picked. Either way the − / + buttons change the quantity and the server re-quotes the totals.
+ */
 export function CheckoutClient({ methods, fees }: { methods: Record<string, boolean>; fees?: DeliveryFees }) {
-  const lines = cartStore.use();
+  const buyNow = useSearchParams().get("now") === "1";
+  const cartLines = cartStore.use();
+  const nowLines = buyNowStore.use();
+  const lines = buyNow ? nowLines : cartLines;
   const hydrated = useSyncExternalStore(
     subscribeNoop,
     () => true,
@@ -31,7 +38,8 @@ export function CheckoutClient({ methods, fees }: { methods: Record<string, bool
       items={lines.map((l) => ({ variant_id: l.variantId, quantity: l.quantity }))}
       methods={methods}
       fees={fees}
-      onPlaced={clearCart}
+      onPlaced={buyNow ? clearBuyNow : clearCart}
+      onQuantity={buyNow ? setBuyNowQuantity : setQuantity}
     />
   );
 }

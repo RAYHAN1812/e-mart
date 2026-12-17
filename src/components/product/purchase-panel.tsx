@@ -7,7 +7,7 @@ import { WishlistButton } from "@/components/store/wishlist-button";
 import { Button } from "@/components/ui/button";
 import type { ProductVariant } from "@/lib/catalog/types";
 import type { Paisa } from "@/lib/money";
-import { addToCart } from "@/lib/stores/cart";
+import { addToCart, setBuyNow } from "@/lib/stores/cart";
 import { compareStore, rememberViewed, toggleCompare } from "@/lib/stores/lists";
 import { showToast } from "@/lib/stores/toast";
 import { formatBDT } from "@/lib/money";
@@ -61,11 +61,12 @@ export function PurchasePanel({
 
   const add = (thenCheckout: boolean) => {
     if (!variant || available <= 0) return;
-    addToCart({ variantId: variant.id, productId, quantity: qty });
     if (thenCheckout) {
-      router.push("/checkout");
+      setBuyNow({ variantId: variant.id, productId, quantity: qty });
+      router.push("/checkout?now=1");
       return;
     }
+    addToCart({ variantId: variant.id, productId, quantity: qty });
     {
       setAdded(true);
       setTimeout(() => setAdded(false), 2500);

@@ -12,7 +12,16 @@ const zoneNames: Record<string, string> = {
 };
 const zoneName = (n: string) => zoneNames[n] ?? n;
 
-export function OrderSummary({ quote, pending }: { quote: Quote | null; pending?: boolean }) {
+export function OrderSummary({
+  quote,
+  pending,
+  onQuantity,
+}: {
+  quote: Quote | null;
+  pending?: boolean;
+  /** When given, each line gets − / + buttons; the totals are re-quoted by the server. */
+  onQuantity?: (variantId: string, quantity: number) => void;
+}) {
   if (!quote) return <div className="h-40 animate-pulse rounded-lg bg-secondary" aria-busy="true" />;
   const hasZone = !!quote.zone;
   return (
@@ -34,7 +43,31 @@ export function OrderSummary({ quote, pending }: { quote: Quote | null; pending?
                   <p className="text-muted-foreground">{l.variant_title}</p>
                 ) : null}
               </div>
-              <p className="text-sm font-medium tabular-nums">{formatBDT(l.line_total)}</p>
+              <div className="flex flex-col items-end gap-1.5">
+                <p className="text-sm font-medium tabular-nums">{formatBDT(l.line_total)}</p>
+                {onQuantity ? (
+                  <div className="inline-flex items-center rounded-md border" role="group" aria-label="পরিমাণ">
+                    <button
+                      type="button"
+                      aria-label="পরিমাণ কমান"
+                      className="grid size-7 place-items-center text-base hover:bg-secondary disabled:opacity-40"
+                      disabled={l.quantity <= 1}
+                      onClick={() => onQuantity(l.variant_id, l.quantity - 1)}
+                    >
+                      −
+                    </button>
+                    <span className="min-w-6 text-center text-sm tabular-nums">{bnNum(l.quantity)}</span>
+                    <button
+                      type="button"
+                      aria-label="পরিমাণ বাড়ান"
+                      className="grid size-7 place-items-center text-base hover:bg-secondary"
+                      onClick={() => onQuantity(l.variant_id, l.quantity + 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             </li>
           );
         })}

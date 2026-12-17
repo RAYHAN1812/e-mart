@@ -41,15 +41,22 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   expect([null, "converted"]).toContain(rows[0].status);
 });
 
-test("অর্ডার করুন adds the product to the cart and opens /checkout, priced for outside Dhaka", async ({ page }) => {
+test("অর্ডার করুন opens /checkout with only that product, priced for outside Dhaka, and +/− recalculates", async ({
+  page,
+}) => {
   await page.goto("/products/sample-steel-water-bottle");
   await page.getByRole("button", { name: "অর্ডার করুন" }).first().click();
-  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(page).toHaveURL(/\/checkout\?now=1$/);
   await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("pasara.cart.v1"))).toBeNull();
   await page.getByRole("radio", { name: /ঢাকার বাইরে/ }).check();
   await page.locator("#co-division").selectOption("Chattogram");
   await page.locator("#co-district").selectOption("Cumilla");
   await expect(page.getByText("৳100").first()).toBeVisible();
+  const total = page.locator("dd").last();
+  const before = await total.textContent();
+  await page.getByRole("button", { name: "পরিমাণ বাড়ান" }).click();
+  await expect(total).not.toHaveText(before!);
 });
 
 test("the old /order page goes to /checkout", async ({ page }) => {
