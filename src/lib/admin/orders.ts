@@ -90,7 +90,7 @@ export async function getAdminOrder(number: string) {
   const { data } = await db
     .from("orders")
     .select(
-      `*, items:order_items(id, product_id, product_name, variant_title, sku, image_path, unit_price, quantity, line_total, discount_allocated),
+      `*, items:order_items(id, product_id, variant_id, product_name, variant_title, sku, image_path, unit_price, quantity, line_total, discount_allocated),
        history:order_status_history(id, from_status, to_status, note, created_at, actor_id),
        notes:order_notes(id, body, created_at, author_id),
        payments(id, provider, amount, status, provider_payment_id, validated_at, created_at),
