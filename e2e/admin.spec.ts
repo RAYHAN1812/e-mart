@@ -95,7 +95,7 @@ test("support agents only see what their role allows", async ({ page, isMobile }
   await page.goto("/admin/settings");
   await expect(page.getByText(/have access/).first()).toBeVisible();
   await page.goto("/admin/orders");
-  await page.getByRole("row").nth(1).getByRole("link").click();
+  await page.getByRole("row").nth(1).getByRole("link", { name: /^View order / }).click();
   await expect(page.getByText("Ask an order manager to change its status.")).toBeVisible();
 });
 
