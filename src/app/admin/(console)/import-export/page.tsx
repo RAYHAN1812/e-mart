@@ -44,9 +44,9 @@ async function Body() {
         <section className="space-y-3 rounded-lg border bg-card p-4">
           <h2 className="font-medium">Import prices and stock</h2>
           <p className="text-sm text-muted-foreground">
-            First line holds the column names: <code>sku,price,compare_at_price,stock</code>. Prices in taka. A blank
-            cell leaves that value unchanged; compare_at_price 0 clears the old price. Stock is the total on hand, and
-            every change is recorded in the stock history. You can edit the exported product file and upload it again.
+            First line holds the column names: <code>sku,price,compare_at_price,stock</code>. Prices in taka. A blank cell leaves that value
+            unchanged; compare_at_price 0 clears the old price. Stock is the total on hand, and every change is recorded in the stock
+            history. You can edit the exported product file and upload it again.
           </p>
           <ActionForm action={importPriceStock}>
             <input

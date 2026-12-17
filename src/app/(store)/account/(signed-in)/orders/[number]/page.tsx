@@ -5,10 +5,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
 import { getMyOrder, requireCustomer } from "@/lib/account/queries";
-import { getBrand } from "@/lib/brand/get-brand";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
-import { ReorderButton } from "./reorder-button";
 
 export const metadata: Metadata = { title: "Order details" };
 
@@ -17,7 +15,6 @@ export default async function OrderPage({ params }: PageProps<"/account/orders/[
   await requireCustomer(`/account/orders/${number}`);
   const order = await getMyOrder(number);
   if (!order) notFound();
-  const memory = (await getBrand()).customerMemory;
   const rows: [string, number][] = [
     ["Subtotal", order.subtotal],
     ...(order.discount_total
@@ -60,7 +57,6 @@ export default async function OrderPage({ params }: PageProps<"/account/orders/[
           </li>
         ))}
       </ul>
-      {memory ? <ReorderButton number={order.number} /> : null}
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="rounded-xl border p-4 text-sm">
           <p className="font-medium">Delivery to</p>

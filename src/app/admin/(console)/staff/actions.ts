@@ -29,14 +29,12 @@ export async function addStaff(_: StaffState, form: FormData): Promise<StaffStat
       const { data, error } = await admin.auth.admin.inviteUserByEmail(parsed.data.email, {
         redirectTo: `${publicEnv.NEXT_PUBLIC_SITE_URL}/auth/callback?next=/account/reset-password`,
       });
-      if (error || !data.user)
-        return { error: "Couldn't send an invite. Check that email sending is set up in Supabase." };
+      if (error || !data.user) return { error: "Couldn't send an invite. Check that email sending is set up in Supabase." };
       userId = data.user.id;
       invited = true;
     } catch {
       return {
-        error:
-          "Inviting new people needs the Supabase service key. Ask them to create an account first, then add them.",
+        error: "Inviting new people needs the Supabase service key. Ask them to create an account first, then add them.",
       };
     }
   }

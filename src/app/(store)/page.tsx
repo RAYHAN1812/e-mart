@@ -20,7 +20,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { sortOptions } from "@/lib/catalog/filters";
 import type { ProductSort } from "@/lib/catalog/types";
 import { mediaUrl } from "@/lib/media";
-import { publicEnv } from "@/lib/env";
 import { formatBDT } from "@/lib/money";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -154,7 +153,7 @@ async function ProductList({ title, config }: { title: string; config: Record<st
   );
 }
 
-const ALL_PER_PAGE = 18;
+const ALL_PER_PAGE = 48;
 
 /** Every product in the shop, always shown at the end of the homepage, page by page. */
 async function AllProducts({ title, searchParams }: { title: string; searchParams: PageProps<"/">["searchParams"] }) {
@@ -218,7 +217,7 @@ async function Collections({ title }: { title: string }) {
           <ul className="grid flex-1 grid-cols-2 gap-2">
             {t.r.items.slice(0, 4).map((p) => (
               <li key={p.id}>
-                <Link href={`/product/${p.slug}`} className="group block">
+                <Link href={`/products/${p.slug}`} className="group block">
                   <span className="relative block aspect-square overflow-hidden rounded-md bg-surface">
                     {p.image_path ? (
                       <Image
@@ -284,7 +283,7 @@ async function Trust({ title, config }: { title: string | null; config: Record<s
     {
       icon: Banknote,
       title: text(config, "item2_title", "Cash on delivery"),
-      text: text(config, "item2_text", "Pay in cash when your order arrives"),
+      text: text(config, "item2_text", "Pay when your order arrives, or pay online with bKash, Nagad, Rocket or card"),
     },
     {
       icon: RotateCcw,
@@ -439,54 +438,14 @@ function sectionBody(s: HomeSection, searchParams: SP) {
   }
 }
 
-function onlyOnce(sections: HomeSection[], kinds: string[]) {
-  const seen = new Set<string>();
-  return sections.filter((s) => {
-    if (!kinds.includes(s.kind)) return true;
-    if (seen.has(s.kind)) return false;
-    seen.add(s.kind);
-    return true;
-  });
-}
-
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const sections = await getHomeSections();
   // "All products" and "Follow us" are rows like any other (added by the 20261211 migration),
   // so hiding one in the admin really hides it.
-  // A paginated "All products" grid only works once per page; extra copies are skipped.
-  const layout = onlyOnce(sections ?? defaultLayout, ["all_products"]);
+  const layout = sections ?? defaultLayout;
   const brand = await getBrand();
-  const site = publicEnv.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  const sameAs = Object.values(brand.social).filter((u): u is string => !!u);
-  const jsonLd = [
-    {
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      name: brand.name,
-      url: site,
-      email: brand.contact.email,
-      telephone: brand.contact.phone,
-      address: { "@type": "PostalAddress", streetAddress: brand.contact.address, addressCountry: "BD" },
-      ...(sameAs.length ? { sameAs } : {}),
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: brand.name,
-      url: site,
-      potentialAction: {
-        "@type": "SearchAction",
-        target: `${site}/search?q={search_term_string}`,
-        "query-input": "required name=search_term_string",
-      },
-    },
-  ];
   return (
     <div className="mx-auto max-w-[1440px] space-y-4 overflow-x-clip px-3 pt-3 pb-8 sm:space-y-6 sm:px-6 sm:pt-4">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-      />
       <h1 className="sr-only">{brand.seo.defaultTitle}</h1>
       {layout.map((s) => renderSection(s, searchParams))}
     </div>

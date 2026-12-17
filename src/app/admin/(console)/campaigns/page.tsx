@@ -22,8 +22,8 @@ export default function CampaignsPage({ searchParams }: PageProps<"/admin/campai
       <div>
         <h1 className="text-xl font-semibold">Campaigns</h1>
         <p className="text-sm text-muted-foreground">
-          Add UTM tags to your ad links to see which campaign each order came from. Ads are not run and no budget is
-          spent from here.
+          Add UTM tags to your ad links to see which campaign each order came from. Ads are not run and no budget is spent
+          from here.
         </p>
       </div>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>

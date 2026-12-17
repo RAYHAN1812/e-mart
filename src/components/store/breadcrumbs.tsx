@@ -5,8 +5,8 @@ import { publicEnv } from "@/lib/env";
 export type Crumb = { name: string; href: string };
 
 /** Visible breadcrumb trail plus BreadcrumbList structured data. */
-export function Breadcrumbs({ items, homeLabel = "Home" }: { items: Crumb[]; homeLabel?: string }) {
-  const all = [{ name: homeLabel, href: "/" }, ...items];
+export function Breadcrumbs({ items }: { items: Crumb[] }) {
+  const all = [{ name: "Home", href: "/" }, ...items];
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",

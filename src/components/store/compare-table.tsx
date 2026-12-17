@@ -73,7 +73,7 @@ export function CompareTable() {
                     <X className="size-4" />
                   </button>
                 </div>
-                <Link href={`/product/${c.slug}`} className="mt-3 line-clamp-2 font-medium hover:underline">
+                <Link href={`/products/${c.slug}`} className="mt-3 line-clamp-2 font-medium hover:underline">
                   {c.name}
                 </Link>
               </th>

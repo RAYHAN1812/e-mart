@@ -65,8 +65,7 @@ async function Dashboard() {
   }
   const db = await createSupabaseServerClient();
   const { data, error } = await db.rpc("admin_dashboard", { p_days: 14 });
-  if (error || !data)
-    return <p className="text-destructive">The dashboard couldn&apos;t load. Refresh to try again.</p>;
+  if (error || !data) return <p className="text-destructive">The dashboard couldn&apos;t load. Refresh to try again.</p>;
   const d = data as Dashboard;
   const aov =
     d.money && d.period.orders
@@ -133,14 +132,13 @@ async function Dashboard() {
                 href="/admin/inventory?filter=low"
                 className="flex items-center gap-2 rounded-md bg-warning/10 px-3 py-2 text-warning"
               >
-                <AlertTriangle className="size-4" aria-hidden="true" /> {countOf(d.low_stock_count, "product")} low on
-                stock
+                <AlertTriangle className="size-4" aria-hidden="true" /> {countOf(d.low_stock_count, "product")} low on stock
               </Link>
             ) : null}
             {d.reviews_pending > 0 ? (
               <Link href="/admin/reviews" className="flex items-center gap-2 rounded-md bg-secondary px-3 py-2">
-                <MessageSquareText className="size-4" aria-hidden="true" /> {countOf(d.reviews_pending, "review")}{" "}
-                awaiting approval
+                <MessageSquareText className="size-4" aria-hidden="true" /> {countOf(d.reviews_pending, "review")} awaiting
+                approval
               </Link>
             ) : null}
           </div>

@@ -20,9 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Prom
   return {
     title: category.seo_title ?? category.name,
     description:
-      category.seo_description ??
-      category.description ??
-      `Shop ${category.name} online with delivery across Bangladesh.`,
+      category.seo_description ?? category.description ?? `Shop ${category.name} online with delivery across Bangladesh.`,
     alternates: { canonical: `/c/${category.slug}` },
   };
 }

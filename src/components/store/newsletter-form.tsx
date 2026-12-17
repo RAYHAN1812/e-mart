@@ -26,7 +26,8 @@ export function NewsletterForm() {
         </Button>
       </div>
       <label className="flex items-start gap-2 text-sm text-primary-foreground/80">
-        <input type="checkbox" name="consent" required className="mt-0.5 size-4 accent-[var(--brand-accent)]" />I agree
+        <input type="checkbox" name="consent" required className="mt-0.5 size-4 accent-[var(--brand-accent)]" />
+        I agree
         to receive offers by email. I can unsubscribe at any time.
       </label>
       {state.error ? (

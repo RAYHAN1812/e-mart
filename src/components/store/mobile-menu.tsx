@@ -56,7 +56,9 @@ export function MobileMenu({ categories, brandName }: { categories: Category[]; 
           </nav>
           <div className="grid grid-cols-2 gap-2 border-t p-3 text-sm">
             {[
+              ["/account", "Account"],
               ["/track-order", "Track order"],
+              ["/wishlist", "Wishlist"],
               ["/contact", "Help and contact"],
             ].map(([href, label]) => (
               <Link

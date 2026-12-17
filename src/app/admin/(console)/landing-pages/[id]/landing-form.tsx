@@ -167,8 +167,7 @@ export function LandingForm({
           <Input id="lp-cta" name="cta_label" defaultValue={initial.cta_label} required maxLength={40} />
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="show_reviews" defaultChecked={initial.show_reviews} /> Show the product’s real
-          reviews
+          <input type="checkbox" name="show_reviews" defaultChecked={initial.show_reviews} /> Show the product’s real reviews
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="is_published" defaultChecked={initial.is_published} /> Publish

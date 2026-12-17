@@ -122,7 +122,9 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
                 <span className="block truncate font-medium">{r.name}</span>
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   <Badge tone={tone[r.status]}>{productStatusLabel[r.status]}</Badge>
-                  <span className="tabular text-foreground">{r.min_price == null ? "–" : formatBDT(r.min_price)}</span>
+                  <span className="tabular text-foreground">
+                    {r.min_price == null ? "–" : formatBDT(r.min_price)}
+                  </span>
                   <span className={r.available <= 0 ? "text-destructive" : r.low_stock ? "text-warning" : ""}>
                     Inventory {bnNum(r.available)}
                   </span>
@@ -189,7 +191,9 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
         ) : null}
       </div>
       <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span>Total {countOf(total, "product")}</span>
+        <span>
+          Total {countOf(total, "product")}
+        </span>
         <Pagination page={f.page} total={total} perPage={PRODUCTS_PER_PAGE} basePath="/admin/products" params={sp} />
       </div>
     </>

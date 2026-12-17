@@ -9,9 +9,7 @@ export function PoActions({ id }: { id: string }) {
         {(pending) => (
           <>
             <input type="hidden" name="id" value={id} />
-            <p className="text-sm text-muted-foreground">
-              Press when the goods arrive. Stock for every product goes up by these quantities.
-            </p>
+            <p className="text-sm text-muted-foreground">Press when the goods arrive. Stock for every product goes up by these quantities.</p>
             <button type="submit" disabled={pending} className={submitBtn}>
               Receive goods
             </button>

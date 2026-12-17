@@ -225,8 +225,8 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
               </p>
             ) : cancelledBefore >= 2 ? (
               <p className="mt-2 flex items-center gap-1.5 text-warning">
-                <AlertTriangle className="size-4" aria-hidden="true" /> cancelledBefore {bnNum(cancelledBefore)}earlier
-                orders were not delivered. Call to confirm.
+                <AlertTriangle className="size-4" aria-hidden="true" /> cancelledBefore {bnNum(cancelledBefore)}earlier orders were not
+                delivered. Call to confirm.
               </p>
             ) : null}
           </section>

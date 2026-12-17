@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { Home, LayoutGrid, Search, ShoppingBag, Truck } from "lucide-react";
+import { Home, LayoutGrid, Search, ShoppingBag, User } from "lucide-react";
 import { useCartCount } from "@/lib/stores/cart";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +11,7 @@ const tabs = [
   { href: "/categories", label: "Categories", icon: LayoutGrid },
   { href: "/search", label: "Search", icon: Search },
   { href: "/cart", label: "Cart", icon: ShoppingBag },
-  { href: "/track-order", label: "Track", icon: Truck },
+  { href: "/account", label: "Account", icon: User },
 ];
 
 /** The active tab depends on the URL, which dynamic routes only know at request time, so it streams in. */

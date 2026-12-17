@@ -48,9 +48,7 @@ async function Content() {
   return (
     <>
       {readOnly ? (
-        <p className="rounded-md bg-secondary p-3 text-sm">
-          You can view settings. Ask an administrator to change them.
-        </p>
+        <p className="rounded-md bg-secondary p-3 text-sm">You can view settings. Ask an administrator to change them.</p>
       ) : null}
       <Card title="Store details" hint="Shown in the header, footer, emails, invoices and search results.">
         <BrandForm brand={mergeBrand(get("brand", null))} readOnly={readOnly} />

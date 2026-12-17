@@ -46,9 +46,7 @@ export async function completeRefund(_: FormState, form: FormData): Promise<Form
   });
   if (error)
     return {
-      error: error.message.includes("refund_exceeds_total")
-        ? "Total refunds exceed the order value."
-        : "Couldn't complete.",
+      error: error.message.includes("refund_exceeds_total") ? "Total refunds exceed the order value." : "Couldn't complete.",
     };
   revalidatePath("/admin/refunds");
   return { ok: "Refund marked as completed." };

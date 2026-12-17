@@ -89,7 +89,9 @@ async function Content() {
             </li>
           );
         })}
-        {rows.length === 0 ? <li className="p-8 text-center text-sm text-muted-foreground">No coupons yet.</li> : null}
+        {rows.length === 0 ? (
+          <li className="p-8 text-center text-sm text-muted-foreground">No coupons yet.</li>
+        ) : null}
       </ul>
     </>
   );

@@ -66,8 +66,7 @@ export function parsePriceStock(text: string): { rows: PriceStockRow[]; errors: 
     const price = iPrice >= 0 ? num(r[iPrice]) : undefined;
     const compare = iCompare >= 0 ? num(r[iCompare]) : undefined;
     const stock = iStock >= 0 ? num(r[iStock]) : undefined;
-    if (price !== undefined && !(Number.isFinite(price) && price >= 0))
-      return errors.push(`Line ${line}: invalid price`);
+    if (price !== undefined && !(Number.isFinite(price) && price >= 0)) return errors.push(`Line ${line}: invalid price`);
     if (compare !== undefined && !(Number.isFinite(compare) && compare >= 0))
       return errors.push(`Line ${line}: invalid compare-at price`);
     if (stock !== undefined && !(Number.isInteger(stock) && stock >= 0))

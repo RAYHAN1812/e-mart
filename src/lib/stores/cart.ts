@@ -44,20 +44,3 @@ export function clearCart() {
 export function useCartCount() {
   return cartStore.use().reduce((n, l) => n + l.quantity, 0);
 }
-
-/** "Order now" orders just one product, without touching the cart. It lives here until the order is placed. */
-export const buyNowStore = createLocalStore<CartLine[]>("pasara.buynow.v1", [], isLines);
-
-export function setBuyNow(line: CartLine) {
-  buyNowStore.set(() => [{ ...line, quantity: Math.min(Math.max(line.quantity, 1), MAX_QTY) }]);
-}
-
-export function setBuyNowQuantity(variantId: string, quantity: number) {
-  buyNowStore.set((prev) =>
-    prev.map((l) => (l.variantId === variantId ? { ...l, quantity: Math.min(Math.max(quantity, 1), MAX_QTY) } : l)),
-  );
-}
-
-export function clearBuyNow() {
-  buyNowStore.set(() => []);
-}

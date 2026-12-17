@@ -94,7 +94,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/reviews">, "sear
             </div>
             {r.product ? (
               <Link
-                href={`/product/${r.product.slug}`}
+                href={`/products/${r.product.slug}`}
                 target="_blank"
                 className="mt-1 block text-xs text-primary hover:underline"
               >

@@ -32,9 +32,7 @@ export async function changeOrderStatus(_: ActionState, form: FormData): Promise
   });
   if (error)
     return {
-      error: error.message.includes("transition")
-        ? "That status change isn't allowed from the current status."
-        : error.message,
+      error: error.message.includes("transition") ? "That status change isn't allowed from the current status." : error.message,
     };
   revalidatePath(`/admin/orders/${parsed.data.number}`);
   return { ok: "Status updated." };

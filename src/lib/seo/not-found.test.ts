@@ -4,7 +4,7 @@ import { lookupFor, topLevelRoutes } from "./not-found";
 
 describe("lookupFor", () => {
   it("checks catalog slugs", () => {
-    expect(lookupFor("/product/abc")).toEqual({ table: "products", slug: "abc" });
+    expect(lookupFor("/products/abc")).toEqual({ table: "products", slug: "abc" });
     expect(lookupFor("/c/%E0%A6%95")).toEqual({ table: "categories", slug: "ক" });
     expect(lookupFor("/products")).toBeNull();
     expect(lookupFor("/about")).toBeNull();

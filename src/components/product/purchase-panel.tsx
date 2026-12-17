@@ -7,7 +7,7 @@ import { WishlistButton } from "@/components/store/wishlist-button";
 import { Button } from "@/components/ui/button";
 import type { ProductVariant } from "@/lib/catalog/types";
 import type { Paisa } from "@/lib/money";
-import { addToCart, setBuyNow } from "@/lib/stores/cart";
+import { addToCart } from "@/lib/stores/cart";
 import { compareStore, rememberViewed, toggleCompare } from "@/lib/stores/lists";
 import { showToast } from "@/lib/stores/toast";
 import { formatBDT } from "@/lib/money";
@@ -62,8 +62,8 @@ export function PurchasePanel({
   const add = (thenCheckout: boolean) => {
     if (!variant || available <= 0) return;
     if (thenCheckout) {
-      setBuyNow({ variantId: variant.id, productId, quantity: qty });
-      router.push("/checkout?now=1");
+      // Order now: the order page shows only this product, so other cart items are never mixed in.
+      router.push(`/order?buy=${variant.id}&qty=${qty}`);
       return;
     }
     addToCart({ variantId: variant.id, productId, quantity: qty });
@@ -105,7 +105,7 @@ export function PurchasePanel({
                     onClick={() => setSelected((s) => ({ ...s, [key]: val }))}
                     aria-pressed={selected[key] === val}
                     className={cn(
-                      "min-w-12 rounded-md border px-4 py-2 text-sm transition-all duration-200 active:scale-95",
+                      "min-w-12 rounded-full border px-4 py-2 text-sm transition-all duration-200 active:scale-95",
                       selected[key] === val
                         ? "border-primary bg-primary font-medium text-primary-foreground shadow-[0_8px_18px_-10px_rgb(0_60_38/0.8)]"
                         : "border-input hover:-translate-y-0.5 hover:border-foreground",
@@ -195,9 +195,7 @@ export function PurchasePanel({
         <button
           type="button"
           aria-pressed={comparing}
-          onClick={() =>
-            setCompareMsg(toggleCompare(productId) ? null : "You can compare up to 4 products. Remove one first.")
-          }
+          onClick={() => setCompareMsg(toggleCompare(productId) ? null : "You can compare up to 4 products. Remove one first.")}
           className={cn(
             "inline-flex h-12 items-center gap-2 rounded-full border border-input px-5 text-sm font-medium transition-colors hover:bg-secondary",
             comparing && "border-primary text-primary",
@@ -209,7 +207,7 @@ export function PurchasePanel({
       </div>
       <p className="flex items-center gap-2 rounded-2xl bg-success/[0.07] px-4 py-3 text-sm text-success">
         <Banknote className="size-4 shrink-0" aria-hidden="true" />
-        Cash on delivery available: pay when your order arrives.
+        Cash on delivery available. You can also pay with bKash, Nagad, Rocket or card.
       </p>
 
       {compareMsg ? (

@@ -132,7 +132,9 @@ export function DailyChart({ series, measure }: { series: DailyPoint[]; measure:
               }}
             >
               <p className="font-medium">{dayLabel(series[hover].day)}</p>
-              <p className="tabular">{countOf(series[hover].orders, "order")}</p>
+              <p className="tabular">
+                {countOf(series[hover].orders, "order")}
+              </p>
               {measure === "revenue" ? <p className="tabular">{formatBDT(series[hover].revenue ?? 0)}</p> : null}
             </div>
           ) : null}

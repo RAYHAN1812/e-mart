@@ -73,8 +73,7 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
         {
           type: "faq",
           question: "Can I return a product?",
-          answer:
-            "Yes, within the return window in our return and refund policy, if the item is unused and in its original packaging.",
+          answer: "Yes, within the return window in our return and refund policy, if the item is unused and in its original packaging.",
         },
       ];
     case "shipping-policy":

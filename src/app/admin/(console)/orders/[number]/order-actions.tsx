@@ -43,8 +43,7 @@ export function StatusActions({
 }) {
   const [state, action, pending] = useActionState(changeOrderStatus, {});
   const [cancelling, setCancelling] = useState(false);
-  if (next.length === 0)
-    return <p className="text-sm text-muted-foreground">This order is closed. No further status changes.</p>;
+  if (next.length === 0) return <p className="text-sm text-muted-foreground">This order is closed. No further status changes.</p>;
   const forward = next.filter((s) => s !== "cancelled");
   return (
     <div className="space-y-3">
@@ -78,9 +77,7 @@ export function StatusActions({
               placeholder="For example: customer asked to cancel"
             />
           </label>
-          <p className="text-xs text-muted-foreground">
-            Reserved stock goes back to inventory and any coupon use is released.
-          </p>
+          <p className="text-xs text-muted-foreground">Reserved stock goes back to inventory and any coupon use is released.</p>
           <div className="flex gap-2">
             <Button type="submit" size="sm" variant="destructive" disabled={pending}>
               Cancel order
@@ -152,9 +149,7 @@ export function CourierBooking({
           ))}
         </form>
       ) : (
-        <p className="text-muted-foreground">
-          Add the Steadfast or Pathao keys to the server environment to book couriers from here.
-        </p>
+        <p className="text-muted-foreground">Add the Steadfast or Pathao keys to the server environment to book couriers from here.</p>
       )}
       <Result state={state} />
     </div>

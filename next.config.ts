@@ -54,10 +54,6 @@ const nextConfig: NextConfig = {
     // Only the local stack lives on this computer's own address; production storage is never a local IP.
     dangerouslyAllowLocalIP: /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(supabase),
   },
-  /** Product pages live at /product/slug; the old /products/slug links keep working with a permanent redirect. */
-  async redirects() {
-    return [{ source: "/products/:slug", destination: "/product/:slug", permanent: true }];
-  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
