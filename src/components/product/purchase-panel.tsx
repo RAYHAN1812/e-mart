@@ -258,6 +258,9 @@ export function PurchasePanel({
                       {v.options._note ? (
                         <span className="text-xs text-muted-foreground">{v.options._note}</span>
                       ) : null}
+                      {v.options._free_delivery === "1" ? (
+                        <span className="text-xs font-medium text-primary">ফ্রি ডেলিভারি</span>
+                      ) : null}
                       {v.options._badge ? (
                         <span className="mt-0.5 w-fit rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">
                           {v.options._badge}

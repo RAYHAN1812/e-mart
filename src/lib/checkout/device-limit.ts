@@ -15,6 +15,8 @@ export const DEVICE_WINDOW_HOURS = 24;
 export const deviceBlockedText =
   "এই ডিভাইস থেকে ২৪ ঘণ্টায় একটি অর্ডার নেওয়া হয়। আরও পণ্য চাইলে আমাদের ফোন বা WhatsApp-এ জানান।";
 
+export const deviceBusyText = "আপনার অর্ডারটি প্রক্রিয়া হচ্ছে। অনুগ্রহ করে কয়েক সেকেন্ড অপেক্ষা করুন।";
+
 export const hashDevice = (id: string) => createHash("sha256").update(`sm-device:${id}`).digest("hex").slice(0, 32);
 
 /** Reads the browser's id, creating the cookie on first use. */
@@ -48,5 +50,26 @@ export async function deviceHasRecentOrder(hash: string): Promise<boolean> {
     return !error && (count ?? 0) > 0;
   } catch {
     return false;
+  }
+}
+
+/** Takes a short lock for this browser. If the lock service fails, the order goes ahead rather than being lost. */
+export async function claimDeviceLock(hash: string, seconds = 30): Promise<boolean> {
+  try {
+    const { data, error } = await createSupabaseAdminClient().rpc("claim_device_lock", {
+      p_hash: hash,
+      p_seconds: seconds,
+    });
+    return error ? true : data !== false;
+  } catch {
+    return true;
+  }
+}
+
+export async function releaseDeviceLock(hash: string): Promise<void> {
+  try {
+    await createSupabaseAdminClient().rpc("release_device_lock", { p_hash: hash });
+  } catch {
+    // The lock expires by itself.
   }
 }

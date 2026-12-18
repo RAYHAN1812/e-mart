@@ -1,4 +1,5 @@
 "use server";
+import { cleanStyles } from "@/lib/catalog/text-style";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { checkImage } from "@/lib/uploads";
@@ -46,6 +47,7 @@ const productSchema = z
     status: z.enum(["draft", "active", "archived"]),
     is_featured: z.boolean(),
     package_select: z.boolean().optional(),
+    text_style: z.unknown().optional(),
     warranty: text(300),
     delivery_note: text(300),
     extra_delivery_fee: paisa,
@@ -99,6 +101,14 @@ export async function saveProduct(input: ProductInput): Promise<SaveState> {
       .eq("id", data as string);
     if (r.error)
       return { error: "Saved, but package selection could not be updated. Apply the latest database update." };
+  }
+  if (parsed.data.text_style !== undefined) {
+    const r = await db
+      .from("products")
+      .update({ text_style: cleanStyles(parsed.data.text_style) })
+      .eq("id", data as string);
+    if (r.error)
+      return { error: "Saved, but the text styling could not be updated. Apply the latest database update." };
   }
   updateTag(CATALOG_TAG);
   return { savedId: data as string };

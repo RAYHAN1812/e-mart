@@ -1,3 +1,4 @@
+import { cleanStyles, type TextStyles } from "@/lib/catalog/text-style";
 import "server-only";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -101,6 +102,7 @@ export type EditableProduct = {
   status: (typeof productStatuses)[number];
   is_featured: boolean;
   package_select: boolean;
+  text_style: TextStyles;
   warranty: string;
   delivery_note: string;
   extra_delivery_fee: number;
@@ -135,9 +137,13 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
   const cost = new Map(
     ((costs ?? []) as { variant_id: string; cost_price: number | null }[]).map((c) => [c.variant_id, c.cost_price]),
   );
+  // Read separately so the editor still opens if this column isn't in the database yet.
+  const styleRow = await db.from("products").select("text_style").eq("id", id).maybeSingle();
+  const text_style = styleRow.error ? {} : cleanStyles((styleRow.data as { text_style?: unknown } | null)?.text_style);
   const byPos = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
   return {
     ...data,
+    text_style,
     brand_id: data.brand_id,
     short_description: data.short_description ?? "",
     description: data.description ?? "",

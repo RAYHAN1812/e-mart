@@ -1,3 +1,4 @@
+import { styleCss } from "@/lib/catalog/text-style";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -155,11 +156,14 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                   label: "পণ্যের বিস্তারিত",
                   content: (
                     <div className="space-y-6">
-                      {product.description || product.short_description ? (
-                        <TickList
-                          lines={(product.description || product.short_description || "").split("\n")}
-                          className="max-w-prose text-base leading-relaxed text-foreground sm:text-lg"
-                        />
+                      {product.text_style.description?.hidden ? null : product.description ||
+                        product.short_description ? (
+                        <div style={styleCss(product.text_style.description)}>
+                          <TickList
+                            lines={(product.description || product.short_description || "").split("\n")}
+                            className={`max-w-prose leading-relaxed ${product.text_style.description?.size ? "" : "text-base sm:text-lg"} ${product.text_style.description?.color ? "" : "text-foreground"}`}
+                          />
+                        </div>
                       ) : (
                         <p className="text-muted-foreground">এই পণ্যের বিস্তারিত শিগগিরই যোগ করা হবে।</p>
                       )}
@@ -201,7 +205,14 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
           heading={
             <div>
               {/* Body font (clear Bengali digits such as ১) on the page background, with normal line wrapping. */}
-              <h1 className="font-sans text-2xl leading-snug font-bold text-foreground sm:text-3xl">{product.name}</h1>
+              {product.text_style.name?.hidden ? null : (
+                <h1
+                  className={`font-sans font-bold ${product.text_style.name?.size ? "" : "text-2xl leading-snug sm:text-3xl"} ${product.text_style.name?.color ? "" : "text-foreground"}`}
+                  style={styleCss(product.text_style.name)}
+                >
+                  {product.name}
+                </h1>
+              )}
               {flashEnds ? (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-sale px-4 py-2.5 text-white">
                   <span className="flex items-center gap-2 text-sm font-medium">
