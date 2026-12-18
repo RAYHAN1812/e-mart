@@ -94,12 +94,26 @@ export async function getAdminOrder(number: string) {
        history:order_status_history(id, from_status, to_status, note, created_at, actor_id),
        notes:order_notes(id, body, created_at, author_id),
        payments(id, provider, amount, status, provider_payment_id, validated_at, created_at),
-       shipments(id, courier, consignment_id, tracking_code, tracking_url, status, cod_amount, booked_at, last_synced_at, booking_error),
+       shipments(id, courier, consignment_id, tracking_code, tracking_url, status, cod_amount, booked_at),
        customer:customers(id, full_name, phone, email, order_count, delivered_count, total_spent, is_blocked)`,
     )
     .eq("number", number.toUpperCase())
     .maybeSingle();
-  return data;
+  if (!data) return data;
+  // Read separately so an order page still opens if the sync/error columns aren't in the database yet.
+  const { data: extra } = await db
+    .from("shipments")
+    .select("id, last_synced_at, booking_error")
+    .eq("order_id", data.id);
+  const byId = new Map((extra ?? []).map((r) => [r.id, r]));
+  return {
+    ...data,
+    shipments: (data.shipments as { id: string }[]).map((s) => ({
+      ...s,
+      last_synced_at: byId.get(s.id)?.last_synced_at ?? null,
+      booking_error: byId.get(s.id)?.booking_error ?? null,
+    })),
+  };
 }
 
 export const paymentStatusLabel: Record<string, string> = {

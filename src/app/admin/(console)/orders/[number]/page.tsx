@@ -374,7 +374,10 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                           : ""}
                       </p>
                       {s.status === "failed" && s.booking_error ? (
-                        <p className="text-destructive">{s.booking_error} Use the buttons below to try again.</p>
+                        <p className="text-destructive">
+                          {s.booking_error}
+                          {canWrite ? " You can try again below." : ""}
+                        </p>
                       ) : null}
                       {s.tracking_url ? (
                         <a href={s.tracking_url} target="_blank" rel="noreferrer" className="text-primary underline">
