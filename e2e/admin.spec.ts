@@ -107,10 +107,10 @@ test("owner creates a draft product with opening stock", async ({ page, isMobile
   await page.goto("/admin/products/new");
   const sku = `E2E-${Date.now()}`;
   const name = `E2E test lamp ${sku}`;
-  await page.getByLabel("Name", { exact: true }).first().fill(name);
-  await page.getByLabel("Category").selectOption({ label: "  Sample Decor" });
-  await page.getByLabel("SKU").fill(sku);
-  await page.getByLabel("Price (৳)", { exact: true }).fill("999");
+  await page.getByLabel("Product name", { exact: true }).fill(name);
+  await page.getByLabel("Category *").selectOption({ label: "  Sample Decor" });
+  await page.getByLabel("SKU *", { exact: true }).fill(sku);
+  await page.getByLabel("Price (৳) *", { exact: true }).fill("999");
   await page.getByLabel("Opening stock").fill("12");
   await page.getByRole("button", { name: "Create product" }).click();
   await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]{36}/);
