@@ -1,19 +1,26 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ShoppingBag } from "lucide-react";
+import { Check, ShoppingBag, Truck } from "lucide-react";
 import { Price } from "@/components/store/price";
 import { Button } from "@/components/ui/button";
+import { buttonStyleCss, styleCss, type TextStyle } from "@/lib/catalog/text-style";
 import type { ProductVariant } from "@/lib/catalog/types";
 import type { Paisa } from "@/lib/money";
 import { addToCart, setBuyNow } from "@/lib/stores/cart";
 import { rememberViewed } from "@/lib/stores/lists";
 import { takaOf, track } from "@/lib/tracking/data-layer";
 import { showToast } from "@/lib/stores/toast";
-import { formatBDT } from "@/lib/money";
+import { discountPercent, formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 type Flash = { variant_id: string; sale_price: Paisa; ends_at: string };
+
+/** Reads optional package quantity stored in variant options._qty. */
+function packageQtyOf(v: ProductVariant): number | null {
+  const n = Number(v.options._qty);
+  return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : null;
+}
 
 export function PurchasePanel({
   productId,
@@ -27,6 +34,10 @@ export function PurchasePanel({
   gallery,
   details,
   contact,
+  priceStyle,
+  packageHeadingStyle,
+  orderButtonStyle,
+  cartButtonStyle,
 }: {
   productId: string;
   name: string;
@@ -40,13 +51,17 @@ export function PurchasePanel({
   /** Product name block and image gallery, placed by this layout (server-rendered). */
   heading: ReactNode;
   gallery: ReactNode;
-  /** The details tabs, placed by this layout so phones can show them before the buy buttons. */
+  /** The details tabs, placed by this layout underneath the purchase area. */
   details: ReactNode;
-  /** Chat buttons shown under the price of a plain product. */
+  /** Chat buttons shown under the price of a single-price product. */
   contact?: ReactNode;
+  priceStyle?: TextStyle;
+  packageHeadingStyle?: TextStyle;
+  orderButtonStyle?: TextStyle;
+  cartButtonStyle?: TextStyle;
 }) {
   const router = useRouter();
-  // Keys starting with "_" are package notes (_note, _badge), not choosable options.
+  // Keys starting with "_" are package metadata (_note, _badge, _free_delivery, _qty), not choosable options.
   const optionKeys = useMemo(
     () => [...new Set(variants.flatMap((v) => Object.keys(v.options)))].filter((k) => !k.startsWith("_")),
     [variants],
@@ -80,6 +95,7 @@ export function PurchasePanel({
   const price = sale ? sale.sale_price : (variant?.price ?? cheapest?.price ?? 0);
   const compareAt = sale ? Math.max(variant?.compare_at_price ?? 0, variant?.price ?? 0) : variant?.compare_at_price;
   const available = variant?.available ?? 0;
+
   useEffect(() => {
     track(
       "view_item",
@@ -114,75 +130,100 @@ export function PurchasePanel({
       ],
       { key: `add_to_cart:${variant.id}:${Date.now()}` },
     );
-    {
-      setAdded(true);
-      setTimeout(() => setAdded(false), 2500);
-      const opts = packageSelect
-        ? variant.title
-        : Object.entries(variant.options)
-            .filter(([k]) => !k.startsWith("_"))
-            .map(([, val]) => val)
-            .join(", ");
-      showToast({
-        title: "Added to cart successfully",
-        body: opts ? `${name} (${opts})` : name,
-        image,
-        href: "/cart",
-        action: "View cart",
-      });
-    }
+    setAdded(true);
+    setTimeout(() => setAdded(false), 2500);
+    const opts = packageSelect
+      ? variant.title
+      : Object.entries(variant.options)
+          .filter(([k]) => !k.startsWith("_"))
+          .map(([, val]) => val)
+          .join(", ");
+    showToast({
+      title: "Added to cart successfully",
+      body: opts ? `${name} (${opts})` : name,
+      image,
+      href: "/cart",
+      action: "View cart",
+    });
   };
 
   const unavailable = !variant || available <= 0;
+  const orderLabel = orderButtonStyle?.text || "অর্ডার করুন";
+  const cartLabel = cartButtonStyle?.text || "কার্টে যোগ করুন";
   const buyButtons = (
-    <div ref={buttons} className="grid gap-3">
+    <div ref={buttons} className="grid gap-3 pt-1">
       {needsPackage ? (
-        <p role="status" className="text-sm font-medium text-destructive">
+        <p role="status" className="font-sans text-sm font-medium text-destructive">
           অর্ডার করার আগে একটি প্যাকেজ নির্বাচন করুন।
         </p>
       ) : null}
-      <Button
-        size="lg"
-        variant="accent"
-        className="shine h-12 w-full rounded-full text-base transition-transform active:scale-[0.98]"
-        disabled={unavailable}
-        onClick={() => add(true)}
-      >
-        <ShoppingBag /> অর্ডার করুন
-      </Button>
-      <Button
-        size="lg"
-        className="h-12 w-full rounded-full text-base font-semibold transition-transform active:scale-[0.98]"
-        disabled={unavailable}
-        onClick={() => add(false)}
-      >
-        {added ? (
-          <>
-            <Check className="animate-pop" /> কার্টে যোগ হয়েছে
-          </>
-        ) : (
-          "কার্টে যোগ করুন"
-        )}
-      </Button>
+      {orderButtonStyle?.hidden ? null : (
+        <Button
+          size="lg"
+          variant="accent"
+          className="shine min-h-12 w-full rounded-xl font-sans text-base font-bold transition-transform active:scale-[0.98]"
+          style={buttonStyleCss(orderButtonStyle)}
+          disabled={unavailable}
+          onClick={() => add(true)}
+        >
+          <ShoppingBag /> {orderLabel}
+        </Button>
+      )}
+      {cartButtonStyle?.hidden ? null : (
+        <Button
+          size="lg"
+          variant="outline"
+          className="min-h-12 w-full rounded-xl border-2 border-primary font-sans text-base font-semibold text-primary transition-transform hover:bg-primary/5 active:scale-[0.98]"
+          style={buttonStyleCss(cartButtonStyle)}
+          disabled={unavailable}
+          onClick={() => add(false)}
+        >
+          {added ? (
+            <>
+              <Check className="animate-pop" /> কার্টে যোগ হয়েছে
+            </>
+          ) : (
+            cartLabel
+          )}
+        </Button>
+      )}
     </div>
   );
 
-  // Phones, plain product: images, name, price, details, buttons. Package product: images, name, details,
-  // packages, buttons. Laptops: images | name, price, buttons | packages, with the details underneath.
+  const priceBlock = priceStyle?.hidden ? null : (
+    <Price price={price} compareAt={needsPackage ? undefined : compareAt} size="lg" textStyle={priceStyle} />
+  );
+
+  /**
+   * Layout order:
+   * - Mobile (single-price): Name -> Image -> Price & Contact & Options -> Buy buttons -> Details
+   * - Mobile (package-based): Name -> Image -> Package selector -> Price & Buy buttons -> Details
+   * - Desktop (both): Clean 2-column grid (image left with generous left spacing; name + price/packages + actions right)
+   */
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,340px)] lg:gap-6">
-      <div className="order-1 lg:col-start-1 lg:row-span-3 lg:row-start-1">{gallery}</div>
-      <div className="order-2 lg:col-start-2 lg:row-start-1">{heading}</div>
+    <div
+      className={cn(
+        "grid gap-5 font-sans lg:grid-cols-[minmax(0,5.2fr)_minmax(0,4.8fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-10 lg:gap-y-4 lg:pl-4 xl:pl-6",
+        packageSelect && "lg:pr-12 xl:pr-8",
+      )}
+    >
+      {/* Product Name (always first on mobile, top-right on desktop, transparent background) */}
+      <div className="order-1 min-w-0 bg-transparent lg:col-start-2 lg:row-start-1">{heading}</div>
+
+      {/* Product Image Gallery (below name on mobile, generous left column on desktop) */}
+      <div className="order-2 min-w-0 lg:col-start-1 lg:row-span-3 lg:row-start-1">{gallery}</div>
+
+      {/* Single-price: Price + Contact Buttons + Variant Options */}
       {!packageSelect ? (
-        <div className="order-3 space-y-4 lg:col-start-2 lg:row-start-2 lg:self-start">
-          <Price price={price} compareAt={compareAt} size="lg" />
-          {contact}
+        <div className="order-3 min-w-0 space-y-4 lg:col-start-2 lg:row-start-2">
+          {priceBlock}
+          {contact ? <div className="pt-0.5">{contact}</div> : null}
           {optionKeys.map((key) => {
             const values = [...new Set(variants.map((v) => v.options[key]).filter(Boolean))];
             return (
               <fieldset key={key}>
-                <legend className="mb-2 text-sm font-medium">
-                  {key}: <span className="text-muted-foreground">{selected[key]}</span>
+                <legend className="mb-2 text-sm font-semibold sm:text-base">
+                  {key}: <span className="font-normal text-muted-foreground">{selected[key]}</span>
                 </legend>
                 <div className="flex flex-wrap gap-2">
                   {values.map((val) => {
@@ -198,10 +239,10 @@ export function PurchasePanel({
                         onClick={() => setSelected((s) => ({ ...s, [key]: val }))}
                         aria-pressed={selected[key] === val}
                         className={cn(
-                          "min-w-12 rounded-md border px-4 py-2 text-sm transition-all duration-200 active:scale-95",
+                          "min-w-12 rounded-lg border px-4 py-2 text-sm transition-all duration-200 active:scale-95 sm:text-base",
                           selected[key] === val
-                            ? "border-primary bg-primary font-medium text-primary-foreground shadow-[0_8px_18px_-10px_rgb(0_60_38/0.8)]"
-                            : "border-input hover:-translate-y-0.5 hover:border-foreground",
+                            ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
+                            : "border-input bg-card hover:border-foreground",
                           out && "text-muted-foreground line-through decoration-1",
                         )}
                       >
@@ -214,22 +255,33 @@ export function PurchasePanel({
             );
           })}
         </div>
-      ) : null}
-      <div
-        className={cn(
-          "min-w-0 lg:order-none lg:col-span-3 lg:col-start-1 lg:row-start-4 lg:mt-4",
-          packageSelect ? "order-3" : "order-4",
-        )}
-      >
-        {details}
-      </div>
-      {packageSelect ? (
-        <fieldset className="order-4 rounded-lg border bg-card p-4 lg:col-start-3 lg:row-span-3 lg:row-start-1 lg:self-start">
-          <legend className="px-1 text-base font-semibold">প্যাকেজ নির্বাচন করুন *</legend>
-          <div className="grid gap-2" role="radiogroup" aria-label="প্যাকেজ নির্বাচন করুন">
+      ) : (
+        /* Package-based: Package selector directly below name on both desktop and mobile */
+        <fieldset className="order-3 min-w-0 rounded-xl border bg-card p-4 shadow-xs sm:p-5 lg:col-start-2 lg:row-start-2">
+          {packageHeadingStyle?.hidden ? null : (
+            <legend
+              className={cn(
+                "px-1 font-sans text-base sm:text-lg",
+                packageHeadingStyle?.bold === undefined ? "font-bold" : "",
+                packageHeadingStyle?.color ? "" : "text-foreground",
+              )}
+              style={styleCss(packageHeadingStyle)}
+            >
+              {packageHeadingStyle?.text || "প্যাকেজ নির্বাচন করুন *"}
+            </legend>
+          )}
+          <div
+            className="mt-1 grid gap-3"
+            role="radiogroup"
+            aria-label={packageHeadingStyle?.text || "প্যাকেজ নির্বাচন করুন"}
+          >
             {variants.map((v) => {
               const on = v.id === pkgId;
               const out = v.available <= 0;
+              const qty = packageQtyOf(v);
+              const perUnit = qty && qty > 1 ? Math.round(v.price / qty) : null;
+              const off =
+                v.compare_at_price && v.compare_at_price > v.price ? discountPercent(v.compare_at_price, v.price) : 0;
               return (
                 <button
                   key={v.id}
@@ -239,40 +291,66 @@ export function PurchasePanel({
                   disabled={out}
                   onClick={() => setPkgId(v.id)}
                   className={cn(
-                    "flex items-center justify-between gap-3 rounded-lg border-2 p-3 text-left transition-colors disabled:opacity-50",
-                    on ? "border-primary bg-primary/5" : "border-input hover:border-foreground/40",
+                    "relative flex items-center justify-between gap-3 rounded-xl border-2 p-3.5 text-left transition-all disabled:opacity-50 sm:p-4",
+                    on ? "border-primary bg-primary/5 shadow-xs" : "border-input hover:border-primary/45",
                   )}
                 >
-                  <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 items-start gap-2.5">
                     <span
                       className={cn(
-                        "grid size-5 shrink-0 place-items-center rounded-full border-2",
+                        "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2",
                         on ? "border-primary bg-primary text-primary-foreground" : "border-input",
                       )}
                       aria-hidden="true"
                     >
                       {on ? <Check className="size-3" /> : null}
                     </span>
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="text-sm font-medium">{out ? `${v.title} (শেষ)` : v.title}</span>
-                      {v.options._note ? (
-                        <span className="text-xs text-muted-foreground">{v.options._note}</span>
-                      ) : null}
-                      {v.options._free_delivery === "1" ? (
-                        <span className="text-xs font-medium text-primary">ফ্রি ডেলিভারি</span>
-                      ) : null}
-                      {v.options._badge ? (
-                        <span className="mt-0.5 w-fit rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">
-                          {v.options._badge}
+                    <span className="flex min-w-0 flex-col gap-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-sans text-sm leading-snug font-semibold text-foreground sm:text-base">
+                          {out ? `${v.title} (স্টক শেষ)` : v.title}
                         </span>
+                        {qty && qty > 1 ? (
+                          <span className="tabular rounded-md bg-secondary px-2 py-0.5 text-xs font-semibold text-foreground">
+                            {qty} পিস
+                          </span>
+                        ) : null}
+                      </span>
+                      {v.options._note ? (
+                        <span className="text-xs leading-relaxed text-foreground/75 sm:text-sm">{v.options._note}</span>
                       ) : null}
+                      <span className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {v.options._free_delivery === "1" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
+                            <Truck className="size-3.5" aria-hidden="true" />
+                            ফ্রি ডেলিভারি
+                          </span>
+                        ) : null}
+                        {v.options._badge ? (
+                          <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-accent-foreground">
+                            {v.options._badge}
+                          </span>
+                        ) : null}
+                        {off > 0 ? (
+                          <span className="tabular rounded-full bg-sale/10 px-2 py-0.5 text-xs font-semibold text-sale">
+                            -{off}%
+                          </span>
+                        ) : null}
+                      </span>
                     </span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="tabular block text-base font-bold text-primary">{formatBDT(v.price)}</span>
+                    <span className="tabular block font-sans text-base font-bold text-primary sm:text-lg">
+                      {formatBDT(v.price)}
+                    </span>
                     {v.compare_at_price && v.compare_at_price > v.price ? (
-                      <span className="tabular block text-xs text-muted-foreground line-through">
+                      <span className="tabular block text-xs text-muted-foreground line-through sm:text-sm">
                         {formatBDT(v.compare_at_price)}
+                      </span>
+                    ) : null}
+                    {perUnit ? (
+                      <span className="tabular block text-xs font-medium text-foreground/70">
+                        {formatBDT(perUnit)}/পিস
                       </span>
                     ) : null}
                   </span>
@@ -281,11 +359,18 @@ export function PurchasePanel({
             })}
           </div>
         </fieldset>
-      ) : null}
-      <div className="order-5 space-y-3 lg:col-start-2 lg:row-start-3 lg:self-start">
-        {packageSelect ? <Price price={price} compareAt={needsPackage ? undefined : compareAt} size="lg" /> : null}
+      )}
+
+      {/* Buy Buttons (plus Selected Price for package products) */}
+      <div className="order-4 min-w-0 space-y-3 lg:col-start-2 lg:row-start-3">
+        {packageSelect ? priceBlock : null}
         {buyButtons}
       </div>
+
+      {/* Product Details Tabs */}
+      <div className="order-5 min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:mt-4">{details}</div>
+
+      {/* Sticky Mobile Buy Bar */}
       <div
         className={cn(
           "fixed inset-x-0 bottom-16 z-30 border-t bg-background/95 px-4 py-3 shadow-[0_-12px_30px_-18px_rgb(0_60_38/0.5)] backdrop-blur transition-transform duration-300 md:bottom-0 lg:hidden",
@@ -293,14 +378,14 @@ export function PurchasePanel({
         )}
         aria-hidden={!showBar}
       >
-        <div className="mx-auto flex max-w-xl items-center gap-3">
+        <div className={cn("mx-auto flex max-w-xl items-center gap-3", packageSelect && "pr-14")}>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{name}</p>
-            <p className="tabular text-sm font-semibold">{formatBDT(price)}</p>
+            <p className="truncate font-sans text-sm font-medium">{name}</p>
+            <p className="tabular font-sans text-sm font-bold">{formatBDT(price)}</p>
           </div>
           <Button
             size="lg"
-            className="rounded-full"
+            className="rounded-full font-sans font-bold"
             disabled={unavailable}
             variant="accent"
             tabIndex={showBar ? 0 : -1}

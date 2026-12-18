@@ -17,7 +17,7 @@ export default function CheckoutPage() {
           { name: "চেকআউট", href: "/checkout" },
         ]}
       />
-      <h1 className="mt-2 mb-5 font-display text-2xl font-bold sm:text-3xl">চেকআউট</h1>
+      <h1 className="mt-2 mb-5 font-sans text-2xl font-bold sm:text-3xl">চেকআউট</h1>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-lg bg-secondary" />}>
         <Checkout />
       </Suspense>

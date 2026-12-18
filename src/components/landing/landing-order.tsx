@@ -1,7 +1,9 @@
 "use client";
+import { Check, Truck } from "lucide-react";
 import { useState } from "react";
 import type { DeliveryFees } from "@/components/checkout/address-fields";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
+import type { PricingTier } from "@/lib/landing/config";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -12,37 +14,169 @@ type Variant = {
   compare_at_price: number | null;
   available: number;
   sale_price?: number;
+  free_delivery?: boolean;
 };
 
-/** Variant, quantity and the full order form in one block, for landing pages. */
+/**
+ * Variant / Pax Tier selector + full order form in one block for landing pages.
+ * Prices always come from real database product variants (`compute_quote` / `place_order`).
+ */
 export function LandingOrder({
   variants,
   methods,
   fees,
   slug,
   ctaLabel,
+  pricingMode = "regular",
+  pricingTitle = "প্যাকেজ নির্বাচন করুন",
+  tiers = [],
+  accentColor,
+  ctaBgColor,
+  ctaTextColor,
 }: {
   variants: Variant[];
   methods: Record<string, boolean>;
   fees?: DeliveryFees;
   slug: string;
   ctaLabel: string;
+  pricingMode?: "regular" | "pax";
+  pricingTitle?: string;
+  tiers?: PricingTier[];
+  accentColor?: string;
+  ctaBgColor?: string;
+  ctaTextColor?: string;
 }) {
   const inStock = variants.filter((v) => v.available > 0);
-  const [variantId, setVariantId] = useState(inStock[0]?.id ?? variants[0]?.id);
-  const [qty, setQty] = useState(1);
-  const v = variants.find((x) => x.id === variantId);
-  if (!v || !inStock.length)
+  const firstInStock = inStock[0] ?? variants[0];
+
+  // Resolve active pax tiers against real variants so browser never invents prices.
+  const resolvedTiers =
+    pricingMode === "pax"
+      ? tiers
+          .map((t) => {
+            const matched = (t.variant_id ? variants.find((x) => x.id === t.variant_id) : null) ?? firstInStock;
+            if (!matched) return null;
+            const qty = Math.max(1, Math.min(10, t.quantity || 1));
+            const unit = matched.sale_price ?? matched.price;
+            const compareUnit =
+              matched.compare_at_price && matched.compare_at_price > unit ? matched.compare_at_price : null;
+            const total = unit * qty;
+            const compareTotal = compareUnit ? compareUnit * qty : null;
+            return {
+              ...t,
+              variant: matched,
+              quantity: qty,
+              total,
+              compareTotal,
+              savings: compareTotal ? compareTotal - total : 0,
+              freeDelivery: Boolean(t.free_delivery_badge || matched.free_delivery),
+              outOfStock: matched.available < qty,
+            };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null)
+      : [];
+
+  const defaultTier =
+    resolvedTiers.find((t) => t.is_default && !t.outOfStock) ??
+    resolvedTiers.find((t) => !t.outOfStock) ??
+    resolvedTiers[0];
+
+  const [selectedTierId, setSelectedTierId] = useState<string | undefined>(defaultTier?.id);
+  const [variantId, setVariantId] = useState(defaultTier?.variant.id ?? firstInStock?.id);
+  const [qty, setQty] = useState(defaultTier?.quantity ?? 1);
+
+  if (!firstInStock || !inStock.length) {
     return (
-      <p className="rounded-lg border bg-card p-6 text-center font-medium">Sorry, this product is out of stock.</p>
+      <p className="rounded-xl border bg-card p-6 text-center font-medium text-foreground">
+        Sorry, this product is out of stock.
+      </p>
     );
-  const max = Math.min(v.available, 10);
-  const price = v.sale_price ?? v.price;
+  }
+
+  const activeVariant = variants.find((x) => x.id === variantId) ?? firstInStock;
+  const max = Math.min(activeVariant.available, 10);
+  const unitPrice = activeVariant.sale_price ?? activeVariant.price;
+  const showPaxCards = pricingMode === "pax" && resolvedTiers.length > 0;
+  const accent = accentColor || "#006B43";
+
   return (
     <div className="space-y-5">
-      {variants.length > 1 ? (
+      {showPaxCards ? (
+        <fieldset className="space-y-2.5">
+          <legend className="text-sm font-semibold text-foreground">{pricingTitle || "প্যাকেজ নির্বাচন করুন"}</legend>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {resolvedTiers.map((t) => {
+              const selected = t.id === selectedTierId;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  disabled={t.outOfStock}
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setSelectedTierId(t.id);
+                    setVariantId(t.variant.id);
+                    setQty(t.quantity);
+                  }}
+                  className={cn(
+                    "relative flex flex-col justify-between rounded-xl border-2 p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-45",
+                    selected ? "shadow-md" : "border-border bg-white hover:border-black/25",
+                  )}
+                  style={selected ? { borderColor: accent, backgroundColor: `${accent}0D` } : undefined}
+                >
+                  {t.badge ? (
+                    <span
+                      className="absolute -top-2.5 right-3 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs"
+                      style={{ backgroundColor: accent }}
+                    >
+                      {t.badge}
+                    </span>
+                  ) : null}
+
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <p className="font-bold text-foreground">{t.label}</p>
+                      {t.subtitle ? <p className="text-xs text-muted-foreground">{t.subtitle}</p> : null}
+                    </div>
+                    <span
+                      className={cn(
+                        "grid size-5 shrink-0 place-items-center rounded-full border",
+                        selected ? "text-white" : "border-black/25 bg-white",
+                      )}
+                      style={selected ? { backgroundColor: accent, borderColor: accent } : undefined}
+                    >
+                      {selected ? <Check className="size-3" /> : null}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-black/5 pt-2.5">
+                    <div>
+                      <span className="text-lg font-extrabold text-sale">{formatBDT(t.total)}</span>
+                      {t.compareTotal ? (
+                        <span className="ml-1.5 text-xs text-muted-foreground line-through">
+                          {formatBDT(t.compareTotal)}
+                        </span>
+                      ) : null}
+                    </div>
+                    {t.freeDelivery ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        <Truck className="size-3" aria-hidden />
+                        Free Delivery
+                      </span>
+                    ) : t.savings > 0 ? (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                        Save {formatBDT(t.savings)}
+                      </span>
+                    ) : null}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : variants.length > 1 ? (
         <fieldset>
-          <legend className="mb-2 text-sm font-medium">Choose</legend>
+          <legend className="mb-2 text-sm font-medium text-foreground">Choose option</legend>
           <div className="flex flex-wrap gap-2">
             {variants.map((x) => (
               <button
@@ -55,33 +189,70 @@ export function LandingOrder({
                   setQty(1);
                 }}
                 className={cn(
-                  "rounded-md border px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40",
-                  x.id === variantId ? "border-primary bg-primary/5 font-semibold text-primary" : "bg-card",
+                  "rounded-lg border-2 px-4 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                  x.id === variantId ? "font-semibold" : "border-border bg-white text-foreground",
                 )}
+                style={
+                  x.id === variantId
+                    ? { borderColor: accent, backgroundColor: `${accent}10`, color: accent }
+                    : undefined
+                }
               >
                 {x.title}
+                {x.free_delivery ? " • Free Delivery" : ""}
               </button>
             ))}
           </div>
         </fieldset>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 text-foreground">
         <div>
-          <p className="text-2xl font-bold text-sale">{formatBDT(price)}</p>
-          {v.compare_at_price && v.compare_at_price > price ? (
-            <p className="text-sm text-muted-foreground line-through">{formatBDT(v.compare_at_price)}</p>
-          ) : null}
+          <p className="text-xs font-medium text-muted-foreground">
+            {qty > 1 ? `${qty} × ${formatBDT(unitPrice)}` : "Selected price"}
+          </p>
+          <div className="flex items-baseline gap-2">
+            <p className="text-2xl font-extrabold text-sale">{formatBDT(unitPrice * qty)}</p>
+            {activeVariant.compare_at_price && activeVariant.compare_at_price > unitPrice ? (
+              <p className="text-sm text-muted-foreground line-through">
+                {formatBDT(activeVariant.compare_at_price * qty)}
+              </p>
+            ) : null}
+          </div>
         </div>
+        {activeVariant.free_delivery ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+            <Truck className="size-3.5" aria-hidden />
+            Free Delivery Included
+          </span>
+        ) : null}
       </div>
-      <CheckoutForm
-        items={[{ variant_id: v.id, quantity: qty }]}
-        onQuantity={(_, q) => setQty(Math.max(1, Math.min(max, q)))}
-        methods={methods}
-        fees={fees}
-        source={`landing:${slug}`}
-        summaryPosition="inline"
-        submitLabel={ctaLabel}
-      />
+
+      <div
+        style={
+          ctaBgColor
+            ? ({
+                "--lp-cta-bg": ctaBgColor,
+                "--lp-cta-text": ctaTextColor || "#FFFFFF",
+              } as React.CSSProperties)
+            : undefined
+        }
+        className={cn(
+          "rounded-xl bg-white p-1 text-foreground",
+          ctaBgColor &&
+            "[&_button[type=submit]]:bg-[var(--lp-cta-bg)] [&_button[type=submit]]:text-[var(--lp-cta-text)] [&_button[type=submit]]:hover:opacity-90",
+        )}
+      >
+        <CheckoutForm
+          items={[{ variant_id: activeVariant.id, quantity: qty }]}
+          onQuantity={(_, q) => setQty(Math.max(1, Math.min(max, q)))}
+          methods={methods}
+          fees={fees}
+          source={`landing:${slug}`}
+          summaryPosition="inline"
+          submitLabel={ctaLabel}
+        />
+      </div>
     </div>
   );
 }

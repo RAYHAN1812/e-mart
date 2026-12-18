@@ -1,0 +1,571 @@
+import { z } from "zod";
+import { sanitizeRichText } from "./rich-text";
+
+const hexColor = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex color like #006B43")
+  .transform((v) => v.toUpperCase());
+
+const safeMediaPath = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(
+    (v) =>
+      !v ||
+      /^https:\/\/[^\s]+$/.test(v) ||
+      /^\/(?!\/)[A-Za-z0-9/_.-]+$/.test(v) ||
+      /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_.-]+)*$/.test(v),
+    "Use an uploaded image, a site path like /samples/hero.jpg, or an https:// link",
+  );
+
+export const FEATURE_ICONS = [
+  "check",
+  "shield",
+  "truck",
+  "sparkles",
+  "zap",
+  "award",
+  "heart",
+  "star",
+  "clock",
+  "thumbs-up",
+  "package",
+  "leaf",
+  "badge-percent",
+  "refresh",
+] as const;
+export type FeatureIcon = (typeof FEATURE_ICONS)[number];
+
+export const TRUST_ICONS = ["truck", "shield", "undo", "clock", "award", "headphones", "check", "package"] as const;
+export type TrustIcon = (typeof TRUST_ICONS)[number];
+
+export const LANDING_THEME_PRESETS = [
+  {
+    id: "brand",
+    name: "Sadid Green",
+    bg_color: "#F7FAF8",
+    card_bg_color: "#FFFFFF",
+    text_color: "#112018",
+    muted_color: "#52635A",
+    cta_bg_color: "#FF7900",
+    cta_text_color: "#1A1A1A",
+    accent_color: "#006B43",
+  },
+  {
+    id: "clean-white",
+    name: "Clean White",
+    bg_color: "#FFFFFF",
+    card_bg_color: "#F8FAFC",
+    text_color: "#0F172A",
+    muted_color: "#475569",
+    cta_bg_color: "#E11D48",
+    cta_text_color: "#FFFFFF",
+    accent_color: "#0F766E",
+  },
+  {
+    id: "warm-offer",
+    name: "Warm Cream",
+    bg_color: "#FFFBEB",
+    card_bg_color: "#FFFFFF",
+    text_color: "#1C1917",
+    muted_color: "#57534E",
+    cta_bg_color: "#EA580C",
+    cta_text_color: "#FFFFFF",
+    accent_color: "#B45309",
+  },
+  {
+    id: "flash-red",
+    name: "Flash Offer",
+    bg_color: "#FFF5F5",
+    card_bg_color: "#FFFFFF",
+    text_color: "#1F1215",
+    muted_color: "#6B4F53",
+    cta_bg_color: "#DC2626",
+    cta_text_color: "#FFFFFF",
+    accent_color: "#991B1B",
+  },
+  {
+    id: "ocean-blue",
+    name: "Ocean Blue",
+    bg_color: "#F0F9FF",
+    card_bg_color: "#FFFFFF",
+    text_color: "#0C2135",
+    muted_color: "#47627A",
+    cta_bg_color: "#0284C7",
+    cta_text_color: "#FFFFFF",
+    accent_color: "#0369A1",
+  },
+  {
+    id: "dark-luxe",
+    name: "Dark Luxe",
+    bg_color: "#0F172A",
+    card_bg_color: "#1E293B",
+    text_color: "#F8FAFC",
+    muted_color: "#CBD5E1",
+    cta_bg_color: "#F59E0B",
+    cta_text_color: "#111827",
+    accent_color: "#10B981",
+  },
+] as const;
+
+export const landingFeatureSchema = z.object({
+  id: z.string().min(1).max(60),
+  icon: z.enum(FEATURE_ICONS).catch("check"),
+  title: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(400).optional().default(""),
+});
+
+export const showcaseImageSchema = z.object({
+  path: safeMediaPath.refine((v) => v.length > 0, "Image path required"),
+  alt: z.string().trim().max(200).optional().default(""),
+});
+
+export const trustItemSchema = z.object({
+  icon: z.enum(TRUST_ICONS).catch("shield"),
+  title: z.string().trim().min(1).max(80),
+  subtitle: z.string().trim().max(120).optional().default(""),
+});
+
+export const pricingTierSchema = z.object({
+  id: z.string().min(1).max(60),
+  label: z.string().trim().min(1).max(80),
+  subtitle: z.string().trim().max(140).optional().default(""),
+  badge: z.string().trim().max(40).optional().default(""),
+  variant_id: z.string().uuid().optional().or(z.literal("")),
+  quantity: z.coerce.number().int().min(1).max(10).default(1),
+  free_delivery_badge: z.boolean().optional().default(false),
+  is_default: z.boolean().optional().default(false),
+});
+
+export const landingConfigSchema = z.object({
+  header: z
+    .object({
+      topper_message: z.string().trim().max(220).optional().default(""),
+      topper_bg: hexColor.optional().default("#006B43"),
+      topper_text: hexColor.optional().default("#FFFFFF"),
+      show_logo: z.boolean().default(true),
+      show_call_button: z.boolean().default(true),
+      call_phone: z.string().trim().max(30).optional().default(""),
+    })
+    .default({
+      topper_message: "",
+      topper_bg: "#006B43",
+      topper_text: "#FFFFFF",
+      show_logo: true,
+      show_call_button: true,
+      call_phone: "",
+    }),
+  hero: z
+    .object({
+      badge_text: z.string().trim().max(80).optional().default(""),
+      title_html: z
+        .string()
+        .max(2000)
+        .optional()
+        .default("")
+        .transform((v) => sanitizeRichText(v, 2000)),
+      subtitle_html: z
+        .string()
+        .max(3000)
+        .optional()
+        .default("")
+        .transform((v) => sanitizeRichText(v, 3000)),
+      whatsapp_phone: z.string().trim().max(30).optional().default(""),
+      whatsapp_label: z.string().trim().max(50).optional().default("WhatsApp Order"),
+      video_autoplay_muted: z.boolean().default(true),
+      video_loop: z.boolean().default(true),
+    })
+    .default({
+      badge_text: "",
+      title_html: "",
+      subtitle_html: "",
+      whatsapp_phone: "",
+      whatsapp_label: "WhatsApp Order",
+      video_autoplay_muted: true,
+      video_loop: true,
+    }),
+  countdown: z
+    .object({
+      enabled: z.boolean().default(false),
+      mode: z.enum(["fixed", "evergreen"]).default("fixed"),
+      evergreen_hours: z.coerce.number().int().min(1).max(72).default(12),
+      label: z.string().trim().max(80).optional().default("অফার শেষ হতে বাকি"),
+    })
+    .default({
+      enabled: false,
+      mode: "fixed",
+      evergreen_hours: 12,
+      label: "অফার শেষ হতে বাকি",
+    }),
+  features: z
+    .object({
+      title_html: z
+        .string()
+        .max(1500)
+        .optional()
+        .default("")
+        .transform((v) => sanitizeRichText(v, 1500)),
+      items: z.array(landingFeatureSchema).max(20).default([]),
+    })
+    .default({
+      title_html: "",
+      items: [],
+    }),
+  showcase: z
+    .object({
+      title_html: z
+        .string()
+        .max(1500)
+        .optional()
+        .default("")
+        .transform((v) => sanitizeRichText(v, 1500)),
+      images: z.array(showcaseImageSchema).max(20).default([]),
+    })
+    .default({
+      title_html: "",
+      images: [],
+    }),
+  trust: z
+    .object({
+      enabled: z.boolean().default(true),
+      items: z.array(trustItemSchema).max(6).default([]),
+    })
+    .default({
+      enabled: true,
+      items: [],
+    }),
+  pricing: z
+    .object({
+      mode: z.enum(["regular", "pax"]).default("regular"),
+      section_title: z.string().trim().max(120).optional().default("প্যাকেজ নির্বাচন করুন"),
+      tiers: z.array(pricingTierSchema).max(8).default([]),
+    })
+    .default({
+      mode: "regular",
+      section_title: "প্যাকেজ নির্বাচন করুন",
+      tiers: [],
+    }),
+  theme: z
+    .object({
+      preset: z.string().trim().max(40).optional().default("brand"),
+      bg_color: hexColor.default("#F7FAF8"),
+      card_bg_color: hexColor.default("#FFFFFF"),
+      text_color: hexColor.default("#112018"),
+      muted_color: hexColor.default("#52635A"),
+      cta_bg_color: hexColor.default("#FF7900"),
+      cta_text_color: hexColor.default("#1A1A1A"),
+      accent_color: hexColor.default("#006B43"),
+    })
+    .default({
+      preset: "brand",
+      bg_color: "#F7FAF8",
+      card_bg_color: "#FFFFFF",
+      text_color: "#112018",
+      muted_color: "#52635A",
+      cta_bg_color: "#FF7900",
+      cta_text_color: "#1A1A1A",
+      accent_color: "#006B43",
+    }),
+  footer: z
+    .object({
+      show: z.boolean().default(true),
+      custom_text: z.string().trim().max(400).optional().default(""),
+      show_policy_links: z.boolean().default(true),
+    })
+    .default({
+      show: true,
+      custom_text: "",
+      show_policy_links: true,
+    }),
+  sections: z
+    .object({
+      show_trust: z.boolean().default(true),
+      show_features: z.boolean().default(true),
+      show_media: z.boolean().default(true),
+      show_showcase: z.boolean().default(true),
+      show_description: z.boolean().default(true),
+      show_reviews: z.boolean().default(true),
+      show_faq: z.boolean().default(true),
+      show_sticky_bar: z.boolean().default(true),
+      show_stock_urgency: z.boolean().default(false),
+      urgency_text: z.string().trim().max(160).optional().default(""),
+    })
+    .default({
+      show_trust: true,
+      show_features: true,
+      show_media: true,
+      show_showcase: true,
+      show_description: true,
+      show_reviews: true,
+      show_faq: true,
+      show_sticky_bar: true,
+      show_stock_urgency: false,
+      urgency_text: "",
+    }),
+  seo: z
+    .object({
+      meta_description: z.string().trim().max(300).optional().default(""),
+    })
+    .default({ meta_description: "" }),
+});
+
+export type LandingConfig = z.infer<typeof landingConfigSchema>;
+export type LandingFeature = z.infer<typeof landingFeatureSchema>;
+export type ShowcaseImage = z.infer<typeof showcaseImageSchema>;
+export type TrustItem = z.infer<typeof trustItemSchema>;
+export type PricingTier = z.infer<typeof pricingTierSchema>;
+
+export const DEFAULT_TRUST_ITEMS: TrustItem[] = [
+  { icon: "truck", title: "Home delivery across Bangladesh", subtitle: "Fast courier delivery" },
+  { icon: "shield", title: "Check before you pay", subtitle: "100% Cash on Delivery" },
+  { icon: "undo", title: "Easy returns", subtitle: "Hassle-free exchange" },
+];
+
+export function defaultLandingConfig(): LandingConfig {
+  return {
+    header: {
+      topper_message: "",
+      topper_bg: "#006B43",
+      topper_text: "#FFFFFF",
+      show_logo: true,
+      show_call_button: true,
+      call_phone: "",
+    },
+    hero: {
+      badge_text: "",
+      title_html: "",
+      subtitle_html: "",
+      whatsapp_phone: "",
+      whatsapp_label: "WhatsApp Order",
+      video_autoplay_muted: true,
+      video_loop: true,
+    },
+    countdown: {
+      enabled: false,
+      mode: "fixed",
+      evergreen_hours: 12,
+      label: "অফার শেষ হতে বাকি",
+    },
+    features: {
+      title_html: "কেন এই পণ্যটি নিবেন?",
+      items: [],
+    },
+    showcase: {
+      title_html: "পণ্যের ছবি ও বিস্তারিত দেখুন",
+      images: [],
+    },
+    trust: {
+      enabled: true,
+      items: DEFAULT_TRUST_ITEMS,
+    },
+    pricing: {
+      mode: "regular",
+      section_title: "প্যাকেজ নির্বাচন করুন",
+      tiers: [],
+    },
+    theme: {
+      preset: "brand",
+      bg_color: "#F7FAF8",
+      card_bg_color: "#FFFFFF",
+      text_color: "#112018",
+      muted_color: "#52635A",
+      cta_bg_color: "#FF7900",
+      cta_text_color: "#1A1A1A",
+      accent_color: "#006B43",
+    },
+    footer: {
+      show: true,
+      custom_text: "",
+      show_policy_links: true,
+    },
+    sections: {
+      show_trust: true,
+      show_features: true,
+      show_media: true,
+      show_showcase: true,
+      show_description: true,
+      show_reviews: true,
+      show_faq: true,
+      show_sticky_bar: true,
+      show_stock_urgency: false,
+      urgency_text: "",
+    },
+    seo: {
+      meta_description: "",
+    },
+  };
+}
+
+/** Safely parses a raw JSON config from Postgres, falling back cleanly for legacy rows. */
+export function normalizeLandingConfig(
+  raw: unknown,
+  legacy?: {
+    benefits?: string[] | null;
+    offer_ends_at?: string | null;
+    show_reviews?: boolean;
+  },
+): LandingConfig {
+  const base = defaultLandingConfig();
+  if (!raw || typeof raw !== "object") {
+    return {
+      ...base,
+      countdown: {
+        ...base.countdown,
+        enabled: Boolean(legacy?.offer_ends_at),
+      },
+      features: {
+        ...base.features,
+        items: (legacy?.benefits ?? []).map((b, i) => ({
+          id: `feat-${i + 1}`,
+          icon: "check" as const,
+          title: b,
+          description: "",
+        })),
+      },
+      sections: {
+        ...base.sections,
+        show_reviews: legacy?.show_reviews ?? true,
+      },
+    };
+  }
+  const obj = raw as Record<string, unknown>;
+  const merged = {
+    header: { ...base.header, ...(isObj(obj.header) ? obj.header : {}) },
+    hero: { ...base.hero, ...(isObj(obj.hero) ? obj.hero : {}) },
+    countdown: {
+      ...base.countdown,
+      ...(isObj(obj.countdown) ? obj.countdown : {}),
+    },
+    features: {
+      ...base.features,
+      ...(isObj(obj.features) ? obj.features : {}),
+    },
+    showcase: {
+      ...base.showcase,
+      ...(isObj(obj.showcase) ? obj.showcase : {}),
+    },
+    trust: {
+      ...base.trust,
+      ...(isObj(obj.trust) ? obj.trust : {}),
+    },
+    pricing: {
+      ...base.pricing,
+      ...(isObj(obj.pricing) ? obj.pricing : {}),
+    },
+    theme: {
+      ...base.theme,
+      ...(isObj(obj.theme) ? obj.theme : {}),
+    },
+    footer: {
+      ...base.footer,
+      ...(isObj(obj.footer) ? obj.footer : {}),
+    },
+    sections: {
+      ...base.sections,
+      ...(isObj(obj.sections) ? obj.sections : {}),
+    },
+    seo: {
+      ...base.seo,
+      ...(isObj(obj.seo) ? obj.seo : {}),
+    },
+  };
+  const parsed = landingConfigSchema.safeParse(merged);
+  if (!parsed.success) return base;
+  const out = parsed.data;
+  if (!out.trust.items.length) out.trust.items = DEFAULT_TRUST_ITEMS;
+  if (!out.features.items.length && legacy?.benefits?.length && !isObj(obj.features)) {
+    out.features.items = legacy.benefits.map((b, i) => ({
+      id: `feat-${i + 1}`,
+      icon: "check",
+      title: b,
+      description: "",
+    }));
+  }
+  if (!isObj(obj.countdown) && legacy?.offer_ends_at) {
+    out.countdown.enabled = true;
+  }
+  return out;
+}
+
+function isObj(v: unknown): v is Record<string, unknown> {
+  return Boolean(v && typeof v === "object" && !Array.isArray(v));
+}
+
+/** Returns `#1A1A1A` or `#FFFFFF` by comparing actual WCAG contrast ratios against a hex background color. */
+export function readableTextColor(bgHex: string): "#1A1A1A" | "#FFFFFF" {
+  const m = /^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/.exec(bgHex.trim());
+  if (!m) return "#FFFFFF";
+  const [r, g, b] = [parseInt(m[1]!, 16), parseInt(m[2]!, 16), parseInt(m[3]!, 16)].map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  const bgL = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  const whiteContrast = (1 + 0.05) / (bgL + 0.05);
+  const darkL = 0.0103; // relative luminance of #1A1A1A
+  const darkContrast = (bgL + 0.05) / (darkL + 0.05);
+  return darkContrast >= whiteContrast ? "#1A1A1A" : "#FFFFFF";
+}
+
+/** Turns a Bangladesh or international phone number into a safe `wa.me` link. */
+export function whatsappUrl(phone: string | null | undefined, message?: string): string | null {
+  if (!phone) return null;
+  let digits = phone.replace(/[^\d]/g, "");
+  if (!digits || digits.length < 7) return null;
+  if (digits.startsWith("01") && digits.length === 11) digits = `88${digits}`;
+  else if (digits.startsWith("00")) digits = digits.slice(2);
+  const base = `https://wa.me/${digits}`;
+  return message ? `${base}?text=${encodeURIComponent(message)}` : base;
+}
+
+/** Extracts a YouTube video ID from watch, youtu.be, shorts, or embed URLs. */
+export function extractYouTubeId(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, "").toLowerCase();
+    if (host === "youtu.be") {
+      const id = u.pathname.split("/").filter(Boolean)[0];
+      return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : null;
+    }
+    if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+      const v = u.searchParams.get("v");
+      if (v && /^[A-Za-z0-9_-]{6,20}$/.test(v)) return v;
+      const parts = u.pathname.split("/").filter(Boolean);
+      const markerIdx = parts.findIndex((p) => p === "embed" || p === "shorts" || p === "live");
+      if (markerIdx !== -1 && parts[markerIdx + 1] && /^[A-Za-z0-9_-]{6,20}$/.test(parts[markerIdx + 1]!)) {
+        return parts[markerIdx + 1]!;
+      }
+    }
+  } catch {}
+  return null;
+}
+
+/** Embeds a YouTube or Facebook video URL safely, with optional autoplay muted loop for YouTube. */
+export function buildVideoEmbedUrl(
+  url: string | null | undefined,
+  opts?: { autoplayMuted?: boolean; loop?: boolean },
+): string | null {
+  if (!url) return null;
+  const ytId = extractYouTubeId(url);
+  if (ytId) {
+    const params = new URLSearchParams({ rel: "0", playsinline: "1", modestbranding: "1" });
+    if (opts?.autoplayMuted) {
+      params.set("autoplay", "1");
+      params.set("mute", "1");
+    }
+    if (opts?.loop) {
+      params.set("loop", "1");
+      params.set("playlist", ytId);
+    }
+    return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?${params.toString()}`;
+  }
+  try {
+    const u = new URL(url);
+    if (u.hostname.endsWith("facebook.com")) {
+      return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false`;
+    }
+  } catch {}
+  return null;
+}

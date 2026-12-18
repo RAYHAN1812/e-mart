@@ -130,7 +130,13 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
         ]}
       />
       {product.package_select ? (
-        <ContactFloat whatsapp={brand.contact.whatsapp} messenger={brand.social.messenger} productName={product.name} />
+        <ContactFloat
+          whatsapp={brand.contact.whatsapp}
+          messenger={brand.social.messenger}
+          productName={product.name}
+          whatsappStyle={product.text_style.whatsapp_label}
+          messengerStyle={product.text_style.messenger_label}
+        />
       ) : null}
       <div className="mt-4 flex flex-col gap-6">
         <PurchasePanel
@@ -141,76 +147,102 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
           flash={product.flash}
           image={images[0]?.url}
           packageSelect={product.package_select}
+          priceStyle={product.text_style.price}
+          packageHeadingStyle={product.text_style.package_heading}
+          orderButtonStyle={product.text_style.order_button}
+          cartButtonStyle={product.text_style.cart_button}
           contact={
             <ContactButtons
               whatsapp={brand.contact.whatsapp}
               messenger={brand.social.messenger}
               productName={product.name}
+              whatsappStyle={product.text_style.whatsapp_label}
+              messengerStyle={product.text_style.messenger_label}
             />
           }
           details={
-            <ProductTabs
-              tabs={[
-                {
-                  id: "details",
-                  label: "পণ্যের বিস্তারিত",
-                  content: (
-                    <div className="space-y-6">
-                      {product.text_style.description?.hidden ? null : product.description ||
-                        product.short_description ? (
-                        <div style={styleCss(product.text_style.description)}>
-                          <TickList
-                            lines={(product.description || product.short_description || "").split("\n")}
-                            className={`max-w-prose leading-relaxed ${product.text_style.description?.size ? "" : "text-base sm:text-lg"} ${product.text_style.description?.color ? "" : "text-foreground"}`}
-                          />
-                        </div>
-                      ) : (
-                        <p className="text-muted-foreground">এই পণ্যের বিস্তারিত শিগগিরই যোগ করা হবে।</p>
-                      )}
-                      {product.specs.length ? (
-                        <div className="max-w-2xl">
-                          {groups.map((g) => (
-                            <table key={g} className="mt-4 w-full text-sm">
-                              {groups.length > 1 ? <caption className="mb-2 text-left font-medium">{g}</caption> : null}
-                              <tbody className="divide-y border-y">
-                                {product.specs
-                                  .filter((s) => s.group_name === g)
-                                  .map((s) => (
-                                    <tr key={s.label}>
-                                      <th
-                                        scope="row"
-                                        className="w-2/5 py-2.5 pr-4 text-left font-normal text-muted-foreground"
-                                      >
-                                        {s.label}
-                                      </th>
-                                      <td className="py-2.5">{s.value}</td>
-                                    </tr>
-                                  ))}
-                              </tbody>
-                            </table>
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  ),
-                },
-              ]}
-            />
+            product.text_style.details_tab?.hidden ? null : (
+              <ProductTabs
+                tabs={[
+                  {
+                    id: "details",
+                    label: product.text_style.details_tab?.text || "পণ্যের বিস্তারিত",
+                    content: (
+                      <div className="space-y-6 font-sans">
+                        {product.text_style.description?.hidden ? null : product.text_style.description?.text ||
+                          product.description ||
+                          product.short_description ? (
+                          <div style={styleCss(product.text_style.description)}>
+                            <TickList
+                              lines={(
+                                product.text_style.description?.text ||
+                                product.description ||
+                                product.short_description ||
+                                ""
+                              ).split("\n")}
+                              className={cn(
+                                "max-w-prose leading-relaxed",
+                                product.text_style.description?.size ? "" : "text-base sm:text-lg",
+                                product.text_style.description?.color ? "" : "text-foreground",
+                              )}
+                            />
+                          </div>
+                        ) : (
+                          <p className="text-muted-foreground">এই পণ্যের বিস্তারিত শিগগিরই যোগ করা হবে।</p>
+                        )}
+                        {product.specs.length ? (
+                          <div className="max-w-2xl">
+                            {groups.map((g) => (
+                              <table key={g} className="mt-4 w-full text-sm sm:text-base">
+                                {groups.length > 1 ? (
+                                  <caption className="mb-2 text-left font-semibold">{g}</caption>
+                                ) : null}
+                                <tbody className="divide-y border-y">
+                                  {product.specs
+                                    .filter((s) => s.group_name === g)
+                                    .map((s) => (
+                                      <tr key={s.label}>
+                                        <th
+                                          scope="row"
+                                          className="w-2/5 py-3 pr-4 text-left font-medium text-foreground/75"
+                                        >
+                                          {s.label}
+                                        </th>
+                                        <td className="py-3 text-foreground">{s.value}</td>
+                                      </tr>
+                                    ))}
+                                </tbody>
+                              </table>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ),
+                  },
+                ]}
+              />
+            )
           }
           gallery={
-            <div className="rounded-lg border bg-card p-3">
+            <div className="rounded-xl border bg-card p-3 sm:p-4">
               <ProductGallery images={images} videos={product.videos} name={product.name} />
             </div>
           }
           heading={
-            <div>
-              {/* Body font (clear Bengali digits such as ১) on the page background, with normal line wrapping. */}
+            <div className="bg-transparent">
+              {/* Hind Siliguri body font renders Bengali digits such as ১ cleanly on a transparent background. */}
               {product.text_style.name?.hidden ? null : (
                 <h1
-                  className={`font-sans font-bold ${product.text_style.name?.size ? "" : "text-2xl leading-snug sm:text-3xl"} ${product.text_style.name?.color ? "" : "text-foreground"}`}
+                  className={cn(
+                    "font-sans tracking-normal text-wrap",
+                    product.text_style.name?.bold === undefined ? "font-bold" : "",
+                    !product.text_style.name?.bg && "bg-transparent",
+                    product.text_style.name?.size ? "" : "text-2xl leading-[1.4] sm:text-3xl lg:text-[32px]",
+                    product.text_style.name?.color ? "" : "text-foreground",
+                  )}
                   style={styleCss(product.text_style.name)}
                 >
-                  {product.name}
+                  {product.text_style.name?.text || product.name}
                 </h1>
               )}
               {flashEnds ? (

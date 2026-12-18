@@ -251,7 +251,7 @@ export function CheckoutForm({
 
   const summary = (
     <div className="rounded-lg border bg-card p-4">
-      <h2 className="mb-4 font-display text-xl font-bold">অর্ডারের সারসংক্ষেপ</h2>
+      <h2 className="mb-4 font-sans text-xl font-bold">অর্ডারের সারসংক্ষেপ</h2>
       <OrderSummary quote={quote} items={items} pending={quoting} onQuantity={onQuantity} onRemove={removeLine} />
     </div>
   );

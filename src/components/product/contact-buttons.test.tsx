@@ -16,9 +16,23 @@ describe("contact buttons", () => {
     const { container } = render(
       <ContactButtons whatsapp="01610607010" messenger="https://m.me/shop" productName="Mug" />,
     );
-    expect(screen.getByText("WhatsApp")).toBeTruthy();
-    expect(screen.getByText("Messenger")).toBeTruthy();
+    expect(screen.getByText(/WhatsApp Message: 01610607010/)).toBeTruthy();
+    expect(screen.getByText("মেসেজ করতে ক্লিক করুন")).toBeTruthy();
     expect(container.querySelector('a[href^="tel:"]')).toBeNull();
+  });
+
+  it("supports custom labels and hiding individual buttons", () => {
+    render(
+      <ContactButtons
+        whatsapp="01610607010"
+        messenger="https://m.me/shop"
+        productName="Mug"
+        whatsappStyle={{ text: "হোয়াটসঅ্যাপ করুন" }}
+        messengerStyle={{ hidden: true }}
+      />,
+    );
+    expect(screen.getByText("হোয়াটসঅ্যাপ করুন: 01610607010")).toBeTruthy();
+    expect(screen.queryByText("মেসেজ করতে ক্লিক করুন")).toBeNull();
   });
 
   it("renders nothing without a number or link, and the float is icon-only", () => {
