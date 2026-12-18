@@ -10,7 +10,7 @@ export function BrandMark({ className, title, src }: { className?: string; title
       width={72}
       height={72}
       className={cn("size-10 object-contain", className)}
-      priority
+      loading="eager"
     />
   );
 }
