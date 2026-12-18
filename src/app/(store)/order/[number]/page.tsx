@@ -88,7 +88,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
   const brand = await getBrand();
 
   return (
-    <div className="space-y-6">
+    <div lang="bn" className="space-y-6">
       <DataLayerEvent
         event="purchase"
         transactionId={o.number}

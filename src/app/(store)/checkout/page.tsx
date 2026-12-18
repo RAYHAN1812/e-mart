@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "চেকআউট", robots: { index
 
 export default function CheckoutPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+    <div lang="bn" className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
       <Breadcrumbs
         homeLabel="হোম"
         items={[

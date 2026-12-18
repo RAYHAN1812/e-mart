@@ -53,6 +53,8 @@ export const brandSchema = z.object({
     instagram: z.string().url().nullable(),
     youtube: z.string().url().nullable(),
     tiktok: z.string().url().nullable(),
+    /** Messenger chat link such as https://m.me/yourpage, shown on product pages. */
+    messenger: z.string().url().nullable().default(null),
   }),
   seo: z.object({
     titleTemplate: z.string().includes("%s"),
@@ -96,7 +98,7 @@ export const defaultBrand: Brand = {
     address: "Konapara, Demra, Dhaka",
     hours: "Every day, 10 AM to 10 PM",
   },
-  social: { facebook: null, instagram: null, youtube: null, tiktok: null },
+  social: { facebook: null, instagram: null, youtube: null, tiktok: null, messenger: null },
   seo: {
     titleTemplate: "%s | Sadid Mart",
     defaultTitle: "Sadid Mart: shop online in Bangladesh",

@@ -86,6 +86,12 @@ export function BrandForm({ brand, readOnly }: { brand: Brand; readOnly: boolean
         <F label="Facebook page" name="facebook" type="url" defaultValue={brand.social.facebook ?? ""} />
         <F label="Instagram" name="instagram" type="url" defaultValue={brand.social.instagram ?? ""} />
         <F label="YouTube" name="youtube" type="url" defaultValue={brand.social.youtube ?? ""} />
+        <F
+          label="Messenger chat link (https://m.me/yourpage)"
+          name="messenger"
+          type="url"
+          defaultValue={brand.social.messenger ?? ""}
+        />
         <F label="TikTok" name="tiktok" type="url" defaultValue={brand.social.tiktok ?? ""} />
         <F label="Homepage title for search engines" name="defaultTitle" defaultValue={brand.seo.defaultTitle} />
         <F

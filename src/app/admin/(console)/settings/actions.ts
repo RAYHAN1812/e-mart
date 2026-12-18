@@ -49,6 +49,7 @@ export async function saveBrandSettings(_: SettingsState, f: FormData): Promise<
       instagram: url(s(f, "instagram")),
       youtube: url(s(f, "youtube")),
       tiktok: url(s(f, "tiktok")),
+      messenger: url(s(f, "messenger")),
     },
     seo: {
       ...current.seo,

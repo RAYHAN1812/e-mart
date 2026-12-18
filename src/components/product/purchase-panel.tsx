@@ -26,6 +26,7 @@ export function PurchasePanel({
   heading,
   gallery,
   details,
+  contact,
 }: {
   productId: string;
   name: string;
@@ -41,6 +42,8 @@ export function PurchasePanel({
   gallery: ReactNode;
   /** The details tabs, placed by this layout so phones can show them before the buy buttons. */
   details: ReactNode;
+  /** Chat buttons shown under the price of a plain product. */
+  contact?: ReactNode;
 }) {
   const router = useRouter();
   // Keys starting with "_" are package notes (_note, _badge), not choosable options.
@@ -173,6 +176,7 @@ export function PurchasePanel({
       {!packageSelect ? (
         <div className="order-3 space-y-4 lg:col-start-2 lg:row-start-2 lg:self-start">
           <Price price={price} compareAt={compareAt} size="lg" />
+          {contact}
           {optionKeys.map((key) => {
             const values = [...new Set(variants.map((v) => v.options[key]).filter(Boolean))];
             return (
