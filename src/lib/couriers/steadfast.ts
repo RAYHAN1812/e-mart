@@ -41,30 +41,32 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     });
   } catch (e) {
     if (e instanceof SteadfastError) throw e;
-    throw new SteadfastError("Couldn't reach Steadfast. Try again in a minute.");
+    // Status 0 marks "no answer": the booking may or may not have reached Steadfast.
+    throw new SteadfastError("Couldn't reach Steadfast. Try again in a minute.", 0);
   }
   const body = (await res.json().catch(() => null)) as
     (T & { status?: number; message?: string; errors?: unknown }) | null;
   if (!res.ok || !body || (typeof body.status === "number" && body.status >= 400)) {
-    const detail =
+    const fieldErrors =
       body?.errors && typeof body.errors === "object"
         ? Object.values(body.errors as Record<string, string[]>)
             .flat()
             .join(" ")
-        : body?.message;
-    // Steadfast's own words come first: a 401 can mean wrong keys or an account that isn't active.
-    const text = typeof detail === "string" ? detail.trim() : "";
+        : "";
+    const text = (fieldErrors || body?.message || "").toString().trim();
+    // The code Steadfast puts in the body can be worse than the HTTP status (HTTP 200 with a 4xx body).
+    const code = typeof body?.status === "number" && body.status >= 400 ? body.status : res.status;
     throw new SteadfastError(
       text
-        ? `Steadfast: ${text}${res.status === 401 ? " (HTTP 401)" : ""}${
-            /not active/i.test(text)
-              ? ". The keys work but the Steadfast merchant account isn't activated for booking. Ask Steadfast to activate it."
+        ? `Steadfast: ${text}${code === 401 ? " (HTTP 401)" : ""}${
+            code === 401 && /not active/i.test(text)
+              ? ". Steadfast says the merchant account isn't active for booking. Ask Steadfast to activate it."
               : ""
           }`
-        : res.status === 401
+        : code === 401
           ? "Steadfast rejected the API key or secret key set on the server (HTTP 401)."
-          : `Steadfast returned ${res.status}.`,
-      res.status,
+          : `Steadfast returned ${code}.`,
+      code,
     );
   }
   return body;

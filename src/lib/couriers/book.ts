@@ -140,8 +140,18 @@ export async function bookCourier(orderId: string, courier: BookableCourier): Pr
       .from("shipments")
       .update({ status: "failed", booking_error: message.slice(0, 500) })
       .eq("id", placeholder.id);
-    if (markError) await db.from("shipments").delete().eq("id", placeholder.id);
-    return { error: `${message} The order was not booked; you can retry.` };
+    if (markError) {
+      const { error: cleanupError } = await db.from("shipments").delete().eq("id", placeholder.id);
+      if (cleanupError)
+        return { error: `${message} The booking row couldn't be cleared; ask a developer before retrying.` };
+    }
+    // Status 0 (no answer) means the request may have been lost after Steadfast accepted it.
+    const unsure = (e instanceof SteadfastError || e instanceof PathaoError) && e.status === 0;
+    return {
+      error: unsure
+        ? `${message} Check ${courierName[courier]} for invoice ${order.number} before retrying, so it isn't booked twice.`
+        : `${message} The order was not booked; you can retry.`,
+    };
   }
 
   const statusError = await walkStatus(
