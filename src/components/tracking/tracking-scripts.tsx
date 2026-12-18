@@ -34,6 +34,30 @@ const read = (): Choice | "pending" => {
   }
 };
 
+/** Footer link that lets visitors change their mind: it clears the saved choice and asks again. */
+export function CookieSettingsButton({ className }: { className?: string }) {
+  if (!gtmId && !pixelId) return null;
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={() => {
+        try {
+          const was = localStorage.getItem(KEY);
+          localStorage.removeItem(KEY);
+          // Tags that already loaded can't be unloaded, so a fresh page load applies the new choice.
+          if (was === "granted") sessionStorage.setItem("sm_reask", "1");
+        } catch {
+          // Nothing saved to clear.
+        }
+        listeners.forEach((cb) => cb());
+      }}
+    >
+      Cookie settings
+    </button>
+  );
+}
+
 export function TrackingScripts() {
   const choice = useSyncExternalStore(subscribe, read, () => "pending" as const);
   const ready = choice !== "pending";
@@ -45,6 +69,13 @@ export function TrackingScripts() {
     } catch {
       // Not saved: the visitor is asked again next visit.
     }
+    // If tags were already running and the visitor now declines, reload so they stop.
+    if (c === "denied" && sessionStorage.getItem("sm_reask") === "1") {
+      sessionStorage.removeItem("sm_reask");
+      location.reload();
+      return;
+    }
+    sessionStorage.removeItem("sm_reask");
     listeners.forEach((cb) => cb());
   };
 

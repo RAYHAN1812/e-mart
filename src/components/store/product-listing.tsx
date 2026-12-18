@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { getBrands, listProducts } from "@/lib/catalog/queries";
 import { parseFilters } from "@/lib/catalog/filters";
 import type { ProductFilters } from "@/lib/catalog/types";
+import { DataLayerEvent } from "@/components/tracking/data-layer-event";
 import { Skeleton } from "@/components/ui/skeleton";
+import { takaOf } from "@/lib/tracking/data-layer";
 import { FilterSidebar, MobileFilters, SortSelect } from "./listing-controls";
 import { Pagination } from "./pagination";
 import { ProductGrid } from "./product-grid";
@@ -33,6 +35,18 @@ async function Results({
         {total === 0 ? "No products match these filters." : `${total} ${total === 1 ? "product" : "products"}`}
       </p>
       <h2 className="sr-only">Product list</h2>
+      {items.length ? (
+        <DataLayerEvent
+          event="view_item_list"
+          items={items.map((p) => ({
+            item_id: p.id,
+            item_name: p.name,
+            item_category: p.category_name,
+            price: takaOf(p.price),
+            quantity: 1,
+          }))}
+        />
+      ) : null}
       {items.length ? <ProductGrid products={items} className="xl:grid-cols-4 2xl:grid-cols-5" /> : <EmptyState />}
       <Pagination page={page} total={total} perPage={PER_PAGE} basePath={basePath} params={params} />
     </>

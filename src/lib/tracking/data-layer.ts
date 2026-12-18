@@ -71,7 +71,10 @@ export function track(
     if (extra.persist) {
       const k = `sm_tr_${key}`;
       if (localStorage.getItem(k)) return;
-      localStorage.setItem(k, "1");
+      // Claim it with a random token and read it back, so two tabs opened together can't both fire.
+      const token = Math.random().toString(36).slice(2);
+      localStorage.setItem(k, token);
+      if (localStorage.getItem(k) !== token) return;
     }
   } catch {
     // Storage blocked: the in-page guard above still prevents repeats.
