@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getQuote, placeOrder, saveDraft } from "@/lib/checkout/server";
 import type { CheckoutInput, DraftInput } from "@/lib/checkout/schema";
 import { cartItems } from "@/lib/checkout/schema";
+import { deviceBlockedText, deviceHash, deviceHasRecentOrder, DEVICE_KEY } from "@/lib/checkout/device-limit";
 import { allow, clientIp } from "@/lib/rate-limit";
 
 const tooManyOrders = "অনেকবার চেষ্টা করা হয়েছে। কয়েক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।";
@@ -44,8 +45,15 @@ export async function placeOrderAction(input: CheckoutInput) {
     .slice(-11);
   if (!(await allow("order-ip", ip, 8, 600)) || (phone && !(await allow("order-phone", phone, 5, 3600))))
     return { ok: false as const, error: tooManyOrders, field: "" };
+  // One order per device per 24 hours. Browsing and filling the form are never blocked, only placing a second order.
+  const device = await deviceHash();
+  if (await deviceHasRecentOrder(device)) return { ok: false as const, error: deviceBlockedText, field: "" };
   const user = await getCurrentUser();
-  return placeOrder(input, user?.id ?? null);
+  // Set on the server, so a visitor can't send their own value.
+  return placeOrder(
+    { ...input, attribution: { ...(input?.attribution ?? {}), [DEVICE_KEY]: device } },
+    user?.id ?? null,
+  );
 }
 
 export async function saveDraftAction(input: DraftInput) {

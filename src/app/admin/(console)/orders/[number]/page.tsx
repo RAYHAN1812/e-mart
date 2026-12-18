@@ -410,12 +410,14 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             <section className="rounded-lg border bg-card p-4 text-sm">
               <h2 className="mb-2 font-medium">Source</h2>
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-                {Object.entries(o.attribution as Record<string, string>).map(([k, v]) => (
-                  <div key={k} className="contents">
-                    <dt className="text-muted-foreground">{k}</dt>
-                    <dd className="truncate">{String(v)}</dd>
-                  </div>
-                ))}
+                {Object.entries(o.attribution as Record<string, string>)
+                  .filter(([k]) => !k.startsWith("_"))
+                  .map(([k, v]) => (
+                    <div key={k} className="contents">
+                      <dt className="text-muted-foreground">{k}</dt>
+                      <dd className="truncate">{String(v)}</dd>
+                    </div>
+                  ))}
               </dl>
             </section>
           ) : null}
