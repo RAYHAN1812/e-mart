@@ -131,6 +131,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
         <PurchasePanel
           productId={product.id}
           name={product.name}
+          category={product.category.name}
           variants={product.variants}
           flash={product.flash}
           image={images[0]?.url}

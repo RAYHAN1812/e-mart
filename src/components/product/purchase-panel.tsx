@@ -8,6 +8,7 @@ import type { ProductVariant } from "@/lib/catalog/types";
 import type { Paisa } from "@/lib/money";
 import { addToCart, setBuyNow } from "@/lib/stores/cart";
 import { rememberViewed } from "@/lib/stores/lists";
+import { takaOf, track } from "@/lib/tracking/data-layer";
 import { showToast } from "@/lib/stores/toast";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ type Flash = { variant_id: string; sale_price: Paisa; ends_at: string };
 export function PurchasePanel({
   productId,
   name,
+  category,
   variants,
   flash,
   image,
@@ -27,6 +29,8 @@ export function PurchasePanel({
 }: {
   productId: string;
   name: string;
+  /** Category name, for tracking only. */
+  category?: string;
   variants: ProductVariant[];
   flash: Flash[];
   image?: string;
@@ -73,6 +77,17 @@ export function PurchasePanel({
   const price = sale ? sale.sale_price : (variant?.price ?? cheapest?.price ?? 0);
   const compareAt = sale ? Math.max(variant?.compare_at_price ?? 0, variant?.price ?? 0) : variant?.compare_at_price;
   const available = variant?.available ?? 0;
+  useEffect(() => {
+    track(
+      "view_item",
+      [{ item_id: productId, item_name: name, item_category: category, price: takaOf(price), quantity: 1 }],
+      {
+        key: `view_item:${productId}`,
+      },
+    );
+    // One view per product page, not per package change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId]);
 
   const add = (thenCheckout: boolean) => {
     if (!variant || available <= 0) return;
@@ -82,6 +97,20 @@ export function PurchasePanel({
       return;
     }
     addToCart({ variantId: variant.id, productId, quantity: 1 });
+    track(
+      "add_to_cart",
+      [
+        {
+          item_id: productId,
+          item_name: name,
+          item_category: category,
+          item_variant: variant.title,
+          price: takaOf(price),
+          quantity: 1,
+        },
+      ],
+      { key: `add_to_cart:${variant.id}:${Date.now()}` },
+    );
     {
       setAdded(true);
       setTimeout(() => setAdded(false), 2500);

@@ -8,7 +8,9 @@ import { getBrand } from "@/lib/brand/get-brand";
 import { bnNum } from "@/lib/bn";
 import { bnPlace } from "@/lib/bd-locations-bn";
 import { bnDigits } from "@/lib/bn";
+import { DataLayerEvent } from "@/components/tracking/data-layer-event";
 import { formatBDT } from "@/lib/money";
+import { takaOf } from "@/lib/tracking/data-layer";
 import type { OrderStatus } from "@/lib/order-status";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -29,7 +31,13 @@ type Order = {
   grand_total: number;
   delivery_min_days: number;
   delivery_max_days: number;
-  order_items: { product_name: string; variant_title: string; quantity: number; line_total: number }[];
+  order_items: {
+    product_id: string | null;
+    product_name: string;
+    variant_title: string;
+    quantity: number;
+    line_total: number;
+  }[];
 };
 
 const statusBn: Record<OrderStatus, string> = {
@@ -71,7 +79,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
   const { data: o } = await db
     .from("orders")
     .select(
-      "number, status, payment_method, customer_name, phone, district, area, address_line, subtotal, discount_total, delivery_fee, grand_total, delivery_min_days, delivery_max_days, order_items(product_name, variant_title, quantity, line_total)",
+      "number, status, payment_method, customer_name, phone, district, area, address_line, subtotal, discount_total, delivery_fee, grand_total, delivery_min_days, delivery_max_days, order_items(product_id, product_name, variant_title, quantity, line_total)",
     )
     .eq("number", decodeURIComponent(number))
     .eq("tracking_token", token)
@@ -81,6 +89,19 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
 
   return (
     <div className="space-y-6">
+      <DataLayerEvent
+        event="purchase"
+        transactionId={o.number}
+        value={takaOf(o.grand_total)}
+        persist
+        items={o.order_items.map((i, n) => ({
+          item_id: i.product_id ?? `${o.number}-${n + 1}`,
+          item_name: i.product_name,
+          item_variant: i.variant_title || undefined,
+          price: takaOf(Math.round(i.line_total / Math.max(i.quantity, 1))),
+          quantity: i.quantity,
+        }))}
+      />
       <div className="rounded-lg border bg-card p-6 text-center">
         <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
         <h1 className="mt-3 font-display text-2xl font-bold">ধন্যবাদ, আপনার অর্ডার গ্রহণ করা হয়েছে!</h1>
