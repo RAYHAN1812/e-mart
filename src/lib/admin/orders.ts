@@ -94,7 +94,7 @@ export async function getAdminOrder(number: string) {
        history:order_status_history(id, from_status, to_status, note, created_at, actor_id),
        notes:order_notes(id, body, created_at, author_id),
        payments(id, provider, amount, status, provider_payment_id, validated_at, created_at),
-       shipments(id, courier, consignment_id, tracking_code, tracking_url, status, cod_amount, booked_at),
+       shipments(id, courier, consignment_id, tracking_code, tracking_url, status, cod_amount, booked_at, last_synced_at, booking_error),
        customer:customers(id, full_name, phone, email, order_count, delivered_count, total_spent, is_blocked)`,
     )
     .eq("number", number.toUpperCase())

@@ -10,7 +10,7 @@ import { getAdminOrder, paymentLabel, paymentStatusLabel, shipmentStatusLabel } 
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { areaLabel, districtLabel } from "@/lib/bd-locations";
-import { bnNum, countOf } from "@/lib/bn";
+import { bnDateTime, bnNum, countOf } from "@/lib/bn";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { nextStatuses, orderStatusLabel, type OrderStatus } from "@/lib/order-status";
@@ -351,6 +351,9 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                 tracking_url: string | null;
                 status: string;
                 cod_amount: number;
+                booked_at: string;
+                last_synced_at: string | null;
+                booking_error: string | null;
               }[];
               const live = shipments.filter((s) => !["cancelled", "failed", "returned"].includes(s.status));
               return (
@@ -362,6 +365,17 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                         {shipmentStatusLabel[s.status] ?? s.status}
                         {s.consignment_id ? `, ID ${s.consignment_id}` : ""}, collect {formatBDT(s.cod_amount)}
                       </p>
+                      <p className="text-xs text-muted-foreground">
+                        {s.status === "failed" ? "Attempted" : "Booked"} {bnDateTime(s.booked_at)}
+                        {s.consignment_id
+                          ? s.last_synced_at
+                            ? `. Last synced ${bnDateTime(s.last_synced_at)}`
+                            : ". Not synced yet"
+                          : ""}
+                      </p>
+                      {s.status === "failed" && s.booking_error ? (
+                        <p className="text-destructive">{s.booking_error} Use the buttons below to try again.</p>
+                      ) : null}
                       {s.tracking_url ? (
                         <a href={s.tracking_url} target="_blank" rel="noreferrer" className="text-primary underline">
                           Tracking {s.tracking_code}

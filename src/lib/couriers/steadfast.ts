@@ -52,10 +52,18 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
             .flat()
             .join(" ")
         : body?.message;
+    // Steadfast's own words come first: a 401 can mean wrong keys or an account that isn't active.
+    const text = typeof detail === "string" ? detail.trim() : "";
     throw new SteadfastError(
-      res.status === 401
-        ? "Steadfast rejected the API key or secret key set on the server (HTTP 401)."
-        : detail || `Steadfast returned ${res.status}.`,
+      text
+        ? `Steadfast: ${text}${res.status === 401 ? " (HTTP 401)" : ""}${
+            /not active/i.test(text)
+              ? ". The keys work but the Steadfast merchant account isn't activated for booking. Ask Steadfast to activate it."
+              : ""
+          }`
+        : res.status === 401
+          ? "Steadfast rejected the API key or secret key set on the server (HTTP 401)."
+          : `Steadfast returned ${res.status}.`,
       res.status,
     );
   }
