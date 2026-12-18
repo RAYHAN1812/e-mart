@@ -690,6 +690,18 @@ export function ProductEditor({
             <Labeled label="Delivery note">
               <input className={field} value={p.delivery_note} onChange={(e) => set("delivery_note", e.target.value)} />
             </Labeled>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={p.delivery_fee_inside.trim() === "0" && p.delivery_fee_outside.trim() === "0"}
+                onChange={(e) => {
+                  // Free delivery for this product: both charges 0. Unticking goes back to the normal charge.
+                  set("delivery_fee_inside", e.target.checked ? "0" : "");
+                  set("delivery_fee_outside", e.target.checked ? "0" : "");
+                }}
+              />
+              Always free delivery for this product
+            </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <Labeled label="Delivery charge inside Dhaka (৳)" hint="Blank uses the normal charge.">
                 <input
