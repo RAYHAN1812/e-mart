@@ -84,12 +84,15 @@ export function ProductGallery({
                 if (Math.abs(dx) > 40 && media.length > 1) step(dx < 0 ? 1 : -1);
                 touch.current = null;
               }}
-              onMouseMove={(e) => {
+              onPointerMove={(e) => {
+                if (e.pointerType !== "mouse") return;
                 const r = e.currentTarget.getBoundingClientRect();
                 setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
               }}
-              onMouseEnter={() => setHover(true)}
-              onMouseLeave={() => {
+              onPointerEnter={(e) => {
+                if (e.pointerType === "mouse") setHover(true);
+              }}
+              onPointerLeave={() => {
                 setZoom(null);
                 setHover(false);
               }}

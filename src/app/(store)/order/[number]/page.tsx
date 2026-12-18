@@ -104,7 +104,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
       />
       <div className="rounded-lg border bg-card p-6 text-center">
         <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
-        <h1 className="mt-3 font-display text-2xl font-bold">ধন্যবাদ, আপনার অর্ডার গ্রহণ করা হয়েছে!</h1>
+        <h1 className="mt-3 font-sans text-2xl font-bold">ধন্যবাদ, আপনার অর্ডার গ্রহণ করা হয়েছে!</h1>
         <p className="mt-2 text-muted-foreground">
           অর্ডার নম্বর <strong className="text-foreground">{o.number}</strong>। অর্ডার নিশ্চিত করতে আমরা শীঘ্রই{" "}
           {bnDigits(o.phone)} নম্বরে ফোন করব।
@@ -116,7 +116,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
       </div>
 
       <section className="rounded-lg border bg-card p-5">
-        <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold">
+        <h2 className="mb-3 flex items-center gap-2 font-sans text-lg font-bold">
           <Package className="size-5 text-primary" aria-hidden /> অর্ডারের বিবরণ
         </h2>
         <ul className="divide-y text-sm">
@@ -157,7 +157,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
       </section>
 
       <section className="rounded-lg border bg-card p-5 text-sm">
-        <h2 className="mb-2 font-display text-lg font-bold">ডেলিভারি ঠিকানা</h2>
+        <h2 className="mb-2 font-sans text-lg font-bold">ডেলিভারি ঠিকানা</h2>
         <p>{o.customer_name}</p>
         <p>{o.address_line}</p>
         <p>

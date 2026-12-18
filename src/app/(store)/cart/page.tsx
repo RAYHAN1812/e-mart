@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "কার্ট", robots: { index: f
 export default function CartPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-      <h1 className="mb-5 font-display text-2xl font-bold sm:text-3xl">আপনার কার্ট</h1>
+      <h1 className="mb-5 font-sans text-2xl font-bold sm:text-3xl">আপনার কার্ট</h1>
       <CartView />
     </div>
   );

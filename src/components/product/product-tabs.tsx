@@ -53,7 +53,7 @@ export function ProductTabs({ tabs, className }: { tabs: ProductTab[]; className
               onClick={() => setActive(t.id)}
               onKeyDown={(e) => onKey(e, i)}
               className={cn(
-                "-mb-px shrink-0 border-b-2 px-4 py-3 text-sm font-semibold whitespace-nowrap transition-colors sm:px-6",
+                "-mb-px shrink-0 border-b-2 px-4 py-3 font-sans text-sm font-semibold whitespace-nowrap transition-colors sm:px-6 sm:text-base",
                 selected
                   ? "border-primary text-primary"
                   : "border-transparent text-muted-foreground hover:text-foreground",

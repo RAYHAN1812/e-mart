@@ -80,17 +80,23 @@ export function BrandForm({ brand, readOnly }: { brand: Brand; readOnly: boolean
         </label>
         <F label="Support email" name="email" type="email" defaultValue={brand.contact.email} required />
         <F label="Phone" name="phone" defaultValue={brand.contact.phone} />
-        <F label="WhatsApp" name="whatsapp" defaultValue={brand.contact.whatsapp} />
+        <F
+          label="WhatsApp number (product page WhatsApp button)"
+          name="whatsapp"
+          defaultValue={brand.contact.whatsapp}
+          placeholder="01XXXXXXXXX"
+        />
         <F label="Address" name="address" defaultValue={brand.contact.address} />
         <F label="Support hours" name="hours" defaultValue={brand.contact.hours} />
         <F label="Facebook page" name="facebook" type="url" defaultValue={brand.social.facebook ?? ""} />
         <F label="Instagram" name="instagram" type="url" defaultValue={brand.social.instagram ?? ""} />
         <F label="YouTube" name="youtube" type="url" defaultValue={brand.social.youtube ?? ""} />
         <F
-          label="Messenger chat link (https://m.me/yourpage)"
+          label="Messenger chat link (product page Messenger button)"
           name="messenger"
           type="url"
           defaultValue={brand.social.messenger ?? ""}
+          placeholder="https://m.me/yourpage"
         />
         <F label="TikTok" name="tiktok" type="url" defaultValue={brand.social.tiktok ?? ""} />
         <F label="Homepage title for search engines" name="defaultTitle" defaultValue={brand.seo.defaultTitle} />
