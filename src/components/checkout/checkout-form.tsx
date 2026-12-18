@@ -263,16 +263,6 @@ export function CheckoutForm({
             simple
             fees={fees ? (liveFees ?? fees) : undefined}
           />
-          <div>
-            <Label htmlFor="co-note">ডেলিভারি নোট</Label>
-            <Input
-              id="co-note"
-              value={contact.note}
-              placeholder="যেমন: অফিস সময়ে ফোন করবেন"
-              onChange={(e) => setContact({ ...contact, note: e.target.value })}
-              maxLength={1000}
-            />
-          </div>
         </section>
 
         {summaryPosition === "inline" ? summary : null}

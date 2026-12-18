@@ -28,6 +28,7 @@ export function CategoryMenu({ categories }: { categories: Category[] }) {
           {roots.map((root) => (
             <div key={root.id}>
               <Link
+                prefetch={false}
                 href={`/c/${root.slug}`}
                 className="font-display text-lg font-medium transition-colors hover:text-primary"
               >
@@ -36,13 +37,17 @@ export function CategoryMenu({ categories }: { categories: Category[] }) {
               <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
                 {kids(root.id).map((k) => (
                   <li key={k.id}>
-                    <Link href={`/c/${k.slug}`} className="transition-colors hover:text-foreground">
+                    <Link prefetch={false} href={`/c/${k.slug}`} className="transition-colors hover:text-foreground">
                       {k.name}
                     </Link>
                   </li>
                 ))}
                 <li>
-                  <Link href={`/c/${root.slug}`} className="text-primary underline-offset-4 hover:underline">
+                  <Link
+                    prefetch={false}
+                    href={`/c/${root.slug}`}
+                    className="text-primary underline-offset-4 hover:underline"
+                  >
                     All {root.name} Go
                   </Link>
                 </li>
