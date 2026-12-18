@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/store/site-footer";
 import { SiteHeader } from "@/components/store/site-header";
 import { Toaster } from "@/components/store/toaster";
 import { AnalyticsTracker } from "@/components/store/analytics-tracker";
+import { TrackingScripts } from "@/components/tracking/tracking-scripts";
 import { AttributionCapture } from "@/components/checkout/attribution-capture";
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
@@ -22,6 +23,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       <SiteFooter />
       <MobileTabBar />
       <Toaster />
+      <TrackingScripts />
       <AttributionCapture />
       <Suspense fallback={null}>
         <AnalyticsTracker />

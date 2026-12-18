@@ -20,7 +20,7 @@ export function BrandLogo({
         width={160}
         height={40}
         className={cn("h-9 w-auto", className)}
-        priority
+        loading="eager"
       />
     );
   }

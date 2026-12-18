@@ -1,3 +1,4 @@
+import { styleCss } from "@/lib/catalog/text-style";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -8,6 +9,7 @@ import { Countdown } from "@/components/store/countdown";
 import { BoughtTogether } from "@/components/product/bought-together";
 import { ProductGallery } from "@/components/product/gallery";
 import { ProductTabs } from "@/components/product/product-tabs";
+import { ContactButtons, ContactFloat } from "@/components/product/contact-buttons";
 import { PurchasePanel } from "@/components/product/purchase-panel";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { ProductRail } from "@/components/store/product-grid";
@@ -127,14 +129,25 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
           { name: product.name, href: `/product/${product.slug}` },
         ]}
       />
+      {product.package_select ? (
+        <ContactFloat whatsapp={brand.contact.whatsapp} messenger={brand.social.messenger} productName={product.name} />
+      ) : null}
       <div className="mt-4 flex flex-col gap-6">
         <PurchasePanel
           productId={product.id}
           name={product.name}
+          category={product.category.name}
           variants={product.variants}
           flash={product.flash}
           image={images[0]?.url}
           packageSelect={product.package_select}
+          contact={
+            <ContactButtons
+              whatsapp={brand.contact.whatsapp}
+              messenger={brand.social.messenger}
+              productName={product.name}
+            />
+          }
           details={
             <ProductTabs
               tabs={[
@@ -143,11 +156,14 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                   label: "পণ্যের বিস্তারিত",
                   content: (
                     <div className="space-y-6">
-                      {product.description || product.short_description ? (
-                        <TickList
-                          lines={(product.description || product.short_description || "").split("\n")}
-                          className="max-w-prose text-base leading-relaxed text-foreground sm:text-lg"
-                        />
+                      {product.text_style.description?.hidden ? null : product.description ||
+                        product.short_description ? (
+                        <div style={styleCss(product.text_style.description)}>
+                          <TickList
+                            lines={(product.description || product.short_description || "").split("\n")}
+                            className={`max-w-prose leading-relaxed ${product.text_style.description?.size ? "" : "text-base sm:text-lg"} ${product.text_style.description?.color ? "" : "text-foreground"}`}
+                          />
+                        </div>
                       ) : (
                         <p className="text-muted-foreground">এই পণ্যের বিস্তারিত শিগগিরই যোগ করা হবে।</p>
                       )}
@@ -187,8 +203,16 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
             </div>
           }
           heading={
-            <div className="rounded-lg border bg-card p-4 sm:p-5">
-              <h1 className="font-display text-2xl leading-snug font-bold text-balance sm:text-3xl">{product.name}</h1>
+            <div>
+              {/* Body font (clear Bengali digits such as ১) on the page background, with normal line wrapping. */}
+              {product.text_style.name?.hidden ? null : (
+                <h1
+                  className={`font-sans font-bold ${product.text_style.name?.size ? "" : "text-2xl leading-snug sm:text-3xl"} ${product.text_style.name?.color ? "" : "text-foreground"}`}
+                  style={styleCss(product.text_style.name)}
+                >
+                  {product.name}
+                </h1>
+              )}
               {flashEnds ? (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-sale px-4 py-2.5 text-white">
                   <span className="flex items-center gap-2 text-sm font-medium">

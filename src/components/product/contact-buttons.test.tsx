@@ -1,0 +1,31 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { ContactButtons, ContactFloat, whatsappLink } from "./contact-buttons";
+
+afterEach(cleanup);
+
+describe("contact buttons", () => {
+  it("builds a wa.me link with the country code", () => {
+    expect(whatsappLink("01610-607010", "Hi")).toBe("https://wa.me/8801610607010?text=Hi");
+    expect(whatsappLink("+8801610607010", "Hi")).toContain("wa.me/8801610607010");
+    expect(whatsappLink("", "Hi")).toBeNull();
+  });
+
+  it("shows WhatsApp and Messenger and no call link", () => {
+    const { container } = render(
+      <ContactButtons whatsapp="01610607010" messenger="https://m.me/shop" productName="Mug" />,
+    );
+    expect(screen.getByText("WhatsApp")).toBeTruthy();
+    expect(screen.getByText("Messenger")).toBeTruthy();
+    expect(container.querySelector('a[href^="tel:"]')).toBeNull();
+  });
+
+  it("renders nothing without a number or link, and the float is icon-only", () => {
+    expect(render(<ContactButtons whatsapp="" messenger={null} productName="Mug" />).container.innerHTML).toBe("");
+    cleanup();
+    render(<ContactFloat whatsapp="01610607010" messenger="https://m.me/shop" productName="Mug" />);
+    expect(screen.getByLabelText("Chat on WhatsApp").textContent).toBe("");
+    expect(screen.getByLabelText("Chat on Messenger").textContent).toBe("");
+  });
+});

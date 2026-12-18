@@ -8,6 +8,7 @@ import type { ProductVariant } from "@/lib/catalog/types";
 import type { Paisa } from "@/lib/money";
 import { addToCart, setBuyNow } from "@/lib/stores/cart";
 import { rememberViewed } from "@/lib/stores/lists";
+import { takaOf, track } from "@/lib/tracking/data-layer";
 import { showToast } from "@/lib/stores/toast";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ type Flash = { variant_id: string; sale_price: Paisa; ends_at: string };
 export function PurchasePanel({
   productId,
   name,
+  category,
   variants,
   flash,
   image,
@@ -24,9 +26,12 @@ export function PurchasePanel({
   heading,
   gallery,
   details,
+  contact,
 }: {
   productId: string;
   name: string;
+  /** Category name, for tracking only. */
+  category?: string;
   variants: ProductVariant[];
   flash: Flash[];
   image?: string;
@@ -37,6 +42,8 @@ export function PurchasePanel({
   gallery: ReactNode;
   /** The details tabs, placed by this layout so phones can show them before the buy buttons. */
   details: ReactNode;
+  /** Chat buttons shown under the price of a plain product. */
+  contact?: ReactNode;
 }) {
   const router = useRouter();
   // Keys starting with "_" are package notes (_note, _badge), not choosable options.
@@ -73,6 +80,17 @@ export function PurchasePanel({
   const price = sale ? sale.sale_price : (variant?.price ?? cheapest?.price ?? 0);
   const compareAt = sale ? Math.max(variant?.compare_at_price ?? 0, variant?.price ?? 0) : variant?.compare_at_price;
   const available = variant?.available ?? 0;
+  useEffect(() => {
+    track(
+      "view_item",
+      [{ item_id: productId, item_name: name, item_category: category, price: takaOf(price), quantity: 1 }],
+      {
+        key: `view_item:${productId}`,
+      },
+    );
+    // One view per product page, not per package change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId]);
 
   const add = (thenCheckout: boolean) => {
     if (!variant || available <= 0) return;
@@ -82,6 +100,20 @@ export function PurchasePanel({
       return;
     }
     addToCart({ variantId: variant.id, productId, quantity: 1 });
+    track(
+      "add_to_cart",
+      [
+        {
+          item_id: productId,
+          item_name: name,
+          item_category: category,
+          item_variant: variant.title,
+          price: takaOf(price),
+          quantity: 1,
+        },
+      ],
+      { key: `add_to_cart:${variant.id}:${Date.now()}` },
+    );
     {
       setAdded(true);
       setTimeout(() => setAdded(false), 2500);
@@ -144,6 +176,7 @@ export function PurchasePanel({
       {!packageSelect ? (
         <div className="order-3 space-y-4 lg:col-start-2 lg:row-start-2 lg:self-start">
           <Price price={price} compareAt={compareAt} size="lg" />
+          {contact}
           {optionKeys.map((key) => {
             const values = [...new Set(variants.map((v) => v.options[key]).filter(Boolean))];
             return (
@@ -224,6 +257,9 @@ export function PurchasePanel({
                       <span className="text-sm font-medium">{out ? `${v.title} (শেষ)` : v.title}</span>
                       {v.options._note ? (
                         <span className="text-xs text-muted-foreground">{v.options._note}</span>
+                      ) : null}
+                      {v.options._free_delivery === "1" ? (
+                        <span className="text-xs font-medium text-primary">ফ্রি ডেলিভারি</span>
                       ) : null}
                       {v.options._badge ? (
                         <span className="mt-0.5 w-fit rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground">

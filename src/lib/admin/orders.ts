@@ -99,7 +99,21 @@ export async function getAdminOrder(number: string) {
     )
     .eq("number", number.toUpperCase())
     .maybeSingle();
-  return data;
+  if (!data) return data;
+  // Read separately so an order page still opens if the sync/error columns aren't in the database yet.
+  const { data: extra } = await db
+    .from("shipments")
+    .select("id, last_synced_at, booking_error")
+    .eq("order_id", data.id);
+  const byId = new Map((extra ?? []).map((r) => [r.id, r]));
+  return {
+    ...data,
+    shipments: (data.shipments as { id: string }[]).map((s) => ({
+      ...s,
+      last_synced_at: byId.get(s.id)?.last_synced_at ?? null,
+      booking_error: byId.get(s.id)?.booking_error ?? null,
+    })),
+  };
 }
 
 export const paymentStatusLabel: Record<string, string> = {

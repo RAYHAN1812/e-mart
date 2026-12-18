@@ -105,6 +105,7 @@ export async function bookCourier(orderId: string, courier: BookableCourier): Pr
         tracking_code: c.tracking_code,
         tracking_url: steadfastTrackingUrl(c.tracking_code),
         status: c.status || "in_review",
+        last_synced_at: new Date().toISOString(),
         raw: c,
       };
     } else {
@@ -124,6 +125,7 @@ export async function bookCourier(orderId: string, courier: BookableCourier): Pr
         tracking_url: pathaoTrackingUrl(c.consignment_id, order.phone),
         status: c.order_status || "pending",
         courier_charge: typeof c.delivery_fee === "number" ? Math.round(c.delivery_fee * 100) : null,
+        last_synced_at: new Date().toISOString(),
         raw: c,
       };
     }
@@ -131,9 +133,25 @@ export async function bookCourier(orderId: string, courier: BookableCourier): Pr
     if (saveError)
       return { error: `Booked with the courier (${update.consignment_id}) but couldn't save it. Note this ID.` };
   } catch (e) {
-    await db.from("shipments").delete().eq("id", placeholder.id);
     const message = e instanceof SteadfastError || e instanceof PathaoError ? e.message : "The courier booking failed.";
-    return { error: message };
+    // Keep the failure on record. 'failed' rows are outside the one-live-booking index, so the order
+    // can be booked again; if the new column isn't there yet, fall back to removing the placeholder.
+    const { error: markError } = await db
+      .from("shipments")
+      .update({ status: "failed", booking_error: message.slice(0, 500) })
+      .eq("id", placeholder.id);
+    if (markError) {
+      const { error: cleanupError } = await db.from("shipments").delete().eq("id", placeholder.id);
+      if (cleanupError)
+        return { error: `${message} The booking row couldn't be cleared; ask a developer before retrying.` };
+    }
+    // Status 0 (no answer) means the request may have been lost after Steadfast accepted it.
+    const unsure = (e instanceof SteadfastError || e instanceof PathaoError) && e.status === 0;
+    return {
+      error: unsure
+        ? `${message} Check ${courierName[courier]} for invoice ${order.number} before retrying, so it isn't booked twice.`
+        : `${message} The order was not booked; you can retry.`,
+    };
   }
 
   const statusError = await walkStatus(
@@ -167,7 +185,8 @@ export async function applyCourierUpdate(
   if (!shipment) return { found: false as const };
 
   const occurredAt = new Date().toISOString();
-  await admin.from("shipments").update({ status }).eq("id", shipment.id);
+  const synced = await admin.from("shipments").update({ status, last_synced_at: occurredAt }).eq("id", shipment.id);
+  if (synced.error) await admin.from("shipments").update({ status }).eq("id", shipment.id);
   // The same delivery retried by the courier has the same key and is ignored, so history has one row.
   const event = { shipment_id: shipment.id, status, occurred_at: occurredAt, raw: raw ?? {} };
   const { error: eventError } = await admin

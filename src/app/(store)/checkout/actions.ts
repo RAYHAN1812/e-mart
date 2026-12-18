@@ -3,6 +3,15 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getQuote, placeOrder, saveDraft } from "@/lib/checkout/server";
 import type { CheckoutInput, DraftInput } from "@/lib/checkout/schema";
 import { cartItems } from "@/lib/checkout/schema";
+import {
+  claimDeviceLock,
+  DEVICE_KEY,
+  deviceBlockedText,
+  deviceBusyText,
+  deviceHash,
+  deviceHasRecentOrder,
+  releaseDeviceLock,
+} from "@/lib/checkout/device-limit";
 import { allow, clientIp } from "@/lib/rate-limit";
 
 const tooManyOrders = "অনেকবার চেষ্টা করা হয়েছে। কয়েক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।";
@@ -44,8 +53,25 @@ export async function placeOrderAction(input: CheckoutInput) {
     .slice(-11);
   if (!(await allow("order-ip", ip, 8, 600)) || (phone && !(await allow("order-phone", phone, 5, 3600))))
     return { ok: false as const, error: tooManyOrders, field: "" };
-  const user = await getCurrentUser();
-  return placeOrder(input, user?.id ?? null);
+  // One order per device per 24 hours. Browsing and filling the form are never blocked, only placing a second order.
+  const device = await deviceHash();
+  // A short database lock stops two orders sent at the same moment from one browser both passing the check.
+  if (!(await claimDeviceLock(device))) return { ok: false as const, error: deviceBusyText, field: "" };
+  let placed = false;
+  try {
+    if (await deviceHasRecentOrder(device)) return { ok: false as const, error: deviceBlockedText, field: "" };
+    const user = await getCurrentUser();
+    // Set on the server, so a visitor can't send their own value.
+    const result = await placeOrder(
+      { ...input, attribution: { ...(input?.attribution ?? {}), [DEVICE_KEY]: device } },
+      user?.id ?? null,
+    );
+    placed = result.ok === true;
+    return result;
+  } finally {
+    // Keep the lock only after a successful order (it expires on its own); a failed attempt can be retried at once.
+    if (!placed) await releaseDeviceLock(device);
+  }
 }
 
 export async function saveDraftAction(input: DraftInput) {

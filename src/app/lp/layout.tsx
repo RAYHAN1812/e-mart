@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AttributionCapture } from "@/components/checkout/attribution-capture";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { Toaster } from "@/components/store/toaster";
+import { TrackingScripts } from "@/components/tracking/tracking-scripts";
 import { getBrand } from "@/lib/brand/get-brand";
 
 /** Landing pages for ads: a slim header and footer so the page stays focused on one product. */
@@ -21,6 +22,7 @@ export default async function LandingLayout({ children }: { children: React.Reac
           ) : null}
         </div>
       </header>
+      <TrackingScripts />
       <main id="main" className="flex-1">
         {children}
       </main>

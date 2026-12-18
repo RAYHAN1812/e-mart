@@ -71,6 +71,58 @@ describe("Steadfast", () => {
     expect(init.headers).toMatchObject({ "Api-Key": "k", "Secret-Key": "s" });
   });
 
+  it("shows Steadfast's own message on 401 instead of blaming the keys", async () => {
+    vi.stubEnv("STEADFAST_API_KEY", "k");
+    vi.stubEnv("STEADFAST_SECRET_KEY", "s");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: "Account is not active!" }), { status: 401 })),
+    );
+    const err = await createSteadfastOrder({
+      invoice: "A1",
+      name: "x",
+      phone: "01712345678",
+      address: "Dhaka",
+      codPaisa: 0,
+    }).catch((e) => e);
+    expect(err.message).toContain("Account is not active!");
+    expect(err.message).toContain("activate");
+    expect(err.message).not.toMatch(/API key or secret key/);
+  });
+
+  it("falls back to the message when errors is empty, and uses the body status on HTTP 200", async () => {
+    vi.stubEnv("STEADFAST_API_KEY", "k");
+    vi.stubEnv("STEADFAST_SECRET_KEY", "s");
+    const input = { invoice: "A1", name: "x", phone: "01712345678", address: "Dhaka", codPaisa: 0 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 400, errors: {}, message: "Bad thing" }))),
+    );
+    expect((await createSteadfastOrder(input).catch((e) => e)).message).toContain("Bad thing");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 422 }))));
+    const err = await createSteadfastOrder(input).catch((e) => e);
+    expect(err.message).toContain("422");
+    expect(err.message).not.toContain("200");
+  });
+
+  it("only adds the activation hint on a 401", async () => {
+    vi.stubEnv("STEADFAST_API_KEY", "k");
+    vi.stubEnv("STEADFAST_SECRET_KEY", "s");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: "Account is not active!" }), { status: 403 })),
+    );
+    const err = await createSteadfastOrder({
+      invoice: "A1",
+      name: "x",
+      phone: "01712345678",
+      address: "Dhaka",
+      codPaisa: 0,
+    }).catch((e) => e);
+    expect(err.message).toContain("Account is not active!");
+    expect(err.message).not.toContain("activate it");
+  });
+
   it("surfaces validation errors from Steadfast", async () => {
     vi.stubEnv("STEADFAST_API_KEY", "k");
     vi.stubEnv("STEADFAST_SECRET_KEY", "s");

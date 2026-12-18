@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Pagination } from "@/components/store/pagination";
+import { whatsappLink } from "@/components/product/contact-buttons";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requirePermission } from "@/lib/auth/session";
@@ -121,6 +122,23 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
                   ) : (
                     <span className="block text-xs text-muted-foreground">No phone given</span>
                   )}
+                  {r.phone &&
+                  whatsappLink(
+                    r.phone,
+                    `Assalamu alaikum${r.customer_name ? `, ${r.customer_name}` : ""}. You started an order at Sadid Mart. Can we help you complete it?`,
+                  ) ? (
+                    <a
+                      href={whatsappLink(
+                        r.phone,
+                        `Assalamu alaikum${r.customer_name ? `, ${r.customer_name}` : ""}. You started an order at Sadid Mart. Can we help you complete it?`,
+                      )!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-xs text-primary hover:underline"
+                    >
+                      WhatsApp follow-up
+                    </a>
+                  ) : null}
                 </td>
                 <td className="max-w-64 px-4 py-2 text-muted-foreground">
                   <span className="line-clamp-2">

@@ -2,6 +2,7 @@
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { takaOf, track, type TrackedItem } from "@/lib/tracking/data-layer";
 import { deliveryFeesAction, placeOrderAction, quoteAction, saveDraftAction } from "@/app/(store)/checkout/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -105,6 +106,49 @@ export function CheckoutForm({
     };
   }, [itemsKey, address.district, address.area]);
 
+  // Tracking: one event each, no personal details. The quote comes from the database, so prices are real.
+  const tracked: TrackedItem[] = useMemo(
+    () =>
+      (quote?.lines ?? []).map((l) => ({
+        item_id: l.product_id,
+        item_name: l.name,
+        item_variant: l.variant_title || undefined,
+        price: takaOf(l.unit_price),
+        quantity: l.quantity,
+      })),
+    [quote],
+  );
+  const trackedRef = useRef(tracked);
+  useEffect(() => {
+    trackedRef.current = tracked;
+  }, [tracked]);
+  useEffect(() => {
+    if (tracked.length && !quote?.errors.length) track("begin_checkout", tracked, { key: `begin_checkout:${source}` });
+  }, [tracked, quote, source]);
+  useEffect(() => {
+    if (tracked.length && quote?.zone && address.district)
+      track("add_shipping_info", tracked, { key: `add_shipping_info:${source}` });
+  }, [tracked, quote, address.district, source]);
+  const removeLine = onRemove
+    ? (variantId: string) => {
+        const gone = quote?.lines.find((l) => l.variant_id === variantId);
+        if (gone)
+          track(
+            "remove_from_cart",
+            [
+              {
+                item_id: gone.product_id,
+                item_name: gone.name,
+                price: takaOf(gone.unit_price),
+                quantity: gone.quantity,
+              },
+            ],
+            { key: `remove_from_cart:${variantId}:${Date.now()}` },
+          );
+        onRemove(variantId);
+      }
+    : undefined;
+
   // Save what the shopper typed so staff can follow up if they leave (see the privacy note).
   const draft = useMemo(
     () => ({ ...contact, ...address, items: JSON.parse(itemsKey) as Item[] }),
@@ -128,7 +172,12 @@ export function CheckoutForm({
         note: draft.note,
         items: draft.items,
         attribution: readAttribution(),
-      }).catch(() => {});
+      })
+        .then(() => {
+          if (draft.phone.replace(/\D/g, "").length >= 11 && trackedRef.current.length)
+            track("checkout_incomplete", trackedRef.current, { key: `checkout_incomplete:${source}`, step: "details" });
+        })
+        .catch(() => {});
     }, 1200);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -203,7 +252,7 @@ export function CheckoutForm({
   const summary = (
     <div className="rounded-lg border bg-card p-4">
       <h2 className="mb-4 font-display text-xl font-bold">অর্ডারের সারসংক্ষেপ</h2>
-      <OrderSummary quote={quote} items={items} pending={quoting} onQuantity={onQuantity} onRemove={onRemove} />
+      <OrderSummary quote={quote} items={items} pending={quoting} onQuantity={onQuantity} onRemove={removeLine} />
     </div>
   );
 
@@ -263,16 +312,6 @@ export function CheckoutForm({
             simple
             fees={fees ? (liveFees ?? fees) : undefined}
           />
-          <div>
-            <Label htmlFor="co-note">ডেলিভারি নোট</Label>
-            <Input
-              id="co-note"
-              value={contact.note}
-              placeholder="যেমন: অফিস সময়ে ফোন করবেন"
-              onChange={(e) => setContact({ ...contact, note: e.target.value })}
-              maxLength={1000}
-            />
-          </div>
         </section>
 
         {summaryPosition === "inline" ? summary : null}

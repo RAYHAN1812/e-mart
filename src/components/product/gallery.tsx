@@ -100,7 +100,8 @@ export function ProductGallery({
                 src={current.url}
                 alt={current.alt}
                 fill
-                priority
+                preload
+                fetchPriority="high"
                 sizes="(min-width: 1024px) 45vw, 100vw"
                 className="animate-in object-contain transition-transform duration-200 fade-in-0 zoom-in-[1.02] motion-reduce:transition-none"
                 style={zoom ? { transform: "scale(2)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}

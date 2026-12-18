@@ -1,4 +1,5 @@
 "use client";
+import { cleanStyles, SIZE_MAX, SIZE_MIN, STYLE_KEYS, type TextStyle, type TextStyles } from "@/lib/catalog/text-style";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -17,6 +18,8 @@ type VariantDraft = {
   /** Package note and badge (kept in the variant's options as _note / _badge). */
   note: string;
   badge: string;
+  /** Free delivery for this package (kept in the variant's options as _free_delivery). */
+  free: boolean;
   price: string;
   compare: string;
   cost: string;
@@ -108,6 +111,7 @@ export function ProductEditor({
     status: product?.status ?? "draft",
     is_featured: product?.is_featured ?? false,
     package_select: product?.package_select ?? false,
+    text_style: (product?.text_style ?? {}) as TextStyles,
     warranty: product?.warranty ?? "",
     delivery_note: product?.delivery_note ?? "",
     extra_delivery_fee: takaStr(product?.extra_delivery_fee ?? 0),
@@ -125,6 +129,7 @@ export function ProductEditor({
       options: v ? optionsStr(v.options) : "",
       note: v?.options._note ?? "",
       badge: v?.options._badge ?? "",
+      free: v?.options._free_delivery === "1",
       price: takaStr(v?.price),
       compare: takaStr(v?.compare_at_price),
       cost: takaStr(v?.cost_price),
@@ -173,6 +178,7 @@ export function ProductEditor({
       status: p.status,
       is_featured: p.is_featured,
       package_select: p.package_select,
+      text_style: cleanStyles(p.text_style),
       warranty: p.warranty,
       delivery_note: p.delivery_note,
       extra_delivery_fee: toPaisa(p.extra_delivery_fee) ?? 0,
@@ -189,6 +195,7 @@ export function ProductEditor({
           ...parseOptions(v.options),
           ...(p.package_select && v.note.trim() ? { _note: v.note.trim() } : {}),
           ...(p.package_select && v.badge.trim() ? { _badge: v.badge.trim() } : {}),
+          ...(p.package_select && v.free ? { _free_delivery: "1" } : {}),
         },
         price: toPaisa(v.price)!,
         compare_at_price: toPaisa(v.compare),
@@ -420,6 +427,14 @@ export function ProductEditor({
                           placeholder="Best Family Choice"
                         />
                       </Labeled>
+                      <label className="flex items-center gap-2 text-sm sm:col-span-12">
+                        <input
+                          type="checkbox"
+                          checked={v.free}
+                          onChange={(e) => setVariant(i, { free: e.target.checked })}
+                        />
+                        Free delivery for this package
+                      </label>
                     </>
                   ) : null}
                   <Labeled label="Price (৳)" className="sm:col-span-3">
@@ -532,6 +547,7 @@ export function ProductEditor({
                     options: first?.options ?? "",
                     note: "",
                     badge: "",
+                    free: false,
                     price: first?.price ?? "",
                     compare: first?.compare ?? "",
                     cost: first?.cost ?? "",
@@ -678,6 +694,76 @@ export function ProductEditor({
               </select>
             </Labeled>
           </Section>
+          <Section title="Text display (optional)">
+            <p className="text-xs text-muted-foreground">
+              Change how the product name and description look on the product page. Leave blank to keep the normal look.
+            </p>
+            {STYLE_KEYS.map((key) => {
+              const st = p.text_style[key] ?? {};
+              const upd = (patch: Partial<TextStyle>) => {
+                const next = { ...st, ...patch };
+                for (const k of Object.keys(next) as (keyof TextStyle)[]) if (next[k] === undefined) delete next[k];
+                set("text_style", { ...p.text_style, [key]: next });
+              };
+              return (
+                <div key={key} className="grid gap-2 rounded-md border p-3 sm:grid-cols-12">
+                  <p className="text-sm font-medium capitalize sm:col-span-12">{key}</p>
+                  <Labeled label={`Size (${SIZE_MIN}-${SIZE_MAX}px)`} className="sm:col-span-3">
+                    <input
+                      className={field}
+                      inputMode="numeric"
+                      value={st.size ?? ""}
+                      onChange={(e) => upd({ size: e.target.value ? Number(e.target.value) : undefined })}
+                    />
+                  </Labeled>
+                  <Labeled label="Colour" className="sm:col-span-3">
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={st.color ?? "#1a1a1a"}
+                        onChange={(e) => upd({ color: e.target.value })}
+                        className="h-9 w-12 rounded border"
+                      />
+                      <button type="button" className="text-xs underline" onClick={() => upd({ color: undefined })}>
+                        Reset
+                      </button>
+                    </span>
+                  </Labeled>
+                  <Labeled label="Alignment" className="sm:col-span-3">
+                    <select
+                      className={field}
+                      value={st.align ?? ""}
+                      onChange={(e) => upd({ align: (e.target.value || undefined) as TextStyle["align"] })}
+                    >
+                      <option value="">Normal</option>
+                      <option value="left">Left</option>
+                      <option value="center">Centre</option>
+                      <option value="right">Right</option>
+                    </select>
+                  </Labeled>
+                  <Labeled label="Weight" className="sm:col-span-3">
+                    <select
+                      className={field}
+                      value={st.bold === undefined ? "" : st.bold ? "bold" : "normal"}
+                      onChange={(e) => upd({ bold: e.target.value === "" ? undefined : e.target.value === "bold" })}
+                    >
+                      <option value="">Normal look</option>
+                      <option value="bold">Bold</option>
+                      <option value="normal">Not bold</option>
+                    </select>
+                  </Labeled>
+                  <label className="flex items-center gap-2 text-sm sm:col-span-12">
+                    <input
+                      type="checkbox"
+                      checked={st.hidden === true}
+                      onChange={(e) => upd({ hidden: e.target.checked ? true : undefined })}
+                    />
+                    Hide this text on the product page
+                  </label>
+                </div>
+              );
+            })}
+          </Section>
           <Section title="Delivery and warranty">
             <Labeled label="Warranty">
               <input
@@ -690,6 +776,18 @@ export function ProductEditor({
             <Labeled label="Delivery note">
               <input className={field} value={p.delivery_note} onChange={(e) => set("delivery_note", e.target.value)} />
             </Labeled>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={p.delivery_fee_inside.trim() === "0" && p.delivery_fee_outside.trim() === "0"}
+                onChange={(e) => {
+                  // Free delivery for this product: both charges 0. Unticking goes back to the normal charge.
+                  set("delivery_fee_inside", e.target.checked ? "0" : "");
+                  set("delivery_fee_outside", e.target.checked ? "0" : "");
+                }}
+              />
+              Always free delivery for this product
+            </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <Labeled label="Delivery charge inside Dhaka (৳)" hint="Blank uses the normal charge.">
                 <input

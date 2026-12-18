@@ -1,3 +1,4 @@
+import type { TextStyles } from "./text-style";
 import type { Paisa } from "@/lib/money";
 
 export type Category = {
@@ -59,6 +60,7 @@ export type ProductDetail = {
   short_description: string | null;
   description: string | null;
   package_select: boolean;
+  text_style: TextStyles;
   warranty: string | null;
   delivery_note: string | null;
   extra_delivery_fee: Paisa;

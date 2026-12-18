@@ -84,7 +84,8 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
                   src={s.image}
                   alt={s.title || "Offer"}
                   fill
-                  priority={i === 0}
+                  preload={i === 0}
+                  fetchPriority={i === 0 ? "high" : "auto"}
                   sizes="(min-width: 1024px) 820px, 100vw"
                   className="object-cover"
                 />

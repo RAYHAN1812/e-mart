@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { cleanStyles } from "./text-style";
 import type { Category, ProductCardRow, ProductDetail, ProductFilters, Review } from "./types";
 
 export const CATALOG_TAG = "catalog";
@@ -182,9 +183,13 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
         (f.quantity_limit === null || f.sold_quantity < f.quantity_limit),
     )
     .map((f) => ({ variant_id: f.variant_id, sale_price: f.sale_price, ends_at: f.sale.ends_at }));
+  // Read separately so product pages keep working even if this column isn't in the database yet.
+  const styleRow = await db.from("products").select("text_style").eq("id", raw.id).maybeSingle();
+  const text_style = styleRow.error ? {} : cleanStyles((styleRow.data as { text_style?: unknown } | null)?.text_style);
   const byPos = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
   return {
     ...raw,
+    text_style,
     images: [...raw.images].sort((a, b) => byPos(a as never, b as never)),
     videos: [...raw.videos].sort((a, b) => byPos(a as never, b as never)),
     specs: [...raw.specs].sort((a, b) => byPos(a as never, b as never)),
