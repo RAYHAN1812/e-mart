@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { OrderStatus } from "@/lib/order-status";
 
 /**
@@ -284,6 +284,24 @@ export function verifySteadfastWebhook(authorization: string | null): boolean {
   const got = Buffer.from(authorization.slice(7).trim());
   const want = Buffer.from(expected);
   return got.length === want.length && timingSafeEqual(got, want);
+}
+
+/**
+ * Checks X-Signature: the hex HMAC-SHA256 of the raw request body, keyed with the webhook token.
+ * Compared in constant time; a missing token, missing header or malformed signature fails.
+ */
+export function verifySteadfastSignature(rawBody: Buffer | string, signature: string | null): boolean {
+  const token = process.env.STEADFAST_WEBHOOK_TOKEN?.trim();
+  const given = signature?.trim().toLowerCase();
+  if (!token || !given || !/^[0-9a-f]{64}$/.test(given)) return false;
+  const want = createHmac("sha256", token).update(rawBody).digest();
+  return timingSafeEqual(Buffer.from(given, "hex"), want);
+}
+
+/** Steadfast's Idempotency-Key, kept only when it is short and plain so it is safe to store. */
+export function cleanIdempotencyKey(value: string | null): string | null {
+  const v = value?.trim();
+  return v && /^[A-Za-z0-9._:=-]{1,128}$/.test(v) ? v : null;
 }
 
 export type ParsedSteadfastWebhook =
