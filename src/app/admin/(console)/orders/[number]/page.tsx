@@ -26,7 +26,6 @@ import {
   NoteForm,
   OrderComments,
   RefreshShipment,
-  SteadfastCheck,
   StatusActions,
   type Comment,
 } from "./order-actions";
@@ -354,6 +353,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                 booked_at: string;
                 last_synced_at: string | null;
                 booking_error: string | null;
+                events?: { id: number; status: string; description: string | null; occurred_at: string }[];
               }[];
               const live = shipments.filter((s) => !["cancelled", "failed", "returned"].includes(s.status));
               return (
@@ -387,6 +387,24 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                       {canWrite && s.consignment_id && (s.courier === "steadfast" || s.courier === "pathao") ? (
                         <RefreshShipment shipmentId={s.id} number={o.number} />
                       ) : null}
+                      {s.events?.length ? (
+                        <details className="pt-1 text-xs">
+                          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                            Status history ({s.events.length})
+                          </summary>
+                          <ul className="mt-1.5 space-y-1 border-l pl-2 text-muted-foreground">
+                            {s.events.map((ev) => (
+                              <li key={ev.id}>
+                                <span className="font-medium text-foreground">
+                                  {shipmentStatusLabel[ev.status] ?? ev.status.replace(/_/g, " ")}
+                                </span>{" "}
+                                · {bnDateTime(ev.occurred_at)}
+                                {ev.description ? <p>{ev.description}</p> : null}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : null}
                     </div>
                   ))}
                   {canWrite && !live.length && ["confirmed", "processing", "packed"].includes(status) ? (
@@ -401,7 +419,12 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                   ) : !shipments.length ? (
                     <p className="text-muted-foreground">Not booked yet. Confirm the order to book a courier.</p>
                   ) : null}
-                  {canWrite ? <SteadfastCheck /> : null}
+                  <Link
+                    href={`/admin/suppliers?tab=couriers&q=${encodeURIComponent(o.number)}`}
+                    className="inline-block text-xs text-primary hover:underline"
+                  >
+                    View in Courier Management →
+                  </Link>
                 </div>
               );
             })()}

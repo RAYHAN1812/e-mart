@@ -9,12 +9,17 @@ import {
   createSteadfastOrder,
   credentialFingerprint,
   orderStatusForSteadfast,
+  parseSteadfastWebhookPayload,
   steadfastBalance,
   steadfastDiagnostics,
   SteadfastError,
   toLocalPhone,
   verifySteadfastWebhook,
 } from "./steadfast";
+
+vi.mock("@/lib/supabase/admin", () => ({ createSupabaseAdminClient: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createSupabaseServerClient: vi.fn() }));
+import { shouldApplyShipmentStatus } from "./book";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -212,6 +217,54 @@ describe("Steadfast", () => {
     const d = steadfastDiagnostics();
     expect(d.apiKeyFingerprint).toBe(s);
     expect(d.secretKeyFingerprint).toBe(a);
+  });
+
+  it("parses valid and invalid webhook payloads safely", () => {
+    expect(parseSteadfastWebhookPayload(null)).toMatchObject({ ok: false });
+    expect(parseSteadfastWebhookPayload({ status: "delivered" })).toMatchObject({ ok: false });
+    expect(parseSteadfastWebhookPayload({ consignment_id: 123, status: "bad<script>" })).toMatchObject({ ok: false });
+    expect(parseSteadfastWebhookPayload({ consignment_id: 123, tracking_message: "Rider assigned" })).toEqual({
+      ok: true,
+      consignmentId: "123",
+      status: null,
+      description: "Rider assigned",
+      occurredAt: null,
+    });
+    expect(
+      parseSteadfastWebhookPayload({
+        consignment_id: "999",
+        delivery_status: "Delivered",
+        tracking_message: "Handed to customer",
+        updated_at: "2026-12-19T06:00:00Z",
+      }),
+    ).toEqual({
+      ok: true,
+      consignmentId: "999",
+      status: "delivered",
+      description: "Handed to customer",
+      occurredAt: "2026-12-19T06:00:00.000Z",
+    });
+  });
+
+  it("protects shipments against out-of-order and regressive status updates", () => {
+    expect(shouldApplyShipmentStatus("failed", "in_review")).toBe(false);
+    expect(shouldApplyShipmentStatus("delivered", "pending")).toBe(false);
+    expect(shouldApplyShipmentStatus("cancelled", "in_transit")).toBe(false);
+    expect(shouldApplyShipmentStatus("in_review", "unknown")).toBe(false);
+    expect(shouldApplyShipmentStatus("delivered", "cancelled")).toBe(false);
+    expect(shouldApplyShipmentStatus("partial_delivered", "returned")).toBe(true);
+    expect(shouldApplyShipmentStatus("in_review", "delivered")).toBe(true);
+    // Strict forward progression still wins even if a manual poll updated last_synced_at afterwards.
+    expect(shouldApplyShipmentStatus("in_review", "in_transit", "2026-12-19T10:00:00Z", "2026-12-19T09:50:00Z")).toBe(
+      true,
+    );
+    // Backwards transition with older or missing timestamp is ignored.
+    expect(shouldApplyShipmentStatus("in_transit", "pending", "2026-12-19T10:00:00Z", "2026-12-19T09:50:00Z")).toBe(
+      false,
+    );
+    expect(shouldApplyShipmentStatus("in_transit", "pending")).toBe(false);
+    // Explicitly newer timestamp on a non-terminal status change (e.g. courier puts shipment on hold) is allowed.
+    expect(shouldApplyShipmentStatus("in_transit", "hold", "2026-12-19T10:00:00Z", "2026-12-19T10:05:00Z")).toBe(true);
   });
 });
 

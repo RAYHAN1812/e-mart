@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { orderStatusLabel, type OrderStatus } from "@/lib/order-status";
 import {
@@ -10,7 +10,6 @@ import {
   editOrderComment,
   refreshShipment,
   saveOrderEdit,
-  testSteadfastConnection,
   type ActionState,
 } from "../actions";
 
@@ -476,24 +475,5 @@ export function OrderComments({
       ) : null}
       <Result state={delState} />
     </>
-  );
-}
-
-export function SteadfastCheck() {
-  const [state, setState] = useState<ActionState>({});
-  const [pending, start] = useTransition();
-  return (
-    <div className="mt-3 space-y-1.5 text-sm">
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={pending}
-        onClick={() => start(async () => setState(await testSteadfastConnection()))}
-      >
-        {pending ? "Checking…" : "Check Steadfast keys (no booking)"}
-      </Button>
-      <Result state={state} />
-    </div>
   );
 }

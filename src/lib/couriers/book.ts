@@ -54,6 +54,66 @@ async function walkStatus(
   return null;
 }
 
+const TERMINAL_SHIPMENT_STATUSES = new Set(["delivered", "partial_delivered", "cancelled", "returned", "return"]);
+
+const SHIPMENT_STATUS_RANK: Record<string, number> = {
+  booking: 0,
+  unknown: 0,
+  booked: 1,
+  in_review: 2,
+  pending: 2,
+  hold: 3,
+  picked_up: 4,
+  in_transit: 5,
+  out_for_delivery: 6,
+  unknown_approval_pending: 7,
+  delivered_approval_pending: 7,
+  partial_delivered_approval_pending: 7,
+  cancelled_approval_pending: 7,
+  partial_delivered: 9,
+  delivered: 10,
+  cancelled: 10,
+  returned: 10,
+  return: 10,
+};
+
+/**
+ * Decides whether an incoming courier status should replace the shipment's current status.
+ * Protects against out-of-order webhooks, terminal status regressions, and overwriting failed bookings.
+ */
+export function shouldApplyShipmentStatus(
+  currentStatus: string,
+  nextStatus: string,
+  currentSyncedAt?: string | null,
+  nextOccurredAt?: string | null,
+): boolean {
+  const cur = currentStatus.trim().toLowerCase();
+  const next = nextStatus.trim().toLowerCase();
+  if (!next) return false;
+  if (cur === "failed") return false;
+  if (cur === next) return true;
+  if (next === "unknown" && cur && cur !== "unknown") return false;
+  // Terminal statuses must never regress to non-terminal statuses.
+  if (TERMINAL_SHIPMENT_STATUSES.has(cur) && !TERMINAL_SHIPMENT_STATUSES.has(next)) return false;
+  const curRank = SHIPMENT_STATUS_RANK[cur] ?? 1;
+  const nextRank = SHIPMENT_STATUS_RANK[next] ?? 1;
+  // A parcel that already reached one end state does not flip to a different end state of equal weight.
+  if (TERMINAL_SHIPMENT_STATUSES.has(cur) && TERMINAL_SHIPMENT_STATUSES.has(next) && nextRank <= curRank) return false;
+  // Allow strict forward progression (e.g. in_review -> in_transit -> delivered) even if a poll
+  // updated last_synced_at after the event was emitted on the courier side.
+  if (nextRank > curRank) return true;
+  const curMs = currentSyncedAt ? Date.parse(currentSyncedAt) : Number.NaN;
+  const nextMs = nextOccurredAt ? Date.parse(nextOccurredAt) : Number.NaN;
+  const hasBothTimes = Number.isFinite(curMs) && Number.isFinite(nextMs);
+  // If both timestamps are known and the incoming event is strictly older, ignore it.
+  if (hasBothTimes && nextMs < curMs) return false;
+  // Avoid moving backwards among known non-terminal statuses unless the incoming event is newer.
+  if (nextRank < curRank) {
+    return hasBothTimes && nextMs > curMs;
+  }
+  return true;
+}
+
 /**
  * Books an order with a courier. The caller has already checked orders.write.
  * A placeholder row is written first; the unique index stops a second booking racing this one.
@@ -132,6 +192,38 @@ export async function bookCourier(orderId: string, courier: BookableCourier): Pr
     const { error: saveError } = await db.from("shipments").update(update).eq("id", placeholder.id);
     if (saveError)
       return { error: `Booked with the courier (${update.consignment_id}) but couldn't save it. Note this ID.` };
+    // Record the initial booking event. History must never fail a booking that Steadfast already accepted.
+    try {
+      // shipment_events has no staff insert policy (only the service role writes history).
+      const admin = createSupabaseAdminClient();
+      const initialStatus = String(update.status || "in_review");
+      const bookedAt = new Date().toISOString();
+      const initialEvent = {
+        shipment_id: placeholder.id,
+        status: initialStatus,
+        description: `Booked with ${courierName[courier]}`,
+        occurred_at: bookedAt,
+        raw: update.raw ?? {},
+      };
+      const { error: evErr } = await admin.from("shipment_events").upsert(
+        {
+          ...initialEvent,
+          event_key: courierEventKey(initialStatus, {
+            source: "booking",
+            consignment_id: update.consignment_id,
+            status: initialStatus,
+          }),
+        },
+        { onConflict: "shipment_id,event_key", ignoreDuplicates: true },
+      );
+      if (evErr) {
+        await admin
+          .from("shipment_events")
+          .upsert(initialEvent, { onConflict: "shipment_id,status,occurred_at", ignoreDuplicates: true });
+      }
+    } catch {
+      /* history is best effort */
+    }
   } catch (e) {
     const message = e instanceof SteadfastError || e instanceof PathaoError ? e.message : "The courier booking failed.";
     // Keep the failure on record. 'failed' rows are outside the one-live-booking index, so the order
@@ -174,34 +266,82 @@ export async function applyCourierUpdate(
   consignmentId: string,
   status: string,
   raw: unknown,
+  meta?: { description?: string | null; occurredAt?: string | null },
 ) {
   const admin = createSupabaseAdminClient();
-  const { data: shipment } = await admin
+  type ShipmentRow = {
+    id: string;
+    order_id: string;
+    status: string;
+    last_synced_at: string | null;
+    orders: { status: OrderStatus } | null;
+  };
+  let shipment: ShipmentRow | null = null;
+  const withSync = await admin
     .from("shipments")
-    .select("id, order_id, status, orders(status)")
+    .select("id, order_id, status, last_synced_at, orders(status)")
     .eq("courier", courier)
     .eq("consignment_id", consignmentId)
-    .maybeSingle<{ id: string; order_id: string; status: string; orders: { status: OrderStatus } | null }>();
-  if (!shipment) return { found: false as const };
+    .maybeSingle();
+  if (withSync.error) {
+    const fallback = await admin
+      .from("shipments")
+      .select("id, order_id, status, orders(status)")
+      .eq("courier", courier)
+      .eq("consignment_id", consignmentId)
+      .maybeSingle();
+    if (fallback.data) {
+      shipment = {
+        ...(fallback.data as unknown as Omit<ShipmentRow, "last_synced_at">),
+        last_synced_at: null,
+      };
+    }
+  } else {
+    shipment = withSync.data as unknown as ShipmentRow | null;
+  }
+  if (!shipment) return { found: false as const, applied: false as const };
 
-  const occurredAt = new Date().toISOString();
-  const synced = await admin.from("shipments").update({ status, last_synced_at: occurredAt }).eq("id", shipment.id);
-  if (synced.error) await admin.from("shipments").update({ status }).eq("id", shipment.id);
+  const normalizedStatus = status.trim().toLowerCase();
+  const nowIso = new Date().toISOString();
+  const occurredAt = meta?.occurredAt || nowIso;
+  const eventKey = courierEventKey(normalizedStatus, raw);
+
   // The same delivery retried by the courier has the same key and is ignored, so history has one row.
-  const event = { shipment_id: shipment.id, status, occurred_at: occurredAt, raw: raw ?? {} };
+  const event = {
+    shipment_id: shipment.id,
+    status: normalizedStatus,
+    description: meta?.description || null,
+    occurred_at: occurredAt,
+    raw: raw ?? {},
+  };
   const { error: eventError } = await admin
     .from("shipment_events")
-    .upsert(
-      { ...event, event_key: courierEventKey(status, raw) },
-      { onConflict: "shipment_id,event_key", ignoreDuplicates: true },
-    );
+    .upsert({ ...event, event_key: eventKey }, { onConflict: "shipment_id,event_key", ignoreDuplicates: true });
   // Before the dedupe migration is applied the column is missing; keep recording history the old way.
-  if (eventError)
+  if (eventError) {
     await admin
       .from("shipment_events")
       .upsert(event, { onConflict: "shipment_id,status,occurred_at", ignoreDuplicates: true });
+  }
 
-  const target = courier === "steadfast" ? orderStatusForSteadfast(status) : orderStatusForPathao(status);
+  const shouldApply = shouldApplyShipmentStatus(
+    shipment.status,
+    normalizedStatus,
+    shipment.last_synced_at,
+    meta?.occurredAt ?? null,
+  );
+  if (!shouldApply) {
+    return { found: true as const, applied: false as const };
+  }
+
+  const synced = await admin
+    .from("shipments")
+    .update({ status: normalizedStatus, last_synced_at: nowIso })
+    .eq("id", shipment.id);
+  if (synced.error) await admin.from("shipments").update({ status: normalizedStatus }).eq("id", shipment.id);
+
+  const target =
+    courier === "steadfast" ? orderStatusForSteadfast(normalizedStatus) : orderStatusForPathao(normalizedStatus);
   const from = shipment.orders?.status;
   if (target && from && from !== target) {
     const path: OrderStatus[] = target === "delivered" ? ["out_for_delivery", "delivered"] : ["returned"];
@@ -210,11 +350,11 @@ export async function applyCourierUpdate(
         admin.rpc("set_order_status", {
           p_order_id: shipment.order_id,
           p_to: to,
-          p_note: `${courierName[courier]}: ${status}`,
+          p_note: `${courierName[courier]}: ${normalizedStatus}`,
         }),
       from,
       path,
     );
   }
-  return { found: true as const };
+  return { found: true as const, applied: true as const };
 }

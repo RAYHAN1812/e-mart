@@ -106,12 +106,37 @@ export async function getAdminOrder(number: string) {
     .select("id, last_synced_at, booking_error")
     .eq("order_id", data.id);
   const byId = new Map((extra ?? []).map((r) => [r.id, r]));
+  const shipmentIds = (data.shipments as { id: string }[]).map((s) => s.id);
+  const eventsByShipment = new Map<
+    string,
+    { id: number; status: string; description: string | null; occurred_at: string }[]
+  >();
+  if (shipmentIds.length) {
+    const { data: evRows } = await db
+      .from("shipment_events")
+      .select("id, shipment_id, status, description, occurred_at")
+      .in("shipment_id", shipmentIds)
+      .order("occurred_at", { ascending: false })
+      .limit(50);
+    for (const ev of evRows ?? []) {
+      const sid = ev.shipment_id as string;
+      const list = eventsByShipment.get(sid) ?? [];
+      list.push({
+        id: ev.id as number,
+        status: ev.status as string,
+        description: (ev.description as string | null) ?? null,
+        occurred_at: ev.occurred_at as string,
+      });
+      eventsByShipment.set(sid, list);
+    }
+  }
   return {
     ...data,
     shipments: (data.shipments as { id: string }[]).map((s) => ({
       ...s,
       last_synced_at: byId.get(s.id)?.last_synced_at ?? null,
       booking_error: byId.get(s.id)?.booking_error ?? null,
+      events: eventsByShipment.get(s.id) ?? [],
     })),
   };
 }
@@ -142,4 +167,9 @@ export const shipmentStatusLabel: Record<string, string> = {
   hold: "On hold",
   in_review: "Verifying",
   pending: "Pending",
+  delivered_approval_pending: "Delivery awaiting approval",
+  partial_delivered_approval_pending: "Partial delivery awaiting approval",
+  cancelled_approval_pending: "Cancellation awaiting approval",
+  unknown_approval_pending: "Awaiting approval",
+  unknown: "Unknown",
 };
