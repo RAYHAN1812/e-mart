@@ -57,6 +57,7 @@ export async function syncPendingShipments(): Promise<SyncState> {
     }
   }
   revalidatePath("/admin/couriers");
+  revalidatePath("/admin/suppliers");
   revalidatePath("/admin/orders");
   const summary = `Checked ${rows.length}, ${changed} changed${failed ? `, ${failed} failed` : ""}.`;
   return failed ? { error: `${summary} ${firstError}` } : { ok: summary };

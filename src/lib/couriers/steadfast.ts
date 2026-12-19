@@ -285,3 +285,50 @@ export function verifySteadfastWebhook(authorization: string | null): boolean {
   const want = Buffer.from(expected);
   return got.length === want.length && timingSafeEqual(got, want);
 }
+
+export type ParsedSteadfastWebhook =
+  | { ok: false; error: string }
+  | {
+      ok: true;
+      consignmentId: string;
+      status: string | null;
+      description: string | null;
+      occurredAt: string | null;
+    };
+
+/** Safely parses and normalizes an incoming Steadfast webhook payload. */
+export function parseSteadfastWebhookPayload(body: unknown): ParsedSteadfastWebhook {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, error: "Invalid payload" };
+  }
+  const rec = body as Record<string, unknown>;
+  const rawCid = rec.consignment_id;
+  const consignmentId = typeof rawCid === "string" || typeof rawCid === "number" ? String(rawCid).trim() : "";
+  if (!consignmentId || consignmentId.length > 100) {
+    return { ok: false, error: "Missing consignment_id" };
+  }
+  const rawStatus =
+    typeof rec.status === "string" ? rec.status : typeof rec.delivery_status === "string" ? rec.delivery_status : "";
+  const normalizedStatus = rawStatus.trim().toLowerCase();
+  let status: string | null = null;
+  if (normalizedStatus) {
+    if (!/^[a-z0-9_ .-]{1,64}$/.test(normalizedStatus)) {
+      return { ok: false, error: "Invalid status" };
+    }
+    status = normalizedStatus;
+  }
+  const rawDesc =
+    typeof rec.tracking_message === "string"
+      ? rec.tracking_message
+      : typeof rec.message === "string"
+        ? rec.message
+        : "";
+  const description = rawDesc.trim().slice(0, 500) || null;
+  const rawTime = rec.updated_at;
+  let occurredAt: string | null = null;
+  if (typeof rawTime === "string" && rawTime.trim()) {
+    const parsed = new Date(rawTime.trim());
+    if (!Number.isNaN(parsed.getTime())) occurredAt = parsed.toISOString();
+  }
+  return { ok: true, consignmentId, status, description, occurredAt };
+}
