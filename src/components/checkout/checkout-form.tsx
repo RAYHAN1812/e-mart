@@ -13,6 +13,7 @@ import { formatBDT } from "@/lib/money";
 import { readAttribution, resetSessionId, sessionId } from "@/lib/stores/attribution";
 import { AddressFields, simpleValues, type DeliveryFees, type AddressValue } from "./address-fields";
 import { OrderSummary } from "./order-summary";
+import { useUiText } from "@/components/ui-settings-provider";
 
 type Item = { variant_id: string; quantity: number };
 
@@ -49,6 +50,7 @@ export function CheckoutForm({
   submitLabel?: string;
 }) {
   const router = useRouter();
+  const uiText = useUiText();
   const [contact, setContact] = useState({
     name: prefill?.name ?? "",
     phone: prefill?.phone ?? "",
@@ -252,7 +254,14 @@ export function CheckoutForm({
   const summary = (
     <div className="rounded-lg border bg-card p-4">
       <h2 className="mb-4 font-sans text-xl font-bold">অর্ডারের সারসংক্ষেপ</h2>
-      <OrderSummary quote={quote} items={items} pending={quoting} onQuantity={onQuantity} onRemove={removeLine} />
+      <OrderSummary
+        quote={quote}
+        items={items}
+        pending={quoting}
+        onQuantity={onQuantity}
+        onRemove={removeLine}
+        deliveryTime={uiText.deliveryTime}
+      />
     </div>
   );
 

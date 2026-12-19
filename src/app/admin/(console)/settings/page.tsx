@@ -6,6 +6,8 @@ import { requirePermission } from "@/lib/auth/session";
 import { mergeBrand } from "@/lib/brand/get-brand";
 import { integrationStatus } from "@/lib/integrations";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { mergeUiSettings } from "@/lib/ui-settings/schema";
+import { UiSettingsForm } from "./ui-forms";
 import { BrandForm, NotificationsForm, PaymentsForm, ZonesForm } from "./forms";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -54,6 +56,12 @@ async function Content() {
       ) : null}
       <Card title="Store details" hint="Shown in the header, footer, emails, invoices and search results.">
         <BrandForm brand={mergeBrand(get("brand", null))} readOnly={readOnly} />
+      </Card>
+      <Card
+        title="Storefront appearance and messages"
+        hint="Product button colours, order and delivery messages, order confirmation wording and the top announcement bar."
+      >
+        <UiSettingsForm ui={mergeUiSettings(get("storefront.ui", null))} readOnly={readOnly} />
       </Card>
       <Card
         title="Delivery charges"

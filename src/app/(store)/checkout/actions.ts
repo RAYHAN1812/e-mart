@@ -6,13 +6,13 @@ import { cartItems } from "@/lib/checkout/schema";
 import {
   claimDeviceLock,
   DEVICE_KEY,
-  deviceBlockedText,
   deviceBusyText,
   deviceHash,
   deviceHasRecentOrder,
   releaseDeviceLock,
 } from "@/lib/checkout/device-limit";
 import { allow, clientIp } from "@/lib/rate-limit";
+import { getUiSettings } from "@/lib/ui-settings/get";
 
 const tooManyOrders = "অনেকবার চেষ্টা করা হয়েছে। কয়েক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।";
 
@@ -59,7 +59,8 @@ export async function placeOrderAction(input: CheckoutInput) {
   if (!(await claimDeviceLock(device))) return { ok: false as const, error: deviceBusyText, field: "" };
   let placed = false;
   try {
-    if (await deviceHasRecentOrder(device)) return { ok: false as const, error: deviceBlockedText, field: "" };
+    if (await deviceHasRecentOrder(device))
+      return { ok: false as const, error: (await getUiSettings()).texts.deviceBlocked, field: "" };
     const user = await getCurrentUser();
     // Set on the server, so a visitor can't send their own value.
     const result = await placeOrder(

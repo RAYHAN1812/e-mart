@@ -1,30 +1,73 @@
+import { defaultUiSettings, type UiSettings } from "@/lib/ui-settings/schema";
+import { cn } from "@/lib/utils";
+
 const DEFAULT_TEXT =
   "Sadid Mart Online Shop-এ আপনাকে স্বাগতম। বাংলাদেশের বিশ্বস্ত অনলাইন শপ। সারা দেশে ক্যাশ অন ডেলিভারি (৪৮ থেকে ৭২ ঘণ্টার মধ্যে নিশ্চিত ডেলিভারি)। সকাল ১০টা থেকে রাত ১০টা পর্যন্ত।";
 
 /**
- * Scrolling headline bar on a brand green band with white text. The text is the "Announcement bar"
- * banner in admin Content (a built-in line until one is added); the hotline is the shop phone in admin Settings.
+ * Headline bar on a brand green band with white text. The text, colours, size, weight, alignment and
+ * scrolling come from admin Settings > Homepage announcement; the text falls back to the "Announcement bar"
+ * banner in admin Content and then a built-in welcome line. The hotline is the shop phone in admin Settings.
  */
-export function AnnouncementBar({ text, phone }: { text?: string; phone?: string | null }) {
+export function AnnouncementBar({
+  text,
+  phone,
+  ticker = defaultUiSettings.ticker,
+}: {
+  text?: string;
+  phone?: string | null;
+  ticker?: UiSettings["ticker"];
+}) {
+  if (ticker.hidden) return null;
+  const hotline = ticker.showHotline && phone;
   const line = (
-    <span className="mx-10 inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
+    <span
+      className={cn("inline-flex items-center gap-2", ticker.scroll ? "mx-10 shrink-0 whitespace-nowrap" : "flex-wrap")}
+    >
       <span>{text ?? DEFAULT_TEXT}</span>
-      {phone ? (
+      {hotline ? (
         <a href={`tel:${phone}`} className="font-bold underline-offset-2 hover:underline">
           হটলাইন: {phone}
         </a>
       ) : null}
     </span>
   );
+  const custom = ticker.color || ticker.bg;
   return (
-    <aside aria-label="Announcement" className="overflow-hidden bg-primary text-primary-foreground">
-      <div className="mx-auto flex min-h-10 max-w-[1440px] items-center overflow-hidden text-sm leading-none font-semibold sm:min-h-11 sm:text-base">
-        <div className="announcement-track flex w-max">
-          {line}
-          <span aria-hidden="true" className="flex">
+    <aside
+      aria-label="Announcement"
+      className={cn("overflow-hidden", !custom && "bg-primary text-primary-foreground")}
+      style={custom ? { backgroundColor: ticker.bg ?? undefined, color: ticker.color ?? undefined } : undefined}
+    >
+      <div
+        className={cn(
+          "ann-text mx-auto flex min-h-10 max-w-[1440px] items-center overflow-hidden leading-snug sm:min-h-11",
+          ticker.bold ? "font-semibold" : "font-normal",
+          !ticker.scroll && "px-4 py-2 sm:px-6",
+          !ticker.scroll &&
+            (ticker.align === "left"
+              ? "justify-start text-left"
+              : ticker.align === "right"
+                ? "justify-end text-right"
+                : "justify-center text-center"),
+        )}
+        style={
+          {
+            "--ann-size-m": `${ticker.sizeMobile}px`,
+            "--ann-size-d": `${ticker.sizeDesktop}px`,
+          } as React.CSSProperties
+        }
+      >
+        {ticker.scroll ? (
+          <div className="announcement-track flex w-max" style={{ animationDuration: `${ticker.speed}s` }}>
             {line}
-          </span>
-        </div>
+            <span aria-hidden="true" className="flex">
+              {line}
+            </span>
+          </div>
+        ) : (
+          line
+        )}
       </div>
     </aside>
   );

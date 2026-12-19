@@ -10,6 +10,7 @@ import { BoughtTogether } from "@/components/product/bought-together";
 import { ProductGallery } from "@/components/product/gallery";
 import { ProductTabs } from "@/components/product/product-tabs";
 import { ContactButtons, ContactFloat } from "@/components/product/contact-buttons";
+import { getUiSettings } from "@/lib/ui-settings/get";
 import { PurchasePanel } from "@/components/product/purchase-panel";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { ProductRail } from "@/components/store/product-grid";
@@ -77,12 +78,27 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   if (!product) notFound();
-  const [brand, categories, related, together] = await Promise.all([
+  const [brand, categories, related, together, ui] = await Promise.all([
     getBrand(),
     getCategories(),
     getRelatedProducts(product.id, product.category.id),
     getBoughtTogether(product.id),
+    getUiSettings(),
   ]);
+  const descText = product.text_style.description?.text || product.description || product.short_description || "";
+  const descriptionNode =
+    product.text_style.description?.hidden || !descText ? null : (
+      <div style={styleCss(product.text_style.description)}>
+        <TickList
+          lines={descText.split("\n")}
+          className={cn(
+            "max-w-prose leading-relaxed",
+            product.text_style.description?.size ? "" : "text-base sm:text-lg",
+            product.text_style.description?.color ? "" : "text-foreground",
+          )}
+        />
+      </div>
+    );
   const trail = categoryTrail(categories, product.category.id);
   const images = product.images
     .map((i) => ({ url: mediaUrl(i.storage_path)!, alt: i.alt || product.name }))
@@ -136,6 +152,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
           productName={product.name}
           whatsappStyle={product.text_style.whatsapp_label}
           messengerStyle={product.text_style.messenger_label}
+          className="max-lg:hidden"
         />
       ) : null}
       <div className="mt-4 flex flex-col gap-6">
@@ -151,6 +168,9 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
           packageHeadingStyle={product.text_style.package_heading}
           orderButtonStyle={product.text_style.order_button}
           cartButtonStyle={product.text_style.cart_button}
+          colors={ui.buttons}
+          detailsMobile={product.specs.length > 0}
+          description={descriptionNode}
           contact={
             <ContactButtons
               whatsapp={brand.contact.whatsapp}
@@ -158,6 +178,8 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
               productName={product.name}
               whatsappStyle={product.text_style.whatsapp_label}
               messengerStyle={product.text_style.messenger_label}
+              phone={brand.contact.phone}
+              buttons={ui.buttons}
             />
           }
           details={
@@ -169,27 +191,13 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                     label: product.text_style.details_tab?.text || "পণ্যের বিস্তারিত",
                     content: (
                       <div className="space-y-6 font-sans">
-                        {product.text_style.description?.hidden ? null : product.text_style.description?.text ||
-                          product.description ||
-                          product.short_description ? (
-                          <div style={styleCss(product.text_style.description)}>
-                            <TickList
-                              lines={(
-                                product.text_style.description?.text ||
-                                product.description ||
-                                product.short_description ||
-                                ""
-                              ).split("\n")}
-                              className={cn(
-                                "max-w-prose leading-relaxed",
-                                product.text_style.description?.size ? "" : "text-base sm:text-lg",
-                                product.text_style.description?.color ? "" : "text-foreground",
-                              )}
-                            />
-                          </div>
-                        ) : (
-                          <p className="text-muted-foreground">এই পণ্যের বিস্তারিত শিগগিরই যোগ করা হবে।</p>
-                        )}
+                        <div className="max-lg:hidden">
+                          {product.text_style.description?.hidden
+                            ? null
+                            : (descriptionNode ?? (
+                                <p className="text-muted-foreground">এই পণ্যের বিস্তারিত শিগগিরই যোগ করা হবে।</p>
+                              ))}
+                        </div>
                         {product.specs.length ? (
                           <div className="max-w-2xl">
                             {groups.map((g) => (
@@ -229,12 +237,12 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
             </div>
           }
           heading={
-            <div className="bg-transparent">
+            <>
               {/* Hind Siliguri body font renders Bengali digits such as ১ cleanly on a transparent background. */}
               {product.text_style.name?.hidden ? null : (
                 <h1
                   className={cn(
-                    "font-sans tracking-normal text-wrap",
+                    "min-w-0 flex-[1_1_14rem] font-sans tracking-normal text-wrap",
                     product.text_style.name?.bold === undefined ? "font-bold" : "",
                     !product.text_style.name?.bg && "bg-transparent",
                     product.text_style.name?.size ? "" : "text-2xl leading-[1.4] sm:text-3xl lg:text-[32px]",
@@ -246,7 +254,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                 </h1>
               )}
               {flashEnds ? (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-sale px-4 py-2.5 text-white">
+                <div className="mt-4 flex w-full basis-full flex-wrap items-center justify-between gap-3 rounded-md bg-sale px-4 py-2.5 text-white">
                   <span className="flex items-center gap-2 text-sm font-medium">
                     <Zap className="size-4 fill-accent text-accent" aria-hidden="true" />
                     Flash sale price
@@ -254,7 +262,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                   <Countdown endsAt={flashEnds} tone="light" />
                 </div>
               ) : null}
-            </div>
+            </>
           }
         />
       </div>

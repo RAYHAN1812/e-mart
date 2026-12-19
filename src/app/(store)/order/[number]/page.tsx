@@ -1,3 +1,5 @@
+import { getUiSettings } from "@/lib/ui-settings/get";
+import { fillTemplate } from "@/lib/ui-settings/schema";
 import { CheckCircle2, Package, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -86,6 +88,8 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
     .maybeSingle<Order>();
   if (!o) notFound();
   const brand = await getBrand();
+  const ui = (await getUiSettings()).texts;
+  const days = { min: bnNum(o.delivery_min_days), max: bnNum(o.delivery_max_days) };
 
   return (
     <div lang="bn" className="space-y-6">
@@ -104,14 +108,13 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
       />
       <div className="rounded-lg border bg-card p-6 text-center">
         <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
-        <h1 className="mt-3 font-sans text-2xl font-bold">ধন্যবাদ, আপনার অর্ডার গ্রহণ করা হয়েছে!</h1>
+        <h1 className="mt-3 font-sans text-2xl font-bold">{ui.thanksHeading}</h1>
         <p className="mt-2 text-muted-foreground">
-          অর্ডার নম্বর <strong className="text-foreground">{o.number}</strong>। অর্ডার নিশ্চিত করতে আমরা শীঘ্রই{" "}
-          {bnDigits(o.phone)} নম্বরে ফোন করব।
+          {fillTemplate(ui.confirmMessage, { number: o.number, phone: bnDigits(o.phone) })}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          বর্তমান অবস্থা: {statusBn[o.status] ?? o.status}। আনুমানিক ডেলিভারি {bnNum(o.delivery_min_days)}–
-          {bnNum(o.delivery_max_days)} দিনের মধ্যে
+          {fillTemplate(ui.statusLine, { status: statusBn[o.status] ?? o.status })}{" "}
+          {fillTemplate(ui.estimatedDelivery, days)}
         </p>
       </div>
 
