@@ -6,6 +6,7 @@ import { Toaster } from "@/components/store/toaster";
 import { AnalyticsTracker } from "@/components/store/analytics-tracker";
 import { TrackingScripts } from "@/components/tracking/tracking-scripts";
 import { AttributionCapture } from "@/components/checkout/attribution-capture";
+import { UiTextBoundary } from "@/components/ui-text-boundary";
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -18,7 +19,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       </a>
       <SiteHeader />
       <main id="main" className="flex-1">
-        {children}
+        <UiTextBoundary>{children}</UiTextBoundary>
       </main>
       <SiteFooter />
       <MobileTabBar />

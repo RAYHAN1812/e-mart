@@ -12,6 +12,7 @@ import { rememberViewed } from "@/lib/stores/lists";
 import { takaOf, track } from "@/lib/tracking/data-layer";
 import { showToast } from "@/lib/stores/toast";
 import { discountPercent, formatBDT } from "@/lib/money";
+import { buttonColors, type UiSettings } from "@/lib/ui-settings/schema";
 import { cn } from "@/lib/utils";
 
 type Flash = { variant_id: string; sale_price: Paisa; ends_at: string };
@@ -34,6 +35,9 @@ export function PurchasePanel({
   gallery,
   details,
   contact,
+  description,
+  detailsMobile = true,
+  colors,
   priceStyle,
   packageHeadingStyle,
   orderButtonStyle,
@@ -55,6 +59,12 @@ export function PurchasePanel({
   details: ReactNode;
   /** Chat buttons shown under the price of a single-price product. */
   contact?: ReactNode;
+  /** The product description, shown on mobile between the price and the buy buttons. */
+  description?: ReactNode;
+  /** Whether the details tabs show on mobile (they hold the description on desktop). */
+  detailsMobile?: boolean;
+  /** Owner-set colours for the order and cart buttons (admin Settings). */
+  colors?: Pick<UiSettings["buttons"], "order" | "cart">;
   priceStyle?: TextStyle;
   packageHeadingStyle?: TextStyle;
   orderButtonStyle?: TextStyle;
@@ -162,7 +172,7 @@ export function PurchasePanel({
           size="lg"
           variant="accent"
           className="shine min-h-12 w-full rounded-xl font-sans text-base font-bold transition-transform active:scale-[0.98]"
-          style={buttonStyleCss(orderButtonStyle)}
+          style={{ ...buttonColors(colors?.order), ...buttonStyleCss(orderButtonStyle) }}
           disabled={unavailable}
           onClick={() => add(true)}
         >
@@ -174,7 +184,7 @@ export function PurchasePanel({
           size="lg"
           variant="outline"
           className="min-h-12 w-full rounded-xl border-2 border-primary font-sans text-base font-semibold text-primary transition-transform hover:bg-primary/5 active:scale-[0.98]"
-          style={buttonStyleCss(cartButtonStyle)}
+          style={{ ...buttonColors(colors?.cart), ...buttonStyleCss(cartButtonStyle) }}
           disabled={unavailable}
           onClick={() => add(false)}
         >
@@ -187,6 +197,8 @@ export function PurchasePanel({
           )}
         </Button>
       )}
+      {/* WhatsApp, Messenger, Call: below the buy buttons. Package products keep floating icons on desktop. */}
+      {contact ? packageSelect ? <div className="grid gap-3 lg:hidden">{contact}</div> : contact : null}
     </div>
   );
 
@@ -195,10 +207,10 @@ export function PurchasePanel({
   );
 
   /**
-   * Layout order:
-   * - Mobile (single-price): Name -> Image -> Price & Contact & Options -> Buy buttons -> Details
-   * - Mobile (package-based): Name -> Image -> Package selector -> Price & Buy buttons -> Details
-   * - Desktop (both): Clean 2-column grid (image left with generous left spacing; name + price/packages + actions right)
+   * Layout order on mobile (flex-style order on one column):
+   * - Regular: Image -> Name + Price (one row, wraps) -> Options -> Description -> Buy, Cart, WhatsApp, Messenger, Call -> Details
+   * - Package: Image -> Name -> Description -> Package selector -> Price + the same buttons -> Details
+   * Desktop keeps the two-column grid: image left; name, price/packages and the buttons right.
    */
   return (
     <div
@@ -207,17 +219,24 @@ export function PurchasePanel({
         packageSelect && "lg:pr-12 xl:pr-8",
       )}
     >
-      {/* Product Name (always first on mobile, top-right on desktop, transparent background) */}
-      <div className="order-1 min-w-0 bg-transparent lg:col-start-2 lg:row-start-1">{heading}</div>
+      {/* Product image gallery: first on mobile, left column on desktop */}
+      <div className="order-1 min-w-0 lg:col-start-1 lg:row-span-3 lg:row-start-1">{gallery}</div>
 
-      {/* Product Image Gallery (below name on mobile, generous left column on desktop) */}
-      <div className="order-2 min-w-0 lg:col-start-1 lg:row-span-3 lg:row-start-1">{gallery}</div>
+      {/* Name (+ price beside it on mobile for regular products; the row wraps when the name is long) */}
+      <div className="order-2 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 bg-transparent lg:col-start-2 lg:row-start-1 lg:block">
+        {heading}
+        {!packageSelect && priceBlock ? <div className="shrink-0 lg:hidden">{priceBlock}</div> : null}
+      </div>
+
+      {/* Description: mobile only, before the buttons (desktop shows it in the details tabs) */}
+      {description ? (
+        <div className={cn("min-w-0 lg:hidden", packageSelect ? "order-3" : "order-[4]")}>{description}</div>
+      ) : null}
 
       {/* Single-price: Price + Contact Buttons + Variant Options */}
       {!packageSelect ? (
         <div className="order-3 min-w-0 space-y-4 lg:col-start-2 lg:row-start-2">
-          {priceBlock}
-          {contact ? <div className="pt-0.5">{contact}</div> : null}
+          {priceBlock ? <div className="max-lg:hidden">{priceBlock}</div> : null}
           {optionKeys.map((key) => {
             const values = [...new Set(variants.map((v) => v.options[key]).filter(Boolean))];
             return (
@@ -257,7 +276,7 @@ export function PurchasePanel({
         </div>
       ) : (
         /* Package-based: Package selector directly below name on both desktop and mobile */
-        <fieldset className="order-3 min-w-0 rounded-xl border bg-card p-4 shadow-xs sm:p-5 lg:col-start-2 lg:row-start-2">
+        <fieldset className="order-[4] min-w-0 rounded-xl border bg-card p-4 shadow-xs sm:p-5 lg:col-start-2 lg:row-start-2">
           {packageHeadingStyle?.hidden ? null : (
             <legend
               className={cn(
@@ -362,13 +381,20 @@ export function PurchasePanel({
       )}
 
       {/* Buy Buttons (plus Selected Price for package products) */}
-      <div className="order-4 min-w-0 space-y-3 lg:col-start-2 lg:row-start-3">
+      <div className="order-[5] min-w-0 space-y-3 lg:col-start-2 lg:row-start-3">
         {packageSelect ? priceBlock : null}
         {buyButtons}
       </div>
 
       {/* Product Details Tabs */}
-      <div className="order-5 min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:mt-4">{details}</div>
+      <div
+        className={cn(
+          "order-[6] min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:mt-4",
+          !detailsMobile && "max-lg:hidden",
+        )}
+      >
+        {details}
+      </div>
 
       {/* Sticky Mobile Buy Bar */}
       <div

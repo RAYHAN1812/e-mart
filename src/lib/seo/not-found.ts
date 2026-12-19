@@ -71,7 +71,8 @@ export async function slugExists(table: string, slug: string): Promise<boolean> 
   if (!url || !key || slug.length > 200) return true;
   const id = `${table}:${slug}`;
   const hit = cache.get(id);
-  if (hit && Date.now() - hit.at < TTL) return hit.exists;
+  // A page that was just published must not stay "missing" for a minute, so misses are remembered only briefly.
+  if (hit && Date.now() - hit.at < (hit.exists ? TTL : 5_000)) return hit.exists;
   try {
     const res = await fetch(`${url}/rest/v1/${table}?select=id&limit=1&slug=eq.${encodeURIComponent(slug)}`, {
       headers: { apikey: key, Authorization: `Bearer ${key}` },

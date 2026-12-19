@@ -3,6 +3,7 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { getBrand } from "@/lib/brand/get-brand";
 import { getCategories } from "@/lib/catalog/queries";
 import { getBanners, getNavigation } from "@/lib/content/queries";
+import { getUiSettings } from "@/lib/ui-settings/get";
 import { AnnouncementBar } from "./announcement-bar";
 import { CategoryMenu } from "./category-menu";
 import { HeaderActions } from "./header-actions";
@@ -15,11 +16,12 @@ import { StickyHeader } from "./sticky-header";
  * category picker and the account and cart, then a green bar with categories and shop links.
  */
 export async function SiteHeader() {
-  const [brand, categories, nav, strips] = await Promise.all([
+  const [brand, categories, nav, strips, ui] = await Promise.all([
     getBrand(),
     getCategories(),
     getNavigation(),
     getBanners("promo_strip"),
+    getUiSettings(),
   ]);
   const announcement = strips[0]?.title?.trim() || undefined;
   // Up to three category buttons chosen in admin Categories; until one is chosen, the first three top categories.
@@ -30,7 +32,7 @@ export async function SiteHeader() {
   const roots = categories.filter((c) => !c.parent_id).map((c) => ({ slug: c.slug, name: c.name }));
   return (
     <>
-      <AnnouncementBar text={announcement} phone={brand.contact.phone} />
+      <AnnouncementBar text={ui.ticker.text || announcement} phone={brand.contact.phone} ticker={ui.ticker} />
       <StickyHeader>
         <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5 sm:gap-5 sm:px-6">
           <MobileMenu categories={categories} brandName={brand.name} />

@@ -5,6 +5,7 @@ import type { Quote } from "@/lib/checkout/types";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { MAX_QTY } from "@/lib/stores/cart";
+import { defaultUiSettings, fillTemplate } from "@/lib/ui-settings/schema";
 
 /** Delivery zone names come from the database in English; show them in Bangla. */
 const zoneNames: Record<string, string> = {
@@ -20,7 +21,10 @@ export function OrderSummary({
   pending,
   onQuantity,
   onRemove,
+  deliveryTime = defaultUiSettings.texts.deliveryTime,
 }: {
+  /** Wording of the delivery time line, from admin Settings ({min} and {max} are filled in). */
+  deliveryTime?: string;
   quote: Quote | null;
   /** What the shopper has chosen right now. Lines show this at once; the server's answer follows. */
   items?: { variant_id: string; quantity: number }[];
@@ -129,7 +133,7 @@ export function OrderSummary({
         ) : null}
         {hasZone ? (
           <p className="text-xs text-muted-foreground">
-            ডেলিভারি সময়: {bnNum(quote.zone!.min_days)}–{bnNum(quote.zone!.max_days)} দিন
+            {fillTemplate(deliveryTime, { min: bnNum(quote.zone!.min_days), max: bnNum(quote.zone!.max_days) })}
           </p>
         ) : null}
         <div className="flex justify-between border-t pt-2 text-base font-bold">

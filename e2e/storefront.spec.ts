@@ -13,7 +13,7 @@ test("shopper finds a product from the homepage and adds a size to the cart", as
   await page.goto(shirt);
   await expect(page.getByRole("heading", { level: 1, name: "Sample cotton shirt" })).toBeVisible();
   await page.getByRole("button", { name: "XL" }).click();
-  await expect(page.getByText("৳1,340").first()).toBeVisible();
+  await expect(page.getByText("৳1,340").locator("visible=true").first()).toBeVisible();
   // No quantity picker, SKU or wishlist/compare on the product page; quantity is changed at checkout.
   await expect(page.getByRole("button", { name: "Increase quantity" })).toHaveCount(0);
   await expect(page.getByText(/Sold by|SKU|Availability/)).toHaveCount(0);

@@ -1,4 +1,5 @@
 import { styleCss, type TextStyle } from "@/lib/catalog/text-style";
+import { buttonColors, type UiSettings } from "@/lib/ui-settings/schema";
 import { cn } from "@/lib/utils";
 
 /** wa.me wants the number with country code and no symbols: 01XXXXXXXXX becomes 8801XXXXXXXXX. */
@@ -23,6 +24,20 @@ function WhatsAppIcon({ className }: { className?: string }) {
   );
 }
 
+function PhoneIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z" />
+    </svg>
+  );
+}
+
+/** tel: link for a shop phone number; null when there is no usable number. */
+export function telLink(number: string): string | null {
+  const digits = number.replace(/[^\d+]/g, "");
+  return digits.replace(/\D/g, "").length >= 6 ? `tel:${digits}` : null;
+}
+
 function MessengerIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
@@ -37,28 +52,44 @@ type Props = {
   productName: string;
   whatsappStyle?: TextStyle;
   messengerStyle?: TextStyle;
+  /** Shop phone for the call button. */
+  phone?: string | null;
+  /** Colours and call label set by the owner in admin Settings. */
+  buttons?: UiSettings["buttons"];
 };
 
 /**
- * Attractive full-width WhatsApp & Messenger buttons shown under the price of single-price products.
- * Numbers and links come from admin Settings; there is intentionally NO Call button.
+ * Full-width WhatsApp, Messenger and Call buttons that follow the order and cart buttons.
+ * Numbers, links and colours come from admin Settings. The parent lays them out (they are siblings in its grid).
  */
-export function ContactButtons({ whatsapp, messenger, productName, whatsappStyle, messengerStyle }: Props) {
+export function ContactButtons({
+  whatsapp,
+  messenger,
+  productName,
+  whatsappStyle,
+  messengerStyle,
+  phone,
+  buttons,
+}: Props) {
   const wa = whatsappStyle?.hidden ? null : whatsappLink(whatsapp, `Hello, I want to ask about: ${productName}`);
   const msgHref = messengerStyle?.hidden ? null : messenger;
   const shownPhone = displayPhone(whatsapp);
   const waPrefix = whatsappStyle?.text || "WhatsApp Message";
   const msgLabel = messengerStyle?.text || "মেসেজ করতে ক্লিক করুন";
-  if (!wa && !msgHref) return null;
+  const callHref = phone ? telLink(phone) : null;
+  if (!wa && !msgHref && !callHref) return null;
   return (
-    <div className="grid gap-2.5">
+    <>
       {wa ? (
         <a
           href={wa}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#1B8A3B] to-[#21A648] px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98] sm:text-base"
-          style={styleCss({ ...whatsappStyle, bg: undefined, align: undefined })}
+          style={{
+            ...buttonColors(buttons?.whatsapp),
+            ...styleCss({ ...whatsappStyle, bg: undefined, align: undefined }),
+          }}
         >
           <WhatsAppIcon className="size-5 shrink-0" />
           <span className="tabular">{shownPhone ? `${waPrefix}: ${shownPhone}` : waPrefix}</span>
@@ -70,13 +101,26 @@ export function ContactButtons({ whatsapp, messenger, productName, whatsappStyle
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#006AFF] via-[#8E2DE2] to-[#E9407A] px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98] sm:text-base"
-          style={styleCss({ ...messengerStyle, bg: undefined, align: undefined })}
+          style={{
+            ...buttonColors(buttons?.messenger),
+            ...styleCss({ ...messengerStyle, bg: undefined, align: undefined }),
+          }}
         >
           <MessengerIcon className="size-5 shrink-0" />
           <span>{msgLabel}</span>
         </a>
       ) : null}
-    </div>
+      {callHref ? (
+        <a
+          href={callHref}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-primary px-5 py-2.5 font-sans text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:brightness-110 active:scale-[0.98] sm:text-base"
+          style={buttonColors(buttons?.call)}
+        >
+          <PhoneIcon className="size-5 shrink-0" />
+          <span>{buttons?.callLabel || "কল করুন"}</span>
+        </a>
+      ) : null}
+    </>
   );
 }
 

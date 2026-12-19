@@ -105,7 +105,7 @@ async function List() {
                     {r.title}
                   </Link>
                   <a
-                    href={`/lp/${r.slug}`}
+                    href={r.is_published ? `/lp/${r.slug}` : `/lp/${r.slug}?preview=1`}
                     target="_blank"
                     rel="noreferrer"
                     className="block text-xs text-primary hover:underline"

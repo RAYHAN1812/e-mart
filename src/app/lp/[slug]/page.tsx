@@ -16,12 +16,15 @@ import { getBrand } from "@/lib/brand/get-brand";
 import { getProductBySlug, getReviews } from "@/lib/catalog/queries";
 import { deliveryFees, enabledPaymentMethods } from "@/lib/checkout/server";
 import { whatsappUrl } from "@/lib/landing/config";
-import { embedUrl, getLandingPage } from "@/lib/landing/queries";
+import { embedUrl, getLandingPage, getLandingPagePreview } from "@/lib/landing/queries";
+import { requirePermission } from "@/lib/auth/session";
 import { stripRichText } from "@/lib/landing/rich-text";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 
-export async function generateMetadata({ params }: PageProps<"/lp/[slug]">): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps<"/lp/[slug]">): Promise<Metadata> {
+  if ((await searchParams).preview === "1")
+    return { title: "Landing page preview", robots: { index: false, follow: false } };
   const lp = await getLandingPage((await params).slug);
   if (!lp) return { title: "Not found", robots: { index: false } };
   const plainTitle = stripRichText(lp.config.hero.title_html) || lp.headline;
@@ -40,17 +43,20 @@ export async function generateMetadata({ params }: PageProps<"/lp/[slug]">): Pro
   };
 }
 
-export default function LandingPageRoute({ params }: PageProps<"/lp/[slug]">) {
+export default function LandingPageRoute({ params, searchParams }: PageProps<"/lp/[slug]">) {
   return (
     <Suspense fallback={<div className="min-h-dvh animate-pulse bg-secondary" />}>
-      <Landing params={params} />
+      <Landing params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Landing({ params }: Pick<PageProps<"/lp/[slug]">, "params">) {
+async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "params" | "searchParams">) {
   const { slug } = await params;
-  const lp = await getLandingPage(slug);
+  // ?preview=1 is the admin Preview link: signed-in marketing staff can open drafts. Everyone else is sent to sign in.
+  const preview = (await searchParams).preview === "1";
+  if (preview) await requirePermission("marketing.write");
+  const lp = preview ? await getLandingPagePreview(slug) : await getLandingPage(slug);
   if (!lp?.product || lp.product.status !== "active") notFound();
 
   const [product, brand, methods, fees] = await Promise.all([

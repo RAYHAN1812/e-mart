@@ -407,7 +407,7 @@ export function LandingForm({
         <div className="flex flex-wrap items-center gap-2">
           {form.id && form.slug ? (
             <Button asChild type="button" variant="outline" size="sm">
-              <a href={`/lp/${form.slug}`} target="_blank" rel="noreferrer">
+              <a href={`/lp/${form.slug}?preview=1`} target="_blank" rel="noreferrer">
                 <ExternalLink className="mr-1.5 size-3.5" />
                 Preview
               </a>

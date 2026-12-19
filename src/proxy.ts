@@ -29,6 +29,9 @@ async function notFoundResponse(request: NextRequest): Promise<NextResponse | nu
   if (request.headers.get("rsc") || request.headers.get("next-action")) return null;
   const lookup = lookupFor(request.nextUrl.pathname);
   if (!lookup) return null;
+  // Staff preview of an unpublished landing page: the page itself checks sign-in and permission.
+  if (lookup !== "missing" && lookup.table === "landing_pages" && request.nextUrl.searchParams.get("preview") === "1")
+    return null;
   if (lookup !== "missing" && (await slugExists(lookup.table, lookup.slug))) return null;
   return NextResponse.rewrite(new URL("/__not-found", request.url), { status: 404 });
 }

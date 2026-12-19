@@ -279,3 +279,11 @@
 @utility fade-x {
   mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
 }
+.ann-text {
+  font-size: var(--ann-size-m, 14px);
+}
+@media (min-width: 640px) {
+  .ann-text {
+    font-size: var(--ann-size-d, 16px);
+  }
+}
