@@ -7,7 +7,10 @@ import { buildPathaoPayload, orderStatusForPathao, verifyPathaoWebhook } from ".
 import {
   buildCreatePayload,
   createSteadfastOrder,
+  credentialFingerprint,
   orderStatusForSteadfast,
+  steadfastBalance,
+  steadfastDiagnostics,
   SteadfastError,
   toLocalPhone,
   verifySteadfastWebhook,
@@ -139,14 +142,76 @@ describe("Steadfast", () => {
     ).rejects.toThrow("already been taken");
   });
 
-  it("maps statuses and checks the webhook token", () => {
+  it("maps statuses and checks the webhook token (including surrounding whitespace)", () => {
     expect(orderStatusForSteadfast("delivered")).toBe("delivered");
     expect(orderStatusForSteadfast("cancelled")).toBe("returned");
     expect(orderStatusForSteadfast("in_review")).toBeNull();
     expect(verifySteadfastWebhook("Bearer x")).toBe(false);
-    vi.stubEnv("STEADFAST_WEBHOOK_TOKEN", "secret-token");
+    vi.stubEnv("STEADFAST_WEBHOOK_TOKEN", "  secret-token\n");
     expect(verifySteadfastWebhook("Bearer secret-token")).toBe(true);
     expect(verifySteadfastWebhook("Bearer wrong-token!")).toBe(false);
+  });
+
+  it("surfaces attempts_left on 401 and normalizes trailing slashes on STEADFAST_BASE_URL", async () => {
+    vi.stubEnv("STEADFAST_BASE_URL", "https://portal.packzy.com/api/v1///");
+    vi.stubEnv("STEADFAST_API_KEY", "k");
+    vi.stubEnv("STEADFAST_SECRET_KEY", "s");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ status: 401, message: "Unauthorized Access (invalid API credentials)", attempts_left: 7 }),
+          { status: 401 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const err = await steadfastBalance().catch((e) => e);
+    expect(fetchMock.mock.calls[0][0]).toBe("https://portal.packzy.com/api/v1/get_balance");
+    expect(err).toBeInstanceOf(SteadfastError);
+    expect(err.attemptsLeft).toBe(7);
+    expect(err.message).toContain("Attempts left: 7.");
+    expect(err.message).toContain("(HTTP 401)");
+  });
+
+  it("reports safe key diagnostics and SHA-256 fingerprints without leaking secret values", () => {
+    vi.stubEnv("STEADFAST_API_KEY", ' "Api-Key: abcdef\u200B" ');
+    vi.stubEnv("STEADFAST_SECRET_KEY", "secret-value\\n");
+    vi.stubEnv("STEADFAST_WEBHOOK_TOKEN", "   ");
+    const d = steadfastDiagnostics();
+    expect(d.apiKeySet).toBe(true);
+    expect(d.secretKeySet).toBe(true);
+    expect(d.webhookTokenSet).toBe(false);
+    expect(d.keysIdentical).toBe(false);
+    expect(d.apiKeyRawDiffersFromTrimmed).toBe(true);
+    expect(d.apiKeyRawLength).toBe(d.apiKeyLength + 2);
+    expect(d.apiKeyFingerprint).toBe(credentialFingerprint('"Api-Key: abcdef\u200B"'));
+    expect(d.secretKeyFingerprint).toBe(credentialFingerprint("secret-value\\n"));
+    expect(d.apiKeyFingerprint).toMatch(/^[0-9A-F]{12}$/);
+    expect(d.apiKeyIssues).toEqual(
+      expect.arrayContaining(["leading_or_trailing_whitespace", "wrapped_in_quotes", "non_ascii_or_invisible"]),
+    );
+    expect(d.secretKeyIssues).toContain("escaped_newline");
+    const serialized = JSON.stringify(d);
+    expect(serialized).not.toContain("abcdef");
+    expect(serialized).not.toContain("secret-value");
+
+    vi.stubEnv("STEADFAST_API_KEY", "Api-Key: same");
+    vi.stubEnv("STEADFAST_SECRET_KEY", "Api-Key: same");
+    const same = steadfastDiagnostics();
+    expect(same.keysIdentical).toBe(true);
+    expect(same.apiKeyFingerprint).toBe(same.secretKeyFingerprint);
+    expect(same.apiKeyIssues).toContain("starts_with_label");
+  });
+
+  it("matches swapped keys by fingerprint comparison", () => {
+    const a = credentialFingerprint("real-api-key");
+    const s = credentialFingerprint("real-secret-key");
+    expect(a).not.toBe(s);
+    vi.stubEnv("STEADFAST_API_KEY", "real-secret-key");
+    vi.stubEnv("STEADFAST_SECRET_KEY", "real-api-key");
+    const d = steadfastDiagnostics();
+    expect(d.apiKeyFingerprint).toBe(s);
+    expect(d.secretKeyFingerprint).toBe(a);
   });
 });
 

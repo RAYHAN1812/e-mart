@@ -385,16 +385,36 @@ export async function testSteadfastConnection(): Promise<ActionState> {
   try {
     ip = (await (await fetch("https://api.ipify.org", { signal: AbortSignal.timeout(4000) })).text()).trim();
   } catch {}
+  const { steadfastBalance, steadfastDiagnostics } = await import("@/lib/couriers/steadfast");
+  const d = steadfastDiagnostics();
+  const warnings: string[] = [];
+  if (d.keysIdentical) warnings.push("API key and secret key are identical");
+  if (d.apiKeyIssues.length) warnings.push(`API key issues: ${d.apiKeyIssues.join(", ")}`);
+  if (d.secretKeyIssues.length) warnings.push(`Secret key issues: ${d.secretKeyIssues.join(", ")}`);
+  const fmtKey = (set: boolean, len: number, rawLen: number, differs: boolean, fp: string | null) =>
+    set ? `set (len ${len}${differs ? ` from raw ${rawLen}` : ""}, fp ${fp})` : "missing";
+  const meta = [
+    `Endpoint: GET ${d.baseUrl}/get_balance`,
+    d.customBaseUrl ? "custom base URL" : null,
+    `api=${fmtKey(d.apiKeySet, d.apiKeyLength, d.apiKeyRawLength, d.apiKeyRawDiffersFromTrimmed, d.apiKeyFingerprint)}`,
+    `secret=${fmtKey(d.secretKeySet, d.secretKeyLength, d.secretKeyRawLength, d.secretKeyRawDiffersFromTrimmed, d.secretKeyFingerprint)}`,
+    warnings.length ? `Warnings: ${warnings.join("; ")}` : null,
+    `Outbound IP (dynamic): ${ip}`,
+    !d.webhookTokenSet ? "Webhook note: STEADFAST_WEBHOOK_TOKEN is not set (separate from API auth)" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   try {
-    const { steadfastBalance } = await import("@/lib/couriers/steadfast");
     const b = await steadfastBalance();
     return {
-      ok: `Steadfast accepted the keys. Balance: ${taka(Math.round(Number(b) * 100))}. This server's IP: ${ip}`,
+      ok: `Steadfast accepted the keys. Balance: ${taka(Math.round(Number(b) * 100))}. ${meta}`,
     };
   } catch (e) {
+    const msg = e instanceof Error ? e.message : "Steadfast check failed.";
     const status = (e as { status?: number }).status;
+    const statusNote = status && !msg.includes(`HTTP ${status}`) ? ` (HTTP ${status})` : "";
     return {
-      error: `${e instanceof Error ? e.message : "Steadfast check failed."}${status ? ` (HTTP ${status})` : ""} This server's IP: ${ip}`,
+      error: `${msg}${statusNote} ${meta}`,
     };
   }
 }

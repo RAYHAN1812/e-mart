@@ -1,21 +1,129 @@
 import "server-only";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { OrderStatus } from "@/lib/order-status";
 
 /**
  * Steadfast (Packzy) merchant API. Keys live only in server environment variables:
  * STEADFAST_API_KEY, STEADFAST_SECRET_KEY and, for delivery updates, STEADFAST_WEBHOOK_TOKEN.
  */
-const BASE_URL = process.env.STEADFAST_BASE_URL || "https://portal.packzy.com/api/v1";
+const DEFAULT_BASE_URL = "https://portal.packzy.com/api/v1";
+
+function getBaseUrl() {
+  const configured = process.env.STEADFAST_BASE_URL?.trim();
+  return (configured || DEFAULT_BASE_URL).replace(/\/+$/, "");
+}
 
 export class SteadfastError extends Error {
   constructor(
     message: string,
     readonly status?: number,
+    readonly attemptsLeft?: number,
+    readonly endpoint?: string,
   ) {
     super(message);
     this.name = "SteadfastError";
   }
+}
+
+export type SteadfastKeyIssue =
+  | "leading_or_trailing_whitespace"
+  | "wrapped_in_quotes"
+  | "escaped_newline"
+  | "internal_whitespace"
+  | "non_ascii_or_invisible"
+  | "starts_with_label";
+
+export type SteadfastDiagnostics = {
+  apiKeySet: boolean;
+  secretKeySet: boolean;
+  webhookTokenSet: boolean;
+  apiKeyLength: number;
+  secretKeyLength: number;
+  apiKeyRawLength: number;
+  secretKeyRawLength: number;
+  apiKeyRawDiffersFromTrimmed: boolean;
+  secretKeyRawDiffersFromTrimmed: boolean;
+  apiKeyFingerprint: string | null;
+  secretKeyFingerprint: string | null;
+  keysIdentical: boolean;
+  apiKeyIssues: SteadfastKeyIssue[];
+  secretKeyIssues: SteadfastKeyIssue[];
+  baseUrl: string;
+  customBaseUrl: boolean;
+};
+
+/** One-way 12-hex SHA-256 fingerprint of a UTF-8 string for comparing local vs prod values without exposing secrets. */
+export function credentialFingerprint(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex").slice(0, 12).toUpperCase();
+}
+
+function inspectKey(raw: string | undefined): {
+  set: boolean;
+  length: number;
+  rawLength: number;
+  rawDiffersFromTrimmed: boolean;
+  fingerprint: string | null;
+  issues: SteadfastKeyIssue[];
+} {
+  if (!raw) return { set: false, length: 0, rawLength: 0, rawDiffersFromTrimmed: false, fingerprint: null, issues: [] };
+  const trimmed = raw.trim();
+  if (!trimmed)
+    return {
+      set: false,
+      length: 0,
+      rawLength: raw.length,
+      rawDiffersFromTrimmed: true,
+      fingerprint: null,
+      issues: ["leading_or_trailing_whitespace"],
+    };
+  const issues: SteadfastKeyIssue[] = [];
+  if (raw !== trimmed) issues.push("leading_or_trailing_whitespace");
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  )
+    issues.push("wrapped_in_quotes");
+  if (/\\[rnt]/.test(trimmed)) issues.push("escaped_newline");
+  if (/\s/.test(trimmed)) issues.push("internal_whitespace");
+  if (/[^\x20-\x7E]/.test(trimmed)) issues.push("non_ascii_or_invisible");
+  if (/^(api[-_ ]?key|secret[-_ ]?key|bearer)\s*[:=]/i.test(trimmed)) issues.push("starts_with_label");
+  return {
+    set: true,
+    length: trimmed.length,
+    rawLength: raw.length,
+    rawDiffersFromTrimmed: raw !== trimmed,
+    fingerprint: credentialFingerprint(trimmed),
+    issues,
+  };
+}
+
+/**
+ * Returns non-secret metadata about Steadfast configuration so admins can diagnose
+ * malformed, swapped, duplicated, or missing environment variables without exposing values.
+ */
+export function steadfastDiagnostics(): SteadfastDiagnostics {
+  const api = inspectKey(process.env.STEADFAST_API_KEY);
+  const secret = inspectKey(process.env.STEADFAST_SECRET_KEY);
+  const apiTrimmed = process.env.STEADFAST_API_KEY?.trim() ?? "";
+  const secretTrimmed = process.env.STEADFAST_SECRET_KEY?.trim() ?? "";
+  return {
+    apiKeySet: api.set,
+    secretKeySet: secret.set,
+    webhookTokenSet: !!process.env.STEADFAST_WEBHOOK_TOKEN?.trim(),
+    apiKeyLength: api.length,
+    secretKeyLength: secret.length,
+    apiKeyRawLength: api.rawLength,
+    secretKeyRawLength: secret.rawLength,
+    apiKeyRawDiffersFromTrimmed: api.rawDiffersFromTrimmed,
+    secretKeyRawDiffersFromTrimmed: secret.rawDiffersFromTrimmed,
+    apiKeyFingerprint: api.fingerprint,
+    secretKeyFingerprint: secret.fingerprint,
+    keysIdentical: api.set && secret.set && apiTrimmed === secretTrimmed,
+    apiKeyIssues: api.issues,
+    secretKeyIssues: secret.issues,
+    baseUrl: getBaseUrl(),
+    customBaseUrl: !!process.env.STEADFAST_BASE_URL?.trim(),
+  };
 }
 
 export function steadfastConfigured() {
@@ -31,9 +139,10 @@ function headers() {
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const endpoint = `${getBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}${path}`, {
+    res = await fetch(endpoint, {
       ...init,
       headers: headers(),
       cache: "no-store",
@@ -42,10 +151,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   } catch (e) {
     if (e instanceof SteadfastError) throw e;
     // Status 0 marks "no answer": the booking may or may not have reached Steadfast.
-    throw new SteadfastError("Couldn't reach Steadfast. Try again in a minute.", 0);
+    throw new SteadfastError("Couldn't reach Steadfast. Try again in a minute.", 0, undefined, endpoint);
   }
   const body = (await res.json().catch(() => null)) as
-    (T & { status?: number; message?: string; errors?: unknown }) | null;
+    (T & { status?: number; message?: string; errors?: unknown; attempts_left?: number }) | null;
   if (!res.ok || !body || (typeof body.status === "number" && body.status >= 400)) {
     const fieldErrors =
       body?.errors && typeof body.errors === "object"
@@ -56,17 +165,21 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     const text = (fieldErrors || body?.message || "").toString().trim();
     // The code Steadfast puts in the body can be worse than the HTTP status (HTTP 200 with a 4xx body).
     const code = typeof body?.status === "number" && body.status >= 400 ? body.status : res.status;
+    const attemptsLeft = typeof body?.attempts_left === "number" ? body.attempts_left : undefined;
+    const attemptsNote = attemptsLeft !== undefined ? ` Attempts left: ${attemptsLeft}.` : "";
     throw new SteadfastError(
       text
         ? `Steadfast: ${text}${code === 401 ? " (HTTP 401)" : ""}${
             code === 401 && /not active/i.test(text)
               ? ". Steadfast says the merchant account isn't active for booking. Ask Steadfast to activate it."
               : ""
-          }`
+          }${attemptsNote}`
         : code === 401
-          ? "Steadfast rejected the API key or secret key set on the server (HTTP 401)."
+          ? `Steadfast rejected the API key or secret key set on the server (HTTP 401).${attemptsNote}`
           : `Steadfast returned ${code}.`,
       code,
+      attemptsLeft,
+      endpoint,
     );
   }
   return body;
@@ -166,7 +279,7 @@ export const steadfastStatusLabel: Record<string, string> = {
 
 /** Checks the Bearer token Steadfast sends with delivery updates, in constant time. */
 export function verifySteadfastWebhook(authorization: string | null): boolean {
-  const expected = process.env.STEADFAST_WEBHOOK_TOKEN;
+  const expected = process.env.STEADFAST_WEBHOOK_TOKEN?.trim();
   if (!expected || !authorization?.startsWith("Bearer ")) return false;
   const got = Buffer.from(authorization.slice(7).trim());
   const want = Buffer.from(expected);

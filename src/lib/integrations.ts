@@ -4,7 +4,7 @@ import "server-only";
  * Which outside services have credentials on this server. Used to show staff what is ready;
  * the values themselves never leave the server.
  */
-const has = (...keys: string[]) => keys.every((k) => !!process.env[k]);
+const has = (...keys: string[]) => keys.every((k) => !!process.env[k]?.trim());
 
 export function integrationStatus() {
   return {
