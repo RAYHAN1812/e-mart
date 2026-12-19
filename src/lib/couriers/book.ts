@@ -266,7 +266,7 @@ export async function applyCourierUpdate(
   consignmentId: string,
   status: string,
   raw: unknown,
-  meta?: { description?: string | null; occurredAt?: string | null },
+  meta?: { description?: string | null; occurredAt?: string | null; idempotencyKey?: string | null },
 ) {
   const admin = createSupabaseAdminClient();
   type ShipmentRow = {
@@ -290,6 +290,8 @@ export async function applyCourierUpdate(
       .eq("courier", courier)
       .eq("consignment_id", consignmentId)
       .maybeSingle();
+    // A failure that is not "column missing" must reach the caller so the courier retries the event.
+    if (fallback.error) throw new Error(`shipment lookup failed: ${fallback.error.message}`);
     if (fallback.data) {
       shipment = {
         ...(fallback.data as unknown as Omit<ShipmentRow, "last_synced_at">),
@@ -304,7 +306,8 @@ export async function applyCourierUpdate(
   const normalizedStatus = status.trim().toLowerCase();
   const nowIso = new Date().toISOString();
   const occurredAt = meta?.occurredAt || nowIso;
-  const eventKey = courierEventKey(normalizedStatus, raw);
+  // The courier's Idempotency-Key identifies one event across retries; otherwise hash the payload.
+  const eventKey = meta?.idempotencyKey ? `idem:${meta.idempotencyKey}` : courierEventKey(normalizedStatus, raw);
 
   // The same delivery retried by the courier has the same key and is ignored, so history has one row.
   const event = {
@@ -318,10 +321,13 @@ export async function applyCourierUpdate(
     .from("shipment_events")
     .upsert({ ...event, event_key: eventKey }, { onConflict: "shipment_id,event_key", ignoreDuplicates: true });
   // Before the dedupe migration is applied the column is missing; keep recording history the old way.
+  // Any other failure means the event was not saved, so it is thrown for the caller to answer 5xx.
   if (eventError) {
-    await admin
+    if (!isMissingColumn(eventError)) throw new Error(`shipment event not saved: ${eventError.message}`);
+    const { error: legacyError } = await admin
       .from("shipment_events")
       .upsert(event, { onConflict: "shipment_id,status,occurred_at", ignoreDuplicates: true });
+    if (legacyError) throw new Error(`shipment event not saved: ${legacyError.message}`);
   }
 
   const shouldApply = shouldApplyShipmentStatus(
@@ -338,14 +344,18 @@ export async function applyCourierUpdate(
     .from("shipments")
     .update({ status: normalizedStatus, last_synced_at: nowIso })
     .eq("id", shipment.id);
-  if (synced.error) await admin.from("shipments").update({ status: normalizedStatus }).eq("id", shipment.id);
+  if (synced.error) {
+    if (!isMissingColumn(synced.error)) throw new Error(`shipment not updated: ${synced.error.message}`);
+    const plain = await admin.from("shipments").update({ status: normalizedStatus }).eq("id", shipment.id);
+    if (plain.error) throw new Error(`shipment not updated: ${plain.error.message}`);
+  }
 
   const target =
     courier === "steadfast" ? orderStatusForSteadfast(normalizedStatus) : orderStatusForPathao(normalizedStatus);
   const from = shipment.orders?.status;
   if (target && from && from !== target) {
     const path: OrderStatus[] = target === "delivered" ? ["out_for_delivery", "delivered"] : ["returned"];
-    await walkStatus(
+    const walkError = await walkStatus(
       async (to) =>
         admin.rpc("set_order_status", {
           p_order_id: shipment.order_id,
@@ -355,6 +365,48 @@ export async function applyCourierUpdate(
       from,
       path,
     );
+    if (walkError) throw new Error(`order status not updated: ${walkError}`);
   }
   return { found: true as const, applied: true as const };
+}
+
+/** True when PostgREST/Postgres says a column is missing (a migration not applied yet). */
+function isMissingColumn(error: { code?: string; message?: string }) {
+  return error.code === "42703" || error.code === "PGRST204" || /column .* does not exist/i.test(error.message ?? "");
+}
+
+/**
+ * Stores a courier tracking message (no status change) in the shipment's history.
+ * Throws when it could not be saved so a webhook can answer 5xx and be retried.
+ */
+export async function recordCourierNote(
+  courier: BookableCourier,
+  consignmentId: string,
+  raw: unknown,
+  meta: { description: string | null; occurredAt?: string | null; idempotencyKey?: string | null },
+) {
+  const admin = createSupabaseAdminClient();
+  const { data: shipment, error } = await admin
+    .from("shipments")
+    .select("id, status")
+    .eq("courier", courier)
+    .eq("consignment_id", consignmentId)
+    .maybeSingle<{ id: string; status: string }>();
+  if (error) throw new Error(`shipment lookup failed: ${error.message}`);
+  if (!shipment) return { found: false as const };
+  if (!meta.description) return { found: true as const };
+  const key = meta.idempotencyKey ? `idem:${meta.idempotencyKey}` : courierEventKey(`note:${shipment.status}`, raw);
+  const { error: saveError } = await admin.from("shipment_events").upsert(
+    {
+      shipment_id: shipment.id,
+      status: shipment.status,
+      description: meta.description,
+      occurred_at: meta.occurredAt || new Date().toISOString(),
+      raw: raw ?? {},
+      event_key: key,
+    },
+    { onConflict: "shipment_id,event_key", ignoreDuplicates: true },
+  );
+  if (saveError) throw new Error(`shipment event not saved: ${saveError.message}`);
+  return { found: true as const };
 }
