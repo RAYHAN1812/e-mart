@@ -38,6 +38,13 @@ const iconMap: Record<string, LucideIcon> = {
 };
 
 export function LandingIcon({ name, className }: { name: string; className?: string }) {
+  if (name === "none") return null;
+  if (name === "tick")
+    return (
+      <span aria-hidden className={className}>
+        ✅
+      </span>
+    );
   const Icon = iconMap[name] ?? CheckCircle2;
   return <Icon className={className} aria-hidden />;
 }
@@ -57,6 +64,8 @@ export const FEATURE_ICON_LABELS: { value: string; label: string }[] = [
   { value: "leaf", label: "Natural" },
   { value: "badge-percent", label: "Discount" },
   { value: "refresh", label: "Warranty" },
+  { value: "tick", label: "Green tick ✅" },
+  { value: "none", label: "None (no symbol)" },
 ];
 
 export const TRUST_ICON_LABELS: { value: string; label: string }[] = [

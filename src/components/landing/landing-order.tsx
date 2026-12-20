@@ -1,4 +1,5 @@
 "use client";
+import { UiTextProvider, useUiText } from "@/components/ui-settings-provider";
 import { Check, Truck } from "lucide-react";
 import { useState } from "react";
 import type { DeliveryFees } from "@/components/checkout/address-fields";
@@ -33,6 +34,8 @@ export function LandingOrder({
   accentColor,
   ctaBgColor,
   ctaTextColor,
+  priceNote,
+  showDeliveryTime = true,
 }: {
   variants: Variant[];
   methods: Record<string, boolean>;
@@ -45,6 +48,10 @@ export function LandingOrder({
   accentColor?: string;
   ctaBgColor?: string;
   ctaTextColor?: string;
+  /** Optional line under the price (empty hides it). */
+  priceNote?: string;
+  /** false hides the delivery-time line in the order summary. */
+  showDeliveryTime?: boolean;
 }) {
   const inStock = variants.filter((v) => v.available > 0);
   const firstInStock = inStock[0] ?? variants[0];
@@ -81,6 +88,7 @@ export function LandingOrder({
     resolvedTiers.find((t) => !t.outOfStock) ??
     resolvedTiers[0];
 
+  const uiText = useUiText();
   const [selectedTierId, setSelectedTierId] = useState<string | undefined>(defaultTier?.id);
   const [variantId, setVariantId] = useState(defaultTier?.variant.id ?? firstInStock?.id);
   const [qty, setQty] = useState(defaultTier?.quantity ?? 1);
@@ -219,6 +227,7 @@ export function LandingOrder({
               </p>
             ) : null}
           </div>
+          {priceNote?.trim() ? <p className="mt-0.5 text-xs text-muted-foreground">{priceNote.trim()}</p> : null}
         </div>
         {activeVariant.free_delivery ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
@@ -243,15 +252,17 @@ export function LandingOrder({
             "[&_button[type=submit]]:bg-[var(--lp-cta-bg)] [&_button[type=submit]]:text-[var(--lp-cta-text)] [&_button[type=submit]]:hover:opacity-90",
         )}
       >
-        <CheckoutForm
-          items={[{ variant_id: activeVariant.id, quantity: qty }]}
-          onQuantity={(_, q) => setQty(Math.max(1, Math.min(max, q)))}
-          methods={methods}
-          fees={fees}
-          source={`landing:${slug}`}
-          summaryPosition="inline"
-          submitLabel={ctaLabel}
-        />
+        <UiTextProvider deliveryTime={showDeliveryTime ? uiText.deliveryTime : ""}>
+          <CheckoutForm
+            items={[{ variant_id: activeVariant.id, quantity: qty }]}
+            onQuantity={(_, q) => setQty(Math.max(1, Math.min(max, q)))}
+            methods={methods}
+            fees={fees}
+            source={`landing:${slug}`}
+            summaryPosition="inline"
+            submitLabel={ctaLabel}
+          />
+        </UiTextProvider>
       </div>
     </div>
   );

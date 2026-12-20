@@ -348,12 +348,18 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
                   className="flex items-start gap-3 rounded-xl border border-black/8 p-3.5"
                   style={{ backgroundColor: cfg.theme.bg_color }}
                 >
-                  <span
-                    className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg text-white"
-                    style={{ backgroundColor: cfg.theme.accent_color }}
-                  >
-                    <LandingIcon name={f.icon} className="size-4" />
-                  </span>
+                  {f.icon === "none" ? null : f.icon === "tick" ? (
+                    <span aria-hidden className="mt-0.5 shrink-0 text-xl leading-8">
+                      ✅
+                    </span>
+                  ) : (
+                    <span
+                      className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg text-white"
+                      style={{ backgroundColor: cfg.theme.accent_color }}
+                    >
+                      <LandingIcon name={f.icon} className="size-4" />
+                    </span>
+                  )}
                   <div className="min-w-0 space-y-0.5">
                     <p className="text-sm font-semibold sm:text-base">{f.title}</p>
                     {f.description ? (
@@ -452,6 +458,8 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
             accentColor={cfg.theme.accent_color}
             ctaBgColor={cfg.theme.cta_bg_color}
             ctaTextColor={cfg.theme.cta_text_color}
+            priceNote={cfg.sections.price_note}
+            showDeliveryTime={cfg.sections.show_delivery_time}
           />
         </section>
 
