@@ -1,3 +1,6 @@
+import { RiskCheck } from "./risk-check";
+import { PhoneHistoryCard } from "@/components/admin/phone-history-card";
+import { getPhoneHistory } from "@/lib/admin/phone-history";
 import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -69,6 +72,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
   const o = await getAdminOrder(number);
   if (!o) notFound();
   const status = o.status as OrderStatus;
+  const phoneHistory = await getPhoneHistory(o.phone);
   const canWrite = can(ctx, "orders.write");
   const items = o.items as Item[];
   const history = [
@@ -302,6 +306,14 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
               )}
             />
           ) : null}
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-2 text-sm font-medium">Customer history (internal)</h2>
+            <PhoneHistoryCard h={phoneHistory} />
+          </section>
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-2 text-sm font-medium">Delivery risk</h2>
+            <RiskCheck phone={o.phone} />
+          </section>
           <section className="rounded-lg border bg-card p-4 text-sm">
             <h2 className="mb-2 font-medium">Delivery address</h2>
             <p>{o.address_line}</p>

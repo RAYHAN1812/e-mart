@@ -27,6 +27,11 @@ export async function convertDraft(_: DraftActionState, form: FormData): Promise
   const parsed = convertSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Details are not valid." };
   const v = parsed.data;
+  if (!v.district || !v.area)
+    return {
+      error:
+        "The customer did not choose a delivery area, so the delivery charge can't be set. Ask them to order again.",
+    };
   const db = await createSupabaseServerClient();
   const { data: draft } = await db
     .from("checkout_drafts")
@@ -94,4 +99,16 @@ export async function updateDraft(_: DraftActionState, form: FormData): Promise<
   revalidatePath("/admin/incomplete-orders");
   revalidatePath(`/admin/incomplete-orders/${id}`);
   return { ok: intent === "dismiss" ? "Dismissed." : intent === "reopen" ? "Reopened." : "Note saved." };
+}
+
+/** Permanently deletes one incomplete order (checkout draft). Real orders and customers are never touched. */
+export async function deleteDraft(id: string): Promise<{ ok?: string; error?: string }> {
+  await requirePermission("orders.write");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "Unknown incomplete order." };
+  const db = await createSupabaseServerClient();
+  const { data, error } = await db.from("checkout_drafts").delete().eq("id", id).select("id");
+  if (error) return { error: "Couldn't delete it." };
+  if (!data?.length) return { error: "It was already deleted, or you don't have permission." };
+  revalidatePath("/admin/incomplete-orders");
+  return { ok: "Deleted." };
 }
