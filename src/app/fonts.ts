@@ -6,15 +6,17 @@ import { Hind_Siliguri, Noto_Sans_Bengali } from "next/font/google";
  */
 export const notoBengali = Noto_Sans_Bengali({
   subsets: ["bengali", "latin"],
-  weight: ["500", "600", "700"],
+  weight: ["600", "700"],
   variable: "--font-display-face",
   display: "swap",
+  // Headings fall back to the body face for a moment; the file is fetched only for the glyphs a page uses.
+  preload: false,
 });
 
 /** Body text: Hind Siliguri, a highly legible Bengali and Latin text face. */
 export const hindSiliguri = Hind_Siliguri({
   subsets: ["bengali", "latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "600", "700"],
   variable: "--font-body",
   display: "swap",
 });

@@ -8,6 +8,7 @@ import { AlertTriangle, MessageSquareText } from "lucide-react";
 import { DailyChart, type DailyPoint } from "@/components/admin/daily-chart";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
 import { StatusDonut } from "@/components/admin/status-donut";
+import { CourierStats } from "@/components/admin/courier-stats";
 import { StatCard } from "@/components/admin/stat-card";
 import { can } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/session";
@@ -364,6 +365,9 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
           ) : null}
         </section>
       </div>
+      <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}>
+        <CourierStats />
+      </Suspense>
     </div>
   );
 }

@@ -174,8 +174,8 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
           orderButtonStyle={product.text_style.order_button}
           cartButtonStyle={product.text_style.cart_button}
           colors={ui.buttons}
-          detailsMobile={product.specs.length > 0}
-          description={descriptionNode}
+          detailsMobile
+          description={product.specs.length > 0 ? descriptionNode : null}
           contact={
             <ContactButtons
               whatsapp={brand.contact.whatsapp}
@@ -196,7 +196,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                     label: product.text_style.details_tab?.text || "পণ্যের বিস্তারিত",
                     content: (
                       <div className="space-y-6 font-sans">
-                        <div className="max-lg:hidden">
+                        <div className={product.specs.length > 0 ? "max-lg:hidden" : undefined}>
                           {product.text_style.description?.hidden
                             ? null
                             : (descriptionNode ?? (
