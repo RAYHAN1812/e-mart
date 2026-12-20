@@ -1,4 +1,11 @@
 import "server-only";
+import { cacheLife } from "next/cache";
+import {
+  getSteadfastFraudScore,
+  SteadfastError,
+  steadfastConfigured,
+  type SteadfastFraudScore,
+} from "@/lib/couriers/steadfast";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizePhone } from "./phone-history";
 
@@ -69,4 +76,33 @@ export async function runRiskCheck(rawPhone: string): Promise<RiskResult | { err
   const level: RiskResult["level"] =
     !finished && !couriers.length ? "no_history" : bad === 0 ? "low" : (successRate ?? 0) >= 70 ? "medium" : "high";
   return { phone, couriers, orders: o, successRate, level };
+}
+
+export type ExternalRisk =
+  | { ok: true; source: string; checkedAt: string; data: SteadfastFraudScore }
+  | { ok: false; source: string; error: string };
+
+/** Cached per phone for a few hours so repeat clicks don't spend Steadfast's small lookup quota. Errors aren't cached. */
+async function cachedSteadfast(phone: string): Promise<{ data: SteadfastFraudScore; checkedAt: string }> {
+  "use cache";
+  cacheLife("hours");
+  return { data: await getSteadfastFraudScore(phone), checkedAt: new Date().toISOString() };
+}
+
+/** Steadfast's cross-merchant record for a phone number, server-side only. Pathao has no such API (see the UI note). */
+export async function runExternalSteadfastCheck(rawPhone: string): Promise<ExternalRisk> {
+  const source = "Steadfast merchant API (/fraud_check/score)";
+  const phone = normalizePhone(rawPhone);
+  if (!phone) return { ok: false, source, error: "This order has no valid mobile number to check." };
+  if (!steadfastConfigured()) return { ok: false, source, error: "Steadfast keys are not set on the server." };
+  try {
+    const r = await cachedSteadfast(phone);
+    return { ok: true, source, ...r };
+  } catch (e) {
+    return {
+      ok: false,
+      source,
+      error: e instanceof SteadfastError ? e.message : "Steadfast couldn't be reached. Try again.",
+    };
+  }
 }

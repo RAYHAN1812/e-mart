@@ -24,6 +24,8 @@ export class PathaoError extends Error {
 
 const required = ["PATHAO_CLIENT_ID", "PATHAO_CLIENT_SECRET", "PATHAO_USERNAME", "PATHAO_PASSWORD", "PATHAO_STORE_ID"];
 export const pathaoConfigured = () => required.every((k) => !!process.env[k]);
+/** Names (never values) of the required Pathao variables that are not set on the server. */
+export const pathaoMissing = () => required.filter((k) => !process.env[k]);
 
 let token: { value: string; expiresAt: number } | null = null;
 

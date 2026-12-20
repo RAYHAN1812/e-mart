@@ -144,27 +144,39 @@ export function CourierBooking({
 }: {
   orderId: string;
   number: string;
-  couriers: { id: "steadfast" | "pathao"; name: string; ready: boolean }[];
+  couriers: { id: "steadfast" | "pathao"; name: string; ready: boolean; missing?: string[] }[];
 }) {
   const [state, action, pending] = useActionState(bookShipment, {});
-  const ready = couriers.filter((c) => c.ready);
   return (
-    <div className="space-y-2">
-      {ready.length ? (
-        <form action={action} className="flex flex-wrap gap-2">
-          <input type="hidden" name="orderId" value={orderId} />
-          <input type="hidden" name="number" value={number} />
-          {ready.map((c) => (
-            <Button key={c.id} type="submit" name="courier" value={c.id} size="sm" disabled={pending}>
+    <div className="space-y-3">
+      <form action={action} className="grid gap-2 sm:grid-cols-2">
+        <input type="hidden" name="orderId" value={orderId} />
+        <input type="hidden" name="number" value={number} />
+        {couriers.map((c) => (
+          <div key={c.id} className="space-y-1">
+            <Button
+              type="submit"
+              name="courier"
+              value={c.id}
+              size="sm"
+              className="w-full"
+              variant={c.id === "steadfast" ? "default" : "outline"}
+              disabled={pending || !c.ready}
+            >
               {pending ? "Booking…" : `Book with ${c.name}`}
             </Button>
-          ))}
-        </form>
-      ) : (
-        <p className="text-muted-foreground">
-          Add the Steadfast or Pathao keys to the server environment to book couriers from here.
-        </p>
-      )}
+            {c.ready ? null : (
+              <p className="text-xs text-muted-foreground">
+                {c.name} isn&apos;t set up on the server yet
+                {c.missing?.length ? `: add ${c.missing.join(", ")}.` : "."}
+              </p>
+            )}
+          </div>
+        ))}
+      </form>
+      <p className="text-xs text-muted-foreground">
+        One courier per order. If a booking fails you can retry; a booked parcel can&apos;t be booked again.
+      </p>
       <Result state={state} />
     </div>
   );
