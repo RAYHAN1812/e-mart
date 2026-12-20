@@ -365,7 +365,10 @@ export type SteadfastFraudScore = {
   fraudCategories: string[];
 };
 
-const numOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const numOrNull = (v: unknown) => {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+};
 
 /**
  * A customer's record across Steadfast merchants: GET /fraud_check/score/{phone} on the same keyed merchant API

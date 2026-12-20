@@ -73,3 +73,33 @@ describe("normalizePhone", () => {
     expect(normalizePhone("02123456789")).toBeNull();
   });
 });
+
+describe("fraud score parsing details", () => {
+  it("reads numeric strings, treats nulls as unknown and accepts an all-null answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      reply(200, { status: 200, delivery_ratio: "75", cancellation_ratio: null, total_reports: 0 }),
+    );
+    const r = await getSteadfastFraudScore("01712345678");
+    expect(r.deliveryRatio).toBe(75);
+    expect(r.cancellationRatio).toBeNull();
+    expect(r.totalReports).toBe(0);
+    expect(r.fraudCategories).toEqual([]);
+  });
+
+  it("trims pasted keys and never puts them in the URL", async () => {
+    vi.stubEnv("STEADFAST_API_KEY", "  key-with-space \n");
+    const f = reply(200, { status: 200, delivery_ratio: 1 });
+    vi.stubGlobal("fetch", f);
+    await getSteadfastFraudScore("01712345678");
+    expect(f.mock.calls[0][1].headers["Api-Key"]).toBe("key-with-space");
+    expect(String(f.mock.calls[0][0])).not.toContain("key-with-space");
+  });
+
+  it("makes no request for a bad number", async () => {
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    await expect(getSteadfastFraudScore("abc")).rejects.toThrow();
+    expect(f).not.toHaveBeenCalled();
+  });
+});

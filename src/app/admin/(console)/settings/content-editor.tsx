@@ -113,6 +113,10 @@ export function ContentEditor({
           </Button>
         </div>
       </div>
+      <p className="text-xs text-muted-foreground">
+        This editor covers {SLOTS.length} texts so far; other wording is still set in the code. See
+        docs/SITE_TEXT_EDITOR.md for the list and the plan.
+      </p>
       {msg.error ? (
         <p role="alert" className="text-sm text-destructive">
           {msg.error}

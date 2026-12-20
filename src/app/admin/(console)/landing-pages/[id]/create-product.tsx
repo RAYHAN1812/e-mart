@@ -107,16 +107,16 @@ export function CreateLandingProduct({
         packages,
       });
       if (r.error || !r.product) return setError(r.error ?? "The product couldn't be created.");
-      const defaultTitle = pkgs[def]?.label;
-      onCreated(r.product, r.product.variants.find((v) => v.title === defaultTitle)?.id ?? null);
+      onCreated(r.product, r.defaultVariantId ?? null);
     });
 
   const off = !canWrite || pending;
   return (
     <div className="space-y-4 rounded-lg border bg-secondary/20 p-3.5">
       <p className="text-xs text-muted-foreground">
-        This adds a real product to your catalog (shown on the shop if Active). The landing page then uses it. Prices
-        are saved on the product&apos;s packages, so checkout, orders and analytics read the same numbers.
+        This adds a real product to your catalog. The landing page can only go live while the product is Active. The
+        landing page then uses it. Prices are saved on the product&apos;s packages, so checkout, orders and analytics
+        read the same numbers.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1 sm:col-span-2">
@@ -149,8 +149,8 @@ export function CreateLandingProduct({
             onChange={(e) => setStatus(e.target.value as "active" | "draft")}
             disabled={off}
           >
-            <option value="active">Active (needed for the landing page to go live)</option>
-            <option value="draft">Draft (hidden everywhere)</option>
+            <option value="active">Active (shown on the shop)</option>
+            <option value="draft">Draft (hidden)</option>
           </select>
         </div>
         <div className="space-y-1 sm:col-span-2">
@@ -271,8 +271,20 @@ export function CreateLandingProduct({
                 <input
                   type="checkbox"
                   checked={p.active}
-                  onChange={(e) => setPkg(i, { active: e.target.checked })}
-                  disabled={off}
+                  onChange={(e) => {
+                    setPkg(i, { active: e.target.checked });
+                    // The pre-selected package must be available: hand it to the first other available one.
+                    if (!e.target.checked && def === i) {
+                      const other = pkgs.findIndex((x, j) => j !== i && x.active);
+                      if (other >= 0) setDef(other);
+                    }
+                  }}
+                  disabled={off || (p.active && pkgs.filter((x) => x.active).length === 1)}
+                  title={
+                    p.active && pkgs.filter((x) => x.active).length === 1
+                      ? "At least one package must be available"
+                      : undefined
+                  }
                 />
                 Available
               </label>

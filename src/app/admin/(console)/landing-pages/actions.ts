@@ -7,6 +7,7 @@ import { landingConfigSchema, type LandingConfig } from "@/lib/landing/config";
 import { stripRichText } from "@/lib/landing/rich-text";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { checkImage } from "@/lib/uploads";
+import { landingProductSchema, packageSku } from "@/lib/landing/product-input";
 import { saveProduct } from "../products/actions";
 
 export type LandingSaveState = { ok?: string; error?: string; id?: string; slug?: string };
@@ -190,31 +191,10 @@ export async function deleteLandingPage(form: FormData) {
   redirect("/admin/landing-pages");
 }
 
-const landingProductSchema = z.object({
-  name: z.string().trim().min(2, "Give the product a name").max(200),
-  description: z.string().trim().max(20000).default(""),
-  category_id: z.string().uuid("Choose a category"),
-  status: z.enum(["draft", "active"]),
-  images: z.array(z.string().trim().min(1).max(500)).max(10).default([]),
-  track_stock: z.boolean().default(false),
-  stock: z.coerce.number().int().min(0).max(1_000_000).default(0),
-  packages: z
-    .array(
-      z.object({
-        label: z.string().trim().min(1, "Every package needs a label").max(80),
-        description: z.string().trim().max(160).default(""),
-        price: z.number().int().min(1, "Every package needs a price").max(1_000_000_000),
-        compare_at: z.number().int().min(0).max(1_000_000_000).nullable().default(null),
-        active: z.boolean().default(true),
-        is_default: z.boolean().default(false),
-      }),
-    )
-    .min(1, "Add at least one package or price")
-    .max(8),
-});
-
 export type LandingProductResult = {
   error?: string;
+  /** Id of the variant saved as the pre-selected package (never matched by title). */
+  defaultVariantId?: string | null;
   product?: {
     id: string;
     name: string;
@@ -246,10 +226,8 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
   const suffix = crypto.randomUUID().slice(0, 6);
   const slug = base.length >= 2 ? `${base}-${suffix}` : `product-${suffix}`;
   const pkgs = p.packages;
-  const defaultIdx = Math.max(
-    0,
-    pkgs.findIndex((x) => x.is_default && x.active),
-  );
+  // The schema guarantees exactly one default and that it is active.
+  const defaultIdx = pkgs.findIndex((x) => x.is_default);
   const saved = await saveProduct({
     name: p.name,
     slug,
@@ -271,7 +249,7 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
     specs: [],
     images: p.images.map((path) => ({ storage_path: path, alt: p.name })),
     variants: pkgs.map((x, i) => ({
-      sku: `LP-${suffix}-${i + 1}`.toUpperCase(),
+      sku: packageSku(suffix, i),
       title: x.label,
       options: (pkgs.length > 1
         ? { Package: x.description ? `${x.label} (${x.description})`.slice(0, 160) : x.label }
@@ -290,7 +268,7 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
   const { data: row } = await db
     .from("products")
     .select(
-      "id, name, slug, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, is_active, position)",
+      "id, name, slug, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, is_active, is_default, position)",
     )
     .eq("id", saved.savedId)
     .maybeSingle();
@@ -301,12 +279,15 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
     price: number;
     compare_at_price: number | null;
     is_active: boolean;
+    is_default: boolean;
     position: number;
   };
+  const rows = (row.variants as V[] | null) ?? [];
   const imgs = [...((row.images as { storage_path: string; position: number }[] | null) ?? [])].sort(
     (a, b) => a.position - b.position,
   );
   return {
+    defaultVariantId: rows.find((v) => v.is_default && v.is_active)?.id ?? null,
     product: {
       id: row.id as string,
       name: row.name as string,
