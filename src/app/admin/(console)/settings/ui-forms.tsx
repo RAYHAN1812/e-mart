@@ -129,7 +129,7 @@ export function UiSettingsForm({ ui, readOnly }: { ui: UiSettings; readOnly: boo
           title="Order restriction message"
           hint="Shown when the same device tries to place a second order within 24 hours. The 24-hour rule itself does not change."
         >
-          <Text label="Message" name="deviceBlocked" defaultValue={ui.texts.deviceBlocked} maxLength={300} required />
+          <Text label="Message" name="deviceBlocked" defaultValue={ui.texts.deviceBlocked} maxLength={300} />
         </Group>
 
         <Group
@@ -141,7 +141,6 @@ export function UiSettingsForm({ ui, readOnly }: { ui: UiSettings; readOnly: boo
             name="deliveryTime"
             defaultValue={ui.texts.deliveryTime}
             maxLength={160}
-            required
           />
           <p className="text-xs text-muted-foreground sm:col-span-2">
             Preview: {fillTemplate(ui.texts.deliveryTime, { min: 3, max: 5 })}
@@ -152,27 +151,19 @@ export function UiSettingsForm({ ui, readOnly }: { ui: UiSettings; readOnly: boo
           title="Order confirmation messages"
           hint="The order number, phone, status and delivery days come from the order. Use {number}, {phone}, {status}, {min} and {max} where you want them."
         >
-          <Text
-            label="Thank-you heading"
-            name="thanksHeading"
-            defaultValue={ui.texts.thanksHeading}
-            maxLength={160}
-            required
-          />
+          <Text label="Thank-you heading" name="thanksHeading" defaultValue={ui.texts.thanksHeading} maxLength={160} />
           <Text
             label="Confirmation message"
             name="confirmMessage"
             defaultValue={ui.texts.confirmMessage}
             maxLength={400}
-            required
           />
-          <Text label="Status line" name="statusLine" defaultValue={ui.texts.statusLine} maxLength={160} required />
+          <Text label="Status line" name="statusLine" defaultValue={ui.texts.statusLine} maxLength={160} />
           <Text
             label="Estimated delivery line"
             name="estimatedDelivery"
             defaultValue={ui.texts.estimatedDelivery}
             maxLength={200}
-            required
           />
         </Group>
 

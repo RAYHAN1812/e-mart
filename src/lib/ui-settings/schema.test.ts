@@ -9,11 +9,13 @@ describe("ui settings", () => {
   it("keeps valid stored values and defaults blank texts", () => {
     const m = mergeUiSettings({
       buttons: { call: { bg: "#112233", fg: "#FFFFFF" } },
-      texts: { deliveryTime: "", thanksHeading: "Thanks!" },
+      texts: { deliveryTime: "", thanksHeading: "Thanks!", statusLine: "" },
     });
     expect(m.buttons.call).toEqual({ bg: "#112233", fg: "#FFFFFF" });
     expect(m.texts.thanksHeading).toBe("Thanks!");
-    expect(m.texts.deliveryTime).toBe(defaultUiSettings.texts.deliveryTime);
+    // A blank delivery time stays blank (the line is hidden); other blanks use the default wording.
+    expect(m.texts.deliveryTime).toBe("");
+    expect(m.texts.statusLine).toBe(defaultUiSettings.texts.statusLine);
   });
   it("fills placeholders and leaves unknown ones", () => {
     expect(fillTemplate("Order {number}: {min}-{max} {x}", { number: "SM-1", min: 3, max: 5 })).toBe(

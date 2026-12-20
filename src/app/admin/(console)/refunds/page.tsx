@@ -1,3 +1,4 @@
+import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -59,7 +60,7 @@ async function Refunds() {
           <div className="flex flex-wrap items-center gap-2">
             {r.order ? (
               <Link href={`/admin/orders/${r.order.number}`} className="font-medium text-primary hover:underline">
-                {r.order.number}
+                {displayOrderNumber(r.order.number)}
               </Link>
             ) : null}
             <Badge tone={refundStatusTone(r.status)}>{refundStatusLabel(r.status)}</Badge>

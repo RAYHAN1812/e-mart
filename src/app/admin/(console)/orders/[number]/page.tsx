@@ -1,3 +1,7 @@
+import { RiskCheck } from "./risk-check";
+import { PhoneHistoryCard } from "@/components/admin/phone-history-card";
+import { getPhoneHistory } from "@/lib/admin/phone-history";
+import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -68,6 +72,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
   const o = await getAdminOrder(number);
   if (!o) notFound();
   const status = o.status as OrderStatus;
+  const phoneHistory = await getPhoneHistory(o.phone);
   const canWrite = can(ctx, "orders.write");
   const items = o.items as Item[];
   const history = [
@@ -141,7 +146,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             Orders
           </Link>
           <h1 className="mt-0.5 flex items-center gap-3 text-xl font-semibold">
-            {o.number} <OrderStatusBadge status={status} />
+            {displayOrderNumber(o.number)} <OrderStatusBadge status={status} />
           </h1>
           <p className="text-sm text-muted-foreground">Placed {when(o.placed_at)}</p>
           <Link
@@ -301,6 +306,14 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
               )}
             />
           ) : null}
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-2 text-sm font-medium">Customer history (internal)</h2>
+            <PhoneHistoryCard h={phoneHistory} />
+          </section>
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-2 text-sm font-medium">Delivery risk</h2>
+            <RiskCheck phone={o.phone} />
+          </section>
           <section className="rounded-lg border bg-card p-4 text-sm">
             <h2 className="mb-2 font-medium">Delivery address</h2>
             <p>{o.address_line}</p>

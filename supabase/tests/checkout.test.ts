@@ -73,7 +73,10 @@ describe("checkout totals", () => {
       "invalid_phone",
     );
     const ok = await placeOrder(c, orderPayload({ customer: { name: "A B", phone: "+8801911000000" } }));
-    expect(ok.number).toMatch(/^[A-Z]{2,4}-\d{6}-\d{5}$/);
+    expect(ok.number).toMatch(/^\d{5,}$/);
+    expect(Number(ok.number)).toBeGreaterThanOrEqual(10001);
+    const next = await placeOrder(c, orderPayload({ customer: { name: "B Two", phone: "01712345679", email: null } }));
+    expect(Number(next.number)).toBeGreaterThan(Number(ok.number));
   });
 });
 

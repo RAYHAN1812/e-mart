@@ -1,3 +1,4 @@
+import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
@@ -29,7 +30,7 @@ export default async function OrdersPage() {
                 className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-surface"
               >
                 <div>
-                  <p className="font-medium">{o.number}</p>
+                  <p className="font-medium">{displayOrderNumber(o.number)}</p>
                   <p className="text-sm text-muted-foreground">
                     {new Date(o.placed_at).toLocaleDateString("en-GB", {
                       day: "numeric",

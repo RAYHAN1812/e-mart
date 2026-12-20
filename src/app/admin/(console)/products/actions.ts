@@ -1,7 +1,7 @@
 "use server";
 import { cleanStyles } from "@/lib/catalog/text-style";
 import { productSchema, type ProductInput } from "@/lib/admin/product-validation";
-import { updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { checkImage } from "@/lib/uploads";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
@@ -58,4 +58,39 @@ export async function uploadProductImage(form: FormData): Promise<{ path?: strin
     .upload(path, img.file, { contentType: img.type, cacheControl: "31536000" });
   if (error) return { error: "Upload failed. File storage may not be set up yet; you can paste an image URL instead." };
   return { path };
+}
+
+/**
+ * Permanently deletes a product and its variants, images (database rows and files), stock, reviews and
+ * landing pages. Order items keep their own name/variant/SKU/price snapshot (their product link is set to null),
+ * so past orders and invoices stay readable. Needs products.write (enforced by RLS too).
+ */
+export async function deleteProduct(productId: string, confirm: string): Promise<{ ok?: string; error?: string }> {
+  await requirePermission("products.write");
+  if (confirm.trim().toUpperCase() !== "DELETE") return { error: "Type DELETE to confirm." };
+  if (!/^[0-9a-f-]{36}$/i.test(productId)) return { error: "Unknown product." };
+  const db = await createSupabaseServerClient();
+  const { data: product } = await db.from("products").select("id, name").eq("id", productId).maybeSingle();
+  if (!product) return { error: "This product no longer exists." };
+  const { data: images } = await db.from("product_images").select("storage_path").eq("product_id", productId);
+  const paths = [...new Set((images ?? []).map((i) => i.storage_path as string))];
+  const { error } = await db.from("products").delete().eq("id", productId);
+  if (error) {
+    return {
+      error:
+        error.code === "23503"
+          ? "This product is used in supplier purchase orders, so it can't be deleted. Archive it instead."
+          : "Couldn't delete the product.",
+    };
+  }
+  // Remove the image files only after the database delete worked, and never one another product still uses.
+  if (paths.length) {
+    const { data: still } = await db.from("product_images").select("storage_path").in("storage_path", paths);
+    const used = new Set((still ?? []).map((r) => r.storage_path as string));
+    const orphans = paths.filter((p) => !used.has(p));
+    if (orphans.length) await db.storage.from("product-media").remove(orphans);
+  }
+  updateTag(CATALOG_TAG);
+  revalidatePath("/admin/products");
+  return { ok: `Deleted "${product.name}". Past orders still show it.` };
 }

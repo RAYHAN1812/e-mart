@@ -33,6 +33,8 @@ export const uiSettingsSchema = z.object({
     call: colorPair,
     callLabel: line(40),
   }),
+  /** Optional "delivery time" line (checkout summary, landing page order form). */
+  delivery: z.object({ enabled: z.boolean() }),
   texts: z.object({
     /** Shown instead of placing a second order within 24 hours from one device. */
     deviceBlocked: line(300),
@@ -66,6 +68,7 @@ export type UiSettings = z.infer<typeof uiSettingsSchema>;
 
 export const defaultUiSettings: UiSettings = {
   buttons: { order: null, cart: null, whatsapp: null, messenger: null, call: null, callLabel: "কল করুন" },
+  delivery: { enabled: true },
   texts: {
     deviceBlocked: "এই ডিভাইস থেকে ২৪ ঘণ্টায় একটি অর্ডার নেওয়া হয়। আরও পণ্য চাইলে আমাদের ফোন বা WhatsApp-এ জানান।",
     deliveryTime: "ডেলিভারি সময়: {min}–{max} দিন",
@@ -94,6 +97,7 @@ export function mergeUiSettings(stored: unknown): UiSettings {
   const s = (stored && typeof stored === "object" ? stored : {}) as Partial<UiSettings>;
   const merged = {
     buttons: { ...defaultUiSettings.buttons, ...s.buttons },
+    delivery: { ...defaultUiSettings.delivery, ...s.delivery },
     texts: { ...defaultUiSettings.texts, ...s.texts },
     ticker: { ...defaultUiSettings.ticker, ...s.ticker },
   };
@@ -101,7 +105,9 @@ export function mergeUiSettings(stored: unknown): UiSettings {
   if (parsed.success) {
     // A blank text box means "use the default wording".
     const t = parsed.data.texts;
-    for (const k of Object.keys(t) as (keyof typeof t)[]) if (!t[k]) t[k] = defaultUiSettings.texts[k];
+    // A blank delivery time hides the line; every other blank text uses the default wording.
+    for (const k of Object.keys(t) as (keyof typeof t)[])
+      if (!t[k] && k !== "deliveryTime") t[k] = defaultUiSettings.texts[k];
     if (!parsed.data.buttons.callLabel) parsed.data.buttons.callLabel = defaultUiSettings.buttons.callLabel;
     return parsed.data;
   }

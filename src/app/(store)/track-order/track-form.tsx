@@ -1,4 +1,5 @@
 "use client";
+import { displayOrderNumber } from "@/lib/order-number";
 import { payMethod, payStatus } from "@/lib/payment-labels";
 import { useActionState } from "react";
 import { Check, ExternalLink } from "lucide-react";
@@ -42,7 +43,7 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
           <Input
             id="number"
             name="number"
-            placeholder="PS-261209-00001"
+            placeholder="#10001"
             defaultValue={state.values?.number ?? initialNumber}
             required
             autoComplete="off"
@@ -76,7 +77,7 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
         {order ? (
           <section className="rounded-xl border p-5 sm:p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-display text-2xl">Order {order.number}</h2>
+              <h2 className="font-display text-2xl">Order {displayOrderNumber(order.number)}</h2>
               <p className="text-sm text-muted-foreground">Placed {when(order.placed_at)}</p>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">

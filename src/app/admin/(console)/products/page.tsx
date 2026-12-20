@@ -1,3 +1,4 @@
+import { DeleteProductButton } from "./delete-product-button";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -37,6 +38,7 @@ const tone = { draft: "neutral", active: "success", archived: "warning" } as con
 
 async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "searchParams">) {
   const ctx = await requirePermission("products.read");
+  const canDelete = can(ctx, "products.write");
   const sp = await searchParams;
   const f = parseProductFilters(sp);
   const [{ rows, total }, categories] = await Promise.all([listAdminProducts(f), getCategoryOptions()]);
@@ -129,6 +131,11 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
                 </span>
               </span>
             </Link>
+            {canDelete ? (
+              <div className="border-t px-3 py-2">
+                <DeleteProductButton id={r.id} name={r.name} />
+              </div>
+            ) : null}
           </li>
         ))}
         {rows.length === 0 ? (
@@ -144,6 +151,7 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
               <th className="px-4 py-2.5 font-normal">Category</th>
               <th className="px-4 py-2.5 text-right font-normal">Price</th>
               <th className="px-4 py-2.5 text-right font-normal">Available</th>
+              {canDelete ? <th className="px-4 py-2.5 font-normal">Delete</th> : null}
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -180,6 +188,11 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
                 >
                   {r.available}
                 </td>
+                {canDelete ? (
+                  <td className="px-4 py-2 align-top">
+                    <DeleteProductButton id={r.id} name={r.name} />
+                  </td>
+                ) : null}
               </tr>
             ))}
           </tbody>

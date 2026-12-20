@@ -1,3 +1,4 @@
+import { DeleteProductButton } from "../delete-product-button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -44,6 +45,9 @@ async function Editor({ params }: Pick<PageProps<"/admin/products/[id]">, "param
           >
             Create landing page
           </Link>
+        ) : null}
+        {can(ctx, "products.write") ? (
+          <DeleteProductButton id={id} name={product.name} redirectTo="/admin/products" />
         ) : null}
       </div>
       {can(ctx, "products.write") ? (

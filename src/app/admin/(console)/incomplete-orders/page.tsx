@@ -11,6 +11,8 @@ import { bnDateTime, bnNum } from "@/lib/bn";
 import { formatBDT } from "@/lib/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { draftStatus } from "./status";
+import { RowActions } from "./row-actions";
+import { can } from "@/lib/auth/permissions";
 
 export const metadata: Metadata = { title: "Incomplete orders" };
 const PER = 30;
@@ -47,7 +49,8 @@ type Row = {
 };
 
 async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-orders">, "searchParams">) {
-  await requirePermission("orders.read");
+  const ctx = await requirePermission("orders.read");
+  const canWrite = can(ctx, "orders.write");
   const sp = await searchParams;
   const status = typeof sp.status === "string" && sp.status in draftStatus ? sp.status : "open";
   const q =
@@ -139,6 +142,9 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
                       WhatsApp follow-up
                     </a>
                   ) : null}
+                  <div className="mt-2">
+                    <RowActions id={r.id} canWrite={canWrite} converted={r.status === "recovered"} />
+                  </div>
                 </td>
                 <td className="max-w-64 px-4 py-2 text-muted-foreground">
                   <span className="line-clamp-2">

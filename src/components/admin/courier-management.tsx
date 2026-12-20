@@ -1,3 +1,4 @@
+import { displayOrderNumber } from "@/lib/order-number";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
@@ -170,7 +171,7 @@ export async function CourierManagement({ searchParams, basePath, extraParams = 
                 <tr key={row.id} className="align-top transition-colors hover:bg-muted/20">
                   <td className="p-3 whitespace-nowrap">
                     <Link href={`/admin/orders/${row.number}`} className="font-semibold text-primary hover:underline">
-                      #{row.number}
+                      {displayOrderNumber(row.number)}
                     </Link>
                     <p className="mt-0.5 text-xs text-muted-foreground">{bnDateTime(row.placed_at)}</p>
                   </td>
@@ -298,7 +299,7 @@ export async function CourierManagement({ searchParams, basePath, extraParams = 
                             <p className="text-muted-foreground">No shipment history yet.</p>
                           )}
                           <Link href={`/admin/orders/${row.number}`} className="inline-block text-primary underline">
-                            Open order #{row.number}
+                            Open order {displayOrderNumber(row.number)}
                           </Link>
                         </div>
                       </details>

@@ -5,15 +5,26 @@ export function StatCard({
   value,
   detail,
   trend,
+  accent,
+  href,
 }: {
+  /** Tailwind classes for a coloured card (background, text, border). */
+  accent?: string;
+  href?: string;
   label: string;
   value: string;
   detail?: string;
   trend?: { direction: "up" | "down"; text: string };
 }) {
-  return (
-    <div className="rounded-lg border bg-card p-4">
-      <p className="text-[13px] text-muted-foreground">{label}</p>
+  const body = (
+    <div
+      className={cn(
+        "h-full rounded-xl border p-4 shadow-xs transition-shadow",
+        accent ?? "bg-card",
+        href && "hover:shadow-md",
+      )}
+    >
+      <p className={cn("text-[13px]", accent ? "opacity-80" : "text-muted-foreground")}>{label}</p>
       <p className="tabular mt-1.5 text-2xl font-semibold tracking-tight">{value}</p>
       {trend || detail ? (
         <p className="mt-1 text-xs text-muted-foreground">
@@ -27,5 +38,12 @@ export function StatCard({
         </p>
       ) : null}
     </div>
+  );
+  return href ? (
+    <a href={href} className="block">
+      {body}
+    </a>
+  ) : (
+    body
   );
 }

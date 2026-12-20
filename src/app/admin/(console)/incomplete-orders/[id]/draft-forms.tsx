@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { AddressFields, type AddressValue } from "@/components/checkout/address-fields";
+import type { AddressValue } from "@/components/checkout/address-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -59,7 +59,19 @@ export function ConvertForm({
           <Input id="d-phone" name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
         </div>
       </div>
-      <AddressFields value={address} onChange={setAddress} idPrefix="d" />
+      <p className="text-sm text-muted-foreground">
+        Delivery area chosen by the customer:{" "}
+        {[address.area, address.district].filter(Boolean).join(", ") || "not chosen"}
+      </p>
+      <div>
+        <Label htmlFor="d-address">Address</Label>
+        <Input
+          id="d-address"
+          value={address.address}
+          onChange={(e) => setAddress({ ...address, address: e.target.value })}
+          placeholder="House, road, landmark"
+        />
+      </div>
       <div>
         <Label htmlFor="d-note">Delivery notes</Label>
         <Input id="d-note" name="note" value={note} onChange={(e) => setNote(e.target.value)} />

@@ -27,7 +27,7 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   await fillAddress(page);
   await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
   await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
-  await expect(page).toHaveURL(/\/order\/SM-/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/order\/(SM-|\d)/, { timeout: 20_000 });
   await expect(page.getByRole("heading", { name: /আপনার অর্ডার গ্রহণ করা হয়েছে/ })).toBeVisible();
 
   const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
@@ -127,7 +127,7 @@ test("package selection: must pick a package, price follows the pick, order save
   await db.connect();
   await db.query("create temp table tp as select * from products where slug = $1", [src]);
   await db.query("update tp set id = gen_random_uuid(), slug = $1, package_select = true", [slug]);
-  await db.query("alter table tp drop column search_vector");
+  await db.query("alter table tp drop column search_vector, drop column public_id");
   const cols = (
     await db.query(
       "select column_name from information_schema.columns where table_name = 'tp' and table_schema like 'pg_temp%' order by ordinal_position",

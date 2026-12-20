@@ -25,6 +25,7 @@ function packageQtyOf(v: ProductVariant): number | null {
 
 export function PurchasePanel({
   productId,
+  trackingId,
   name,
   category,
   variants,
@@ -44,6 +45,8 @@ export function PurchasePanel({
   cartButtonStyle,
 }: {
   productId: string;
+  /** Short numeric id for analytics events (defaults to the product id). */
+  trackingId?: string;
   name: string;
   /** Category name, for tracking only. */
   category?: string;
@@ -109,7 +112,15 @@ export function PurchasePanel({
   useEffect(() => {
     track(
       "view_item",
-      [{ item_id: productId, item_name: name, item_category: category, price: takaOf(price), quantity: 1 }],
+      [
+        {
+          item_id: trackingId ?? productId,
+          item_name: name,
+          item_category: category,
+          price: takaOf(price),
+          quantity: 1,
+        },
+      ],
       {
         key: `view_item:${productId}`,
       },
@@ -130,7 +141,7 @@ export function PurchasePanel({
       "add_to_cart",
       [
         {
-          item_id: productId,
+          item_id: trackingId ?? productId,
           item_name: name,
           item_category: category,
           item_variant: variant.title,

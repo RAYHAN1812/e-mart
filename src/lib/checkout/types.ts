@@ -1,6 +1,8 @@
 export type QuoteLine = {
   variant_id: string;
   product_id: string;
+  /** Short numeric tracking id (101-999) used in analytics events. */
+  tracking_id?: string;
   name: string;
   variant_title: string;
   sku: string;

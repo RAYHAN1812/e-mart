@@ -27,9 +27,9 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
   const contact = [
     brand.contact.phone && `Phone: ${brand.contact.phone}`,
     brand.contact.whatsapp && `WhatsApp: ${brand.contact.whatsapp}`,
-    `Email: ${brand.contact.email}`,
-    `Address: ${brand.contact.address}`,
-    `Hours: ${brand.contact.hours}`,
+    brand.contact.email && `Email: ${brand.contact.email}`,
+    brand.contact.address && `Address: ${brand.contact.address}`,
+    brand.contact.hours && `Hours: ${brand.contact.hours}`,
   ].filter(Boolean) as string[];
 
   switch (slug) {
@@ -134,7 +134,7 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
           items: [
             "You can unsubscribe from marketing messages at any time.",
             "You can turn off non-essential cookies from the cookie banner.",
-            `You can ask us to correct or delete your data by contacting ${brand.contact.email}.`,
+            `You can ask us to correct or delete your data by contacting us${brand.contact.email ? ` at ${brand.contact.email}` : ""}.`,
           ],
         },
       ];
@@ -282,8 +282,8 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
           type: "list",
           items: [
             brand.name,
-            `ঠিকানা: ${brand.contact.address}`,
-            `ইমেইল: ${brand.contact.email}`,
+            ...(brand.contact.address ? [`ঠিকানা: ${brand.contact.address}`] : []),
+            ...(brand.contact.email ? [`ইমেইল: ${brand.contact.email}`] : []),
             ...(brand.contact.phone ? [`ফোন: ${brand.contact.phone}`] : []),
           ],
         },

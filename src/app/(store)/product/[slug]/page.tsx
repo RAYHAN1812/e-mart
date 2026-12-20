@@ -1,3 +1,4 @@
+import { getTrackingIds } from "@/lib/catalog/tracking-ids";
 import { styleCss } from "@/lib/catalog/text-style";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -78,12 +79,13 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   if (!product) notFound();
-  const [brand, categories, related, together, ui] = await Promise.all([
+  const [brand, categories, related, together, ui, trackIds] = await Promise.all([
     getBrand(),
     getCategories(),
     getRelatedProducts(product.id, product.category.id),
     getBoughtTogether(product.id),
     getUiSettings(),
+    getTrackingIds(),
   ]);
   const descText = product.text_style.description?.text || product.description || product.short_description || "";
   const descriptionNode =
@@ -139,6 +141,8 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+      {/* On mobile product pages the category chips under the header are hidden (they stay on the homepage). */}
+      <style>{".mobile-cat-chips{display:none!important}"}</style>
       <Breadcrumbs
         items={[
           ...trail.map((c) => ({ name: c.name, href: `/c/${c.slug}` })),
@@ -158,6 +162,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
       <div className="mt-4 flex flex-col gap-6">
         <PurchasePanel
           productId={product.id}
+          trackingId={trackIds[product.id]}
           name={product.name}
           category={product.category.name}
           variants={product.variants}
