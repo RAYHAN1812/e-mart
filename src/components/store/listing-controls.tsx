@@ -3,7 +3,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { discountOptions, sortOptions } from "@/lib/catalog/filters";
+import { discountOptions, sortOptions } from "@/lib/catalog/sort-options";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { bnNum } from "@/lib/bn";

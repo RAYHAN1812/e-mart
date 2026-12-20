@@ -2,7 +2,7 @@
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { contrastRatio } from "@/lib/brand/theme";
-import { BUTTON_KEYS, BUTTON_META, fillTemplate, type ButtonKey, type UiSettings } from "@/lib/ui-settings/schema";
+import { BUTTON_KEYS, BUTTON_META, fillTemplate, type ButtonKey, type UiSettings } from "@/lib/ui-settings/defaults";
 import type { SettingsState } from "./actions";
 import { saveUiSettings } from "./ui-actions";
 

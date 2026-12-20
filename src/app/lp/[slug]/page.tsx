@@ -454,7 +454,7 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
             ctaLabel={lp.cta_label}
             pricingMode={cfg.pricing.mode}
             pricingTitle={cfg.pricing.section_title}
-            tiers={cfg.pricing.tiers}
+            tiers={cfg.pricing.tiers.filter((t) => t.enabled !== false)}
             accentColor={cfg.theme.accent_color}
             ctaBgColor={cfg.theme.cta_bg_color}
             ctaTextColor={cfg.theme.cta_text_color}

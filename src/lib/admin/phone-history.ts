@@ -15,7 +15,9 @@ export type PhoneHistory = {
 
 /** Normalises what staff type ("+8801…", "01…") to the stored 11-digit form, or null when it isn't a mobile number. */
 export function normalizePhone(input: string): string | null {
-  const d = input.replace(/\D/g, "");
+  // Bangla digits (০-৯) become 0-9 first, so a number typed in Bangla works like any other.
+  const latin = input.replace(/[\u09E6-\u09EF]/g, (c) => String(c.charCodeAt(0) - 0x09e6));
+  const d = latin.replace(/\D/g, "");
   const local = d.startsWith("880") ? d.slice(2) : d;
   return /^01[3-9]\d{8}$/.test(local) ? local : null;
 }

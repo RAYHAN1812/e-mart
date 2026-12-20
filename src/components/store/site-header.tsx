@@ -1,3 +1,4 @@
+import { siteTextValue } from "@/components/site-text";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { getBrand } from "@/lib/brand/get-brand";
@@ -23,6 +24,7 @@ export async function SiteHeader() {
     getBanners("promo_strip"),
     getUiSettings(),
   ]);
+  const searchHint = (await siteTextValue("header.search_placeholder")) ?? undefined;
   const announcement = strips[0]?.title?.trim() || undefined;
   // Up to three category buttons chosen in admin Categories; until one is chosen, the first three top categories.
   const topLevel = categories.filter((c) => !c.parent_id);
@@ -39,13 +41,13 @@ export async function SiteHeader() {
           <Link href="/" aria-label={`${brand.name} home`} className="shrink-0">
             <BrandLogo brand={brand} />
           </Link>
-          <SearchBox className="hidden flex-1 md:block" categories={roots} />
+          <SearchBox className="hidden flex-1 md:block" categories={roots} placeholder={searchHint} />
           <div className="ml-auto md:ml-0">
             <HeaderActions />
           </div>
         </div>
         <div className="px-4 pb-2.5 md:hidden">
-          <SearchBox label="Search products on mobile" />
+          <SearchBox label="Search products on mobile" placeholder={searchHint} />
         </div>
         <nav aria-label="Categories" className="mobile-cat-chips flex gap-2 overflow-x-auto px-4 pb-2.5 lg:hidden">
           {navCats.map((c) => (

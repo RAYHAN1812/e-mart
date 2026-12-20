@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, type ReactNode } from "react";
-import { defaultUiSettings } from "@/lib/ui-settings/schema";
+import { defaultUiSettings } from "@/lib/ui-settings/defaults";
 
 /** The few display texts client components need (set by the layout from admin Settings). */
 const Ctx = createContext({ deliveryTime: defaultUiSettings.texts.deliveryTime });

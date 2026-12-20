@@ -7,6 +7,8 @@ import { landingConfigSchema, type LandingConfig } from "@/lib/landing/config";
 import { stripRichText } from "@/lib/landing/rich-text";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { checkImage } from "@/lib/uploads";
+import { landingProductSchema, packageSku } from "@/lib/landing/product-input";
+import { saveProduct } from "../products/actions";
 
 export type LandingSaveState = { ok?: string; error?: string; id?: string; slug?: string };
 
@@ -187,4 +189,120 @@ export async function deleteLandingPage(form: FormData) {
   const { data } = await db.from("landing_pages").delete().eq("id", id).select("slug").maybeSingle();
   if (data?.slug) updateTag(`landing:${data.slug}`);
   redirect("/admin/landing-pages");
+}
+
+export type LandingProductResult = {
+  error?: string;
+  /** Id of the variant saved as the pre-selected package (never matched by title). */
+  defaultVariantId?: string | null;
+  product?: {
+    id: string;
+    name: string;
+    slug: string;
+    image_path: string | null;
+    variants: { id: string; title: string; price: number; compare_at_price: number | null; free_delivery: boolean }[];
+  };
+};
+
+/**
+ * Creates a catalog product from the landing-page editor (through the same admin_save_product path as the product
+ * editor) and returns it so the editor can select it. Prices are integer paisa; the browser sends no totals.
+ */
+export async function createLandingProduct(input: unknown): Promise<LandingProductResult> {
+  await requirePermission("marketing.write");
+  const parsed = landingProductSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the product details." };
+  const p = parsed.data;
+  const db = await createSupabaseServerClient();
+  // Stop accidental duplicates: the same name (ignoring case) already exists.
+  const { data: same } = await db.from("products").select("id").ilike("name", p.name.replace(/[%_]/g, "\\$&")).limit(1);
+  if (same?.length) return { error: "A product with this name already exists. Use “Select an existing product”." };
+
+  const base = p.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  const suffix = crypto.randomUUID().slice(0, 6);
+  const slug = base.length >= 2 ? `${base}-${suffix}` : `product-${suffix}`;
+  const pkgs = p.packages;
+  // The schema guarantees exactly one default and that it is active.
+  const defaultIdx = pkgs.findIndex((x) => x.is_default);
+  const saved = await saveProduct({
+    name: p.name,
+    slug,
+    category_id: p.category_id,
+    brand_id: null,
+    short_description: "",
+    description: p.description,
+    status: p.status,
+    is_featured: false,
+    package_select: pkgs.length > 1,
+    warranty: "",
+    delivery_note: "",
+    extra_delivery_fee: 0,
+    delivery_fee_inside: null,
+    delivery_fee_outside: null,
+    free_delivery_min_qty: null,
+    seo_title: "",
+    seo_description: "",
+    specs: [],
+    images: p.images.map((path) => ({ storage_path: path, alt: p.name })),
+    variants: pkgs.map((x, i) => ({
+      sku: packageSku(suffix, i),
+      title: x.label,
+      options: (pkgs.length > 1
+        ? { Package: x.description ? `${x.label} (${x.description})`.slice(0, 160) : x.label }
+        : {}) as Record<string, string>,
+      price: x.price,
+      compare_at_price: x.compare_at && x.compare_at > x.price ? x.compare_at : null,
+      cost_price: null,
+      is_default: i === defaultIdx,
+      is_active: x.active,
+      low_stock_threshold: 0,
+      track_inventory: p.track_stock,
+      initial_stock: p.track_stock ? p.stock : undefined,
+    })),
+  });
+  if (saved.error || !saved.savedId) return { error: saved.error ?? "The product couldn't be saved." };
+  const { data: row } = await db
+    .from("products")
+    .select(
+      "id, name, slug, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, is_active, is_default, position)",
+    )
+    .eq("id", saved.savedId)
+    .maybeSingle();
+  if (!row) return { error: "Saved, but the product couldn't be loaded. Refresh the page." };
+  type V = {
+    id: string;
+    title: string;
+    price: number;
+    compare_at_price: number | null;
+    is_active: boolean;
+    is_default: boolean;
+    position: number;
+  };
+  const rows = (row.variants as V[] | null) ?? [];
+  const imgs = [...((row.images as { storage_path: string; position: number }[] | null) ?? [])].sort(
+    (a, b) => a.position - b.position,
+  );
+  return {
+    defaultVariantId: rows.find((v) => v.is_default && v.is_active)?.id ?? null,
+    product: {
+      id: row.id as string,
+      name: row.name as string,
+      slug: row.slug as string,
+      image_path: imgs[0]?.storage_path ?? null,
+      variants: ((row.variants as V[] | null) ?? [])
+        .filter((v) => v.is_active)
+        .sort((a, b) => a.position - b.position)
+        .map((v) => ({
+          id: v.id,
+          title: v.title,
+          price: v.price,
+          compare_at_price: v.compare_at_price,
+          free_delivery: false,
+        })),
+    },
+  };
 }

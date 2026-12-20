@@ -8,6 +8,7 @@ import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getBrand } from "@/lib/brand/get-brand";
 import { defaultLandingConfig, normalizeLandingConfig } from "@/lib/landing/config";
+import { getCategoryOptions } from "@/lib/admin/catalog";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deleteLandingPage, duplicateLandingPage } from "../actions";
 import { LandingForm, type LandingFormValue } from "./landing-form";
@@ -50,24 +51,8 @@ type ProductQueryRow = {
     | null;
 };
 
-async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/[id]">) {
-  const ctx = await requirePermission("marketing.read");
-  const { id } = await params;
-  const sp = await searchParams;
-  const db = await createSupabaseServerClient();
-  const [brand, { data: productRows }] = await Promise.all([
-    getBrand(),
-    db
-      .from("products")
-      .select(
-        "id, name, slug, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, position)",
-      )
-      .eq("status", "active")
-      .order("name")
-      .limit(1000),
-  ]);
-
-  const products: PreviewProduct[] = ((productRows ?? []) as unknown as ProductQueryRow[]).map((p) => {
+const mapProducts = (rows: ProductQueryRow[]): PreviewProduct[] =>
+  rows.map((p) => {
     const imgs = [...(p.images ?? [])].sort((a, b) => a.position - b.position);
     const vars = [...(p.variants ?? [])]
       .filter((v) => v.is_active)
@@ -87,6 +72,26 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
       variants: vars,
     };
   });
+
+async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/[id]">) {
+  const ctx = await requirePermission("marketing.read");
+  const { id } = await params;
+  const sp = await searchParams;
+  const db = await createSupabaseServerClient();
+  const [brand, categories, { data: productRows }] = await Promise.all([
+    getBrand(),
+    getCategoryOptions(),
+    db
+      .from("products")
+      .select(
+        "id, name, slug, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, position)",
+      )
+      .eq("status", "active")
+      .order("name")
+      .limit(1000),
+  ]);
+
+  const products = mapProducts((productRows ?? []) as unknown as ProductQueryRow[]);
 
   const preselectedProduct = typeof sp.product === "string" ? products.find((p) => p.id === sp.product) : undefined;
 
@@ -111,6 +116,17 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
     if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
     const { data } = await db.from("landing_pages").select("*").eq("id", id).maybeSingle();
     if (!data) notFound();
+    // The linked product may be a draft (created from this editor), which the active-only list leaves out.
+    if (data.product_id && !products.some((p) => p.id === data.product_id)) {
+      const { data: own } = await db
+        .from("products")
+        .select(
+          "id, name, slug, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, position)",
+        )
+        .eq("id", data.product_id)
+        .maybeSingle();
+      if (own) products.unshift(...mapProducts([own as unknown as ProductQueryRow]));
+    }
     const benefits = Array.isArray(data.benefits) ? (data.benefits as string[]) : [];
     const faqs = Array.isArray(data.faqs) ? (data.faqs as { q: string; a: string }[]) : [];
     initial = {
@@ -149,6 +165,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
       <LandingForm
         initial={initial}
         products={products}
+        categories={categories}
         canWrite={canWrite}
         brandName={brand.name}
         brandPhone={brand.contact.phone}

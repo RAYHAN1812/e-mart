@@ -18,7 +18,7 @@ import { bnDateTime, bnNum, countOf } from "@/lib/bn";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { nextStatuses, orderStatusLabel, type OrderStatus } from "@/lib/order-status";
-import { pathaoConfigured } from "@/lib/couriers/pathao";
+import { pathaoConfigured, pathaoMissing } from "@/lib/couriers/pathao";
 import { steadfastConfigured } from "@/lib/couriers/steadfast";
 import { OrderRefunds } from "../../refunds/order-refunds";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -426,7 +426,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                       number={o.number}
                       couriers={[
                         { id: "steadfast", name: "Steadfast", ready: steadfastConfigured() },
-                        { id: "pathao", name: "Pathao", ready: pathaoConfigured() },
+                        { id: "pathao", name: "Pathao", ready: pathaoConfigured(), missing: pathaoMissing() },
                       ]}
                     />
                   ) : !shipments.length ? (

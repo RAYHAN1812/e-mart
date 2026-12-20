@@ -3,6 +3,8 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
   ExternalLink,
@@ -45,6 +47,7 @@ import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { saveLandingPageConfig, uploadLandingImage } from "../actions";
+import { CreateLandingProduct } from "./create-product";
 import { LandingLivePreview, type PreviewProduct } from "./live-preview";
 
 export type LandingFormValue = {
@@ -154,13 +157,15 @@ function ColorInput({
 
 export function LandingForm({
   initial,
-  products,
+  products: initialProducts,
+  categories,
   canWrite,
   brandName,
   brandPhone,
 }: {
   initial: LandingFormValue;
   products: PreviewProduct[];
+  categories: { id: string; name: string; depth?: number }[];
   canWrite: boolean;
   brandName: string;
   brandPhone?: string | null;
@@ -192,6 +197,8 @@ export function LandingForm({
     },
   }));
 
+  const [products, setProducts] = useState(initialProducts);
+  const [source, setSource] = useState<"existing" | "new">("existing");
   const selectedProduct = products.find((p) => p.id === form.product_id) ?? null;
 
   const updateCfg = <K extends keyof LandingConfig>(section: K, patch: Partial<LandingConfig[K]>) => {
@@ -309,8 +316,17 @@ export function LandingForm({
       quantity: tierCount,
       free_delivery_badge: Boolean(firstVar?.free_delivery),
       is_default: tierCount === 1,
+      enabled: true,
     };
     updateCfg("pricing", { tiers: [...form.config.pricing.tiers, tier].slice(0, 8) });
+  };
+
+  const moveTier = (idx: number, d: -1 | 1) => {
+    const next = [...form.config.pricing.tiers];
+    const j = idx + d;
+    if (j < 0 || j >= next.length) return;
+    [next[idx], next[j]] = [next[j]!, next[idx]!];
+    updateCfg("pricing", { tiers: next });
   };
 
   const updateTier = (idx: number, patch: Partial<PricingTier>) => {
@@ -454,7 +470,68 @@ export function LandingForm({
             subtitle="Link this landing page to a product in your catalog"
           >
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1 sm:col-span-2">
+              <div className="flex gap-2 sm:col-span-2" role="radiogroup" aria-label="Product source">
+                {(
+                  [
+                    ["existing", "Select an existing product"],
+                    ["new", "Create a new product for this page"],
+                  ] as const
+                ).map(([v, t]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={source === v}
+                    onClick={() => setSource(v)}
+                    className={cn(
+                      "flex-1 rounded-lg border-2 px-3 py-2 text-left text-sm font-medium",
+                      source === v ? "border-primary bg-primary/5" : "border-border hover:border-black/25",
+                    )}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+              {source === "new" ? (
+                <div className="sm:col-span-2">
+                  <CreateLandingProduct
+                    categories={categories}
+                    canWrite={canWrite}
+                    onCreated={(p, defaultVariantId) => {
+                      setProducts((cur) => [p, ...cur]);
+                      setSource("existing");
+                      setForm((prev) => ({
+                        ...prev,
+                        product_id: p.id,
+                        slug: prev.slug || slugify(p.slug),
+                        title: prev.title || p.name.slice(0, 120),
+                        config: {
+                          ...prev.config,
+                          pricing:
+                            p.variants.length > 1
+                              ? {
+                                  ...prev.config.pricing,
+                                  mode: "pax",
+                                  tiers: p.variants.slice(0, 8).map((v) => ({
+                                    id: makeId("tier"),
+                                    label: v.title,
+                                    subtitle: "",
+                                    badge: "",
+                                    variant_id: v.id,
+                                    quantity: 1,
+                                    free_delivery_badge: false,
+                                    enabled: true,
+                                    is_default: defaultVariantId ? v.id === defaultVariantId : v === p.variants[0],
+                                  })),
+                                }
+                              : { ...prev.config.pricing, mode: "regular", tiers: [] },
+                        },
+                      }));
+                    }}
+                  />
+                </div>
+              ) : null}
+              <div className={cn("space-y-1 sm:col-span-2", source === "new" && "hidden")}>
                 <Label htmlFor="lp-product">
                   Select Product <span className="text-destructive">*</span>
                 </Label>
@@ -1170,7 +1247,9 @@ export function LandingForm({
 
                 {form.config.pricing.tiers.length === 0 ? (
                   <p className="rounded border border-dashed p-4 text-center text-xs text-muted-foreground">
-                    Add tiers to let buyers pick bundles (totals are always verified server-side from product variants).
+                    Add tiers to let buyers pick bundles. Each package takes its price from the product variant it is
+                    linked to (shown in brackets); names, notes and badges here only change this landing page, never the
+                    main product.
                   </p>
                 ) : (
                   <div className="space-y-3">
@@ -1238,6 +1317,33 @@ export function LandingForm({
                           </Button>
                         </div>
                         <div className="flex flex-wrap gap-5 text-xs">
+                          <label className="flex items-center gap-1.5">
+                            <input
+                              type="checkbox"
+                              checked={tier.enabled !== false}
+                              onChange={(e) => updateTier(idx, { enabled: e.target.checked })}
+                              disabled={!canWrite}
+                            />
+                            Show to shoppers
+                          </label>
+                          <span className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              aria-label="Move package up"
+                              disabled={!canWrite || idx === 0}
+                              onClick={() => moveTier(idx, -1)}
+                            >
+                              <ChevronUp className="size-4" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Move package down"
+                              disabled={!canWrite || idx === form.config.pricing.tiers.length - 1}
+                              onClick={() => moveTier(idx, 1)}
+                            >
+                              <ChevronDown className="size-4" />
+                            </button>
+                          </span>
                           <label className="flex items-center gap-1.5">
                             <input
                               type="checkbox"

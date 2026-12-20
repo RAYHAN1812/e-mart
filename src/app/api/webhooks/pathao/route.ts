@@ -30,7 +30,8 @@ export async function POST(req: Request) {
 
   const event = text(body.event).toLowerCase();
   if (event === "webhook_integration") {
-    const secret = process.env.PATHAO_WEBHOOK_INTEGRATION_SECRET;
+    // Trimmed: a pasted UUID often carries a trailing newline or space that would fail Pathao's exact comparison.
+    const secret = process.env.PATHAO_WEBHOOK_INTEGRATION_SECRET?.trim();
     if (!secret) {
       console.error("[pathao webhook] PATHAO_WEBHOOK_INTEGRATION_SECRET is not set");
       return reply(503, "Webhook integration secret is not configured");

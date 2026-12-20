@@ -15,11 +15,13 @@ export function SearchBox({
   autoFocus,
   categories,
   label = "Search products",
+  placeholder = "Search products, brands and categories",
 }: {
   className?: string;
   autoFocus?: boolean;
   categories?: { slug: string; name: string }[];
   label?: string;
+  placeholder?: string;
 }) {
   const router = useRouter();
   const listId = useId();
@@ -120,7 +122,7 @@ export function SearchBox({
           }}
           autoFocus={autoFocus}
           autoComplete="off"
-          placeholder="Search products, brands and categories"
+          placeholder={placeholder}
           aria-label="Search products"
           role="combobox"
           aria-expanded={open && items.length > 0}

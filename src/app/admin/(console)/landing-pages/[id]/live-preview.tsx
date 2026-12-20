@@ -303,34 +303,37 @@ export function LandingLivePreview({
               <p className="text-center text-[10px] font-bold">
                 {config.pricing.mode === "pax" ? config.pricing.section_title || "Choose Package" : "Regular Price"}
               </p>
-              {config.pricing.mode === "pax" && config.pricing.tiers.length > 0 ? (
+              {config.pricing.mode === "pax" && config.pricing.tiers.some((t) => t.enabled !== false) ? (
                 <div className="grid gap-1">
-                  {config.pricing.tiers.slice(0, 3).map((t) => {
-                    const matched =
-                      (t.variant_id ? product?.variants.find((v) => v.id === t.variant_id) : null) ?? firstVariant;
-                    return (
-                      <div
-                        key={t.id}
-                        className="flex items-center justify-between rounded border px-2 py-1 text-[10px]"
-                        style={
-                          t.is_default
-                            ? {
-                                borderColor: config.theme.accent_color,
-                                backgroundColor: `${config.theme.accent_color}0D`,
-                              }
-                            : undefined
-                        }
-                      >
-                        <div className="flex items-center gap-1.5 truncate">
-                          <span className="font-semibold">{t.label}</span>
-                          {t.free_delivery_badge ? <Truck className="size-2.5 text-emerald-700" /> : null}
+                  {config.pricing.tiers
+                    .filter((t) => t.enabled !== false)
+                    .slice(0, 3)
+                    .map((t) => {
+                      const matched =
+                        (t.variant_id ? product?.variants.find((v) => v.id === t.variant_id) : null) ?? firstVariant;
+                      return (
+                        <div
+                          key={t.id}
+                          className="flex items-center justify-between rounded border px-2 py-1 text-[10px]"
+                          style={
+                            t.is_default
+                              ? {
+                                  borderColor: config.theme.accent_color,
+                                  backgroundColor: `${config.theme.accent_color}0D`,
+                                }
+                              : undefined
+                          }
+                        >
+                          <div className="flex items-center gap-1.5 truncate">
+                            <span className="font-semibold">{t.label}</span>
+                            {t.free_delivery_badge ? <Truck className="size-2.5 text-emerald-700" /> : null}
+                          </div>
+                          <span className="font-bold text-sale">
+                            {matched ? formatBDT(matched.price * Math.max(1, t.quantity)) : `×${t.quantity}`}
+                          </span>
                         </div>
-                        <span className="font-bold text-sale">
-                          {matched ? formatBDT(matched.price * Math.max(1, t.quantity)) : `×${t.quantity}`}
-                        </span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
                 </div>
               ) : (
                 <p className="text-center text-sm font-extrabold text-sale">

@@ -1,3 +1,4 @@
+import { SiteText } from "@/components/site-text";
 import { CookieSettingsButton } from "@/components/tracking/tracking-scripts";
 import Link from "next/link";
 import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
@@ -126,6 +127,7 @@ export async function SiteFooter() {
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
         <div className="flex flex-col gap-4 border-t border-primary-foreground/15 py-6 text-xs text-primary-foreground/70 sm:flex-row sm:items-center sm:justify-between">
           <p>All prices in Bangladeshi taka (৳)</p>
+          <SiteText slot="footer.note" as="p" />
           <CookieSettingsButton className="underline underline-offset-4 hover:text-primary-foreground" />
           <BackToTop />
         </div>

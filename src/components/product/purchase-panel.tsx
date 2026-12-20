@@ -12,7 +12,7 @@ import { rememberViewed } from "@/lib/stores/lists";
 import { takaOf, track } from "@/lib/tracking/data-layer";
 import { showToast } from "@/lib/stores/toast";
 import { discountPercent, formatBDT } from "@/lib/money";
-import { buttonColors, type UiSettings } from "@/lib/ui-settings/schema";
+import { buttonColors, type UiSettings } from "@/lib/ui-settings/defaults";
 import { cn } from "@/lib/utils";
 
 type Flash = { variant_id: string; sale_price: Paisa; ends_at: string };

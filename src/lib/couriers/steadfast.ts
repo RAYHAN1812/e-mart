@@ -350,3 +350,69 @@ export function parseSteadfastWebhookPayload(body: unknown): ParsedSteadfastWebh
   }
   return { ok: true, consignmentId, status, description, occurredAt };
 }
+
+export type SteadfastFraudScore = {
+  phone: string;
+  deliveryRatio: number | null;
+  cancellationRatio: number | null;
+  returnRatio: number | null;
+  volumeBand: string | null;
+  volumeRange: string | null;
+  deliveredCount: number | null;
+  cancelledCount: number | null;
+  totalReports: number | null;
+  doubtfulReports: boolean;
+  fraudCategories: string[];
+};
+
+const numOrNull = (v: unknown) => {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+};
+
+/**
+ * A customer's record across Steadfast merchants: GET /fraud_check/score/{phone} on the same keyed merchant API
+ * (Api-Key and Secret-Key headers), documented by Steadfast's SDKs and in-panel API guide. It has its own small
+ * lookup quota per merchant, so callers must only use it on an explicit admin click and cache the answer.
+ * Throws SteadfastError with a plain-language message for 401, 403, 404, 429 and unreachable.
+ */
+export async function getSteadfastFraudScore(phone: string): Promise<SteadfastFraudScore> {
+  if (!/^01[3-9]\d{8}$/.test(phone)) throw new SteadfastError("That isn't a valid Bangladeshi mobile number.");
+  let body: Record<string, unknown>;
+  try {
+    body = await call<Record<string, unknown>>(`/fraud_check/score/${phone}`);
+  } catch (e) {
+    if (e instanceof SteadfastError) {
+      if (e.status === 403)
+        throw new SteadfastError("Steadfast didn't allow this lookup for the shop's account (HTTP 403).", 403);
+      if (e.status === 404)
+        throw new SteadfastError("Steadfast has no customer lookup on this API for the shop's account.", 404);
+      if (e.status === 429)
+        throw new SteadfastError("Steadfast's customer-lookup limit is used up for now. Try again later.", 429);
+    }
+    throw e;
+  }
+  const ratios = [
+    body.delivery_ratio,
+    body.cancellation_ratio,
+    body.return_ratio,
+    body.delivered_count,
+    body.cancelled_count,
+  ];
+  // A 200 with none of the expected fields is not a result.
+  if (!ratios.some((v) => v !== undefined) && body.total_reports === undefined)
+    throw new SteadfastError("Steadfast returned an answer this page doesn't understand.");
+  return {
+    phone,
+    deliveryRatio: numOrNull(body.delivery_ratio),
+    cancellationRatio: numOrNull(body.cancellation_ratio),
+    returnRatio: numOrNull(body.return_ratio),
+    volumeBand: typeof body.volume_band === "string" ? body.volume_band : null,
+    volumeRange: body.volume_range != null ? String(body.volume_range) : null,
+    deliveredCount: numOrNull(body.delivered_count),
+    cancelledCount: numOrNull(body.cancelled_count),
+    totalReports: numOrNull(body.total_reports),
+    doubtfulReports: body.doubtful_reports === true,
+    fraudCategories: Array.isArray(body.fraud_categories) ? body.fraud_categories.map(String).slice(0, 10) : [],
+  };
+}

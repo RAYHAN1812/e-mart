@@ -1,3 +1,4 @@
+import { SiteText } from "@/components/site-text";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TrackForm } from "./track-form";
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 export default function TrackOrderPage({ searchParams }: PageProps<"/track-order">) {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <h1 className="mb-6 font-display text-3xl font-medium">Track your order</h1>
+      <SiteText slot="track.heading" as="h1" className="mb-6 block font-display text-3xl font-medium" />
       <Suspense fallback={<TrackForm />}>
         <WithNumber searchParams={searchParams} />
       </Suspense>

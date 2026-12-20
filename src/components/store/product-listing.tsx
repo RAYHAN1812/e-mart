@@ -1,3 +1,4 @@
+import { siteTextValue } from "@/components/site-text";
 import { getTrackingIds, trackId } from "@/lib/catalog/tracking-ids";
 import { Suspense } from "react";
 import { getBrands, listProducts } from "@/lib/catalog/queries";
@@ -30,10 +31,11 @@ async function Results({
   if (base.q === undefined && filters.q === undefined) delete filters.q;
   const [{ items, total }, ids] = await Promise.all([listProducts(filters), getTrackingIds()]);
   const page = filters.page ?? 1;
+  const emptyText = (await siteTextValue("listing.empty")) ?? "No products match these filters.";
   return (
     <>
       <p className="mb-5 text-sm text-muted-foreground" aria-live="polite">
-        {total === 0 ? "No products match these filters." : `${total} ${total === 1 ? "product" : "products"}`}
+        {total === 0 ? emptyText : `${total} ${total === 1 ? "product" : "products"}`}
       </p>
       <h2 className="sr-only">Product list</h2>
       {items.length ? (
