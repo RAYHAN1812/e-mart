@@ -35,6 +35,8 @@ export const FEATURE_ICONS = [
   "leaf",
   "badge-percent",
   "refresh",
+  "tick",
+  "none",
 ] as const;
 export type FeatureIcon = (typeof FEATURE_ICONS)[number];
 
@@ -291,6 +293,10 @@ export const landingConfigSchema = z.object({
       show_sticky_bar: z.boolean().default(true),
       show_stock_urgency: z.boolean().default(false),
       urgency_text: z.string().trim().max(160).optional().default(""),
+      /** Optional line shown under the price on the order form. Empty hides it. */
+      price_note: z.string().trim().max(200).optional().default(""),
+      /** Show the delivery-time line in the order summary (text is set in admin Settings). */
+      show_delivery_time: z.boolean().default(true),
     })
     .default({
       show_trust: true,
@@ -303,6 +309,8 @@ export const landingConfigSchema = z.object({
       show_sticky_bar: true,
       show_stock_urgency: false,
       urgency_text: "",
+      price_note: "",
+      show_delivery_time: true,
     }),
   seo: z
     .object({
@@ -391,6 +399,8 @@ export function defaultLandingConfig(): LandingConfig {
       show_sticky_bar: true,
       show_stock_urgency: false,
       urgency_text: "",
+      price_note: "",
+      show_delivery_time: true,
     },
     seo: {
       meta_description: "",

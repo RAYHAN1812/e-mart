@@ -1414,6 +1414,7 @@ export function LandingForm({
                 ["show_faq", "FAQ Section"],
                 ["show_sticky_bar", "Sticky Mobile Bar"],
                 ["show_stock_urgency", "Urgency Line"],
+                ["show_delivery_time", "Delivery time line"],
               ].map(([key, label]) => (
                 <label
                   key={key}
@@ -1432,6 +1433,18 @@ export function LandingForm({
                   {label}
                 </label>
               ))}
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="lp-price-note">Comment under the price (optional)</Label>
+              <Input
+                id="lp-price-note"
+                value={form.config.sections.price_note ?? ""}
+                onChange={(e) => updateCfg("sections", { price_note: e.target.value })}
+                placeholder="For example: free delivery on 2 packs"
+                maxLength={200}
+                disabled={!canWrite}
+              />
             </div>
 
             {form.config.sections.show_stock_urgency ? (
