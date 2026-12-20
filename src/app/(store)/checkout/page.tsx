@@ -1,3 +1,4 @@
+import { SiteText } from "@/components/site-text";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CheckoutClient } from "@/components/checkout/checkout-client";
@@ -17,7 +18,12 @@ export default function CheckoutPage() {
           { name: "চেকআউট", href: "/checkout" },
         ]}
       />
-      <h1 className="mt-2 mb-5 font-sans text-2xl font-bold sm:text-3xl">চেকআউট</h1>
+      <SiteText slot="checkout.heading" as="h1" className="mt-2 mb-5 block font-sans text-2xl font-bold sm:text-3xl" />
+      <SiteText
+        slot="checkout.notice"
+        as="p"
+        className="mb-4 block rounded-lg border bg-secondary/40 p-3 text-sm whitespace-pre-line"
+      />
       <Suspense fallback={<div className="h-96 animate-pulse rounded-lg bg-secondary" />}>
         <Checkout />
       </Suspense>

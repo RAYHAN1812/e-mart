@@ -1,3 +1,4 @@
+import { SiteText } from "@/components/site-text";
 import { getTrackingIds } from "@/lib/catalog/tracking-ids";
 import { styleCss } from "@/lib/catalog/text-style";
 import type { Metadata } from "next";
@@ -270,6 +271,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
             </>
           }
         />
+        <SiteText slot="product.notice" as="p" className="block rounded-lg border bg-secondary/40 p-3 text-sm" />
       </div>
 
       {together.length && product.variants[0] ? (

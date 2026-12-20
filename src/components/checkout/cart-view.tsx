@@ -14,7 +14,7 @@ import { cartStore, MAX_QTY, setQuantity } from "@/lib/stores/cart";
 
 const subscribeNoop = () => () => {};
 
-export function CartView() {
+export function CartView({ emptyText = "আপনার কার্ট খালি।" }: { emptyText?: string }) {
   const lines = cartStore.use();
   const hydrated = useSyncExternalStore(
     subscribeNoop,
@@ -42,7 +42,7 @@ export function CartView() {
   if (!lines.length)
     return (
       <div className="rounded-lg border bg-card p-10 text-center">
-        <p className="text-lg font-medium">আপনার কার্ট খালি।</p>
+        <p className="text-lg font-medium">{emptyText}</p>
         <p className="mt-1 text-sm text-muted-foreground">কার্টে যোগ করা পণ্য এখানে দেখা যাবে।</p>
         <Button asChild className="mt-5">
           <Link href="/products">কেনাকাটা শুরু করুন</Link>

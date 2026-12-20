@@ -139,6 +139,8 @@ export const pricingTierSchema = z.object({
   quantity: z.coerce.number().int().min(1).max(10).default(1),
   free_delivery_badge: z.boolean().optional().default(false),
   is_default: z.boolean().optional().default(false),
+  /** false hides the package from shoppers without deleting it. */
+  enabled: z.boolean().optional().default(true),
 });
 
 export const landingConfigSchema = z.object({

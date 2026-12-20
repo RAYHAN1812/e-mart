@@ -7,6 +7,9 @@ import { mergeBrand } from "@/lib/brand/get-brand";
 import { integrationStatus } from "@/lib/integrations";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { mergeUiSettings } from "@/lib/ui-settings/schema";
+import { parseContentDoc } from "@/lib/content/schema";
+import { CONTENT_DRAFT_KEY, CONTENT_KEY } from "@/lib/content/slots";
+import { ContentEditor } from "./content-editor";
 import { UiSettingsForm } from "./ui-forms";
 import { BrandForm, NotificationsForm, PaymentsForm, ZonesForm } from "./forms";
 
@@ -31,6 +34,11 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
       {children}
     </section>
   );
+}
+
+function docOf(v: unknown) {
+  const r = parseContentDoc(v);
+  return r.ok ? r.doc : {};
 }
 
 async function Content() {
@@ -62,6 +70,16 @@ async function Content() {
         hint="Product button colours, order and delivery messages, order confirmation wording and the top announcement bar."
       >
         <UiSettingsForm ui={mergeUiSettings(get("storefront.ui", null))} readOnly={readOnly} />
+      </Card>
+      <Card
+        title="Website text"
+        hint="Edit customer-facing wording across the site. Save a draft, preview desktop and mobile, then publish. Empty boxes keep the normal text."
+      >
+        <ContentEditor
+          live={docOf(get(CONTENT_KEY, null))}
+          draft={settings?.some((x) => x.key === CONTENT_DRAFT_KEY) ? docOf(get(CONTENT_DRAFT_KEY, null)) : null}
+          readOnly={readOnly}
+        />
       </Card>
       <Card
         title="Delivery charges"

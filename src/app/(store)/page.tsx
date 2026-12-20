@@ -1,3 +1,4 @@
+import { SiteText } from "@/components/site-text";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -51,16 +52,19 @@ const defaultLayout: HomeSection[] = [
 async function Hero() {
   const banners = await getBanners("hero");
   return (
-    <HeroSlider
-      slides={banners.map((b) => ({
-        id: b.id,
-        title: b.title,
-        subtitle: b.subtitle,
-        image: mediaUrl(b.image_path, "site-media") ?? "",
-        href: b.link_url,
-        cta: b.cta_label,
-      }))}
-    />
+    <>
+      <HeroSlider
+        slides={banners.map((b) => ({
+          id: b.id,
+          title: b.title,
+          subtitle: b.subtitle,
+          image: mediaUrl(b.image_path, "site-media") ?? "",
+          href: b.link_url,
+          cta: b.cta_label,
+        }))}
+      />
+      <SiteText slot="home.notice" as="p" className="mx-auto mt-3 block max-w-[1440px] px-4 text-sm sm:px-6" />
+    </>
   );
 }
 
