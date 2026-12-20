@@ -5,7 +5,7 @@ import type { Quote } from "@/lib/checkout/types";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { MAX_QTY } from "@/lib/stores/cart";
-import { defaultUiSettings, fillTemplate } from "@/lib/ui-settings/schema";
+import { defaultUiSettings, fillTemplate } from "@/lib/ui-settings/defaults";
 
 /** Delivery zone names come from the database in English; show them in Bangla. */
 const zoneNames: Record<string, string> = {

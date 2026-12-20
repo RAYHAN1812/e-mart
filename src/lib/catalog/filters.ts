@@ -2,17 +2,7 @@ import { z } from "zod";
 import { toPaisa } from "@/lib/money";
 import type { ProductFilters, ProductSort } from "./types";
 
-export const sortOptions: { value: ProductSort; label: string }[] = [
-  { value: "relevance", label: "Recommended" },
-  { value: "newest", label: "Newest" },
-  { value: "best", label: "Best selling" },
-  { value: "price_asc", label: "Price: low to high" },
-  { value: "price_desc", label: "Price: high to low" },
-  { value: "rating", label: "Top rated" },
-  { value: "discount", label: "Biggest discount" },
-];
-
-export const discountOptions = [10, 20, 30, 50];
+export { sortOptions, discountOptions } from "./sort-options";
 
 const num = z.coerce.number().finite().nonnegative().optional().catch(undefined);
 const schema = z.object({

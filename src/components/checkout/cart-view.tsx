@@ -6,7 +6,7 @@ import { useEffect, useState, useSyncExternalStore, useTransition } from "react"
 import { quoteAction } from "@/app/(store)/checkout/actions";
 import { Button } from "@/components/ui/button";
 import { bnNum } from "@/lib/bn";
-import { quoteErrorText } from "@/lib/checkout/schema";
+import { quoteErrorText } from "@/lib/checkout/messages";
 import type { Quote } from "@/lib/checkout/types";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";

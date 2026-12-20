@@ -7,7 +7,7 @@ import { deliveryFeesAction, placeOrderAction, quoteAction, saveDraftAction } fr
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { bdPhone, quoteErrorText } from "@/lib/checkout/schema";
+import { isBdPhone, quoteErrorText } from "@/lib/checkout/messages";
 import type { Quote } from "@/lib/checkout/types";
 import { formatBDT } from "@/lib/money";
 import { readAttribution, resetSessionId, sessionId } from "@/lib/stores/attribution";
@@ -189,7 +189,7 @@ export function CheckoutForm({
   const validate = useCallback(() => {
     const e: Record<string, string> = {};
     if (contact.name.trim().length < 2) e.name = "আপনার নাম লিখুন";
-    if (!bdPhone.safeParse(contact.phone).success) e.phone = "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)";
+    if (!isBdPhone(contact.phone)) e.phone = "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)";
     if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = "সঠিক ইমেইল ঠিকানা দিন";
     if (!address.district) e.district = "ডেলিভারি এলাকা নির্বাচন করুন";
     if (address.address.trim().length < 5) e.address = "আপনার সম্পূর্ণ ঠিকানা লিখুন";
