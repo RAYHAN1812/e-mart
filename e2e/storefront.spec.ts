@@ -97,7 +97,9 @@ test.describe("order tracking", () => {
     await expect(page.getByText("No order matches that number and phone.", { exact: false })).toBeVisible();
     await page.getByLabel("Mobile number").fill("+8801722000000");
     await page.getByRole("button", { name: "Track your order" }).click();
-    await expect(page.getByRole("heading", { name: `Order ${number}` })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: `Order ${/^\d+$/.test(number) ? "#" : ""}${number}` }),
+    ).toBeVisible();
     await expect(page.getByText("Pending (current status)")).toBeAttached();
   });
 });
