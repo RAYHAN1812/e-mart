@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AlertTriangle, MessageSquareText } from "lucide-react";
 import { DailyChart, type DailyPoint } from "@/components/admin/daily-chart";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
+import { StatusDonut } from "@/components/admin/status-donut";
 import { StatCard } from "@/components/admin/stat-card";
 import { can } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/session";
@@ -46,15 +47,32 @@ function change(cur: number, prev: number) {
 
 const queueOrder: OrderStatus[] = ["pending", "confirmed", "processing", "packed", "shipped", "out_for_delivery"];
 
-export default function DashboardPage() {
+const RANGES = [7, 14, 30, 90] as const;
+
+type Totals = {
+  money: boolean;
+  products: number;
+  customers: number;
+  orders: number;
+  today_orders: number;
+  today_sales: number | null;
+  total_sales: number | null;
+  pending: number;
+  processing: number;
+  completed: number;
+  cancelled: number;
+  other: number;
+};
+
+export default function DashboardPage({ searchParams }: PageProps<"/admin">) {
   return (
     <Suspense fallback={<Skeleton className="h-[70vh]" />}>
-      <Dashboard />
+      <Dashboard searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Dashboard() {
+async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchParams">) {
   const ctx = await requireStaff();
   if (!can(ctx, "orders.read") && !can(ctx, "reports.read")) {
     return (
@@ -65,10 +83,20 @@ async function Dashboard() {
     );
   }
   const db = await createSupabaseServerClient();
-  const { data, error } = await db.rpc("admin_dashboard", { p_days: 14 });
+  const rawDays = Number((await searchParams).days);
+  const days = (RANGES as readonly number[]).includes(rawDays) ? rawDays : 14;
+  const [{ data, error }, totalsRes] = await Promise.all([
+    db.rpc("admin_dashboard", { p_days: days }),
+    db.rpc("admin_dashboard_totals"),
+  ]);
   if (error || !data)
-    return <p className="text-destructive">The dashboard couldn&apos;t load. Refresh to try again.</p>;
+    return (
+      <p role="alert" className="text-destructive">
+        The dashboard couldn&apos;t load. Refresh to try again.
+      </p>
+    );
   const d = data as Dashboard;
+  const totals = (totalsRes.error ? null : totalsRes.data) as Totals | null;
   const aov =
     d.money && d.period.orders
       ? Math.round((d.period.revenue ?? 0) / Math.max(d.period.orders - d.period.cancelled, 1) / 100) * 100
@@ -76,7 +104,97 @@ async function Dashboard() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <h1 className="text-xl font-semibold">Dashboard</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">Dashboard</h1>
+        <nav aria-label="Date range" className="flex gap-1 rounded-lg border bg-card p-1 text-sm">
+          {RANGES.map((r) => (
+            <Link
+              key={r}
+              href={`/admin?days=${r}`}
+              aria-current={r === days ? "true" : undefined}
+              className={
+                r === days
+                  ? "rounded-md bg-primary px-3 py-1 text-primary-foreground"
+                  : "rounded-md px-3 py-1 hover:bg-secondary"
+              }
+            >
+              {r} days
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      {totals ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <StatCard
+            label="Total products"
+            value={bnNum(totals.products)}
+            accent="border-sky-200 bg-sky-50 text-sky-950"
+            href="/admin/products"
+          />
+          <StatCard
+            label="Total orders"
+            value={bnNum(totals.orders)}
+            accent="border-violet-200 bg-violet-50 text-violet-950"
+            href="/admin/orders"
+          />
+          <StatCard
+            label="Today's orders"
+            value={bnNum(totals.today_orders)}
+            accent="border-indigo-200 bg-indigo-50 text-indigo-950"
+            href="/admin/orders"
+          />
+          <StatCard
+            label="Total customers"
+            value={bnNum(totals.customers)}
+            accent="border-cyan-200 bg-cyan-50 text-cyan-950"
+            href="/admin/customers"
+          />
+          {totals.money ? (
+            <StatCard
+              label="Today's sales"
+              value={formatBDT(totals.today_sales ?? 0)}
+              accent="border-emerald-200 bg-emerald-50 text-emerald-950"
+            />
+          ) : null}
+          {totals.money ? (
+            <StatCard
+              label="Total sales"
+              value={formatBDT(totals.total_sales ?? 0)}
+              accent="border-green-200 bg-green-50 text-green-950"
+              detail="excludes cancelled"
+            />
+          ) : null}
+          <StatCard
+            label="Pending orders"
+            value={bnNum(totals.pending)}
+            accent="border-amber-200 bg-amber-50 text-amber-950"
+            href="/admin/orders?status=pending"
+          />
+          <StatCard
+            label="Processing orders"
+            value={bnNum(totals.processing)}
+            accent="border-blue-200 bg-blue-50 text-blue-950"
+            href="/admin/orders?status=processing"
+          />
+          <StatCard
+            label="Completed orders"
+            value={bnNum(totals.completed)}
+            accent="border-teal-200 bg-teal-50 text-teal-950"
+            href="/admin/orders?status=delivered"
+          />
+          <StatCard
+            label="Cancelled orders"
+            value={bnNum(totals.cancelled)}
+            accent="border-rose-200 bg-rose-50 text-rose-950"
+            href="/admin/orders?status=cancelled"
+          />
+        </div>
+      ) : (
+        <p role="alert" className="rounded-md bg-warning/10 p-3 text-sm text-warning">
+          Shop-wide totals aren&apos;t available yet. The period figures below still work.
+        </p>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
@@ -107,6 +225,27 @@ async function Dashboard() {
           </>
         )}
       </div>
+
+      {totals ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-2 text-sm font-medium">Order trend, last {d.days} days</h2>
+            <DailyChart series={d.series} measure="orders" />
+          </section>
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-3 text-sm font-medium">Orders by status (all time)</h2>
+            <StatusDonut
+              slices={[
+                { label: "Pending", value: totals.pending, color: "#D97706" },
+                { label: "Processing", value: totals.processing, color: "#2563EB" },
+                { label: "Completed", value: totals.completed, color: "#0D9488" },
+                { label: "Cancelled", value: totals.cancelled, color: "#E11D48" },
+                { label: "Returned/refunded", value: totals.other, color: "#7C3AED" },
+              ]}
+            />
+          </section>
+        </div>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <section className="rounded-lg border bg-card p-4">
