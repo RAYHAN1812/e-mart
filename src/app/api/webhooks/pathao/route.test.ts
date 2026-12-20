@@ -39,6 +39,12 @@ describe("Pathao webhook route", () => {
     expect(applyCourierUpdate).not.toHaveBeenCalled();
   });
 
+  it("sends the integration secret without stray whitespace from a pasted value", async () => {
+    vi.stubEnv("PATHAO_WEBHOOK_INTEGRATION_SECRET", `  ${INTEGRATION}\n`);
+    const res = await POST(req({ event: "webhook_integration" }));
+    expect(res.headers.get("X-Pathao-Merchant-Webhook-Integration-Secret")).toBe(INTEGRATION);
+  });
+
   it("never invents an integration secret when it is not configured", async () => {
     vi.stubEnv("PATHAO_WEBHOOK_INTEGRATION_SECRET", "");
     const res = await POST(req({ event: "webhook_integration" }));
