@@ -1,4 +1,5 @@
 "use server";
+import { parseOrderNumber } from "@/lib/order-number";
 import { allow, clientIp, tooMany } from "@/lib/rate-limit";
 import { z } from "zod";
 import type { OrderStatus } from "@/lib/order-status";
@@ -19,7 +20,7 @@ export type TrackedOrder = {
 export type TrackState = { order?: TrackedOrder; error?: string; values?: { number: string; phone: string } };
 
 const schema = z.object({
-  number: z.string().trim().min(6, "Enter your order number").max(32),
+  number: z.string().transform(parseOrderNumber).pipe(z.string().min(5, "Enter your order number").max(32)),
   phone: z
     .string()
     .trim()

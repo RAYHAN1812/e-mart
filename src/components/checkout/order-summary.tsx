@@ -131,7 +131,7 @@ export function OrderSummary({
         {hasZone && quote.free_delivery_offer ? (
           <p className="text-xs font-medium text-success">ফ্রি ডেলিভারি অফার প্রযোজ্য</p>
         ) : null}
-        {hasZone ? (
+        {hasZone && deliveryTime.trim() ? (
           <p className="text-xs text-muted-foreground">
             {fillTemplate(deliveryTime, { min: bnNum(quote.zone!.min_days), max: bnNum(quote.zone!.max_days) })}
           </p>

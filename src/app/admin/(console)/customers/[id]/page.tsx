@@ -1,3 +1,4 @@
+import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -101,7 +102,7 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
             {(orders ?? []).map((o) => (
               <li key={o.number} className="flex items-center gap-3 px-4 py-2">
                 <Link href={`/admin/orders/${o.number}`} className="font-medium hover:underline">
-                  {o.number}
+                  {displayOrderNumber(o.number)}
                 </Link>
                 <span className="text-muted-foreground">{day(o.placed_at)}</span>
                 <span className="ml-auto">

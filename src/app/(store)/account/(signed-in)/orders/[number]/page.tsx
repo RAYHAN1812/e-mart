@@ -1,3 +1,4 @@
+import { displayOrderNumber } from "@/lib/order-number";
 import { payMethod, payStatus } from "@/lib/payment-labels";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -32,7 +33,7 @@ export default async function OrderPage({ params }: PageProps<"/account/orders/[
           <Link href="/account" className="text-sm text-primary hover:underline">
             All orders
           </Link>
-          <h2 className="mt-1 font-display text-2xl">Order {order.number}</h2>
+          <h2 className="mt-1 font-display text-2xl">Order {displayOrderNumber(order.number)}</h2>
         </div>
         <div className="flex items-center gap-3">
           <OrderStatusBadge status={order.status} />

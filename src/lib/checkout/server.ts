@@ -1,3 +1,4 @@
+import { getTrackingIds } from "@/lib/catalog/tracking-ids";
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env.server";
@@ -34,7 +35,10 @@ export async function getQuote(
     p_coupon: coupon || null,
   });
   if (error) return null;
-  return data as Quote;
+  const quote = data as Quote;
+  const ids = await getTrackingIds();
+  for (const l of quote.lines ?? []) l.tracking_id = ids[l.product_id];
+  return quote;
 }
 
 async function paymentSettings() {

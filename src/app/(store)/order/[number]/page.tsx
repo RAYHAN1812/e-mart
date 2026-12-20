@@ -1,3 +1,4 @@
+import { displayOrderNumber } from "@/lib/order-number";
 import { getUiSettings } from "@/lib/ui-settings/get";
 import { fillTemplate } from "@/lib/ui-settings/schema";
 import { CheckCircle2, Package, Phone } from "lucide-react";
@@ -88,6 +89,14 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
     .maybeSingle<Order>();
   if (!o) notFound();
   const brand = await getBrand();
+  const { data: tids } = await db
+    .from("products")
+    .select("id, public_id")
+    .in(
+      "id",
+      o.order_items.map((i) => i.product_id).filter((x): x is string => !!x),
+    );
+  const trackIds = Object.fromEntries((tids ?? []).map((r) => [r.id as string, String(r.public_id ?? r.id)]));
   const ui = (await getUiSettings()).texts;
   const days = { min: bnNum(o.delivery_min_days), max: bnNum(o.delivery_max_days) };
 
@@ -99,7 +108,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
         value={takaOf(o.grand_total)}
         persist
         items={o.order_items.map((i, n) => ({
-          item_id: i.product_id ?? `${o.number}-${n + 1}`,
+          item_id: (i.product_id && trackIds[i.product_id]) || i.product_id || `${o.number}-${n + 1}`,
           item_name: i.product_name,
           item_variant: i.variant_title || undefined,
           price: takaOf(Math.round(i.line_total / Math.max(i.quantity, 1))),
@@ -110,7 +119,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
         <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
         <h1 className="mt-3 font-sans text-2xl font-bold">{ui.thanksHeading}</h1>
         <p className="mt-2 text-muted-foreground">
-          {fillTemplate(ui.confirmMessage, { number: o.number, phone: bnDigits(o.phone) })}
+          {fillTemplate(ui.confirmMessage, { number: displayOrderNumber(o.number), phone: bnDigits(o.phone) })}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
           {fillTemplate(ui.statusLine, { status: statusBn[o.status] ?? o.status })}{" "}

@@ -1,3 +1,4 @@
+import { getTrackingIds, trackId } from "@/lib/catalog/tracking-ids";
 import { Suspense } from "react";
 import { getBrands, listProducts } from "@/lib/catalog/queries";
 import { parseFilters } from "@/lib/catalog/filters";
@@ -27,7 +28,7 @@ async function Results({
   const parsed = parseFilters(params);
   const filters = { ...parsed, ...base, sort: parsed.sort ?? defaultSort, perPage: PER_PAGE };
   if (base.q === undefined && filters.q === undefined) delete filters.q;
-  const { items, total } = await listProducts(filters);
+  const [{ items, total }, ids] = await Promise.all([listProducts(filters), getTrackingIds()]);
   const page = filters.page ?? 1;
   return (
     <>
@@ -39,7 +40,7 @@ async function Results({
         <DataLayerEvent
           event="view_item_list"
           items={items.map((p) => ({
-            item_id: p.id,
+            item_id: trackId(ids, p.id),
             item_name: p.name,
             item_category: p.category_name,
             price: takaOf(p.price),

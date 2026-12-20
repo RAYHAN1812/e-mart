@@ -1,3 +1,4 @@
+import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -140,7 +141,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
               <tr key={o.id} className="hover:bg-secondary/60">
                 <td className="px-3 py-2.5 font-medium whitespace-nowrap sm:px-4">
                   <Link href={`/admin/orders/${o.number}`} className="hover:underline">
-                    {o.number}
+                    {displayOrderNumber(o.number)}
                   </Link>
                 </td>
                 <td className="px-3 py-2.5 sm:px-4">
@@ -156,7 +157,7 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
                   <Link
                     href={`/admin/orders/${o.number}`}
                     className="inline-flex h-9 items-center rounded-md bg-primary px-4 font-medium text-primary-foreground hover:bg-primary/90"
-                    aria-label={`View order ${o.number}`}
+                    aria-label={`View order ${displayOrderNumber(o.number)}`}
                   >
                     View
                   </Link>

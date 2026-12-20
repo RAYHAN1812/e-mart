@@ -1,8 +1,12 @@
-import { Anek_Bangla, Hind_Siliguri } from "next/font/google";
+import { Hind_Siliguri, Noto_Sans_Bengali } from "next/font/google";
 
-/** Headings: Anek Bangla, drawn for Bengali first with matching Latin. */
-export const anekBangla = Anek_Bangla({
+/**
+ * Headings: Noto Sans Bengali. Anek Bangla, used before, drew the digit "১" (and some conjuncts) badly,
+ * and Noto has full Bengali Unicode coverage including digits, punctuation and conjuncts.
+ */
+export const notoBengali = Noto_Sans_Bengali({
   subsets: ["bengali", "latin"],
+  weight: ["500", "600", "700"],
   variable: "--font-display-face",
   display: "swap",
 });
@@ -15,4 +19,4 @@ export const hindSiliguri = Hind_Siliguri({
   display: "swap",
 });
 
-export const fontVariables = [anekBangla.variable, hindSiliguri.variable].join(" ");
+export const fontVariables = [notoBengali.variable, hindSiliguri.variable].join(" ");

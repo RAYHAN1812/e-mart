@@ -47,7 +47,7 @@ export async function SiteHeader() {
         <div className="px-4 pb-2.5 md:hidden">
           <SearchBox label="Search products on mobile" />
         </div>
-        <nav aria-label="Categories" className="flex gap-2 overflow-x-auto px-4 pb-2.5 lg:hidden">
+        <nav aria-label="Categories" className="mobile-cat-chips flex gap-2 overflow-x-auto px-4 pb-2.5 lg:hidden">
           {navCats.map((c) => (
             <Link
               key={c.slug}

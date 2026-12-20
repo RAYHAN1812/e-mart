@@ -78,7 +78,7 @@ export function BrandForm({ brand, readOnly }: { brand: Brand; readOnly: boolean
             </span>
           </span>
         </label>
-        <F label="Support email" name="email" type="email" defaultValue={brand.contact.email} required />
+        <F label="Support email" name="email" type="email" defaultValue={brand.contact.email} />
         <F label="Phone" name="phone" defaultValue={brand.contact.phone} />
         <F
           label="WhatsApp number (product page WhatsApp button)"

@@ -27,6 +27,7 @@ export async function saveUiSettings(_: SettingsState, f: FormData): Promise<Set
   const tickerColor = s(f, "ticker_color");
   const candidate = {
     buttons,
+    delivery: { enabled: f.get("delivery_enabled") === "on" },
     texts: {
       deviceBlocked: s(f, "deviceBlocked"),
       deliveryTime: s(f, "deliveryTime"),

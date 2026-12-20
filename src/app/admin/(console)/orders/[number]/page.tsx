@@ -1,3 +1,4 @@
+import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -141,7 +142,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             Orders
           </Link>
           <h1 className="mt-0.5 flex items-center gap-3 text-xl font-semibold">
-            {o.number} <OrderStatusBadge status={status} />
+            {displayOrderNumber(o.number)} <OrderStatusBadge status={status} />
           </h1>
           <p className="text-sm text-muted-foreground">Placed {when(o.placed_at)}</p>
           <Link

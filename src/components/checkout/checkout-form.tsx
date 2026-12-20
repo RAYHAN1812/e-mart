@@ -112,7 +112,7 @@ export function CheckoutForm({
   const tracked: TrackedItem[] = useMemo(
     () =>
       (quote?.lines ?? []).map((l) => ({
-        item_id: l.product_id,
+        item_id: l.tracking_id ?? l.product_id,
         item_name: l.name,
         item_variant: l.variant_title || undefined,
         price: takaOf(l.unit_price),
@@ -139,7 +139,7 @@ export function CheckoutForm({
             "remove_from_cart",
             [
               {
-                item_id: gone.product_id,
+                item_id: gone.tracking_id ?? gone.product_id,
                 item_name: gone.name,
                 price: takaOf(gone.unit_price),
                 quantity: gone.quantity,

@@ -44,7 +44,8 @@ export const brandSchema = z.object({
   contact: z.object({
     phone: z.string(),
     whatsapp: z.string(),
-    email: z.string().email(),
+    /** Optional: empty hides the email line in the footer. */
+    email: z.union([z.literal(""), z.string().email()]),
     address: z.string(),
     hours: z.string(),
   }),

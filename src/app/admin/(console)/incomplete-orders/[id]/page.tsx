@@ -1,3 +1,4 @@
+import { displayOrderNumber } from "@/lib/order-number";
 import { Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -69,7 +70,7 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
           <Badge tone={tone}>{label}</Badge>
           {d.orders?.number ? (
             <Link href={`/admin/orders/${d.orders.number}`} className="text-sm text-primary underline">
-              Order {d.orders.number}
+              Order {displayOrderNumber(d.orders.number)}
             </Link>
           ) : null}
         </div>

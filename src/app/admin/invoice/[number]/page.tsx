@@ -1,3 +1,4 @@
+import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -67,7 +68,7 @@ async function Invoice({ params }: Pick<PageProps<"/admin/invoice/[number]">, "p
         </div>
         <div className="text-right">
           <div className="text-xl font-bold">Invoice</div>
-          <div className="font-mono">{o.number}</div>
+          <div className="font-mono">{displayOrderNumber(o.number)}</div>
           <div className="text-xs text-neutral-600">{bnDate(o.placed_at)}</div>
         </div>
       </header>

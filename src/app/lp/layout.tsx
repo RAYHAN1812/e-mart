@@ -1,3 +1,4 @@
+import { UiTextBoundary } from "@/components/ui-text-boundary";
 import { AttributionCapture } from "@/components/checkout/attribution-capture";
 import { Toaster } from "@/components/store/toaster";
 import { TrackingScripts } from "@/components/tracking/tracking-scripts";
@@ -11,7 +12,7 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
     <div className="theme-store flex min-h-dvh flex-col">
       <TrackingScripts />
       <main id="main" className="flex-1">
-        {children}
+        <UiTextBoundary>{children}</UiTextBoundary>
       </main>
       <Toaster />
       <AttributionCapture />

@@ -1,3 +1,4 @@
+import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import { bnNum, countOf } from "@/lib/bn";
 import Link from "next/link";
@@ -171,7 +172,7 @@ async function Dashboard() {
                     <tr key={o.number} className="hover:bg-secondary/60">
                       <td className="px-4 py-2">
                         <Link href={`/admin/orders/${o.number}`} className="font-medium hover:underline">
-                          {o.number}
+                          {displayOrderNumber(o.number)}
                         </Link>
                       </td>
                       <td className="px-4 py-2">{o.customer_name}</td>
