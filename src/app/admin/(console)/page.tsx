@@ -48,6 +48,16 @@ function change(cur: number, prev: number) {
 
 const queueOrder: OrderStatus[] = ["pending", "confirmed", "processing", "packed", "shipped", "out_for_delivery"];
 
+/** One colour per order stage, from waiting (amber) to on the road (green), used by the queue and its bars. */
+const queueColor: Record<string, string> = {
+  pending: "#D97706",
+  confirmed: "#0284C7",
+  processing: "#2563EB",
+  packed: "#7C3AED",
+  shipped: "#0D9488",
+  out_for_delivery: "#16A34A",
+};
+
 const RANGES = [7, 14, 30, 90] as const;
 
 type Totals = {
@@ -179,7 +189,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
             href="/admin/orders?status=processing"
           />
           <StatCard
-            label="Completed orders"
+            label="Delivered orders"
             value={bnNum(totals.completed)}
             accent="border-teal-200 bg-teal-50 text-teal-950"
             href="/admin/orders?status=delivered"
@@ -197,12 +207,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          label="Orders today"
-          value={bnNum(d.today.orders)}
-          detail={d.money ? formatBDT(d.today.revenue ?? 0) : undefined}
-        />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatCard
           label={`Orders, last ${d.days} days`}
           value={bnNum(d.period.orders)}
@@ -239,7 +244,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
               slices={[
                 { label: "Pending", value: totals.pending, color: "#D97706" },
                 { label: "Processing", value: totals.processing, color: "#2563EB" },
-                { label: "Completed", value: totals.completed, color: "#0D9488" },
+                { label: "Delivered", value: totals.completed, color: "#0D9488" },
                 { label: "Cancelled", value: totals.cancelled, color: "#E11D48" },
                 { label: "Returned/refunded", value: totals.other, color: "#7C3AED" },
               ]}
@@ -249,10 +254,14 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <section className="rounded-lg border bg-card p-4">
-          <h2 className="text-sm font-medium">Daily {d.money ? "revenue" : "orders"}</h2>
-          <DailyChart series={d.series} measure={d.money ? "revenue" : "orders"} />
-        </section>
+        {d.money ? (
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="text-sm font-medium">Daily revenue</h2>
+            <DailyChart series={d.series} measure="revenue" />
+          </section>
+        ) : (
+          <div />
+        )}
         <section className="rounded-lg border bg-card p-4">
           <h2 className="mb-3 text-sm font-medium">Orders to handle</h2>
           <ul className="divide-y text-sm">
@@ -262,7 +271,10 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
                   href={`/admin/orders?status=${s}`}
                   className="flex items-center justify-between py-2 hover:text-primary"
                 >
-                  {orderStatusLabel[s]}
+                  <span className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full" style={{ background: queueColor[s] }} aria-hidden="true" />
+                    {orderStatusLabel[s]}
+                  </span>
                   <span className="tabular font-medium">{bnNum(d.queue[s] ?? 0)}</span>
                 </Link>
               </li>
