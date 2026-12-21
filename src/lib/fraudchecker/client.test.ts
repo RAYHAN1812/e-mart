@@ -63,4 +63,28 @@ describe("lookupFraudChecker", () => {
     vi.stubGlobal("fetch", async () => respond({ success: false }));
     await expect(lookupFraudChecker("01712345678")).rejects.toThrow(/doesn't understand/);
   });
+
+  it("logs only key names and types for an unrecognised answer, never values, the key or the URL", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ status: "ok", data: { phone: "01712345678", n: 3 } }))),
+    );
+    await expect(lookupFraudChecker("01712345678")).rejects.toThrow(/doesn't understand/);
+    const line = spy.mock.calls.map((c) => c.join(" ")).join("\n");
+    expect(line).toContain("{status:string,data:{phone:string,n:number}}");
+    expect(line).not.toContain("01712345678");
+    expect(line).not.toContain("api_key");
+    expect(line).not.toContain("fraudchecker.link");
+  });
+
+  it("does not log a key name that is itself a phone number", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ "01712345678": { total: 1 } }))),
+    );
+    await expect(lookupFraudChecker("01712345678")).rejects.toThrow();
+    expect(spy.mock.calls.map((c) => c.join(" ")).join("\n")).not.toContain("0171234");
+  });
 });

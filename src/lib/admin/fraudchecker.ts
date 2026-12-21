@@ -31,6 +31,9 @@ async function cachedFraudChecker(phone: string): Promise<{ data: FraudCheckerRe
   return { data: await lookupFraudChecker(phone), checkedAt: new Date().toISOString() };
 }
 
+/** Errors thrown inside a "use cache" function lose their class on the way out, but keep their name and message. */
+const isOurError = (e: unknown, name: string): e is Error => e instanceof Error && e.name === name;
+
 const inflight = new Map<string, Promise<{ data: FraudCheckerResult; checkedAt: string }>>();
 
 /** The order page's lookup. Two requests for the same phone at the same moment share one. */
@@ -48,7 +51,7 @@ export async function runFraudCheck(rawPhone: string): Promise<FraudCheckState> 
     return {
       state: "error",
       source: SOURCE,
-      error: e instanceof FraudCheckerError ? e.message : "FraudChecker couldn't be reached. Try again.",
+      error: isOurError(e, "FraudCheckerError") ? e.message : "FraudChecker couldn't be reached. Try again.",
     };
   }
 }

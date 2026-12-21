@@ -42,13 +42,39 @@ export async function lookupFraudChecker(phone: string): Promise<FraudCheckerRes
     throw new FraudCheckerError("FraudChecker didn't accept the shop's API key.", res.status);
   if (res.status === 429) throw new FraudCheckerError("FraudChecker's own limit is reached. Try again later.", 429);
   if (!res.ok) throw new FraudCheckerError(`FraudChecker returned an error (HTTP ${res.status}).`, res.status);
+  const text = await res.text().catch(() => "");
   let body: unknown;
   try {
-    body = await res.json();
+    body = JSON.parse(text);
   } catch {
+    // Shape only: never the body text, which could echo the request.
+    console.error(
+      `FraudChecker: HTTP ${res.status}, not JSON (${res.headers.get("content-type") ?? "no content-type"}, ${text.length} chars, starts with "${/^[{[<]/.test(text) ? text[0] : "other"}")`,
+    );
     throw new FraudCheckerError("FraudChecker returned an answer this page doesn't understand.");
   }
   const parsed = parseFraudChecker(body);
-  if (!parsed) throw new FraudCheckerError("FraudChecker returned an answer this page doesn't understand.");
+  if (!parsed) {
+    console.error(`FraudChecker: HTTP ${res.status}, unrecognised JSON shape ${describeShape(body)}`);
+    throw new FraudCheckerError("FraudChecker returned an answer this page doesn't understand.");
+  }
   return parsed;
+}
+
+/** Key names and value types only (two levels), never values, so a log line can't leak a phone number or the key. */
+function describeShape(v: unknown, depth = 0): string {
+  if (Array.isArray(v)) return "array";
+  if (v === null) return "null";
+  if (typeof v !== "object") return typeof v;
+  if (depth >= 2) return "object";
+  return `{${Object.entries(v as Record<string, unknown>)
+    .slice(0, 20)
+    .map(
+      ([k, x]) =>
+        `${k
+          .slice(0, 40)
+          .replace(/\d{5,}/g, "#")
+          .replace(/[^\w.#-]/g, "?")}:${describeShape(x, depth + 1)}`,
+    )
+    .join(",")}}`;
 }
