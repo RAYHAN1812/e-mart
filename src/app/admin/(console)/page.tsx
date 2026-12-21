@@ -108,7 +108,9 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
     );
   }
   const db = await createSupabaseServerClient();
-  const rawDays = Number((await searchParams).days);
+  const sp = await searchParams;
+  const rawDays = Number(sp.days);
+  const allCouriers = sp.couriers === "all";
   const days = (RANGES as readonly number[]).includes(rawDays) ? rawDays : 14;
   const [{ data, error }, totalsRes] = await Promise.all([
     db.rpc("admin_dashboard", { p_days: days }),
@@ -481,7 +483,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
         </section>
       </div>
       <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}>
-        <CourierStats />
+        <CourierStats days={allCouriers ? null : days} baseDays={days} />
       </Suspense>
     </div>
   );
