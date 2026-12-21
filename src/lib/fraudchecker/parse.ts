@@ -1,10 +1,15 @@
 /**
- * FraudChecker.link response (GET /api/v1/qc/), documented fields only:
- * success, phone, total_parcels, total_delivered, total_cancelled, delivery_rate, risk_status,
- * couriers.Pathao and couriers.Steadfast with total, delivered, cancelled.
- * Anything else in the response is ignored. A field that is missing or not a number stays null ("Not provided").
+ * FraudChecker.link response (GET /api/v1/qc/). Seen in production (field names and types only):
+ * mobile_number, total_parcels, total_delivered, total_cancel and apis{Pathao, CarryBee, Paperfly, Steadfast: object}.
+ * The documented names (phone, total_cancelled, delivery_rate, risk_status, couriers, success) are accepted too.
+ * Anything else is ignored. A field that is missing or not a number stays null ("Not provided"); nothing is computed.
  */
-export type FraudCheckerCourier = { total: number | null; delivered: number | null; cancelled: number | null };
+export type FraudCheckerCourier = {
+  name: string;
+  total: number | null;
+  delivered: number | null;
+  cancelled: number | null;
+};
 
 export type FraudCheckerResult = {
   phone: string | null;
@@ -15,8 +20,8 @@ export type FraudCheckerResult = {
   deliveryRate: number | null;
   /** Exactly the string the API returned. Not interpreted. */
   riskStatus: string | null;
-  pathao: FraudCheckerCourier | null;
-  steadfast: FraudCheckerCourier | null;
+  /** Every courier object in the answer, in the order returned. */
+  couriers: FraudCheckerCourier[];
 };
 
 const num = (v: unknown): number | null => {
@@ -26,26 +31,43 @@ const num = (v: unknown): number | null => {
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
-const courier = (v: unknown): FraudCheckerCourier | null => {
+const first = (o: Record<string, unknown>, keys: string[]): number | null => {
+  for (const k of keys) {
+    const n = num(o[k]);
+    if (n != null) return n;
+  }
+  return null;
+};
+
+const courier = (name: string, v: unknown): FraudCheckerCourier | null => {
   if (!isObj(v)) return null;
-  const c = { total: num(v.total), delivered: num(v.delivered), cancelled: num(v.cancelled) };
+  const c = {
+    name: name.slice(0, 40),
+    total: first(v, ["total", "total_parcels", "total_parcel", "parcels"]),
+    delivered: first(v, ["delivered", "total_delivered", "success"]),
+    cancelled: first(v, ["cancelled", "canceled", "cancel", "total_cancel", "total_cancelled"]),
+  };
   return c.total == null && c.delivered == null && c.cancelled == null ? null : c;
 };
 
-/** Returns null when the body is not a successful, recognisable answer. */
+/** Returns null when the body is not a recognisable answer. */
 export function parseFraudChecker(body: unknown): FraudCheckerResult | null {
-  if (!isObj(body) || body.success !== true) return null;
+  if (!isObj(body) || body.success === false) return null;
   const risk = typeof body.risk_status === "string" && body.risk_status.trim() ? body.risk_status.trim() : null;
-  const couriers = isObj(body.couriers) ? body.couriers : {};
+  const group = isObj(body.couriers) ? body.couriers : isObj(body.apis) ? body.apis : {};
+  const phone =
+    typeof body.phone === "string" ? body.phone : typeof body.mobile_number === "string" ? body.mobile_number : null;
   const r: FraudCheckerResult = {
-    phone: typeof body.phone === "string" ? body.phone : null,
+    phone,
     totalParcels: num(body.total_parcels),
     totalDelivered: num(body.total_delivered),
-    totalCancelled: num(body.total_cancelled),
+    totalCancelled: first(body, ["total_cancelled", "total_cancel"]),
     deliveryRate: num(body.delivery_rate),
     riskStatus: risk ? risk.slice(0, 100) : null,
-    pathao: courier(couriers.Pathao),
-    steadfast: courier(couriers.Steadfast),
+    couriers: Object.entries(group)
+      .slice(0, 12)
+      .map(([n, v]) => courier(n, v))
+      .filter((c): c is FraudCheckerCourier => c != null),
   };
   const any =
     r.totalParcels != null ||
@@ -53,7 +75,6 @@ export function parseFraudChecker(body: unknown): FraudCheckerResult | null {
     r.totalCancelled != null ||
     r.deliveryRate != null ||
     r.riskStatus != null ||
-    r.pathao != null ||
-    r.steadfast != null;
+    r.couriers.length > 0;
   return any ? r : null;
 }

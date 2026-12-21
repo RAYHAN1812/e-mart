@@ -124,10 +124,15 @@ export function FraudCheckerView({ state }: { state: FraudCheckState | null }) {
             <Stat label="Cancelled" value={text(d.totalCancelled)} />
             <Stat label="Delivery rate" value={d.deliveryRate == null ? NP : `${d.deliveryRate}%`} />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <CourierBox name="Pathao" c={d.pathao} />
-            <CourierBox name="Steadfast" c={d.steadfast} />
-          </div>
+          {d.couriers.length ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {d.couriers.map((c) => (
+                <CourierBox key={c.name} name={c.name} c={c} />
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Courier breakdown: {NP}</p>
+          )}
           <p className="text-xs text-muted-foreground">
             Source: {ok.source}. Last checked {when(ok.checkedAt)}. Saved answers are reused for up to 6 hours. Advice
             only: a risk status never cancels or changes an order.

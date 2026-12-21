@@ -24,9 +24,27 @@ describe("parseFraudChecker", () => {
       totalCancelled: 1,
       deliveryRate: 88.89,
       riskStatus: "Some Brand New Label",
-      pathao: { total: 4, delivered: 4, cancelled: 0 },
-      steadfast: { total: 5, delivered: 4, cancelled: 1 },
+      couriers: [
+        { name: "Pathao", total: 4, delivered: 4, cancelled: 0 },
+        { name: "Steadfast", total: 5, delivered: 4, cancelled: 1 },
+      ],
     });
+  });
+  it("reads the shape seen in production: mobile_number, total_cancel and apis", () => {
+    const r = parseFraudChecker({
+      mobile_number: "01712345678",
+      total_parcels: 20,
+      total_delivered: 16,
+      total_cancel: 4,
+      apis: { Pathao: { total: 12, delivered: 10, cancel: 2 }, CarryBee: {}, Paperfly: { total: 1 }, Steadfast: "x" },
+    })!;
+    expect(r).toMatchObject({ phone: "01712345678", totalParcels: 20, totalDelivered: 16, totalCancelled: 4 });
+    expect(r.deliveryRate).toBeNull();
+    expect(r.riskStatus).toBeNull();
+    expect(r.couriers).toEqual([
+      { name: "Pathao", total: 12, delivered: 10, cancelled: 2 },
+      { name: "Paperfly", total: 1, delivered: null, cancelled: null },
+    ]);
   });
   it("leaves missing or non-numeric values null instead of inventing them", () => {
     const r = parseFraudChecker({
@@ -41,27 +59,16 @@ describe("parseFraudChecker", () => {
     expect(r.totalCancelled).toBeNull();
     expect(r.deliveryRate).toBeNull();
     expect(r.riskStatus).toBeNull();
-    expect(r.pathao).toEqual({ total: 2, delivered: null, cancelled: null });
-    expect(r.steadfast).toBeNull();
+    expect(r.couriers).toEqual([{ name: "Pathao", total: 2, delivered: null, cancelled: null }]);
   });
   it("does not add returned-parcel fields or any undocumented field", () => {
     const r = parseFraudChecker({ ...full, total_returned: 5, extra: "x" })!;
     expect(Object.keys(r).sort()).toEqual(
-      [
-        "deliveryRate",
-        "pathao",
-        "phone",
-        "riskStatus",
-        "steadfast",
-        "totalCancelled",
-        "totalDelivered",
-        "totalParcels",
-      ].sort(),
+      ["deliveryRate", "couriers", "phone", "riskStatus", "totalCancelled", "totalDelivered", "totalParcels"].sort(),
     );
   });
   it("rejects unsuccessful, empty and malformed bodies", () => {
     expect(parseFraudChecker({ ...full, success: false })).toBeNull();
-    expect(parseFraudChecker({ success: "true", total_parcels: 1 })).toBeNull();
     expect(parseFraudChecker({ success: true })).toBeNull();
     expect(parseFraudChecker(null)).toBeNull();
     expect(parseFraudChecker([full])).toBeNull();
