@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FraudCheckState } from "@/lib/admin/fraudchecker";
 
-const actions = vi.hoisted(() => ({ peekFraudCheck: vi.fn(), checkFraudRisk: vi.fn() }));
+const actions = vi.hoisted(() => ({ checkFraudRisk: vi.fn() }));
 vi.mock("./risk-actions", () => actions);
 import { FraudCheckerCard } from "./fraudchecker-card";
 
-const ok = (over = {}, fromCache = false): FraudCheckState => ({
+const ok = (over = {}): FraudCheckState => ({
   state: "ok",
   source: "FraudChecker.link",
   checkedAt: "2026-12-21T05:00:00Z",
-  fromCache,
   data: {
     phone: "01712345678",
     totalParcels: 9,
@@ -29,53 +28,46 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe("FraudCheckerCard", () => {
-  it("on open only reads the saved copy; it never runs a check", async () => {
-    actions.peekFraudCheck.mockResolvedValue({ state: "none" });
-    render(<FraudCheckerCard phone="01712345678" />);
-    expect(await screen.findByRole("button", { name: "Check Fraud Risk" })).toBeTruthy();
-    expect(actions.peekFraudCheck).toHaveBeenCalledTimes(1);
-    expect(actions.peekFraudCheck).toHaveBeenCalledWith("01712345678");
-    expect(actions.checkFraudRisk).not.toHaveBeenCalled();
-  });
-
-  it("shows a saved result immediately, with Refresh Fraud Check", async () => {
-    actions.peekFraudCheck.mockResolvedValue(ok({}, true));
-    render(<FraudCheckerCard phone="01712345678" />);
-    expect(await screen.findByText("88.89%")).toBeTruthy();
-    expect(screen.getByText("Brand New Status")).toBeTruthy();
-    expect(screen.getByText("9")).toBeTruthy();
-    expect(screen.getByText(/saved copy/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Refresh Fraud Check" })).toBeTruthy();
-    expect(actions.checkFraudRisk).not.toHaveBeenCalled();
-  });
-
-  it("click runs the check in place, then offers refresh; refresh asks again", async () => {
-    actions.peekFraudCheck.mockResolvedValue({ state: "none" });
+  it("loads on its own when it appears, shows every statistic, and has no buttons", async () => {
     actions.checkFraudRisk.mockResolvedValue(ok());
     render(<FraudCheckerCard phone="01712345678" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Check Fraud Risk" }));
-    await waitFor(() => expect(actions.checkFraudRisk).toHaveBeenCalledWith("01712345678", false));
-    fireEvent.click(await screen.findByRole("button", { name: "Refresh Fraud Check" }));
-    await waitFor(() => expect(actions.checkFraudRisk).toHaveBeenLastCalledWith("01712345678", true));
-    expect(actions.checkFraudRisk).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("status")).toBeTruthy();
+    expect(await screen.findByText("88.89%")).toBeTruthy();
+    expect(actions.checkFraudRisk).toHaveBeenCalledWith("01712345678");
+    expect(screen.getByText("Brand New Status")).toBeTruthy();
+    expect(screen.getByText("9")).toBeTruthy();
+    expect(screen.getByText("Pathao")).toBeTruthy();
+    expect(screen.getByText("Steadfast")).toBeTruthy();
+    expect(screen.getByText(/Source: FraudChecker.link/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("asks the server once even when two cards for the same phone render together", async () => {
+    actions.checkFraudRisk.mockResolvedValue(ok());
+    render(
+      <>
+        <FraudCheckerCard phone="01712345678" />
+        <FraudCheckerCard phone="01712345678" />
+      </>,
+    );
+    await waitFor(() => expect(screen.getAllByText("88.89%").length).toBe(2));
+    expect(actions.checkFraudRisk).toHaveBeenCalledTimes(1);
   });
 
   it('shows "Not provided" for missing values and never invents returned parcels', async () => {
-    actions.peekFraudCheck.mockResolvedValue(
+    actions.checkFraudRisk.mockResolvedValue(
       ok({ totalCancelled: null, deliveryRate: null, riskStatus: null, pathao: null }),
     );
-    render(<FraudCheckerCard phone="01712345678" />);
+    render(<FraudCheckerCard phone="01712345679" />);
     await screen.findByText("Total parcels");
     expect(screen.getAllByText("Not provided").length).toBeGreaterThanOrEqual(5);
     expect(screen.queryByText(/^returned/i)).toBeNull();
   });
 
-  it("shows API errors and still lets the admin try again", async () => {
-    actions.peekFraudCheck.mockResolvedValue({ state: "none" });
-    actions.checkFraudRisk.mockResolvedValue({ state: "error", source: "x", error: "FraudChecker took too long" });
-    render(<FraudCheckerCard phone="01712345678" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Check Fraud Risk" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("took too long");
-    expect(screen.getByRole("button", { name: "Check Fraud Risk" })).toBeTruthy();
+  it("shows API and limit errors clearly", async () => {
+    actions.checkFraudRisk.mockResolvedValue({ state: "error", source: "x", error: "FraudChecker lookups are paused" });
+    render(<FraudCheckerCard phone="01712345670" />);
+    expect((await screen.findByRole("alert")).textContent).toContain("lookups are paused");
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

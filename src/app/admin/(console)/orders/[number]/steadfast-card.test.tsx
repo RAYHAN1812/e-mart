@@ -5,8 +5,7 @@ import type { ExternalRisk } from "@/lib/admin/risk-check";
 
 const actions = vi.hoisted(() => ({
   checkRisk: vi.fn(async () => ({ error: "x" })),
-  peekFraudCheck: vi.fn(async () => ({ state: "none" })),
-  checkFraudRisk: vi.fn(),
+  checkFraudRisk: vi.fn(async () => ({ state: "error", source: "x", error: "FraudChecker down" })),
   checkExternalSteadfast: vi.fn(),
 }));
 vi.mock("./risk-actions", () => actions);

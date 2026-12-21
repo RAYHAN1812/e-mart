@@ -1,10 +1,9 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { FileWarning, RefreshCw, ShieldAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useRef, useState } from "react";
+import { FileWarning, ShieldAlert } from "lucide-react";
 import type { FraudCheckState } from "@/lib/admin/fraudchecker";
 import type { FraudCheckerCourier } from "@/lib/fraudchecker/parse";
-import { checkFraudRisk, peekFraudCheck } from "./risk-actions";
+import { checkFraudRisk } from "./risk-actions";
 
 const NP = "Not provided";
 const text = (n: number | null) => (n == null ? NP : String(n));
@@ -48,36 +47,34 @@ function CourierBox({ name, c }: { name: string; c: FraudCheckerCourier | null }
   );
 }
 
+/** One request per phone at a time, however many components or renders ask for it. */
+const loads = new Map<string, Promise<FraudCheckState>>();
+function load(phone: string): Promise<FraudCheckState> {
+  let p = loads.get(phone);
+  if (!p) {
+    p = checkFraudRisk(phone).finally(() => loads.delete(phone));
+    loads.set(phone, p);
+  }
+  return p;
+}
+
 /**
- * FraudChecker.link aggregated history for the order's phone number. Never calls FraudChecker by itself: on open it
- * only reads our saved copy; an admin's click makes the (limited) lookup. Advice only, it never changes an order.
+ * FraudChecker.link aggregated history for the order's phone number. Loads on its own when the order opens, from the
+ * server's saved 6-hour copy when there is one. Advice only: it never changes an order.
  */
 export function FraudCheckerCard({ phone }: { phone: string }) {
   const [state, setState] = useState<FraudCheckState | null>(null);
-  const [pending, start] = useTransition();
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void peekFraudCheck(phone).then(setState);
+    void load(phone).then(setState);
   }, [phone]);
-  const run = (fresh: boolean) =>
-    start(async () => {
-      setState(await checkFraudRisk(phone, fresh));
-    });
-  return <FraudCheckerView state={state} pending={pending} onRun={run} />;
+  return <FraudCheckerView state={state} />;
 }
 
-/** The card itself. `state` is null while looking for a saved result. */
-export function FraudCheckerView({
-  state,
-  pending,
-  onRun,
-}: {
-  state: FraudCheckState | null;
-  pending: boolean;
-  onRun: (fresh: boolean) => void;
-}) {
+/** The card itself. `state` is null while loading. */
+export function FraudCheckerView({ state }: { state: FraudCheckState | null }) {
   const ok = state?.state === "ok" ? state : null;
   const d = ok?.data;
   return (
@@ -95,39 +92,16 @@ export function FraudCheckerView({
             Parcel history for this number across couriers, from FraudChecker.link
           </p>
         </div>
-        {state ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="min-h-10 w-full sm:w-auto"
-            onClick={() => onRun(ok != null)}
-            disabled={pending}
-          >
-            <RefreshCw className={`size-4 ${pending ? "animate-spin" : ""}`} aria-hidden="true" />
-            {pending ? "Checking…" : ok ? "Refresh Fraud Check" : "Check Fraud Risk"}
-          </Button>
-        ) : null}
       </div>
 
       {!state ? (
-        <div
-          className="h-16 animate-pulse rounded-lg bg-secondary"
-          role="status"
-          aria-label="Looking for a saved result"
-        />
-      ) : null}
-
-      {state?.state === "none" && !pending ? (
-        <p className="rounded-lg bg-secondary p-3 text-muted-foreground">
-          No saved result for this number. FraudChecker lookups are limited, so this only runs when you click.
-        </p>
-      ) : null}
-
-      {pending && !ok ? (
-        <div className="space-y-3" role="status" aria-label="Checking FraudChecker">
+        <div className="space-y-3" role="status" aria-label="Loading FraudChecker analysis">
           <div className="h-16 animate-pulse rounded-lg bg-secondary" />
-          <div className="h-24 animate-pulse rounded-lg bg-secondary" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-20 animate-pulse rounded-lg bg-secondary" />
+            ))}
+          </div>
         </div>
       ) : null}
 
@@ -155,9 +129,8 @@ export function FraudCheckerView({
             <CourierBox name="Steadfast" c={d.steadfast} />
           </div>
           <p className="text-xs text-muted-foreground">
-            Source: {ok.source}. Last checked {when(ok.checkedAt)}
-            {ok.fromCache ? " (saved copy, reused for up to 6 hours)" : ""}. Advice only: a risk status never cancels or
-            changes an order.
+            Source: {ok.source}. Last checked {when(ok.checkedAt)}. Saved answers are reused for up to 6 hours. Advice
+            only: a risk status never cancels or changes an order.
           </p>
         </div>
       ) : null}
