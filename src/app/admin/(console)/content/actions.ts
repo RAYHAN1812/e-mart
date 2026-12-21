@@ -239,7 +239,8 @@ export async function uploadSiteImage(form: FormData): Promise<{ path?: string; 
   await requirePermission("content.write");
   const img = await checkImage(form.get("file"));
   if ("error" in img) return { error: img.error };
-  const path = `banners/${crypto.randomUUID()}.${img.ext}`;
+  const folder = form.get("folder") === "reviews" ? "reviews" : "banners";
+  const path = `${folder}/${crypto.randomUUID()}.${img.ext}`;
   const db = await createSupabaseServerClient();
   const { error } = await db.storage
     .from("site-media")
@@ -260,10 +261,11 @@ const testimonialSchema = z.object({
   body: z.string().trim().min(1, "Add what the customer said").max(500),
   rating: z.coerce.number().int().min(1).max(5).catch(5),
   position: z.coerce.number().int().min(0).max(1000).catch(0),
+  photo_path: opt(300),
   is_published: on,
 });
 
-/** Adds or edits a customer story shown in the "What customers say" section. */
+/** Adds or edits an admin-written promotional review shown in the homepage "Customer Reviews" section. */
 export async function saveTestimonial(_: ContentState, form: FormData): Promise<ContentState> {
   await requirePermission("content.write");
   const parsed = testimonialSchema.safeParse(Object.fromEntries(form));
@@ -273,10 +275,10 @@ export async function saveTestimonial(_: ContentState, form: FormData): Promise<
   const { error } = id
     ? await db.from("testimonials").update(row).eq("id", id)
     : await db.from("testimonials").insert(row);
-  if (error) return { error: "Couldn't save the customer story." };
+  if (error) return { error: "Couldn't save the review." };
   updateTag(CONTENT_TAG);
-  revalidatePath("/admin/content");
-  return { ok: "Customer story saved." };
+  revalidatePath("/admin/customer-reviews");
+  return { ok: "Review saved." };
 }
 
 export async function deleteTestimonial(form: FormData) {
@@ -286,5 +288,19 @@ export async function deleteTestimonial(form: FormData) {
   const db = await createSupabaseServerClient();
   await db.from("testimonials").delete().eq("id", id.data);
   updateTag(CONTENT_TAG);
-  revalidatePath("/admin/content");
+  revalidatePath("/admin/customer-reviews");
+}
+
+/** Publishes or unpublishes one review without opening the edit form. */
+export async function setTestimonialPublished(form: FormData) {
+  await requirePermission("content.write");
+  const id = z.string().uuid().safeParse(form.get("id"));
+  if (!id.success) return;
+  const db = await createSupabaseServerClient();
+  await db
+    .from("testimonials")
+    .update({ is_published: form.get("publish") === "1" })
+    .eq("id", id.data);
+  updateTag(CONTENT_TAG);
+  revalidatePath("/admin/customer-reviews");
 }

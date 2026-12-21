@@ -180,7 +180,7 @@ const sectionLabel: Record<string, string> = {
   trending: "Trending now",
   promo: "Promotion",
   recommended: "Recommended for you",
-  testimonials: "Customer stories",
+  testimonials: "Customer Reviews",
   trust: "Delivery and payment promises",
   newsletter: "Newsletter sign-up",
   product_list: "Product list",
@@ -457,16 +457,74 @@ export type TestimonialRow = {
   rating: number | null;
   position: number;
   is_published: boolean;
+  photo_path: string | null;
 };
 
-/** A customer story for the "What customers say" section. Only real customer feedback belongs here. */
+/** Photo for a review: upload, or paste a path or link. */
+function ReviewPhoto({ initial }: { initial: string }) {
+  const [path, setPath] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const preview = mediaUrl(path, "site-media");
+  const upload = async (file: File) => {
+    setBusy(true);
+    setError("");
+    const fd = new FormData();
+    fd.set("file", file);
+    fd.set("folder", "reviews");
+    const res = await uploadSiteImage(fd);
+    setBusy(false);
+    if (res.error) setError(res.error);
+    else if (res.path) setPath(res.path);
+  };
+  return (
+    <div className="grid gap-1 sm:col-span-4">
+      <span>Photo (optional)</span>
+      <div className="flex flex-wrap items-center gap-2">
+        {preview ? (
+          // eslint-disable-next-line @next/next/no-img-element -- admin preview of any path or link
+          <img src={preview} alt="" className="size-12 rounded-full border object-cover" />
+        ) : null}
+        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 hover:bg-secondary">
+          <ImagePlus className="size-4" aria-hidden="true" /> {busy ? "Uploading…" : "Upload photo"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            className="sr-only"
+            onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+          />
+        </label>
+        <input
+          name="photo_path"
+          value={path}
+          onChange={(e) => setPath(e.target.value)}
+          aria-label="Photo path or link"
+          className={`${field} min-w-0 flex-1 basis-48`}
+          placeholder="or paste a path or https:// link"
+        />
+        {path ? (
+          <button type="button" onClick={() => setPath("")} className="text-sm text-destructive hover:underline">
+            Remove photo
+          </button>
+        ) : null}
+      </div>
+      {error ? (
+        <span role="alert" className="text-sm text-destructive">
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** An admin-written promotional review for the homepage "Customer Reviews" section. */
 export function TestimonialForm({ t }: { t?: TestimonialRow }) {
   const [s, action, pending] = useActionState(saveTestimonial, {});
   return (
     <form action={action} className="grid gap-3 text-sm sm:grid-cols-4">
       <input type="hidden" name="id" value={t?.id ?? ""} />
       <label className="grid gap-1">
-        Customer name
+        Display name
         <input name="customer_name" defaultValue={t?.customer_name} className={field} required maxLength={80} />
       </label>
       <label className="grid gap-1">
@@ -484,26 +542,27 @@ export function TestimonialForm({ t }: { t?: TestimonialRow }) {
         </select>
       </label>
       <label className="grid gap-1">
-        Position
+        Display order (lowest first)
         <input name="position" type="number" min={0} defaultValue={t?.position ?? 0} className={field} />
       </label>
       <label className="grid gap-1 sm:col-span-4">
-        What they said
+        Review text
         <textarea
           name="body"
           defaultValue={t?.body}
-          rows={2}
+          rows={3}
           required
           maxLength={500}
           className="rounded-md border border-input bg-background px-3 py-2"
         />
       </label>
+      <ReviewPhoto initial={t?.photo_path ?? ""} />
       <label className="flex items-center gap-2">
-        <input type="checkbox" name="is_published" defaultChecked={t?.is_published ?? true} /> Show
+        <input type="checkbox" name="is_published" defaultChecked={t?.is_published ?? true} /> Published
       </label>
       <div className="flex items-center gap-3 sm:col-span-3">
         <Button type="submit" size="sm" disabled={pending}>
-          {t ? "Save story" : "Add story"}
+          {t ? "Save review" : "Add review"}
         </Button>
         <Msg s={s} />
       </div>

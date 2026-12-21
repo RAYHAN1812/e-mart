@@ -18,6 +18,7 @@ import { getBanners, getHomeSections, getTestimonials, type HomeSection } from "
 import { Suspense } from "react";
 import { Pagination } from "@/components/store/pagination";
 import { ProductGrid } from "@/components/store/product-grid";
+import { ReviewsCarousel } from "@/components/store/reviews-carousel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sortOptions } from "@/lib/catalog/filters";
 import type { ProductSort } from "@/lib/catalog/types";
@@ -254,22 +255,7 @@ async function Collections({ title }: { title: string }) {
 async function Testimonials({ title }: { title: string }) {
   const items = await getTestimonials();
   if (!items.length) return null;
-  return (
-    <section>
-      <SectionHeading title={title} />
-      <ul className="grid gap-4 sm:grid-cols-3">
-        {items.map((t) => (
-          <li key={t.id} data-reveal="" className="rounded-lg border bg-surface p-5">
-            <blockquote className="leading-relaxed">“{t.body}”</blockquote>
-            <p className="mt-3 text-sm text-muted-foreground">
-              {t.customer_name}
-              {t.location ? `, ${t.location}` : ""}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  return <ReviewsCarousel title={title} items={items} />;
 }
 
 async function Trust({ title, config }: { title: string | null; config: Record<string, unknown> }) {
@@ -394,7 +380,7 @@ type SP = PageProps<"/">["searchParams"];
 function renderSection(s: HomeSection, searchParams: SP) {
   const body = sectionBody(s, searchParams);
   if (!body) return null;
-  if (["hero", "promo", "all_products", "social"].includes(s.kind)) return body;
+  if (["hero", "promo", "all_products", "social", "testimonials"].includes(s.kind)) return body;
   const panel = !["flash_sale", "newsletter"].includes(s.kind);
   return (
     <Reveal key={s.id} className={panel ? "rounded-lg border bg-card p-3 sm:p-5" : undefined}>
@@ -425,7 +411,7 @@ function sectionBody(s: HomeSection, searchParams: SP) {
     case "promo":
       return <Collections key={s.id} title={t("Offer collections")} />;
     case "testimonials":
-      return <Testimonials key={s.id} title={t("What customers say")} />;
+      return <Testimonials key={s.id} title={t("Customer Reviews")} />;
     case "trust":
       return <Trust key={s.id} title={s.title} config={s.config} />;
     case "newsletter":
