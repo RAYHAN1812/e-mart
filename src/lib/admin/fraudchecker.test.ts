@@ -80,4 +80,13 @@ describe("runFraudCheck", () => {
     expect(a).toEqual(b);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps the plain message of an error that lost its class crossing the cache boundary", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(new Response("<html>nope</html>"));
+    const r = await runFraudCheck("01712345678");
+    expect(r).toMatchObject({ state: "error", error: expect.stringContaining("doesn't understand") });
+    const e = Object.assign(new Error("plain"), { name: "FraudCheckerError" });
+    expect(e instanceof Error && e.name === "FraudCheckerError").toBe(true);
+  });
 });

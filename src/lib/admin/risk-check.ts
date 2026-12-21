@@ -122,7 +122,9 @@ export async function runExternalSteadfastCheck(rawPhone: string): Promise<Exter
     return {
       ok: false,
       source,
-      error: e instanceof SteadfastError ? e.message : "Steadfast couldn't be reached. Try again.",
+      // Errors from the "use cache" function above keep their name and message but not their class.
+      error:
+        e instanceof Error && e.name === "SteadfastError" ? e.message : "Steadfast couldn't be reached. Try again.",
     };
   }
 }
