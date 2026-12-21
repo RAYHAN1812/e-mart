@@ -101,6 +101,8 @@ async function cachedSteadfast(phone: string): Promise<{ data: SteadfastFraudSco
   return { data: await getSteadfastFraudScore(phone), checkedAt: new Date().toISOString() };
 }
 
+const steadfastInflight = new Map<string, Promise<{ data: SteadfastFraudScore; checkedAt: string }>>();
+
 /** Steadfast's cross-merchant record for a phone number, server-side only. Pathao has no such API (see the UI note). */
 export async function runExternalSteadfastCheck(rawPhone: string): Promise<ExternalRisk> {
   const source = "Steadfast merchant API (/fraud_check/score)";
@@ -108,7 +110,13 @@ export async function runExternalSteadfastCheck(rawPhone: string): Promise<Exter
   if (!phone) return { ok: false, source, error: "This order has no valid mobile number to check." };
   if (!steadfastConfigured()) return { ok: false, source, error: "Steadfast keys are not set on the server." };
   try {
-    const r = await cachedSteadfast(phone);
+    // Two requests for the same phone at the same moment share one lookup.
+    let pending = steadfastInflight.get(phone);
+    if (!pending) {
+      pending = cachedSteadfast(phone).finally(() => steadfastInflight.delete(phone));
+      steadfastInflight.set(phone, pending);
+    }
+    const r = await pending;
     return { ok: true, source, ...r };
   } catch (e) {
     return {

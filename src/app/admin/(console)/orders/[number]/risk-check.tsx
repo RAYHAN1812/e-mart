@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Ban, CheckCircle2, FileWarning, PackageCheck, RefreshCw, Undo2 } from "lucide-react";
+import { Ban, CheckCircle2, FileWarning, PackageCheck, Undo2 } from "lucide-react";
 import { DeliveryBars } from "@/components/admin/delivery-bars";
 import { Button } from "@/components/ui/button";
 import type { ExternalRisk, RiskResult } from "@/lib/admin/risk-check";
-import { checkExternalSteadfast, checkRisk, refreshExternalSteadfast } from "./risk-actions";
+import { FraudCheckerCard } from "./fraudchecker-card";
+import { checkExternalSteadfast, checkRisk } from "./risk-actions";
 
 const tone = {
   no_history: "text-muted-foreground",
@@ -17,12 +18,22 @@ const label = { no_history: "No history yet", low: "Low risk", medium: "Medium r
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" });
 
+/** One request per phone at a time, however many components or renders ask for it. */
+const steadfastLoads = new Map<string, Promise<ExternalRisk>>();
+function loadSteadfast(phone: string): Promise<ExternalRisk> {
+  let p = steadfastLoads.get(phone);
+  if (!p) {
+    p = checkExternalSteadfast(phone).finally(() => steadfastLoads.delete(phone));
+    steadfastLoads.set(phone, p);
+  }
+  return p;
+}
+
 export function RiskCheck({ phone }: { phone: string }) {
   const [res, setRes] = useState<RiskResult | null>(null);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const [ext, setExt] = useState<ExternalRisk | null>(null);
-  const [extPending, startExt] = useTransition();
   const run = () =>
     start(async () => {
       setError("");
@@ -32,17 +43,14 @@ export function RiskCheck({ phone }: { phone: string }) {
         setError(r.error);
       } else setRes(r);
     });
-  const runExternal = (fresh = false) =>
-    startExt(async () => {
-      setExt(await (fresh ? refreshExternalSteadfast(phone) : checkExternalSteadfast(phone)));
-    });
-  // Opening the order runs only our own check (our database). Steadfast has a small lookup quota, so it is asked
-  // only when an admin clicks.
+  // Opening the order starts both checks in the background; the order page has already rendered by then.
+  // Steadfast answers from its saved copy (6 hours) when it can; only a missing or expired copy costs a lookup.
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     run();
+    void loadSteadfast(phone).then(setExt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const share = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 100) : null);
@@ -112,7 +120,8 @@ export function RiskCheck({ phone }: { phone: string }) {
         </Button>
       </section>
 
-      <SteadfastCard ext={ext} pending={extPending} onCheck={() => runExternal(ext != null)} />
+      <SteadfastCard ext={ext} />
+      <FraudCheckerCard phone={phone} />
     </div>
   );
 }
@@ -182,16 +191,8 @@ function Tile({
   );
 }
 
-export function SteadfastCard({
-  ext,
-  pending,
-  onCheck,
-}: {
-  ext: ExternalRisk | null;
-  pending: boolean;
-  /** Click handler: the first click may reuse a saved answer; later clicks always ask Steadfast again. */
-  onCheck: () => void;
-}) {
+/** `ext` is null while the lookup is loading; it then becomes a result or an error. Loads on its own, no buttons. */
+export function SteadfastCard({ ext }: { ext: ExternalRisk | null }) {
   const d = ext && ext.ok ? ext.data : null;
   const empty =
     d != null &&
@@ -211,26 +212,9 @@ export function SteadfastCard({
           <h3 className="font-semibold">Steadfast customer history</h3>
           <p className="text-xs text-muted-foreground">How other merchants&apos; parcels to this number ended</p>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="min-h-10 w-full sm:w-auto"
-          onClick={onCheck}
-          disabled={pending}
-        >
-          <RefreshCw className={`size-4 ${pending ? "animate-spin" : ""}`} aria-hidden="true" />
-          {pending ? "Asking Steadfast…" : ext ? "Refresh from Steadfast" : "Check Steadfast history"}
-        </Button>
       </div>
 
-      {!pending && !ext ? (
-        <p className="rounded-lg bg-secondary p-3 text-muted-foreground">
-          Not checked yet. Steadfast lookups are limited, so this only runs when you click.
-        </p>
-      ) : null}
-
-      {pending && !ext ? (
+      {!ext ? (
         <div className="space-y-3" role="status" aria-label="Loading Steadfast history">
           <div className="h-20 animate-pulse rounded-lg bg-secondary" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

@@ -1,14 +1,7 @@
 "use server";
-import { updateTag } from "next/cache";
 import { requirePermission } from "@/lib/auth/session";
-import { normalizePhone } from "@/lib/admin/phone-history";
-import {
-  runExternalSteadfastCheck,
-  steadfastTag,
-  runRiskCheck,
-  type ExternalRisk,
-  type RiskResult,
-} from "@/lib/admin/risk-check";
+import { peekFraudCheck as peekSaved, runFraudCheck as runSaved, type FraudCheckState } from "@/lib/admin/fraudchecker";
+import { runExternalSteadfastCheck, runRiskCheck, type ExternalRisk, type RiskResult } from "@/lib/admin/risk-check";
 
 export async function checkRisk(phone: string): Promise<RiskResult | { error: string }> {
   await requirePermission("orders.read");
@@ -20,10 +13,14 @@ export async function checkExternalSteadfast(phone: string): Promise<ExternalRis
   return runExternalSteadfastCheck(String(phone ?? ""));
 }
 
-/** Manual refresh: drops the saved answer for this number, then asks Steadfast again (spends one lookup). */
-export async function refreshExternalSteadfast(phone: string): Promise<ExternalRisk> {
+/** The saved FraudChecker answer for the order's phone. Reads our own saved copy only; never calls FraudChecker. */
+export async function peekFraudCheck(phone: string): Promise<FraudCheckState> {
   await requirePermission("orders.read");
-  const p = normalizePhone(String(phone ?? ""));
-  if (p) updateTag(steadfastTag(p));
-  return runExternalSteadfastCheck(String(phone ?? ""));
+  return peekSaved(String(phone ?? ""));
+}
+
+/** Runs only when an admin clicks. `fresh` is the refresh button; it still obeys the hourly limit. */
+export async function checkFraudRisk(phone: string, fresh = false): Promise<FraudCheckState> {
+  await requirePermission("orders.read");
+  return runSaved(String(phone ?? ""), fresh === true);
 }
