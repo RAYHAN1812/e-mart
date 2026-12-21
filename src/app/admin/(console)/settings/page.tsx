@@ -10,6 +10,9 @@ import { mergeUiSettings } from "@/lib/ui-settings/schema";
 import { parseContentDoc } from "@/lib/content/schema";
 import { CONTENT_DRAFT_KEY, CONTENT_KEY } from "@/lib/content/slots";
 import { ContentEditor } from "./content-editor";
+import { fontClasses, optionalFonts } from "@/app/fonts";
+import { parseTypography, TYPOGRAPHY_KEY } from "@/lib/typography/catalog";
+import { TypographyForm } from "./typography-form";
 import { UiSettingsForm } from "./ui-forms";
 import { BrandForm, NotificationsForm, PaymentsForm, ZonesForm } from "./forms";
 
@@ -70,6 +73,16 @@ async function Content() {
         hint="Product button colours, order and delivery messages, order confirmation wording and the top announcement bar."
       >
         <UiSettingsForm ui={mergeUiSettings(get("storefront.ui", null))} readOnly={readOnly} />
+      </Card>
+      <Card
+        title="Typography (Appearance)"
+        hint="Choose the Bengali and English fonts for the whole website. Preview first, then save. Reset goes back to the original fonts."
+      >
+        <TypographyForm
+          active={parseTypography(get(TYPOGRAPHY_KEY, null))}
+          fontClassNames={fontClasses(Object.keys(optionalFonts))}
+          readOnly={readOnly}
+        />
       </Card>
       <Card
         title="Website text"

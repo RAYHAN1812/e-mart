@@ -219,8 +219,8 @@ export function PurchasePanel({
 
   /**
    * Layout order on mobile (flex-style order on one column):
-   * - Regular: Image -> Name + Price (one row, wraps) -> Options -> Description -> Buy, Cart, WhatsApp, Messenger, Call -> Details
-   * - Package: Image -> Name -> Description -> Package selector -> Price + the same buttons -> Details
+   * - Regular: Image -> Name + Price (one row, wraps) -> Options -> Description -> Details (পণ্যের বিস্তারিত) -> Buy, Cart, WhatsApp, Messenger, Call
+   * - Package: Image -> Name -> Description -> Package selector -> Details -> Price + the same buttons
    * Desktop keeps the two-column grid: image left; name, price/packages and the buttons right.
    */
   return (
@@ -392,7 +392,7 @@ export function PurchasePanel({
       )}
 
       {/* Buy Buttons (plus Selected Price for package products) */}
-      <div className="order-[5] min-w-0 space-y-3 lg:col-start-2 lg:row-start-3">
+      <div className="order-[6] min-w-0 space-y-3 lg:col-start-2 lg:row-start-3">
         {packageSelect ? priceBlock : null}
         {buyButtons}
       </div>
@@ -400,7 +400,7 @@ export function PurchasePanel({
       {/* Product Details Tabs */}
       <div
         className={cn(
-          "order-[6] min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:mt-4",
+          "order-[5] min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:mt-4",
           !detailsMobile && "max-lg:hidden",
         )}
       >

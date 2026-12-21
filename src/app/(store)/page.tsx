@@ -68,6 +68,9 @@ async function Hero() {
   );
 }
 
+/** Owner's request (Dec 2026): these categories stay out of the mobile homepage only. Pages, products and desktop are untouched. */
+const MOBILE_HOME_HIDDEN = new Set(["baby-bibs", "camphor-balls", "file-organizers"]);
+
 async function Categories({ title }: { title: string }) {
   const categories = await getCategories();
   const roots = categories.filter((c) => !c.parent_id).slice(0, 8);
@@ -87,7 +90,7 @@ async function Categories({ title }: { title: string }) {
       <SectionHeading title={title} href="/categories" linkLabel="All categories" />
       <ul className="grid grid-cols-4 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-8">
         {tiles.map(({ c, image, total }) => (
-          <li key={c.id}>
+          <li key={c.id} className={MOBILE_HOME_HIDDEN.has(c.slug) ? "max-sm:hidden" : undefined}>
             <Link
               href={`/c/${c.slug}`}
               className="group flex h-full flex-col items-center gap-2 rounded-md p-1.5 text-center hover:bg-secondary"
@@ -151,7 +154,7 @@ async function ProductList({ title, config }: { title: string; config: Record<st
   if (!items.length) return null;
   const href = slug ? `/c/${slug}` : `/products?sort=${sort}`;
   return (
-    <section>
+    <section className={slug && MOBILE_HOME_HIDDEN.has(slug) ? "max-sm:hidden" : undefined}>
       <SectionHeading title={title} href={href} />
       <ProductRail products={items} />
     </section>
