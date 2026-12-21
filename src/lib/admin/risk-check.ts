@@ -92,8 +92,12 @@ async function cachedSteadfast(phone: string): Promise<{ data: SteadfastFraudSco
   cacheLife({ stale: 300, revalidate: 6 * 3600, expire: 6 * 3600 });
   cacheTag(steadfastTag(phone));
   // Runs only on a cache miss, so it counts real Steadfast lookups: at most 30 an hour for the whole shop.
-  if (!(await allow("steadfast_fraud", "shop", 30, 3600)))
-    throw new SteadfastError("Too many Steadfast lookups this hour. Try again later.", 429);
+  // Fails closed: if the limit can't be checked, no lookup is made (the quota is small and can't be bought back).
+  if (!(await allow("steadfast_fraud", "shop", 30, 3600, true)))
+    throw new SteadfastError(
+      "Steadfast lookups are paused (hourly limit reached or the limit couldn't be verified). Try again later.",
+      429,
+    );
   return { data: await getSteadfastFraudScore(phone), checkedAt: new Date().toISOString() };
 }
 

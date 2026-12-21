@@ -31,13 +31,18 @@ import { publicEnv } from "@/lib/env";
 import { mediaUrl } from "@/lib/media";
 
 export async function generateStaticParams() {
-  // Every active product is built ahead of time (the list is capped at 48 per page), not just the best sellers,
-  // so the first visitor to any product gets the saved page instead of waiting for it to be built.
+  // Every active product is built ahead of time, so the first visitor to any product gets the saved page. The list
+  // is read page by page (48 at most per page) until the shop's own product count is reached. The only guard is a
+  // time budget (so a very large catalogue can't stall a build); anything left over is built on first visit.
+  const PER_PAGE = 48;
+  const started = Date.now();
   const slugs: string[] = [];
-  for (let page = 1; page <= 10; page++) {
-    const { items } = await listProducts({ sort: "best", perPage: 48, page });
-    slugs.push(...items.map((p) => p.slug));
-    if (items.length < 48) break;
+  let total = Infinity;
+  for (let page = 1; slugs.length < total && Date.now() - started < 120_000; page++) {
+    const res = await listProducts({ sort: "best", perPage: PER_PAGE, page });
+    total = res.total;
+    if (!res.items.length) break;
+    slugs.push(...res.items.map((p) => p.slug));
   }
   return slugs.length ? slugs.map((slug) => ({ slug })) : [{ slug: "__none" }];
 }
