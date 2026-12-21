@@ -158,11 +158,21 @@ test("package selection: must pick a package, price follows the pick, order save
     const order = page.getByRole("button", { name: "অর্ডার করুন" }).first();
     await expect(page.getByText("Best for a small family").first()).toBeVisible();
     await expect(page.getByText("Best Family Choice").first()).toBeVisible();
-    await expect(order).toBeDisabled();
+    // No price is shown and nothing is pre-selected: the product price slot asks for a package.
+    await expect(page.getByText("প্যাকেজ নির্বাচন করুন", { exact: true }).first()).toBeVisible();
+    // Ordering without a package is refused with a Bangla message and stays on the product page.
+    // (Retry until the page has hydrated.)
+    await expect(async () => {
+      await order.click();
+      await expect(page.getByRole("alert").filter({ hasText: "অর্ডার করার আগে একটি প্যাকেজ নির্বাচন করুন।" })).toBeVisible({
+        timeout: 1000,
+      });
+    }).toPass();
+    await expect(page).not.toHaveURL(/\/checkout/);
     // Retry the click until the page has hydrated.
     await expect(async () => {
       await page.getByRole("radio").first().click();
-      await expect(order).toBeEnabled({ timeout: 1000 });
+      await expect(page.getByText("প্যাকেজ নির্বাচন করুন", { exact: true })).toHaveCount(0, { timeout: 1000 });
     }).toPass();
     await order.click();
     await expect(page).toHaveURL(/\/checkout\?now=1$/);
