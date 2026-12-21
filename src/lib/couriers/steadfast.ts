@@ -373,7 +373,7 @@ const numOrNull = (v: unknown) => {
 /**
  * A customer's record across Steadfast merchants: GET /fraud_check/score/{phone} on the same keyed merchant API
  * (Api-Key and Secret-Key headers), documented by Steadfast's SDKs and in-panel API guide. It has its own small
- * lookup quota per merchant, so callers must cache the answer.
+ * lookup quota per merchant, so callers must only use it on an explicit admin click and cache the answer.
  * Throws SteadfastError with a plain-language message for 401, 403, 404, 429 and unreachable.
  */
 export async function getSteadfastFraudScore(phone: string): Promise<SteadfastFraudScore> {

@@ -36,13 +36,13 @@ export function RiskCheck({ phone }: { phone: string }) {
     startExt(async () => {
       setExt(await (fresh ? refreshExternalSteadfast(phone) : checkExternalSteadfast(phone)));
     });
-  // Opening the order starts both checks in the background; the order page has already rendered by then.
+  // Opening the order runs only our own check (our database). Steadfast has a small lookup quota, so it is asked
+  // only when an admin clicks.
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     run();
-    runExternal();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const share = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 100) : null);
@@ -112,7 +112,7 @@ export function RiskCheck({ phone }: { phone: string }) {
         </Button>
       </section>
 
-      <SteadfastCard ext={ext} pending={extPending} onRefresh={() => runExternal(true)} />
+      <SteadfastCard ext={ext} pending={extPending} onCheck={() => runExternal(ext != null)} />
     </div>
   );
 }
@@ -185,11 +185,12 @@ function Tile({
 export function SteadfastCard({
   ext,
   pending,
-  onRefresh,
+  onCheck,
 }: {
   ext: ExternalRisk | null;
   pending: boolean;
-  onRefresh: () => void;
+  /** Click handler: the first click may reuse a saved answer; later clicks always ask Steadfast again. */
+  onCheck: () => void;
 }) {
   const d = ext && ext.ok ? ext.data : null;
   const empty =
@@ -215,13 +216,19 @@ export function SteadfastCard({
           size="sm"
           variant="outline"
           className="min-h-10 w-full sm:w-auto"
-          onClick={onRefresh}
+          onClick={onCheck}
           disabled={pending}
         >
           <RefreshCw className={`size-4 ${pending ? "animate-spin" : ""}`} aria-hidden="true" />
-          {pending ? "Asking Steadfast…" : "Refresh from Steadfast"}
+          {pending ? "Asking Steadfast…" : ext ? "Refresh from Steadfast" : "Check Steadfast history"}
         </Button>
       </div>
+
+      {!pending && !ext ? (
+        <p className="rounded-lg bg-secondary p-3 text-muted-foreground">
+          Not checked yet. Steadfast lookups are limited, so this only runs when you click.
+        </p>
+      ) : null}
 
       {pending && !ext ? (
         <div className="space-y-3" role="status" aria-label="Loading Steadfast history">

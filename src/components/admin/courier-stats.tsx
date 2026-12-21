@@ -50,7 +50,7 @@ async function loadShipments(days: number | null): Promise<ShipmentRow[] | null>
   const db = await createSupabaseServerClient();
   const since = days ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
   const rows: ShipmentRow[] = [];
-  for (let page = 0; page < 30; page++) {
+  for (let page = 0; ; page++) {
     let q = db
       .from("shipments")
       .select("courier, status, cod_amount, booked_at, updated_at, last_synced_at")
