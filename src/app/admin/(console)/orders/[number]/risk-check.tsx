@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Ban, CheckCircle2, FileWarning, PackageCheck, RefreshCw, Undo2 } from "lucide-react";
 import { DeliveryBars } from "@/components/admin/delivery-bars";
 import { Button } from "@/components/ui/button";
 import type { ExternalRisk, RiskResult } from "@/lib/admin/risk-check";
@@ -111,77 +112,201 @@ export function RiskCheck({ phone }: { phone: string }) {
         </Button>
       </section>
 
-      <section
-        aria-label="External courier history"
-        className="space-y-3 rounded-lg border border-l-4 border-l-accent p-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-medium">Other merchants (external)</h3>
-          <span className="rounded bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
-            From each courier, shown separately
-          </span>
-        </div>
+      <SteadfastCard ext={ext} pending={extPending} onRefresh={() => runExternal(true)} />
+    </div>
+  );
+}
 
-        <div className="space-y-2 rounded-md bg-muted/40 p-3">
-          <p className="font-medium">Steadfast</p>
-          {extPending && !ext ? <p className="animate-pulse text-muted-foreground">Asking Steadfast…</p> : null}
-          {ext && !ext.ok ? (
-            <p role="alert" className="text-destructive">
-              {ext.error}
-            </p>
-          ) : null}
-          {ext && ext.ok ? (
-            <div className="space-y-2" aria-live="polite">
-              <DeliveryBars
-                title="Steadfast network history for this number"
-                bars={[
-                  {
-                    key: "delivered",
-                    label: "Delivered",
-                    percent: ext.data.deliveryRatio,
-                    count: ext.data.deliveredCount,
-                  },
-                  {
-                    key: "cancelled",
-                    label: "Cancelled",
-                    percent: ext.data.cancellationRatio,
-                    count: ext.data.cancelledCount,
-                  },
-                  { key: "returned", label: "Returned", percent: ext.data.returnRatio },
-                ]}
-              />
-              <p className="text-muted-foreground">
-                Total parcels: {ext.data.volumeRange ?? ext.data.volumeBand ?? "not provided by Steadfast"}
-                {ext.data.totalReports != null ? ` · merchant reports ${ext.data.totalReports}` : ""}
-                {ext.data.doubtfulReports ? " · some reports are marked doubtful" : ""}
-                {ext.data.fraudCategories.length ? ` · ${ext.data.fraudCategories.join(", ")}` : ""}
-              </p>
+const pct = (n: number | null) => (n == null ? "–" : `${n}%`);
+const clamp = (n: number | null) => Math.max(0, Math.min(100, n ?? 0));
+
+/** Circular progress: the arc is the delivered share, drawn in a stroke the colour of "delivered". */
+function Ring({ value }: { value: number | null }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="relative size-20 shrink-0" role="img" aria-label={`Delivered ${pct(value)}`}>
+      <svg viewBox="0 0 80 80" className="size-full -rotate-90">
+        <circle cx="40" cy="40" r={r} fill="none" strokeWidth="8" className="stroke-secondary" />
+        <circle
+          cx="40"
+          cy="40"
+          r={r}
+          fill="none"
+          strokeWidth="8"
+          strokeLinecap="round"
+          className="stroke-success"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - clamp(value) / 100)}
+        />
+      </svg>
+      <span className="tabular absolute inset-0 grid place-items-center text-sm font-semibold">{pct(value)}</span>
+    </div>
+  );
+}
+
+const tileTone = {
+  success: { box: "border-success/30 bg-success/5", icon: "text-success", bar: "bg-success" },
+  warning: { box: "border-warning/30 bg-warning/5", icon: "text-warning", bar: "bg-warning" },
+  destructive: { box: "border-destructive/30 bg-destructive/5", icon: "text-destructive", bar: "bg-destructive" },
+} as const;
+
+function Tile({
+  tone,
+  icon: Icon,
+  label,
+  value,
+  sub,
+  percent,
+}: {
+  tone: keyof typeof tileTone;
+  icon: typeof Ban;
+  label: string;
+  value: string;
+  sub?: string;
+  percent: number | null;
+}) {
+  const t = tileTone[tone];
+  return (
+    <div className={`min-w-0 rounded-lg border p-3 ${t.box}`}>
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Icon className={`size-3.5 shrink-0 ${t.icon}`} aria-hidden="true" />
+        {label}
+      </p>
+      <p className="tabular mt-1 text-xl font-semibold">{value}</p>
+      {sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
+      <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+        <span className={`block h-full rounded-full ${t.bar}`} style={{ width: `${clamp(percent)}%` }} />
+      </span>
+    </div>
+  );
+}
+
+export function SteadfastCard({
+  ext,
+  pending,
+  onRefresh,
+}: {
+  ext: ExternalRisk | null;
+  pending: boolean;
+  onRefresh: () => void;
+}) {
+  const d = ext && ext.ok ? ext.data : null;
+  const empty =
+    d != null &&
+    d.deliveryRatio == null &&
+    d.cancellationRatio == null &&
+    d.returnRatio == null &&
+    !d.deliveredCount &&
+    !d.cancelledCount &&
+    !d.totalReports;
+  return (
+    <section
+      aria-label="Steadfast customer history"
+      className="space-y-4 rounded-xl border border-l-4 border-l-accent bg-card p-3 shadow-xs sm:p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-semibold">Steadfast customer history</h3>
+          <p className="text-xs text-muted-foreground">How other merchants&apos; parcels to this number ended</p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="min-h-10 w-full sm:w-auto"
+          onClick={onRefresh}
+          disabled={pending}
+        >
+          <RefreshCw className={`size-4 ${pending ? "animate-spin" : ""}`} aria-hidden="true" />
+          {pending ? "Asking Steadfast…" : "Refresh from Steadfast"}
+        </Button>
+      </div>
+
+      {pending && !ext ? (
+        <div className="space-y-3" role="status" aria-label="Loading Steadfast history">
+          <div className="h-20 animate-pulse rounded-lg bg-secondary" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-20 animate-pulse rounded-lg bg-secondary" />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {ext && !ext.ok ? (
+        <p role="alert" className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-destructive">
+          <FileWarning className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {ext.error}
+        </p>
+      ) : null}
+
+      {ext && ext.ok && empty ? (
+        <p className="rounded-lg bg-secondary p-3 text-muted-foreground">
+          Steadfast has no delivery history for this number yet.
+        </p>
+      ) : null}
+
+      {ext && ext.ok && d && !empty ? (
+        <div className="space-y-3" aria-live="polite">
+          <div className="flex items-center gap-4 rounded-lg bg-secondary/60 p-3">
+            <Ring value={d.deliveryRatio} />
+            <div className="min-w-0">
+              <p className="font-medium">Delivered share</p>
               <p className="text-xs text-muted-foreground">
-                Source: {ext.source}. Checked {when(ext.checkedAt)}. Repeat visits show this saved answer for up to 6
-                hours to protect Steadfast&apos;s lookup limit.
+                {d.deliveredCount != null ? `${d.deliveredCount} delivered` : "Delivered count not provided"}
+                {d.cancelledCount != null ? ` · ${d.cancelledCount} cancelled` : ""}
               </p>
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Tile
+              tone="success"
+              icon={CheckCircle2}
+              label="Delivered"
+              value={pct(d.deliveryRatio)}
+              sub={d.deliveredCount != null ? `${d.deliveredCount} parcels` : undefined}
+              percent={d.deliveryRatio}
+            />
+            <Tile
+              tone="warning"
+              icon={Ban}
+              label="Cancelled"
+              value={pct(d.cancellationRatio)}
+              sub={d.cancelledCount != null ? `${d.cancelledCount} parcels` : undefined}
+              percent={d.cancellationRatio}
+            />
+            <Tile tone="destructive" icon={Undo2} label="Returned" value={pct(d.returnRatio)} percent={d.returnRatio} />
+            <div className="min-w-0 rounded-lg border p-3">
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <PackageCheck className="size-3.5 shrink-0" aria-hidden="true" />
+                Total parcels
+              </p>
+              <p className="mt-1 text-xl font-semibold break-words">
+                {d.volumeRange ?? d.volumeBand ?? "Not provided"}
+              </p>
+            </div>
+            <div className="min-w-0 rounded-lg border p-3">
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <FileWarning className="size-3.5 shrink-0" aria-hidden="true" />
+                Merchant reports
+              </p>
+              <p className="tabular mt-1 text-xl font-semibold">{d.totalReports ?? "Not provided"}</p>
+              {d.doubtfulReports ? <p className="text-xs text-warning">Some reports are marked doubtful</p> : null}
+            </div>
+          </div>
+          {d.fraudCategories.length ? (
+            <p className="text-xs text-muted-foreground">Report categories: {d.fraudCategories.join(", ")}</p>
           ) : null}
-          <Button type="button" size="sm" variant="outline" onClick={() => runExternal(true)} disabled={extPending}>
-            {extPending ? "Asking Steadfast…" : "Refresh from Steadfast"}
-          </Button>
         </div>
+      ) : null}
 
-        <div className="rounded-md bg-muted/40 p-3">
-          <p className="font-medium">Pathao</p>
-          <p className="text-muted-foreground">
-            Not available. Pathao&apos;s official merchant API has no customer-history lookup, and this page never logs
-            into merchant accounts or scrapes courier websites.
-          </p>
-        </div>
-
-        <div className="rounded-md bg-muted/40 p-3">
-          <p className="font-medium">RedX</p>
-          <p className="text-muted-foreground">
-            Not available. No documented RedX customer-history API was found, and no RedX account is connected.
-          </p>
-        </div>
-      </section>
-    </div>
+      {ext && ext.ok ? (
+        <p className="text-xs text-muted-foreground">
+          Source: Steadfast merchant API. Last checked {when(ext.checkedAt)}. Saved answers are reused for up to 6 hours
+          to protect Steadfast&apos;s lookup limit.
+        </p>
+      ) : null}
+    </section>
   );
 }

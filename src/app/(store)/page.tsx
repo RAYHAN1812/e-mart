@@ -1,3 +1,4 @@
+import { isHiddenCategory } from "@/config/hidden-categories";
 import { SiteText } from "@/components/site-text";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -68,12 +69,9 @@ async function Hero() {
   );
 }
 
-/** Owner's request (Dec 2026): these categories stay out of the mobile homepage only. Pages, products and desktop are untouched. */
-const MOBILE_HOME_HIDDEN = new Set(["baby-bibs", "camphor-balls", "file-organizers"]);
-
 async function Categories({ title }: { title: string }) {
   const categories = await getCategories();
-  const roots = categories.filter((c) => !c.parent_id).slice(0, 8);
+  const roots = categories.filter((c) => !c.parent_id && !isHiddenCategory(c.slug)).slice(0, 8);
   if (!roots.length) return null;
   const tiles = await Promise.all(
     roots.map(async (c) => {
@@ -90,7 +88,7 @@ async function Categories({ title }: { title: string }) {
       <SectionHeading title={title} href="/categories" linkLabel="All categories" />
       <ul className="grid grid-cols-4 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-8">
         {tiles.map(({ c, image, total }) => (
-          <li key={c.id} className={MOBILE_HOME_HIDDEN.has(c.slug) ? "max-sm:hidden" : undefined}>
+          <li key={c.id}>
             <Link
               href={`/c/${c.slug}`}
               className="group flex h-full flex-col items-center gap-2 rounded-md p-1.5 text-center hover:bg-secondary"
@@ -150,11 +148,12 @@ async function Rail({ title, href, kind }: { title: string; href: string; kind: 
 async function ProductList({ title, config }: { title: string; config: Record<string, unknown> }) {
   const slug = typeof config.category_slug === "string" && config.category_slug ? config.category_slug : undefined;
   const sort = sortOptions.some((o) => o.value === config.sort) ? (config.sort as ProductSort) : "newest";
+  if (isHiddenCategory(slug)) return null;
   const { items } = await listProducts({ categorySlug: slug, sort, perPage: 10 });
   if (!items.length) return null;
   const href = slug ? `/c/${slug}` : `/products?sort=${sort}`;
   return (
-    <section className={slug && MOBILE_HOME_HIDDEN.has(slug) ? "max-sm:hidden" : undefined}>
+    <section>
       <SectionHeading title={title} href={href} />
       <ProductRail products={items} />
     </section>
