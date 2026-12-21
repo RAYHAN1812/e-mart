@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { getBrand } from "@/lib/brand/get-brand";
 import { getCategories } from "@/lib/catalog/queries";
+import { navButtons, withoutHidden } from "@/lib/catalog/nav";
 import { getBanners, getNavigation } from "@/lib/content/queries";
 import { getUiSettings } from "@/lib/ui-settings/get";
 import { AnnouncementBar } from "./announcement-bar";
@@ -26,10 +27,9 @@ export async function SiteHeader() {
   ]);
   const searchHint = (await siteTextValue("header.search_placeholder")) ?? undefined;
   const announcement = strips[0]?.title?.trim() || undefined;
-  // Up to three category buttons chosen in admin Categories; until one is chosen, the first three top categories.
-  const topLevel = categories.filter((c) => !c.parent_id);
-  const chosen = topLevel.filter((c) => c.show_in_nav);
-  const navCats = (chosen.length ? chosen : topLevel).slice(0, 3);
+  // Hidden categories (src/config/hidden-categories.ts) stay out of the chips, the green bar and the mobile menu.
+  const shown = withoutHidden(categories);
+  const navCats = navButtons(categories);
   const headerNav = nav.filter((n) => n.menu === "header");
   const roots = categories.filter((c) => !c.parent_id).map((c) => ({ slug: c.slug, name: c.name }));
   return (
@@ -37,7 +37,7 @@ export async function SiteHeader() {
       <AnnouncementBar text={ui.ticker.text || announcement} phone={brand.contact.phone} ticker={ui.ticker} />
       <StickyHeader>
         <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5 sm:gap-5 sm:px-6">
-          <MobileMenu categories={categories} brandName={brand.name} />
+          <MobileMenu categories={shown} brandName={brand.name} />
           <Link href="/" aria-label={`${brand.name} home`} className="shrink-0">
             <BrandLogo brand={brand} />
           </Link>
