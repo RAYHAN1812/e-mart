@@ -277,7 +277,7 @@ export async function saveTestimonial(_: ContentState, form: FormData): Promise<
     : await db.from("testimonials").insert(row);
   if (error) return { error: "Couldn't save the review." };
   updateTag(CONTENT_TAG);
-  revalidatePath("/admin/customer-reviews");
+  revalidatePath("/admin/content");
   return { ok: "Review saved." };
 }
 
@@ -288,7 +288,7 @@ export async function deleteTestimonial(form: FormData) {
   const db = await createSupabaseServerClient();
   await db.from("testimonials").delete().eq("id", id.data);
   updateTag(CONTENT_TAG);
-  revalidatePath("/admin/customer-reviews");
+  revalidatePath("/admin/content");
 }
 
 /** Publishes or unpublishes one review without opening the edit form. */
@@ -302,5 +302,5 @@ export async function setTestimonialPublished(form: FormData) {
     .update({ is_published: form.get("publish") === "1" })
     .eq("id", id.data);
   updateTag(CONTENT_TAG);
-  revalidatePath("/admin/customer-reviews");
+  revalidatePath("/admin/content");
 }

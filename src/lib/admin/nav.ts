@@ -26,7 +26,6 @@ export const adminNav: NavGroup[] = [
       { href: "/admin/inventory", label: "Inventory", icon: "inventory", perm: "inventory.read" },
       { href: "/admin/suppliers", label: "Suppliers & purchases", icon: "suppliers", perm: "inventory.read" },
       { href: "/admin/reviews", label: "Reviews", icon: "reviews", perm: "reviews.moderate" },
-      { href: "/admin/customer-reviews", label: "Customer Reviews", icon: "reviews", perm: "content.write" },
     ],
   },
   {

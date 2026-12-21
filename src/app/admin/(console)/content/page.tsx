@@ -7,8 +7,15 @@ import { requirePermission } from "@/lib/auth/session";
 import { parseBlocks } from "@/lib/content/blocks";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { EditToggle } from "../categories/forms";
-import { deleteBanner } from "./actions";
-import { AddSectionForm, BannerForm, SectionsForm, type BannerRow } from "./forms";
+import { deleteBanner, deleteTestimonial, setTestimonialPublished } from "./actions";
+import {
+  AddSectionForm,
+  BannerForm,
+  SectionsForm,
+  TestimonialForm,
+  type BannerRow,
+  type TestimonialRow,
+} from "./forms";
 
 export const metadata: Metadata = { title: "Storefront content" };
 const placementLabel = {
@@ -32,12 +39,18 @@ export default function ContentPage() {
 async function Content() {
   await requirePermission("content.write");
   const db = await createSupabaseServerClient();
-  const [{ data: banners }, { data: sections }, { data: pages }, { data: categories }] = await Promise.all([
-    db.from("banners").select("*").order("placement").order("position"),
-    db.from("homepage_sections").select("id, kind, title, is_active, position, config").order("position"),
-    db.from("pages").select("slug, title, kind, is_published, body, updated_at").order("kind").order("title"),
-    db.from("categories").select("slug, name").eq("is_active", true).order("position"),
-  ]);
+  const [{ data: banners }, { data: sections }, { data: pages }, { data: categories }, { data: reviews }] =
+    await Promise.all([
+      db.from("banners").select("*").order("placement").order("position"),
+      db.from("homepage_sections").select("id, kind, title, is_active, position, config").order("position"),
+      db.from("pages").select("slug, title, kind, is_published, body, updated_at").order("kind").order("title"),
+      db.from("categories").select("slug, name").eq("is_active", true).order("position"),
+      db
+        .from("testimonials")
+        .select("id, customer_name, location, body, rating, position, is_published, photo_path")
+        .order("position")
+        .order("created_at", { ascending: false }),
+    ]);
   return (
     <>
       <section className="rounded-lg border bg-card p-4">
@@ -87,15 +100,47 @@ async function Content() {
         </div>
       </section>
 
-      <section className="rounded-lg border bg-card p-4 text-sm">
-        <h2 className="mb-1 font-medium">Customer Reviews</h2>
-        <p className="text-muted-foreground">
-          Add, edit, publish and delete the reviews shown on the homepage in{" "}
-          <Link href="/admin/customer-reviews" className="text-primary hover:underline">
-            Customer Reviews
-          </Link>
-          .
+      <section id="customer-reviews" className="rounded-lg border bg-card">
+        <h2 className="p-4 pb-1 text-sm font-medium">Customer Reviews (homepage)</h2>
+        <p className="px-4 pb-3 text-xs text-muted-foreground">
+          Admin-created promotional reviews, not verified customer testimonials. They show without any verified-purchase
+          badge, and only published reviews appear on the homepage.
         </p>
+        <ul className="divide-y border-t">
+          {((reviews ?? []) as TestimonialRow[]).map((r) => (
+            <li key={r.id} className="px-4 py-2.5 text-sm">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-medium">{r.customer_name}</span>
+                <span className="text-muted-foreground">{r.rating ?? 5}★</span>
+                <Badge tone={r.is_published ? "success" : "neutral"}>{r.is_published ? "Published" : "Hidden"}</Badge>
+                <span className="text-xs text-muted-foreground">Order {r.position}</span>
+                <div className="ml-auto flex items-center gap-3">
+                  <form action={setTestimonialPublished}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="publish" value={r.is_published ? "0" : "1"} />
+                    <button type="submit" className="text-primary hover:underline">
+                      {r.is_published ? "Unpublish" : "Publish"}
+                    </button>
+                  </form>
+                  <form action={deleteTestimonial}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <button type="submit" className="text-destructive hover:underline">
+                      Delete
+                    </button>
+                  </form>
+                </div>
+              </div>
+              <p className="mt-1 line-clamp-2 text-muted-foreground">{r.body}</p>
+              <EditToggle label="Edit">
+                <TestimonialForm t={r} />
+              </EditToggle>
+            </li>
+          ))}
+        </ul>
+        <div className="border-t p-4">
+          <h3 className="mb-3 text-sm font-medium">Add a review</h3>
+          <TestimonialForm />
+        </div>
       </section>
 
       <section className="rounded-lg border bg-card">
