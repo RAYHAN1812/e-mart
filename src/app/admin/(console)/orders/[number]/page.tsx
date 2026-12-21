@@ -234,6 +234,11 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             <NoteForm orderId={o.id} number={o.number} />
             <OrderComments number={o.number} comments={comments} when={commentTimes} />
           </section>
+
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-2 text-sm font-medium">Delivery risk</h2>
+            <RiskCheck phone={o.phone} />
+          </section>
         </div>
 
         <aside className="space-y-5">
@@ -309,10 +314,6 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
           <section className="rounded-lg border bg-card p-4">
             <h2 className="mb-2 text-sm font-medium">Customer history (internal)</h2>
             <PhoneHistoryCard h={phoneHistory} />
-          </section>
-          <section className="rounded-lg border bg-card p-4">
-            <h2 className="mb-2 text-sm font-medium">Delivery risk</h2>
-            <RiskCheck phone={o.phone} />
           </section>
           <section className="rounded-lg border bg-card p-4 text-sm">
             <h2 className="mb-2 font-medium">Delivery address</h2>
