@@ -69,6 +69,12 @@ function describeShape(v: unknown, depth = 0): string {
   if (depth >= 2) return "object";
   return `{${Object.entries(v as Record<string, unknown>)
     .slice(0, 20)
-    .map(([k, x]) => `${k.slice(0, 40).replace(/[^\w.-]/g, "?")}:${describeShape(x, depth + 1)}`)
+    .map(
+      ([k, x]) =>
+        `${k
+          .slice(0, 40)
+          .replace(/\d{5,}/g, "#")
+          .replace(/[^\w.#-]/g, "?")}:${describeShape(x, depth + 1)}`,
+    )
     .join(",")}}`;
 }
