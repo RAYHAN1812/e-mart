@@ -31,8 +31,20 @@ import { publicEnv } from "@/lib/env";
 import { mediaUrl } from "@/lib/media";
 
 export async function generateStaticParams() {
-  const { items } = await listProducts({ sort: "best", perPage: 48 });
-  return items.length ? items.map((p) => ({ slug: p.slug })) : [{ slug: "__none" }];
+  // Every active product is built ahead of time, so the first visitor to any product gets the saved page. The list
+  // is read page by page (48 at most per page) until the shop's own product count is reached. The only guard is a
+  // time budget (so a very large catalogue can't stall a build); anything left over is built on first visit.
+  const PER_PAGE = 48;
+  const started = Date.now();
+  const slugs: string[] = [];
+  let total = Infinity;
+  for (let page = 1; slugs.length < total && Date.now() - started < 120_000; page++) {
+    const res = await listProducts({ sort: "best", perPage: PER_PAGE, page });
+    total = res.total;
+    if (!res.items.length) break;
+    slugs.push(...res.items.map((p) => p.slug));
+  }
+  return slugs.length ? slugs.map((slug) => ({ slug })) : [{ slug: "__none" }];
 }
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {

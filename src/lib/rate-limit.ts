@@ -19,10 +19,17 @@ export async function clientIp(): Promise<string> {
 /**
  * Counts one attempt against `limit` per `windowSeconds` for this action and key (an IP, phone
  * or email). False means "too many, try later". If the database can't be reached it lets the
- * request through rather than locking real customers out.
+ * request through rather than locking real customers out, unless `failClosed` is set.
  */
-export async function allow(action: string, key: string, limit: number, windowSeconds: number): Promise<boolean> {
-  if (!serverEnv.SUPABASE_SECRET_KEY || !key) return true;
+export async function allow(
+  action: string,
+  key: string,
+  limit: number,
+  windowSeconds: number,
+  /** For limits that guard paid or quota-limited outside calls: when the check can't be verified, say "no". */
+  failClosed = false,
+): Promise<boolean> {
+  if (!serverEnv.SUPABASE_SECRET_KEY || !key) return !failClosed;
   try {
     const { data, error } = await createSupabaseAdminClient().rpc("hit_rate_limit", {
       p_key: `${action}:${key.toLowerCase()}`,
@@ -31,12 +38,13 @@ export async function allow(action: string, key: string, limit: number, windowSe
     });
     if (error) {
       console.error("rate limit check failed", error.message);
-      return true;
+      return !failClosed;
     }
-    return data !== false;
+    // Fail closed also covers an answer that isn't a clear yes.
+    return failClosed ? data === true : data !== false;
   } catch (e) {
     console.error("rate limit check failed", e);
-    return true;
+    return !failClosed;
   }
 }
 

@@ -1,4 +1,14 @@
-import { Hind_Siliguri, Noto_Sans_Bengali } from "next/font/google";
+import {
+  Anek_Bangla,
+  Baloo_Da_2,
+  Hind_Siliguri,
+  Inter,
+  Noto_Sans_Bengali,
+  Noto_Serif_Bengali,
+  Open_Sans,
+  Poppins,
+  Roboto,
+} from "next/font/google";
 
 /**
  * Headings: Noto Sans Bengali. Anek Bangla, used before, drew the digit "১" (and some conjuncts) badly,
@@ -22,3 +32,69 @@ export const hindSiliguri = Hind_Siliguri({
 });
 
 export const fontVariables = [notoBengali.variable, hindSiliguri.variable].join(" ");
+
+/**
+ * Optional faces for the typography setting (Admin -> Settings). They are declared here so Next.js self-hosts
+ * them, but the root layout only attaches the ones the owner picked, so visitors never download the rest.
+ * `preload: false` keeps them out of the preload hints; `display: swap` avoids invisible text.
+ */
+const hindOpt = Hind_Siliguri({
+  display: "swap",
+  preload: false,
+  subsets: ["bengali", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--f-hind-siliguri",
+});
+const anekOpt = Anek_Bangla({
+  display: "swap",
+  preload: false,
+  subsets: ["bengali", "latin"],
+  variable: "--f-anek-bangla",
+});
+const notoSansOpt = Noto_Sans_Bengali({
+  display: "swap",
+  preload: false,
+  subsets: ["bengali", "latin"],
+  variable: "--f-noto-sans-bengali",
+});
+const notoSerifOpt = Noto_Serif_Bengali({
+  display: "swap",
+  preload: false,
+  subsets: ["bengali", "latin"],
+  variable: "--f-noto-serif-bengali",
+});
+const balooOpt = Baloo_Da_2({
+  display: "swap",
+  preload: false,
+  subsets: ["bengali", "latin"],
+  variable: "--f-baloo-da-2",
+});
+const interOpt = Inter({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-inter" });
+const robotoOpt = Roboto({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-roboto" });
+const poppinsOpt = Poppins({
+  display: "swap",
+  preload: false,
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--f-poppins",
+});
+const openSansOpt = Open_Sans({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-open-sans" });
+
+export const optionalFonts = {
+  "hind-siliguri": hindOpt,
+  "anek-bangla": anekOpt,
+  "noto-sans-bengali": notoSansOpt,
+  "noto-serif-bengali": notoSerifOpt,
+  "baloo-da-2": balooOpt,
+  inter: interOpt,
+  roboto: robotoOpt,
+  poppins: poppinsOpt,
+  "open-sans": openSansOpt,
+} as const;
+
+/** CSS classes that define the font variables for the given ids (only those fonts get attached). */
+export const fontClasses = (ids: string[]) =>
+  ids
+    .map((id) => optionalFonts[id as keyof typeof optionalFonts]?.variable)
+    .filter(Boolean)
+    .join(" ");

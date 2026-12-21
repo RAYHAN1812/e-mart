@@ -32,7 +32,7 @@ export type Page = {
 
 export async function getBanners(placement: "hero" | "promo_strip" | "category" | "popup"): Promise<Banner[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("catalog");
   cacheTag(CONTENT_TAG);
   const db = createSupabasePublicClient();
   if (!db) return [];
@@ -47,7 +47,7 @@ export async function getBanners(placement: "hero" | "promo_strip" | "category" 
 
 export async function getNavigation(): Promise<NavItem[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(CONTENT_TAG);
   const db = createSupabasePublicClient();
   if (!db) return [];
@@ -58,7 +58,7 @@ export async function getNavigation(): Promise<NavItem[]> {
 /** Active homepage sections in order; null only when the database isn't set up (the default layout applies). */
 export async function getHomeSections(): Promise<HomeSection[] | null> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("catalog");
   cacheTag(CONTENT_TAG);
   const db = createSupabasePublicClient();
   if (!db) return null;
@@ -68,7 +68,7 @@ export async function getHomeSections(): Promise<HomeSection[] | null> {
 
 export async function getTestimonials(): Promise<Testimonial[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(CONTENT_TAG);
   const db = createSupabasePublicClient();
   if (!db) return [];
@@ -82,7 +82,7 @@ export async function getTestimonials(): Promise<Testimonial[]> {
 
 export async function getPage(slug: string): Promise<Page | null> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(CONTENT_TAG, `page:${slug}`);
   const db = createSupabasePublicClient();
   if (!db) return null;

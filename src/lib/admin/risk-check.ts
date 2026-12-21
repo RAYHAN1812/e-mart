@@ -1,5 +1,5 @@
 import "server-only";
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { allow } from "@/lib/rate-limit";
 import {
   getSteadfastFraudScore,
@@ -83,14 +83,21 @@ export type ExternalRisk =
   | { ok: true; source: string; checkedAt: string; data: SteadfastFraudScore }
   | { ok: false; source: string; error: string };
 
+export const steadfastTag = (phone: string) => `steadfast-fraud:${phone}`;
+
 /** Cached per phone for a few hours so repeat clicks don't spend Steadfast's small lookup quota. Errors aren't cached. */
 async function cachedSteadfast(phone: string): Promise<{ data: SteadfastFraudScore; checkedAt: string }> {
   "use cache";
   // Fixed 6 hours, then a fresh lookup on demand: no silent background refresh that would spend quota unseen.
   cacheLife({ stale: 300, revalidate: 6 * 3600, expire: 6 * 3600 });
+  cacheTag(steadfastTag(phone));
   // Runs only on a cache miss, so it counts real Steadfast lookups: at most 30 an hour for the whole shop.
-  if (!(await allow("steadfast_fraud", "shop", 30, 3600)))
-    throw new SteadfastError("Too many Steadfast lookups this hour. Try again later.", 429);
+  // Fails closed: if the limit can't be checked, no lookup is made (the quota is small and can't be bought back).
+  if (!(await allow("steadfast_fraud", "shop", 30, 3600, true)))
+    throw new SteadfastError(
+      "Steadfast lookups are paused (hourly limit reached or the limit couldn't be verified). Try again later.",
+      429,
+    );
   return { data: await getSteadfastFraudScore(phone), checkedAt: new Date().toISOString() };
 }
 

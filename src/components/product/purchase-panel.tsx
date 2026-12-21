@@ -83,6 +83,9 @@ export function PurchasePanel({
     variants.find((v) => v.is_default && v.available > 0) ?? variants.find((v) => v.available > 0) ?? variants[0];
   const [selected, setSelected] = useState<Record<string, string>>(initial?.options ?? {});
   const [pkgId, setPkgId] = useState<string | null>(null);
+  /** True once the shopper pressed order/cart without choosing a package. */
+  const [triedWithoutPackage, setTriedWithoutPackage] = useState(false);
+  const packageBox = useRef<HTMLFieldSetElement>(null);
   const [added, setAdded] = useState(false);
   const buttons = useRef<HTMLDivElement>(null);
   const [showBar, setShowBar] = useState(false);
@@ -130,6 +133,13 @@ export function PurchasePanel({
   }, [productId]);
 
   const add = (thenCheckout: boolean) => {
+    if (needsPackage) {
+      // Nothing is chosen for the shopper: explain, and take them to the package list.
+      setTriedWithoutPackage(true);
+      packageBox.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      packageBox.current?.focus({ preventScroll: true });
+      return;
+    }
     if (!variant || available <= 0) return;
     if (thenCheckout) {
       setBuyNow({ variantId: variant.id, productId, quantity: 1 });
@@ -168,13 +178,20 @@ export function PurchasePanel({
     });
   };
 
-  const unavailable = !variant || available <= 0;
+  // Buttons stay pressable while a package is still to be chosen, so pressing them can explain what is missing.
+  const unavailable = needsPackage ? false : !variant || available <= 0;
   const orderLabel = orderButtonStyle?.text || "অর্ডার করুন";
   const cartLabel = cartButtonStyle?.text || "কার্টে যোগ করুন";
   const buyButtons = (
     <div ref={buttons} className="grid gap-3 pt-1">
       {needsPackage ? (
-        <p role="status" className="font-sans text-sm font-medium text-destructive">
+        <p
+          role={triedWithoutPackage ? "alert" : "status"}
+          className={cn(
+            "font-sans text-sm font-medium",
+            triedWithoutPackage ? "text-destructive" : "text-muted-foreground",
+          )}
+        >
           অর্ডার করার আগে একটি প্যাকেজ নির্বাচন করুন।
         </p>
       ) : null}
@@ -213,14 +230,17 @@ export function PurchasePanel({
     </div>
   );
 
-  const priceBlock = priceStyle?.hidden ? null : (
-    <Price price={price} compareAt={needsPackage ? undefined : compareAt} size="lg" textStyle={priceStyle} />
+  // No price is shown until a package is chosen: not the cheapest, not a default one.
+  const priceBlock = priceStyle?.hidden ? null : needsPackage ? (
+    <p className="font-sans text-lg font-semibold text-muted-foreground sm:text-xl">প্যাকেজ নির্বাচন করুন</p>
+  ) : (
+    <Price price={price} compareAt={compareAt} size="lg" textStyle={priceStyle} />
   );
 
   /**
    * Layout order on mobile (flex-style order on one column):
-   * - Regular: Image -> Name + Price (one row, wraps) -> Options -> Description -> Buy, Cart, WhatsApp, Messenger, Call -> Details
-   * - Package: Image -> Name -> Description -> Package selector -> Price + the same buttons -> Details
+   * - Regular: Image -> Name + Price (one row, wraps) -> Options -> Description -> Details (পণ্যের বিস্তারিত) -> Buy, Cart, WhatsApp, Messenger, Call
+   * - Package: Image -> Name -> Description -> Package selector -> Details -> Price + the same buttons
    * Desktop keeps the two-column grid: image left; name, price/packages and the buttons right.
    */
   return (
@@ -287,7 +307,14 @@ export function PurchasePanel({
         </div>
       ) : (
         /* Package-based: Package selector directly below name on both desktop and mobile */
-        <fieldset className="order-[4] min-w-0 rounded-xl border bg-card p-4 shadow-xs sm:p-5 lg:col-start-2 lg:row-start-2">
+        <fieldset
+          ref={packageBox}
+          tabIndex={-1}
+          className={cn(
+            "order-[4] min-w-0 rounded-xl border bg-card p-4 shadow-xs outline-none sm:p-5 lg:col-start-2 lg:row-start-2",
+            needsPackage && triedWithoutPackage && "border-destructive ring-2 ring-destructive/30",
+          )}
+        >
           {packageHeadingStyle?.hidden ? null : (
             <legend
               className={cn(
@@ -392,7 +419,7 @@ export function PurchasePanel({
       )}
 
       {/* Buy Buttons (plus Selected Price for package products) */}
-      <div className="order-[5] min-w-0 space-y-3 lg:col-start-2 lg:row-start-3">
+      <div className="order-[6] min-w-0 space-y-3 lg:col-start-2 lg:row-start-3">
         {packageSelect ? priceBlock : null}
         {buyButtons}
       </div>
@@ -400,7 +427,7 @@ export function PurchasePanel({
       {/* Product Details Tabs */}
       <div
         className={cn(
-          "order-[6] min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:mt-4",
+          "order-[5] min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:mt-4",
           !detailsMobile && "max-lg:hidden",
         )}
       >
@@ -418,7 +445,9 @@ export function PurchasePanel({
         <div className={cn("mx-auto flex max-w-xl items-center gap-3", packageSelect && "pr-14")}>
           <div className="min-w-0 flex-1">
             <p className="truncate font-sans text-sm font-medium">{name}</p>
-            <p className="tabular font-sans text-sm font-bold">{formatBDT(price)}</p>
+            <p className="tabular font-sans text-sm font-bold">
+              {needsPackage ? "প্যাকেজ নির্বাচন করুন" : formatBDT(price)}
+            </p>
           </div>
           <Button
             size="lg"

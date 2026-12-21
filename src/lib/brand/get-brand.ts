@@ -19,7 +19,7 @@ async function loadStoredBrand(): Promise<Partial<Brand> | null> {
 
 export async function getBrand(): Promise<Brand> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(BRAND_CACHE_TAG);
   const stored = await loadStoredBrand();
   return mergeBrand(stored);

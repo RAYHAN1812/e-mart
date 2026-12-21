@@ -1,3 +1,4 @@
+import { isHiddenCategory } from "@/config/hidden-categories";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -51,36 +52,38 @@ async function Content() {
       <section className="rounded-lg border bg-card">
         <h2 className="p-4 pb-2 text-sm font-medium">Categories</h2>
         <ul className="divide-y border-t">
-          {flat.map((c) => (
-            <li key={c.id} className="px-4 py-2.5" style={{ paddingLeft: `${1 + c.depth * 1.5}rem` }}>
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className="font-medium">{c.name}</span>
-                <span className="text-muted-foreground">/{c.slug}</span>
-                {!c.is_active ? <Badge tone="neutral">Hidden</Badge> : null}
-                <span className="ml-auto text-muted-foreground">
-                  {c.product_count} {c.product_count === 1 ? "product" : "products"}
-                </span>
+          {flat
+            .filter((c) => !isHiddenCategory(c.slug))
+            .map((c) => (
+              <li key={c.id} className="px-4 py-2.5" style={{ paddingLeft: `${1 + c.depth * 1.5}rem` }}>
+                <div className="flex flex-wrap items-center gap-3 text-sm">
+                  <span className="font-medium">{c.name}</span>
+                  <span className="text-muted-foreground">/{c.slug}</span>
+                  {!c.is_active ? <Badge tone="neutral">Hidden</Badge> : null}
+                  <span className="ml-auto text-muted-foreground">
+                    {c.product_count} {c.product_count === 1 ? "product" : "products"}
+                  </span>
+                  {write ? (
+                    <form action={deleteCategory}>
+                      <input type="hidden" name="id" value={c.id} />
+                      <button
+                        type="submit"
+                        disabled={c.product_count > 0 || flat.some((x) => x.parent_id === c.id)}
+                        className="text-destructive hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+                        title={c.product_count ? "Move its products first" : undefined}
+                      >
+                        Delete
+                      </button>
+                    </form>
+                  ) : null}
+                </div>
                 {write ? (
-                  <form action={deleteCategory}>
-                    <input type="hidden" name="id" value={c.id} />
-                    <button
-                      type="submit"
-                      disabled={c.product_count > 0 || flat.some((x) => x.parent_id === c.id)}
-                      className="text-destructive hover:underline disabled:cursor-not-allowed disabled:opacity-40"
-                      title={c.product_count ? "Move its products first" : undefined}
-                    >
-                      Delete
-                    </button>
-                  </form>
+                  <EditToggle label="Edit">
+                    <CategoryForm category={c} categories={flat} />
+                  </EditToggle>
                 ) : null}
-              </div>
-              {write ? (
-                <EditToggle label="Edit">
-                  <CategoryForm category={c} categories={flat} />
-                </EditToggle>
-              ) : null}
-            </li>
-          ))}
+              </li>
+            ))}
         </ul>
         {write ? (
           <div className="border-t p-4">

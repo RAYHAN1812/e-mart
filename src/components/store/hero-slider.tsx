@@ -26,6 +26,8 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
   const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(false);
   const touch = useRef<number | null>(null);
+  /** Each banner's real width / height, learned when it loads, so mobile can show the whole picture. */
+  const [ratios, setRatios] = useState<Record<string, number>>({});
   const count = slides.length;
   const go = useCallback((i: number) => setIndex((i + count) % count), [count]);
 
@@ -64,7 +66,12 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
         touch.current = null;
       }}
     >
-      <div className="relative aspect-[16/9] sm:aspect-[21/9] lg:aspect-auto lg:h-full lg:min-h-[340px]">
+      {/* Phones: the box takes the active banner's own proportions and the picture is fitted whole (no cropping).
+          sm and up keep the original cropped, fixed-ratio hero. */}
+      <div
+        className="relative [aspect-ratio:var(--hero-ar,16/9)] transition-[aspect-ratio] duration-300 sm:aspect-[21/9] sm:transition-none lg:aspect-auto lg:h-full lg:min-h-[340px]"
+        style={{ "--hero-ar": ratios[slides[index]?.id ?? ""] ?? 16 / 9 } as React.CSSProperties}
+      >
         {slides.map((s, i) => {
           const active = i === index;
           return (
@@ -87,7 +94,12 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
                   preload={i === 0}
                   fetchPriority={i === 0 ? "high" : "auto"}
                   sizes="(min-width: 1024px) 820px, 100vw"
-                  className="object-cover"
+                  className="object-contain sm:object-cover"
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    if (img.naturalWidth && img.naturalHeight)
+                      setRatios((r) => ({ ...r, [s.id]: img.naturalWidth / img.naturalHeight }));
+                  }}
                 />
               </div>
               {s.href && active ? (
