@@ -12,7 +12,7 @@ const CARD_COLUMNS =
 
 export async function getCategories(): Promise<Category[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("catalog");
   cacheTag(CATALOG_TAG);
   const db = createSupabasePublicClient();
   if (!db) return [];
@@ -46,7 +46,7 @@ export function categoryTrail(categories: Category[], id: string): Category[] {
 
 export async function listProducts(f: ProductFilters): Promise<{ items: ProductCardRow[]; total: number }> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("catalog");
   cacheTag(CATALOG_TAG);
   const db = createSupabasePublicClient();
   if (!db) return { items: [], total: 0 };
@@ -104,7 +104,7 @@ export async function listProducts(f: ProductFilters): Promise<{ items: ProductC
 
 export async function getProductCardsByIds(ids: string[]): Promise<ProductCardRow[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("catalog");
   cacheTag(CATALOG_TAG);
   const db = createSupabasePublicClient();
   if (!db || ids.length === 0) return [];
@@ -115,7 +115,7 @@ export async function getProductCardsByIds(ids: string[]): Promise<ProductCardRo
 
 export async function getTrending(limit = 12): Promise<ProductCardRow[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(CATALOG_TAG);
   const db = createSupabasePublicClient();
   if (!db) return [];
@@ -128,7 +128,7 @@ export async function getTrending(limit = 12): Promise<ProductCardRow[]> {
 
 export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("catalog");
   cacheTag(CATALOG_TAG, `product:${slug}`);
   const db = createSupabasePublicClient();
   if (!db) return null;
@@ -200,7 +200,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
 
 export async function getRelatedProducts(productId: string, categoryId: string): Promise<ProductCardRow[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(CATALOG_TAG);
   const db = createSupabasePublicClient();
   if (!db) return [];
@@ -224,7 +224,7 @@ export async function getRelatedProducts(productId: string, categoryId: string):
 
 export async function getBoughtTogether(productId: string): Promise<ProductCardRow[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(CATALOG_TAG);
   const db = createSupabasePublicClient();
   if (!db) return [];
@@ -243,7 +243,7 @@ export async function getBoughtTogether(productId: string): Promise<ProductCardR
 
 export async function getReviews(productId: string): Promise<Review[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("catalog");
   cacheTag(CATALOG_TAG, `reviews:${productId}`);
   const db = createSupabasePublicClient();
   if (!db) return [];
@@ -259,7 +259,7 @@ export async function getReviews(productId: string): Promise<Review[]> {
 
 export async function getBrands(): Promise<{ name: string; slug: string }[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(CATALOG_TAG);
   const db = createSupabasePublicClient();
   if (!db) return [];
@@ -278,7 +278,7 @@ export type DeliveryZone = {
 
 export async function getDeliveryZones(): Promise<DeliveryZone[]> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(CATALOG_TAG, "delivery");
   const db = createSupabasePublicClient();
   if (!db) return [];
@@ -294,7 +294,7 @@ export type CompareSpec = { product_id: string; group_name: string; label: strin
 
 export async function getSpecsForProducts(ids: string[]): Promise<CompareSpec[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("catalog");
   cacheTag(CATALOG_TAG);
   const db = createSupabasePublicClient();
   if (!db || ids.length === 0) return [];

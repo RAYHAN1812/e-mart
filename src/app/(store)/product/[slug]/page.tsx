@@ -31,8 +31,15 @@ import { publicEnv } from "@/lib/env";
 import { mediaUrl } from "@/lib/media";
 
 export async function generateStaticParams() {
-  const { items } = await listProducts({ sort: "best", perPage: 48 });
-  return items.length ? items.map((p) => ({ slug: p.slug })) : [{ slug: "__none" }];
+  // Every active product is built ahead of time (the list is capped at 48 per page), not just the best sellers,
+  // so the first visitor to any product gets the saved page instead of waiting for it to be built.
+  const slugs: string[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const { items } = await listProducts({ sort: "best", perPage: 48, page });
+    slugs.push(...items.map((p) => p.slug));
+    if (items.length < 48) break;
+  }
+  return slugs.length ? slugs.map((slug) => ({ slug })) : [{ slug: "__none" }];
 }
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {

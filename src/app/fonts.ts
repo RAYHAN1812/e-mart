@@ -38,23 +38,58 @@ export const fontVariables = [notoBengali.variable, hindSiliguri.variable].join(
  * them, but the root layout only attaches the ones the owner picked, so visitors never download the rest.
  * `preload: false` keeps them out of the preload hints; `display: swap` avoids invisible text.
  */
-const shared = { display: "swap", preload: false } as const;
-const bn = ["bengali", "latin"] as const;
+const hindOpt = Hind_Siliguri({
+  display: "swap",
+  preload: false,
+  subsets: ["bengali", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--f-hind-siliguri",
+});
+const anekOpt = Anek_Bangla({
+  display: "swap",
+  preload: false,
+  subsets: ["bengali", "latin"],
+  variable: "--f-anek-bangla",
+});
+const notoSansOpt = Noto_Sans_Bengali({
+  display: "swap",
+  preload: false,
+  subsets: ["bengali", "latin"],
+  variable: "--f-noto-sans-bengali",
+});
+const notoSerifOpt = Noto_Serif_Bengali({
+  display: "swap",
+  preload: false,
+  subsets: ["bengali", "latin"],
+  variable: "--f-noto-serif-bengali",
+});
+const balooOpt = Baloo_Da_2({
+  display: "swap",
+  preload: false,
+  subsets: ["bengali", "latin"],
+  variable: "--f-baloo-da-2",
+});
+const interOpt = Inter({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-inter" });
+const robotoOpt = Roboto({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-roboto" });
+const poppinsOpt = Poppins({
+  display: "swap",
+  preload: false,
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--f-poppins",
+});
+const openSansOpt = Open_Sans({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-open-sans" });
+
 export const optionalFonts = {
-  "hind-siliguri": Hind_Siliguri({
-    ...shared,
-    subsets: [...bn],
-    weight: ["400", "500", "600", "700"],
-    variable: "--f-hind-siliguri",
-  }),
-  "anek-bangla": Anek_Bangla({ ...shared, subsets: [...bn], variable: "--f-anek-bangla" }),
-  "noto-sans-bengali": Noto_Sans_Bengali({ ...shared, subsets: [...bn], variable: "--f-noto-sans-bengali" }),
-  "noto-serif-bengali": Noto_Serif_Bengali({ ...shared, subsets: [...bn], variable: "--f-noto-serif-bengali" }),
-  "baloo-da-2": Baloo_Da_2({ ...shared, subsets: [...bn], variable: "--f-baloo-da-2" }),
-  inter: Inter({ ...shared, subsets: ["latin"], variable: "--f-inter" }),
-  roboto: Roboto({ ...shared, subsets: ["latin"], variable: "--f-roboto" }),
-  poppins: Poppins({ ...shared, subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--f-poppins" }),
-  "open-sans": Open_Sans({ ...shared, subsets: ["latin"], variable: "--f-open-sans" }),
+  "hind-siliguri": hindOpt,
+  "anek-bangla": anekOpt,
+  "noto-sans-bengali": notoSansOpt,
+  "noto-serif-bengali": notoSerifOpt,
+  "baloo-da-2": balooOpt,
+  inter: interOpt,
+  roboto: robotoOpt,
+  poppins: poppinsOpt,
+  "open-sans": openSansOpt,
 } as const;
 
 /** CSS classes that define the font variables for the given ids (only those fonts get attached). */

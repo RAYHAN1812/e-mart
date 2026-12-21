@@ -45,6 +45,16 @@ const nextConfig: NextConfig = {
   // Development only: lets a phone on the same Wi-Fi load the dev server's scripts and fonts.
   allowedDevOrigins: lanAddresses,
   cacheComponents: true,
+  /**
+   * Built-in "minutes" and "hours" profiles expire after 1 hour and 1 day. A product page nobody opened in that time
+   * had to be rebuilt while the shopper waited (1-2 s on the live site). These profiles keep the same freshness
+   * (a page is refreshed in the background after revalidate) but never expire in practice, so a stale copy is served
+   * at once. Admin edits still clear the cache straight away through cache tags.
+   */
+  cacheLife: {
+    catalog: { stale: 300, revalidate: 120, expire: 60 * 60 * 24 * 30 },
+    catalogSlow: { stale: 300, revalidate: 3600, expire: 60 * 60 * 24 * 30 },
+  },
   partialPrefetching: true,
   experimental: { authInterrupts: true },
   poweredByHeader: false,

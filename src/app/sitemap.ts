@@ -9,7 +9,7 @@ const base = publicEnv.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(CATALOG_TAG);
   const fixed: MetadataRoute.Sitemap = [
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },

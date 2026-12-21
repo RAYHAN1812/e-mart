@@ -7,7 +7,7 @@ import { createSupabasePublicClient } from "@/lib/supabase/public";
  */
 export async function getTrackingIds(): Promise<Record<string, string>> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("catalog");
   cacheTag("catalog");
   const db = createSupabasePublicClient();
   if (!db) return {};

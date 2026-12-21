@@ -7,7 +7,7 @@ import { CONTENT_CACHE_TAG, CONTENT_KEY, SLOTS, type ContentDoc } from "./slots"
 /** Published website text overrides. Publishing refreshes the cache tag, so changes show at once. */
 export async function getSiteContent(): Promise<ContentDoc> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(CONTENT_CACHE_TAG);
   const db = createSupabasePublicClient();
   if (!db) return {};

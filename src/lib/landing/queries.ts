@@ -26,7 +26,7 @@ type RawLandingRow = Omit<LandingPage, "config"> & { config?: unknown };
 
 export async function getLandingPage(slug: string): Promise<LandingPage | null> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("catalog");
   cacheTag("catalog", `landing:${slug}`);
   const db = createSupabasePublicClient();
   if (!db || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;

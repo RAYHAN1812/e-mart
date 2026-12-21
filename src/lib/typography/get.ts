@@ -6,7 +6,7 @@ import { DEFAULT_TYPOGRAPHY, parseTypography, TYPOGRAPHY_CACHE_TAG, TYPOGRAPHY_K
 /** The published typography choice. Saving refreshes the cache tag, so a change shows at once. */
 export async function getTypography(): Promise<Typography> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("catalogSlow");
   cacheTag(TYPOGRAPHY_CACHE_TAG);
   const db = createSupabasePublicClient();
   if (!db) return DEFAULT_TYPOGRAPHY;
