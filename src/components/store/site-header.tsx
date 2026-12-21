@@ -3,7 +3,6 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { getBrand } from "@/lib/brand/get-brand";
 import { getCategories } from "@/lib/catalog/queries";
-import { navButtons } from "@/lib/catalog/nav";
 import { getBanners, getNavigation } from "@/lib/content/queries";
 import { getUiSettings } from "@/lib/ui-settings/get";
 import { AnnouncementBar } from "./announcement-bar";
@@ -27,10 +26,11 @@ export async function SiteHeader() {
   ]);
   const searchHint = (await siteTextValue("header.search_placeholder")) ?? undefined;
   const announcement = strips[0]?.title?.trim() || undefined;
-  // The desktop green bar keeps the full choice; only the mobile chip strip leaves out the hidden categories
-  // (src/config/hidden-categories.ts), whose /c/ pages and products are untouched.
-  const navCats = navButtons(categories);
-  const chipCats = navButtons(categories, { hideHidden: true });
+  // Up to three category buttons chosen in admin Categories; until one is chosen, the first three top categories.
+  // They show in the desktop green bar only: the mobile category strip is intentionally not shown (owner's request).
+  const topLevel = categories.filter((c) => !c.parent_id);
+  const chosen = topLevel.filter((c) => c.show_in_nav);
+  const navCats = (chosen.length ? chosen : topLevel).slice(0, 3);
   const headerNav = nav.filter((n) => n.menu === "header");
   const roots = categories.filter((c) => !c.parent_id).map((c) => ({ slug: c.slug, name: c.name }));
   return (
@@ -50,17 +50,6 @@ export async function SiteHeader() {
         <div className="px-4 pb-2.5 md:hidden">
           <SearchBox label="Search products on mobile" placeholder={searchHint} />
         </div>
-        <nav aria-label="Categories" className="mobile-cat-chips flex gap-2 overflow-x-auto px-4 pb-2.5 lg:hidden">
-          {chipCats.map((c) => (
-            <Link
-              key={c.slug}
-              href={`/c/${c.slug}`}
-              className="shrink-0 rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground"
-            >
-              {c.name}
-            </Link>
-          ))}
-        </nav>
         <nav aria-label="Main" className="hidden bg-primary text-primary-foreground lg:block">
           <div className="mx-auto flex h-10 max-w-[1440px] items-center gap-6 px-6 text-sm">
             <CategoryMenu categories={categories} />
