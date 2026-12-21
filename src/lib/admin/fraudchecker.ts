@@ -26,8 +26,9 @@ async function cachedFraudChecker(phone: string): Promise<Cached> {
   cacheTag(fraudCheckerTag(phone));
   // Errors are returned as values: an error thrown out of a cache function loses its class, so its message was lost.
   // Only one cacheLife call runs: the full 6 hours for an answer, a short pause for a failure.
-  const fail = (error: string): Cached => {
-    cacheLife({ stale: 0, revalidate: 30, expire: 60 });
+  const fail = (error: string, providerLimit = false): Cached => {
+    // The provider said "too many": stay quiet for 10 minutes so opening orders doesn't keep knocking (and spending our count).
+    cacheLife(providerLimit ? { stale: 0, revalidate: 600, expire: 900 } : { stale: 0, revalidate: 30, expire: 60 });
     return { error };
   };
   if (!(await allow("fraudchecker_lookup", "shop", 30, 3600, true)))
@@ -39,7 +40,9 @@ async function cachedFraudChecker(phone: string): Promise<Cached> {
     cacheLife({ stale: 300, revalidate: 6 * 3600, expire: 6 * 3600 });
     return { data, checkedAt: new Date().toISOString() };
   } catch (e) {
-    return fail(e instanceof FraudCheckerError ? e.message : "FraudChecker couldn't be reached. Try again.");
+    return e instanceof FraudCheckerError
+      ? fail(e.message, e.status === 429)
+      : fail("FraudChecker couldn't be reached. Try again.");
   }
 }
 

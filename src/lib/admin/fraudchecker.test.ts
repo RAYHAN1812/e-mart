@@ -105,4 +105,22 @@ describe("runFraudCheck errors", () => {
     expect(cache.cacheLife).toHaveBeenCalledTimes(1);
     expect(cache.cacheLife).toHaveBeenCalledWith({ stale: 300, revalidate: 21600, expire: 21600 });
   });
+
+  it("rests for 10 minutes after the provider's own 429, and logs only a cleaned snippet", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: "Daily limit 100 reached for key k, phone 01712345678" }), {
+        status: 429,
+        headers: { "retry-after": "3600" },
+      }),
+    );
+    const r = await runFraudCheck("01712345678");
+    expect(r).toMatchObject({ state: "error", error: expect.stringContaining("own limit") });
+    expect(cache.cacheLife).toHaveBeenCalledWith({ stale: 0, revalidate: 600, expire: 900 });
+    const line = spy.mock.calls.map((c) => c.join(" ")).join("\n");
+    expect(line).toContain("HTTP 429");
+    expect(line).toContain("retry-after=3600");
+    expect(line).toContain("[key]");
+    expect(line).not.toContain("01712345678");
+  });
 });

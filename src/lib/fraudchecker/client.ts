@@ -40,7 +40,12 @@ export async function lookupFraudChecker(phone: string): Promise<FraudCheckerRes
   }
   if (res.status === 401 || res.status === 403)
     throw new FraudCheckerError("FraudChecker didn't accept the shop's API key.", res.status);
-  if (res.status === 429) throw new FraudCheckerError("FraudChecker's own limit is reached. Try again later.", 429);
+  if (res.status === 429) {
+    // The provider's own limit (not ours). Log what it said, with the key and long digit runs removed.
+    const said = safeSnippet(await res.text().catch(() => ""), key);
+    console.error(`FraudChecker: HTTP 429, retry-after=${res.headers.get("retry-after") ?? "none"}, said: ${said}`);
+    throw new FraudCheckerError("FraudChecker's own limit is reached. Try again later.", 429);
+  }
   if (!res.ok) throw new FraudCheckerError(`FraudChecker returned an error (HTTP ${res.status}).`, res.status);
   const text = await res.text().catch(() => "");
   let body: unknown;
@@ -77,4 +82,25 @@ function describeShape(v: unknown, depth = 0): string {
           .replace(/[^\w.#-]/g, "?")}:${describeShape(x, depth + 1)}`,
     )
     .join(",")}}`;
+}
+
+/** A short, single-line piece of the provider's own error text, with the key and any long digit run removed. */
+function safeSnippet(text: string, key: string): string {
+  let t = text;
+  try {
+    const j = JSON.parse(text) as Record<string, unknown>;
+    const m = j.message ?? j.error ?? j.detail;
+    if (typeof m === "string") t = m;
+  } catch {
+    /* plain text */
+  }
+  if (key) t = t.split(key).join("[key]");
+  return (
+    t
+      .replace(/\d{5,}/g, "#")
+      .replace(/[^\x20-\x7e]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 160) || "(empty)"
+  );
 }
