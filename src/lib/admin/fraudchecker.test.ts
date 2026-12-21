@@ -90,3 +90,19 @@ describe("runFraudCheck", () => {
     expect(e instanceof Error && e.name === "FraudCheckerError").toBe(true);
   });
 });
+
+describe("runFraudCheck errors", () => {
+  it("returns the real plain message when the answer is not understood, and keeps the shorter cache for failures", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(new Response("<html></html>"));
+    const r = await runFraudCheck("01712345678");
+    expect(r).toMatchObject({ state: "error", error: expect.stringContaining("doesn't understand") });
+    expect(cache.cacheLife).toHaveBeenCalledTimes(1);
+    expect(cache.cacheLife).toHaveBeenCalledWith({ stale: 0, revalidate: 30, expire: 60 });
+  });
+  it("uses the full 6-hour cache only for a good answer", async () => {
+    await runFraudCheck("01712345678");
+    expect(cache.cacheLife).toHaveBeenCalledTimes(1);
+    expect(cache.cacheLife).toHaveBeenCalledWith({ stale: 300, revalidate: 21600, expire: 21600 });
+  });
+});

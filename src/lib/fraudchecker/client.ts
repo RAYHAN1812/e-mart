@@ -61,12 +61,12 @@ export async function lookupFraudChecker(phone: string): Promise<FraudCheckerRes
   return parsed;
 }
 
-/** Key names and value types only (two levels), never values, so a log line can't leak a phone number or the key. */
+/** Key names and value types only (three levels), never values, so a log line can't leak a phone number or the key. */
 function describeShape(v: unknown, depth = 0): string {
   if (Array.isArray(v)) return "array";
   if (v === null) return "null";
   if (typeof v !== "object") return typeof v;
-  if (depth >= 2) return "object";
+  if (depth >= 3) return "object";
   return `{${Object.entries(v as Record<string, unknown>)
     .slice(0, 20)
     .map(

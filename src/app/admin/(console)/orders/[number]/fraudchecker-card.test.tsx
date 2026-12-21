@@ -18,8 +18,10 @@ const ok = (over = {}): FraudCheckState => ({
     totalCancelled: 1,
     deliveryRate: 88.89,
     riskStatus: "Brand New Status",
-    pathao: { total: 4, delivered: 4, cancelled: 0 },
-    steadfast: { total: 5, delivered: 4, cancelled: 1 },
+    couriers: [
+      { name: "Pathao", total: 4, delivered: 4, cancelled: 0 },
+      { name: "Steadfast", total: 5, delivered: 4, cancelled: 1 },
+    ],
     ...over,
   },
 });
@@ -56,11 +58,12 @@ describe("FraudCheckerCard", () => {
 
   it('shows "Not provided" for missing values and never invents returned parcels', async () => {
     actions.checkFraudRisk.mockResolvedValue(
-      ok({ totalCancelled: null, deliveryRate: null, riskStatus: null, pathao: null }),
+      ok({ totalCancelled: null, deliveryRate: null, riskStatus: null, couriers: [] }),
     );
     render(<FraudCheckerCard phone="01712345679" />);
     await screen.findByText("Total parcels");
-    expect(screen.getAllByText("Not provided").length).toBeGreaterThanOrEqual(5);
+    expect(screen.getAllByText("Not provided").length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText("Courier breakdown: Not provided")).toBeTruthy();
     expect(screen.queryByText(/^returned/i)).toBeNull();
   });
 
