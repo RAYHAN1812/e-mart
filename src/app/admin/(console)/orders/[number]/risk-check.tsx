@@ -59,9 +59,12 @@ export function RiskCheck({ phone }: { phone: string }) {
       <p className="rounded-md bg-secondary p-2 text-xs text-muted-foreground">
         Advice only. A score never cancels or blocks an order by itself; check with the customer when in doubt.
       </p>
-      <section aria-label="Sadid Mart history" className="space-y-3 rounded-lg border border-l-4 border-l-primary p-3">
+      <section
+        aria-label="Sadid Mart shipment history"
+        className="space-y-3 rounded-lg border border-l-4 border-l-primary p-3"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-medium">Sadid Mart history</h3>
+          <h3 className="font-medium">Sadid Mart shipment history</h3>
           <span className="rounded bg-secondary px-2 py-0.5 text-xs text-muted-foreground">Our own records only</span>
         </div>
         {pending && !res ? <p className="animate-pulse text-muted-foreground">Checking our records…</p> : null}

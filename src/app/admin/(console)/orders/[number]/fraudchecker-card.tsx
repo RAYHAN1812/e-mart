@@ -79,14 +79,14 @@ export function FraudCheckerView({ state }: { state: FraudCheckState | null }) {
   const d = ok?.data;
   return (
     <section
-      aria-label="FraudChecker Risk Analysis"
+      aria-label="FraudChecker risk analysis"
       className="space-y-4 rounded-xl border border-l-4 border-l-violet-500 bg-card p-3 shadow-xs sm:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="flex items-center gap-2 font-semibold">
             <ShieldAlert className="size-4 text-violet-600" aria-hidden="true" />
-            FraudChecker Risk Analysis
+            FraudChecker risk analysis
           </h3>
           <p className="text-xs text-muted-foreground">
             Parcel history for this number across couriers, from FraudChecker.link
