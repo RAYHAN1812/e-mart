@@ -16,13 +16,14 @@ describe("ui settings", () => {
   it("keeps valid stored values and defaults blank texts", () => {
     const m = mergeUiSettings({
       buttons: { call: { bg: "#112233", fg: "#FFFFFF" } },
-      texts: { deliveryTime: "", thanksHeading: "Thanks!", statusLine: "" },
+      texts: { deliveryTime: "", thanksHeading: "Thanks!", confirmMessage: "", statusLine: "" },
     });
     expect(m.buttons.call).toEqual({ bg: "#112233", fg: "#FFFFFF" });
     expect(m.texts.thanksHeading).toBe("Thanks!");
-    // A blank delivery time stays blank (the line is hidden); other blanks use the default wording.
+    // Blank delivery time, status and estimated delivery lines stay blank (the line is hidden); other blanks use the default wording.
     expect(m.texts.deliveryTime).toBe("");
-    expect(m.texts.statusLine).toBe(defaultUiSettings.texts.statusLine);
+    expect(m.texts.statusLine).toBe("");
+    expect(m.texts.confirmMessage).toBe(defaultUiSettings.texts.confirmMessage);
   });
   it("fills placeholders and leaves unknown ones", () => {
     expect(fillTemplate("Order {number}: {min}-{max} {x}", { number: "SM-1", min: 3, max: 5 })).toBe(
@@ -35,6 +36,13 @@ describe("ui settings", () => {
       backgroundColor: "#111111",
       color: "#ffffff",
     });
+  });
+  it("keeps blank status and estimated delivery lines blank instead of restoring defaults", () => {
+    const m = mergeUiSettings({ texts: { statusLine: "", estimatedDelivery: "", thanksHeading: "" } });
+    expect(m.texts.statusLine).toBe("");
+    expect(m.texts.estimatedDelivery).toBe("");
+    expect(m.texts.thanksHeading).not.toBe("");
+    expect(mergeUiSettings({}).texts.statusLine).not.toBe("");
   });
   it("keeps the built-in card look until a grid look is saved", () => {
     expect(mergeUiSettings(null).grid).toBeNull();

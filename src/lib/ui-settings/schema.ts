@@ -109,6 +109,9 @@ export const uiSettingsSchema = z.object({
 });
 export type UiSettings = z.infer<typeof uiSettingsSchema>;
 
+/** Texts the owner may leave empty; an empty one is simply not shown. */
+const OPTIONAL_TEXTS: string[] = ["deliveryTime", "statusLine", "estimatedDelivery"];
+
 /** Merges a stored row over the defaults; anything invalid falls back to the defaults. */
 export function mergeUiSettings(stored: unknown): UiSettings {
   const s = (stored && typeof stored === "object" ? stored : {}) as Partial<UiSettings>;
@@ -123,9 +126,9 @@ export function mergeUiSettings(stored: unknown): UiSettings {
   if (parsed.success) {
     // A blank text box means "use the default wording".
     const t = parsed.data.texts;
-    // A blank delivery time hides the line; every other blank text uses the default wording.
+    // Blank delivery time, status line and estimated delivery lines are hidden; every other blank text uses the default wording.
     for (const k of Object.keys(t) as (keyof typeof t)[])
-      if (!t[k] && k !== "deliveryTime") t[k] = defaultUiSettings.texts[k];
+      if (!t[k] && !OPTIONAL_TEXTS.includes(k)) t[k] = defaultUiSettings.texts[k];
     if (!parsed.data.buttons.callLabel) parsed.data.buttons.callLabel = defaultUiSettings.buttons.callLabel;
     return parsed.data;
   }
