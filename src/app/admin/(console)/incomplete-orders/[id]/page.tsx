@@ -2,18 +2,20 @@ import { displayOrderNumber } from "@/lib/order-number";
 import { Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { forbidden, notFound } from "next/navigation";
 import { Suspense } from "react";
 import { OrderSummary } from "@/components/checkout/order-summary";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { can } from "@/lib/auth/permissions";
+import { can, canViewRisk } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { bnDateTime } from "@/lib/bn";
 import { getQuote } from "@/lib/checkout/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { draftStatus } from "../status";
-import { ConvertForm, DraftStatusForm } from "./draft-forms";
+import { draftStatus, riskStatuses } from "../status";
+import { ConvertForm, DraftStatusForm, HeldActions } from "./draft-forms";
+import { VerificationSummary } from "@/components/admin/verification-summary";
+import type { Verification } from "@/lib/checkout/verification";
 
 export const metadata: Metadata = { title: "Incomplete orders" };
 
@@ -49,6 +51,12 @@ type DraftRow = {
   created_at: string;
   updated_at: string;
   orders: { number: string } | null;
+  verification: Verification | null;
+  hold_reason: string | null;
+  held_at: string | null;
+  payment_method: string | null;
+  coupon_code: string | null;
+  expected_total: number | null;
 };
 
 async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">, "params">) {
@@ -58,6 +66,8 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
   const db = await createSupabaseServerClient();
   const { data: d } = await db.from("checkout_drafts").select("*, orders(number)").eq("id", id).maybeSingle<DraftRow>();
   if (!d) notFound();
+  // Held, approved and rejected checkouts contain fraud-check details: not for staff who cannot view risk.
+  if (riskStatuses.includes(d.status) && !canViewRisk(ctx)) forbidden();
   const quote = d.items.length ? await getQuote(d.items, d.district ?? "", d.area ?? "") : null;
   const [label, tone] = draftStatus[d.status];
   const canWrite = can(ctx, "orders.write");
@@ -82,26 +92,56 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
             </a>
           ) : null}
         </p>
-        <section className="rounded-lg border bg-card p-4">
-          <h2 className="mb-3 font-medium">Check the details and create the order</h2>
-          {canWrite ? (
-            <ConvertForm
-              id={d.id}
-              disabled={d.status !== "open"}
-              initial={{
-                name: d.customer_name ?? "",
-                phone: d.phone ?? "",
-                note: d.note ?? "",
-                division: d.division ?? "",
-                district: d.district ?? "",
-                area: d.area ?? "",
-                address: d.address_line ?? "",
-              }}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">You don’t have permission to create orders.</p>
-          )}
-        </section>
+        {d.verification || d.status === "held" ? (
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-3 font-medium">Delivery-history check</h2>
+            <VerificationSummary v={d.verification} />
+            {canWrite && d.status === "held" ? <HeldActions id={d.id} /> : null}
+          </section>
+        ) : null}
+        {d.status === "held" || d.status === "approved" || d.status === "rejected" ? (
+          <section className="rounded-lg border bg-card p-4 text-sm">
+            <h2 className="mb-2 font-medium">Submitted details</h2>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+              {[
+                ["Name", d.customer_name],
+                ["Phone", d.phone],
+                ["Address", d.address_line],
+                ["Area", [d.area, d.district, d.division].filter(Boolean).join(", ")],
+                ["Delivery note", d.note],
+                ["Payment", d.payment_method],
+                ["Coupon", d.coupon_code],
+              ].map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd>{v || "–"}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : null}
+        {["held", "approved", "rejected"].includes(d.status) ? null : (
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-3 font-medium">Check the details and create the order</h2>
+            {canWrite ? (
+              <ConvertForm
+                id={d.id}
+                disabled={d.status !== "open"}
+                initial={{
+                  name: d.customer_name ?? "",
+                  phone: d.phone ?? "",
+                  note: d.note ?? "",
+                  division: d.division ?? "",
+                  district: d.district ?? "",
+                  area: d.area ?? "",
+                  address: d.address_line ?? "",
+                }}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">You don’t have permission to create orders.</p>
+            )}
+          </section>
+        )}
       </div>
       <aside className="space-y-4">
         <section className="rounded-lg border bg-card p-4">

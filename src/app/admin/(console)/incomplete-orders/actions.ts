@@ -1,9 +1,14 @@
 "use server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/session";
 import { getQuote, placeOrder } from "@/lib/checkout/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { fraudCheckerTag } from "@/lib/admin/fraudchecker";
+import { steadfastTag } from "@/lib/admin/risk-check";
+import { allow } from "@/lib/rate-limit";
+import { getVerificationSettings, verifyCustomer } from "@/lib/checkout/verify-server";
+import type { Verification } from "@/lib/checkout/verification";
 
 export type DraftActionState = { ok?: string; error?: string; orderNumber?: string };
 
@@ -111,4 +116,147 @@ export async function deleteDraft(id: string): Promise<{ ok?: string; error?: st
   if (!data?.length) return { error: "It was already deleted, or you don't have permission." };
   revalidatePath("/admin/incomplete-orders");
   return { ok: "Deleted." };
+}
+
+type HeldRow = {
+  id: string;
+  session_key: string;
+  checkout_key: string | null;
+  status: string;
+  customer_name: string | null;
+  phone: string | null;
+  email: string | null;
+  division: string | null;
+  district: string | null;
+  area: string | null;
+  address_line: string | null;
+  note: string | null;
+  items: { variant_id: string; quantity: number }[];
+  source: string;
+  attribution: Record<string, string>;
+  payment_method: string | null;
+  coupon_code: string | null;
+  verification: Verification | null;
+};
+
+const idOk = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
+
+/**
+ * Approves a held checkout and creates the normal order from exactly what the customer submitted. The claim below
+ * changes the status only if it is still "held", so two staff clicking at once cannot both go on; the checkout key
+ * also makes the order itself idempotent. If the order can't be created the claim is released.
+ * Prices and delivery are recalculated now by the database (a price changed since the submit is the current price).
+ * No courier is booked here.
+ */
+export async function approveHeld(id: string): Promise<DraftActionState> {
+  const ctx = await requirePermission("orders.write");
+  if (!idOk(id)) return { error: "Unknown incomplete order." };
+  const db = await createSupabaseServerClient();
+  const { data: d } = await db
+    .from("checkout_drafts")
+    .update({ status: "approved", handled_by: ctx.userId, reviewed_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "held")
+    .select("*")
+    .maybeSingle<HeldRow>();
+  if (!d) return { error: "It was already reviewed, or it isn't waiting for review." };
+  const release = () =>
+    db
+      .from("checkout_drafts")
+      .update({ status: "held", reviewed_at: null })
+      .eq("id", id)
+      .eq("status", "approved")
+      .is("order_id", null);
+  if (!d.items?.length || !d.district || !d.area) {
+    await release();
+    return { error: "The submission is missing products or a delivery area." };
+  }
+  const quote = await getQuote(d.items, d.district, d.area, d.coupon_code ?? undefined);
+  if (!quote || quote.errors.length) {
+    await release();
+    return { error: "There's a problem with the products or stock now. Check the products." };
+  }
+  const result = await placeOrder(
+    {
+      checkoutKey: d.checkout_key ?? d.session_key,
+      draftKey: d.session_key,
+      name: d.customer_name ?? "",
+      phone: d.phone ?? "",
+      email: d.email ?? undefined,
+      division: d.division ?? "",
+      district: d.district,
+      area: d.area,
+      address: d.address_line ?? "",
+      note: d.note ?? undefined,
+      coupon: d.coupon_code ?? undefined,
+      payment: (d.payment_method ?? "cod") as "cod",
+      items: d.items,
+      expectedTotal: quote.total,
+      source: d.source,
+      attribution: { ...(d.attribution ?? {}), approved_by: ctx.userId },
+    },
+    null,
+    { skipVerification: true, verification: d.verification ?? undefined },
+  );
+  if (!result.ok) {
+    await release();
+    return { error: result.error };
+  }
+  const { data: order } = await db.from("orders").select("id").eq("number", result.number).maybeSingle();
+  await db
+    .from("checkout_drafts")
+    .update({ order_id: order?.id ?? null })
+    .eq("id", id);
+  revalidatePath("/admin/incomplete-orders");
+  revalidatePath(`/admin/incomplete-orders/${id}`);
+  revalidatePath("/admin/orders");
+  return { ok: `Order ${result.number} created.`, orderNumber: result.number };
+}
+
+/** Rejects a held checkout. The record stays in the list as history until someone deletes it. */
+export async function rejectHeld(id: string): Promise<DraftActionState> {
+  const ctx = await requirePermission("orders.write");
+  if (!idOk(id)) return { error: "Unknown incomplete order." };
+  const db = await createSupabaseServerClient();
+  const { data } = await db
+    .from("checkout_drafts")
+    .update({ status: "rejected", handled_by: ctx.userId, reviewed_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "held")
+    .select("id");
+  if (!data?.length) return { error: "It was already reviewed, or it isn't waiting for review." };
+  revalidatePath("/admin/incomplete-orders");
+  revalidatePath(`/admin/incomplete-orders/${id}`);
+  return { ok: "Rejected. The record is kept." };
+}
+
+/** Looks the number up again (bypassing the 6-hour saved answer) and keeps the new result with the record. */
+export async function recheckHeld(id: string): Promise<DraftActionState> {
+  const ctx = await requirePermission("orders.write");
+  if (!idOk(id)) return { error: "Unknown incomplete order." };
+  if (!(await allow("verification_recheck", ctx.userId, 10, 3600)))
+    return { error: "Too many rechecks. Try again in a while." };
+  const db = await createSupabaseServerClient();
+  const { data: d } = await db
+    .from("checkout_drafts")
+    .select("phone, status")
+    .eq("id", id)
+    .maybeSingle<{ phone: string | null; status: string }>();
+  if (!d || d.status !== "held" || !d.phone) return { error: "It isn't waiting for review." };
+  updateTag(steadfastTag(d.phone));
+  updateTag(fraudCheckerTag(d.phone));
+  const verification = await verifyCustomer(d.phone, await getVerificationSettings());
+  const { error } = await db
+    .from("checkout_drafts")
+    .update({ verification, hold_reason: verification.reasons.join(" ").slice(0, 600) })
+    .eq("id", id)
+    .eq("status", "held");
+  if (error) return { error: "Couldn't save the new result." };
+  revalidatePath(`/admin/incomplete-orders/${id}`);
+  return {
+    ok:
+      verification.decision === "pass"
+        ? "Rechecked: it now passes the rules. You can approve it."
+        : "Rechecked: it still needs your decision.",
+  };
 }

@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { getTrackingIds } from "@/lib/catalog/tracking-ids";
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -13,10 +14,16 @@ import {
   type DraftInput,
 } from "./schema";
 import type { Quote } from "./types";
+import { getVerificationSettings, verifyCustomer } from "./verify-server";
+import type { Verification } from "./verification";
 
 export type PlaceResult =
   | { ok: true; number: string; token: string; total: number }
-  | { ok: false; error: string; field?: string; quote?: Quote };
+  /** Held for staff review. The text is generic on purpose: shoppers never see any verification detail. */
+  | { ok: false; pending: true; error: string }
+  | { ok: false; pending?: undefined; error: string; field?: string; quote?: Quote };
+
+export const PENDING_MESSAGE = "আপনার অর্ডারের অনুরোধ গ্রহণ করা হয়েছে। আমাদের প্রতিনিধি শীঘ্রই আপনার সাথে যোগাযোগ করবেন।";
 
 /** The one delivery and price calculation, used by cart, checkout and landing pages. */
 export async function getQuote(
@@ -62,7 +69,11 @@ export async function enabledPaymentMethods() {
  * Places an order. Prices, delivery and stock are decided by place_order in the database; this only
  * validates input. The same checkout key always returns the same order, so double submits are safe.
  */
-export async function placeOrder(raw: CheckoutInput, userId: string | null): Promise<PlaceResult> {
+export async function placeOrder(
+  raw: CheckoutInput,
+  userId: string | null,
+  opts: { skipVerification?: boolean; verification?: Verification } = {},
+): Promise<PlaceResult> {
   const parsed = checkoutSchema.safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -89,6 +100,28 @@ export async function placeOrder(raw: CheckoutInput, userId: string | null): Pro
   if (!methods[v.payment]) return { ok: false, error: quoteErrorText.method_unavailable, field: "payment" };
   if (v.payment === "cod" && v.expectedTotal > maxCod)
     return { ok: false, error: quoteErrorText.cod_limit, field: "payment" };
+
+  // A repeat submit of a checkout that is already held for review gets the same answer, never a second record.
+  const held = opts.skipVerification
+    ? { data: null }
+    : await admin.from("checkout_drafts").select("id").eq("checkout_key", v.checkoutKey).maybeSingle();
+  if (held.data) return { ok: false, pending: true, error: PENDING_MESSAGE };
+
+  let verification = opts.verification ?? null;
+  if (!opts.skipVerification) {
+    const rules = await getVerificationSettings();
+    if (rules.enabled) {
+      // Invalid carts and prices are reported by place_order as usual; only a checkout that could be placed is checked.
+      const quote = await getQuote(v.items, v.district, v.area, v.coupon);
+      if (quote && !quote.errors?.length) {
+        verification = await verifyCustomer(v.phone, rules);
+        if (verification.decision === "hold") {
+          await holdCheckout(v, quote, verification);
+          return { ok: false, pending: true, error: PENDING_MESSAGE };
+        }
+      }
+    }
+  }
 
   const attribution: Record<string, string> = { ...(v.attribution ?? {}), checkout_key: v.checkoutKey };
   if (v.draftKey) attribution.draft_key = v.draftKey;
@@ -142,7 +175,62 @@ export async function placeOrder(raw: CheckoutInput, userId: string | null): Pro
   }
 
   const r = data as { number: string; tracking_token: string; grand_total: number };
+  if (verification) await saveOrderVerification(r.number, verification);
   return { ok: true, number: r.number, token: r.tracking_token, total: r.grand_total };
+}
+
+/** Keeps the verification result with the order (staff-only table). A failure here never blocks the order. */
+export async function saveOrderVerification(orderNumber: string, verification: Verification) {
+  const admin = createSupabaseAdminClient();
+  const { data: o } = await admin.from("orders").select("id").eq("number", orderNumber).maybeSingle();
+  if (!o) return;
+  const { error } = await admin
+    .from("order_verifications")
+    .upsert({ order_id: o.id, verification }, { onConflict: "order_id" });
+  if (error) console.error("order verification not saved", error.code);
+}
+
+/**
+ * Saves a checkout that failed the rules as an incomplete order for staff to review: the whole submission, the
+ * quote at that moment and every provider's answer. No order exists until staff approve it.
+ */
+async function holdCheckout(v: z.output<typeof checkoutSchema>, quote: Quote, verification: Verification) {
+  const admin = createSupabaseAdminClient();
+  const row = {
+    source: v.source ?? "checkout",
+    customer_name: v.name,
+    phone: v.phone,
+    email: v.email ?? null,
+    division: v.division,
+    district: v.district,
+    area: v.area,
+    address_line: v.address,
+    note: v.note ?? null,
+    items: v.items,
+    subtotal: quote.subtotal,
+    attribution: v.attribution ?? {},
+    status: "held",
+    checkout_key: v.checkoutKey,
+    payment_method: v.payment,
+    coupon_code: v.coupon || null,
+    expected_total: v.expectedTotal,
+    quote,
+    verification,
+    hold_reason: verification.reasons.join(" ").slice(0, 600),
+    held_at: new Date().toISOString(),
+  };
+  // The shopper's open draft for this checkout becomes the held record, so there is one entry, not two.
+  if (v.draftKey) {
+    const upgraded = await admin
+      .from("checkout_drafts")
+      .update(row)
+      .eq("session_key", v.draftKey)
+      .eq("status", "open")
+      .select("id");
+    if (upgraded.data?.length) return;
+  }
+  const { error } = await admin.from("checkout_drafts").insert({ ...row, session_key: v.checkoutKey });
+  if (error && error.code !== "23505") console.error("held checkout not saved", error.code);
 }
 
 /**

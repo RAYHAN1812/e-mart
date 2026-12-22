@@ -35,3 +35,11 @@ export type StaffContext = { userId: string; email: string | null; role: StaffRo
 export function can(ctx: StaffContext | null, perm: Permission): boolean {
   return !!ctx && ctx.permissions.includes(perm);
 }
+
+/**
+ * Delivery-risk and fraud-check details (history numbers, provider answers, why a checkout was held) are shown only to
+ * staff who can act on orders. Reuses the existing `orders.write` permission, so no new role setup is needed:
+ * Super Admin, Administrator and Order Manager see it; Support Agent, Product and Marketing managers do not.
+ */
+export const RISK_PERMISSION: Permission = "orders.write";
+export const canViewRisk = (ctx: StaffContext | null): boolean => can(ctx, RISK_PERMISSION);
