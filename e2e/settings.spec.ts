@@ -210,6 +210,12 @@ test("seo: title, share picture and Tag Manager are in the page the visitor gets
   await gtm.locator('[name="gtmId"]').fill("<script>");
   await gtm.getByRole("button", { name: "Save tracking settings" }).click();
   await expect(gtm.getByRole("alert")).toContainText("GTM-");
+  await page.getByRole("button", { name: "Ask Google about the container" }).click();
+  await expect(page.getByText("Tag Manager is off. Switch it on and save first.")).toBeVisible();
+  await gtm.locator('[name="gtmId"]').fill("gtm-test123");
+  await gtm.getByRole("button", { name: "Save tracking settings" }).click();
+  await expect(gtm.getByRole("status")).toBeVisible();
+  await expect(page.getByText("On: GTM-TEST123")).toBeVisible();
   const visitor = await page.context().browser()!.newContext();
   const shop = await visitor.newPage();
   await shop.goto("/");
