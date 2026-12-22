@@ -1,4 +1,5 @@
-import { toCsv } from "@/lib/admin/csv";
+import { csvFile, toCsv } from "@/lib/admin/csv";
+import { plainTaka as taka } from "@/lib/admin/reports";
 import { can } from "@/lib/auth/permissions";
 import { getStaffContext } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -31,7 +32,6 @@ export async function GET() {
     rows.push(...data);
     if (data.length < 1000) break;
   }
-  const taka = (p: number | null) => (p == null ? "" : (p / 100).toFixed(2).replace(/\.00$/, ""));
   const csv = toCsv(
     ["sku", "price", "compare_at_price", "stock", "reserved", "product", "variant", "slug", "status", "active"],
     rows.map((r) => [
@@ -47,11 +47,5 @@ export async function GET() {
       r.is_active ? "yes" : "no",
     ]),
   );
-  return new Response(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="sadid-mart-products.csv"`,
-      "Cache-Control": "no-store",
-    },
-  });
+  return csvFile("sadid-mart-products", csv);
 }
