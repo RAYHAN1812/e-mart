@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/store/site-footer";
 import { SiteHeader } from "@/components/store/site-header";
 import { Toaster } from "@/components/store/toaster";
 import { AnalyticsTracker } from "@/components/store/analytics-tracker";
-import { TrackingScripts } from "@/components/tracking/tracking-scripts";
+import { Tracking } from "@/components/tracking/tracking-boundary";
 import { AttributionCapture } from "@/components/checkout/attribution-capture";
 import { UiTextBoundary } from "@/components/ui-text-boundary";
 
@@ -24,7 +24,9 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       <SiteFooter />
       <MobileTabBar />
       <Toaster />
-      <TrackingScripts />
+      <Suspense fallback={null}>
+        <Tracking />
+      </Suspense>
       <AttributionCapture />
       <Suspense fallback={null}>
         <AnalyticsTracker />

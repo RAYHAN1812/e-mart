@@ -46,3 +46,15 @@ describe("landing config helpers", () => {
     expect(readableTextColor("#FFFFFF")).toBe("#1A1A1A");
   });
 });
+
+describe("landing reviews", () => {
+  it("defaults to no reviews and never publishes one on its own", () => {
+    expect(normalizeLandingConfig({}).reviews.items).toEqual([]);
+    const cfg = normalizeLandingConfig({ reviews: { items: [{ id: "r1", name: "Rina", text: "Good", rating: 4 }] } });
+    expect(cfg.reviews.items[0]).toMatchObject({ published: false, rating: 4, image_path: "" });
+  });
+  it("rejects a rating outside 1 to 5 by falling back to the default config", () => {
+    const cfg = normalizeLandingConfig({ reviews: { items: [{ id: "r1", name: "A", text: "B", rating: 9 }] } });
+    expect(cfg.reviews.items).toEqual([]);
+  });
+});

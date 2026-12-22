@@ -46,8 +46,9 @@ import {
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { saveLandingPageConfig, uploadLandingImage } from "../actions";
+import { importLandingImageUrl, saveLandingPageConfig, uploadLandingImage } from "../actions";
 import { CreateLandingProduct } from "./create-product";
+import { LandingReviewsEditor } from "./landing-reviews";
 import { LandingLivePreview, type PreviewProduct } from "./live-preview";
 
 export type LandingFormValue = {
@@ -59,7 +60,7 @@ export type LandingFormValue = {
   subheadline: string;
   hero_image_path: string;
   video_url: string;
-  faqs: { q: string; a: string }[];
+  faqs: { q: string; a: string; enabled?: boolean }[];
   offer_text: string;
   offer_ends_at: string;
   cta_label: string;
@@ -265,20 +266,33 @@ export function LandingForm({
     }
   };
 
-  const addShowcaseByUrl = () => {
+  const addShowcaseByUrl = async () => {
     const url = showcaseUrlDraft.trim();
     if (!url) return;
-    setForm((prev) => ({
-      ...prev,
-      config: {
-        ...prev.config,
-        showcase: {
-          ...prev.config.showcase,
-          images: [...prev.config.showcase.images, { path: url, alt: selectedProduct?.name ?? "" }].slice(0, 20),
+    setUploadError(null);
+    setUploadingShowcase(true);
+    try {
+      // The server downloads the image and stores it with the shop's own images, so it can be shown on the page.
+      const res = await importLandingImageUrl(url);
+      if (res.error || !res.path) {
+        setUploadError(res.error ?? "Couldn't add that image.");
+        return;
+      }
+      const path = res.path;
+      setForm((prev) => ({
+        ...prev,
+        config: {
+          ...prev.config,
+          showcase: {
+            ...prev.config.showcase,
+            images: [...prev.config.showcase.images, { path, alt: selectedProduct?.name ?? "" }].slice(0, 20),
+          },
         },
-      },
-    }));
-    setShowcaseUrlDraft("");
+      }));
+      setShowcaseUrlDraft("");
+    } finally {
+      setUploadingShowcase(false);
+    }
   };
 
   const addFeature = () => {
@@ -1138,7 +1152,13 @@ export function LandingForm({
                 className="min-w-48 flex-1"
                 disabled={!canWrite}
               />
-              <Button type="button" variant="secondary" size="sm" onClick={addShowcaseByUrl} disabled={!canWrite}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={addShowcaseByUrl}
+                disabled={!canWrite || uploadingShowcase}
+              >
                 Add URL
               </Button>
             </div>
@@ -1669,6 +1689,45 @@ export function LandingForm({
                         placeholder="Question (e.g. ডেলিভারি চার্জ কত?)"
                         disabled={!canWrite}
                       />
+                      <label className="flex items-center gap-1 text-xs whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          checked={faq.enabled !== false}
+                          disabled={!canWrite}
+                          aria-label={`Show question ${i + 1}`}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              faqs: p.faqs.map((x, idx) => (idx === i ? { ...x, enabled: e.target.checked } : x)),
+                            }))
+                          }
+                        />
+                        Show
+                      </label>
+                      {(
+                        [
+                          [-1, ChevronUp, "Move question up"],
+                          [1, ChevronDown, "Move question down"],
+                        ] as const
+                      ).map(([d, Icon, label]) => (
+                        <Button
+                          key={label}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={label}
+                          disabled={!canWrite || i + d < 0 || i + d >= form.faqs.length}
+                          onClick={() =>
+                            setForm((p) => {
+                              const next = [...p.faqs];
+                              [next[i], next[i + d]] = [next[i + d]!, next[i]!];
+                              return { ...p, faqs: next };
+                            })
+                          }
+                        >
+                          <Icon className="size-4" />
+                        </Button>
+                      ))}
                       <Button
                         type="button"
                         variant="ghost"
@@ -1696,6 +1755,19 @@ export function LandingForm({
                 ))}
               </div>
             )}
+          </SectionCard>
+
+          {/* ⭐ Customer reviews */}
+          <SectionCard
+            icon={Sparkles}
+            title="Customer Reviews"
+            subtitle="Add, edit, publish and reorder the reviews shown on this page"
+          >
+            <LandingReviewsEditor
+              items={form.config.reviews.items}
+              canWrite={canWrite}
+              onChange={(items) => updateCfg("reviews", { items })}
+            />
           </SectionCard>
 
           {/* 🦶 Footer Section */}

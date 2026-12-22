@@ -1,14 +1,12 @@
 "use client";
 import Script from "next/script";
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 
-const GTM = process.env.NEXT_PUBLIC_GTM_ID;
 const PIXEL = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 const KEY = "sm_consent";
 
 type Choice = "granted" | "denied" | null;
-const gtmId = GTM && /^GTM-[A-Z0-9]+$/.test(GTM) ? GTM : "";
 const pixelId = PIXEL && /^\d{5,20}$/.test(PIXEL) ? PIXEL : "";
 
 /**
@@ -35,7 +33,7 @@ const read = (): Choice | "pending" => {
 };
 
 /** Footer link that lets visitors change their mind: it clears the saved choice and asks again. */
-export function CookieSettingsButton({ className }: { className?: string }) {
+export function CookieSettingsButton({ className, gtmId = "" }: { className?: string; gtmId?: string }) {
   if (!gtmId && !pixelId) return null;
   return (
     <button
@@ -58,7 +56,13 @@ export function CookieSettingsButton({ className }: { className?: string }) {
   );
 }
 
-export function TrackingScripts() {
+export function TrackingScripts({ gtmId = "", ecommerce = true }: { gtmId?: string; ecommerce?: boolean }) {
+  // Read by track(). A layout effect runs before any page's own (passive) effects, so the first event already sees it.
+  useLayoutEffect(() => {
+    const w = window as Window & { __smEcom?: boolean; __smGtm?: boolean };
+    w.__smEcom = ecommerce;
+    w.__smGtm = !!gtmId;
+  }, [ecommerce, gtmId]);
   const choice = useSyncExternalStore(subscribe, read, () => "pending" as const);
   const ready = choice !== "pending";
   if (!gtmId && !pixelId) return null;

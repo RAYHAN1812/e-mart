@@ -23,6 +23,10 @@ export type TrackEvent =
   | "checkout_incomplete";
 
 type W = Window & {
+  /** Set from the admin tracking settings: false turns the ecommerce events off. */
+  __smEcom?: boolean;
+  /** True when Google Tag Manager is the one loading tags (the Pixel then lives inside it). */
+  __smGtm?: boolean;
   dataLayer?: Record<string, unknown>[];
   fbq?: (...a: unknown[]) => void;
 };
@@ -63,6 +67,7 @@ export function track(
 ) {
   if (typeof window === "undefined") return;
   const w = window as W;
+  if (w.__smEcom === false) return;
   const key =
     extra.key ?? `${event}:${items.map((i) => `${i.item_id}x${i.quantity}`).join(",")}:${extra.transaction_id ?? ""}`;
   if (seen.has(key)) return;
@@ -95,7 +100,7 @@ export function track(
   });
   const meta = META[event];
   // When GTM is in use the Pixel belongs inside GTM (it reads the dataLayer); calling fbq here too would count twice.
-  if (meta && !process.env.NEXT_PUBLIC_GTM_ID && typeof w.fbq === "function") {
+  if (meta && !w.__smGtm && typeof w.fbq === "function") {
     w.fbq("track", meta, {
       content_ids: items.map((i) => i.item_id),
       content_type: "product",

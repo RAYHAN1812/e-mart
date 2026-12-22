@@ -143,6 +143,17 @@ export const pricingTierSchema = z.object({
   enabled: z.boolean().optional().default(true),
 });
 
+/** A customer review written by staff for one landing page. Hidden from visitors until `published` is switched on. */
+export const landingReviewSchema = z.object({
+  id: z.string().min(1).max(60),
+  name: z.string().trim().min(1).max(80),
+  text: z.string().trim().min(1).max(600),
+  rating: z.coerce.number().int().min(1).max(5).default(5),
+  image_path: safeMediaPath.optional().default(""),
+  published: z.boolean().default(false),
+});
+export type LandingReview = z.infer<typeof landingReviewSchema>;
+
 export const landingConfigSchema = z.object({
   header: z
     .object({
@@ -319,6 +330,7 @@ export const landingConfigSchema = z.object({
       meta_description: z.string().trim().max(300).optional().default(""),
     })
     .default({ meta_description: "" }),
+  reviews: z.object({ items: z.array(landingReviewSchema).max(30).default([]) }).default({ items: [] }),
 });
 
 export type LandingConfig = z.infer<typeof landingConfigSchema>;
@@ -407,6 +419,7 @@ export function defaultLandingConfig(): LandingConfig {
     seo: {
       meta_description: "",
     },
+    reviews: { items: [] },
   };
 }
 
@@ -481,6 +494,10 @@ export function normalizeLandingConfig(
     seo: {
       ...base.seo,
       ...(isObj(obj.seo) ? obj.seo : {}),
+    },
+    reviews: {
+      ...base.reviews,
+      ...(isObj(obj.reviews) ? obj.reviews : {}),
     },
   };
   const parsed = landingConfigSchema.safeParse(merged);

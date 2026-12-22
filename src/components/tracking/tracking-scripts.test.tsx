@@ -19,14 +19,14 @@ describe("TrackingScripts consent", () => {
 
   it("asks first and loads no tag before consent", async () => {
     const { TrackingScripts } = await import("./tracking-scripts");
-    render(<TrackingScripts />);
+    render(<TrackingScripts gtmId="GTM-TEST123" />);
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(tags()).toHaveLength(0);
   });
 
   it("remembers a rejection and never loads tags", async () => {
     const { TrackingScripts } = await import("./tracking-scripts");
-    render(<TrackingScripts />);
+    render(<TrackingScripts gtmId="GTM-TEST123" />);
     fireEvent.click(screen.getByText("Decline"));
     expect(localStorage.getItem("sm_consent")).toBe("denied");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -38,8 +38,8 @@ describe("TrackingScripts consent", () => {
     const { TrackingScripts, CookieSettingsButton } = await import("./tracking-scripts");
     render(
       <>
-        <TrackingScripts />
-        <CookieSettingsButton />
+        <TrackingScripts gtmId="GTM-TEST123" />
+        <CookieSettingsButton gtmId="GTM-TEST123" />
       </>,
     );
     expect(screen.queryByRole("dialog")).toBeNull();

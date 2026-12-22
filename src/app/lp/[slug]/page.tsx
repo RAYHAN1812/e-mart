@@ -69,7 +69,9 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
 
   const cfg = lp.config;
   const showReviews = lp.show_reviews && cfg.sections.show_reviews;
-  const reviews = showReviews ? await getReviews(product.id) : [];
+  // Reviews the shop wrote for this page and published win; only without any, the real reviews of the product are shown.
+  const ownReviews = showReviews ? cfg.reviews.items.filter((r) => r.published) : [];
+  const reviews = showReviews && !ownReviews.length ? await getReviews(product.id) : [];
 
   const heroImg = mediaUrl(lp.hero_image_path) ?? mediaUrl(product.images[0]?.storage_path);
   const video = embedUrl(lp.video_url, {
@@ -115,7 +117,8 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
   const showFeatures = cfg.sections.show_features && cfg.features.items.length > 0;
   const showShowcase = cfg.sections.show_showcase && showcaseImages.length > 0;
   const showTrust = cfg.sections.show_trust && cfg.trust.enabled && cfg.trust.items.length > 0;
-  const showFaq = cfg.sections.show_faq && lp.faqs.length > 0;
+  const faqs = lp.faqs.filter((f) => f.enabled !== false);
+  const showFaq = cfg.sections.show_faq && faqs.length > 0;
 
   return (
     <div
@@ -404,6 +407,34 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
         ) : null}
 
         {/* Customer Reviews */}
+        {ownReviews.length ? (
+          <section className="space-y-4">
+            <h2 className="text-center font-display text-2xl font-bold sm:text-3xl">What customers say</h2>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {ownReviews.map((r) => {
+                const photo = r.image_path ? mediaUrl(r.image_path, "site-media") : null;
+                return (
+                  <li
+                    key={r.id}
+                    className="rounded-xl border border-black/10 p-4 text-sm shadow-xs"
+                    style={{ backgroundColor: cfg.theme.card_bg_color }}
+                  >
+                    <Rating value={r.rating} count={1} className="[&>.tabular]:hidden" />
+                    <p className="mt-2 whitespace-pre-line">{r.text}</p>
+                    <div className="mt-3 flex items-center gap-2">
+                      {photo ? (
+                        <Image src={photo} alt="" width={32} height={32} className="size-8 rounded-full object-cover" />
+                      ) : null}
+                      <p className="text-xs" style={{ color: cfg.theme.muted_color }}>
+                        {r.name}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
         {reviews.length ? (
           <section className="space-y-4">
             <h2 className="text-center font-display text-2xl font-bold sm:text-3xl">What customers say</h2>
@@ -468,7 +499,7 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
           <section className="space-y-3">
             <h2 className="text-center font-display text-2xl font-bold sm:text-3xl">Frequently asked questions</h2>
             <div className="space-y-2">
-              {lp.faqs.map((f, i) => (
+              {faqs.map((f, i) => (
                 <details
                   key={i}
                   className="rounded-xl border border-black/10 p-4 shadow-xs"

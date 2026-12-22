@@ -18,6 +18,8 @@ const quickLinks = [
 const linkClass =
   "inline-block transition-[color,transform] duration-300 hover:translate-x-1 hover:text-primary-foreground";
 
+import { getTrackingConfig } from "@/lib/tracking/get-config";
+
 export async function SiteFooter() {
   const [brand, categories] = await Promise.all([getBrand(), getCategories()]);
   const hidden = new Set(brand.footerHiddenCategories.map((h) => h.toLowerCase()));
@@ -128,7 +130,10 @@ export async function SiteFooter() {
         <div className="flex flex-col gap-4 border-t border-primary-foreground/15 py-6 text-xs text-primary-foreground/70 sm:flex-row sm:items-center sm:justify-between">
           <p>All prices in Bangladeshi taka (৳)</p>
           <SiteText slot="footer.note" as="p" />
-          <CookieSettingsButton className="underline underline-offset-4 hover:text-primary-foreground" />
+          <CookieSettingsButton
+            gtmId={(await getTrackingConfig()).gtmId}
+            className="underline underline-offset-4 hover:text-primary-foreground"
+          />
           <BackToTop />
         </div>
       </div>

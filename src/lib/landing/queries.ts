@@ -13,7 +13,7 @@ export type LandingPage = {
   hero_image_path: string | null;
   video_url: string | null;
   benefits: string[];
-  faqs: { q: string; a: string }[];
+  faqs: { q: string; a: string; enabled?: boolean }[];
   offer_text: string | null;
   offer_ends_at: string | null;
   cta_label: string;
@@ -58,7 +58,7 @@ export async function getLandingPage(slug: string): Promise<LandingPage | null> 
 
   if (!row) return null;
   const benefits = Array.isArray(row.benefits) ? (row.benefits as string[]) : [];
-  const faqs = Array.isArray(row.faqs) ? (row.faqs as { q: string; a: string }[]) : [];
+  const faqs = Array.isArray(row.faqs) ? (row.faqs as { q: string; a: string; enabled?: boolean }[]) : [];
   return {
     ...row,
     benefits,
@@ -90,7 +90,7 @@ export async function getLandingPagePreview(slug: string): Promise<LandingPage |
   const row = data as unknown as RawLandingRow | null;
   if (!row) return null;
   const benefits = Array.isArray(row.benefits) ? (row.benefits as string[]) : [];
-  const faqs = Array.isArray(row.faqs) ? (row.faqs as { q: string; a: string }[]) : [];
+  const faqs = Array.isArray(row.faqs) ? (row.faqs as { q: string; a: string; enabled?: boolean }[]) : [];
   return {
     ...row,
     benefits,
