@@ -52,7 +52,8 @@ integration is connected without checking it live.
 - `supabase/migrations`: additive SQL migrations, applied in filename order. Never edit an applied migration;
   add a new one.
 - Docs in `docs/`: `ARCHITECTURE.md` (links to all guides), `DATABASE_SCHEMA.md` (which updates are live), `API.md`,
-  `INTEGRATIONS.md`, `DEPLOYMENT.md`, `BACKUP_AND_RECOVERY.md`, `OPERATIONS.md`, `PRIVACY_AND_DATA.md`, `TESTING.md`, `LOAD_TEST.md`.
+  `INTEGRATIONS.md`, `DEPLOYMENT.md`, `BACKUP_AND_RECOVERY.md`, `OPERATIONS.md`, `PRIVACY_AND_DATA.md`, `TESTING.md`,
+  `SPEED.md`, `LOAD_TEST.md`.
 
 ## Before you commit
 
@@ -71,4 +72,6 @@ and a 1366px viewport.
 - Inside a `"use cache"` function every database read ends with `.throwOnError()`. Otherwise a short outage is saved as "not found".
 - In an access rule write `(select public.has_permission('…'))`, never the bare call: it runs once per query instead of per row.
 - Report server problems with `noteProblem()` (src/lib/monitor.ts). Never pass it a phone, name, address or key.
+- The home page is saved whole; keep it free of `searchParams`, cookies and the time. Link to its later product pages with `Pagination anchor`.
+- The information pages must agree with each other and with docs/PRIVACY_AND_DATA.md (src/lib/content/default-pages.test.ts).
 - `next build` needs a reachable database.

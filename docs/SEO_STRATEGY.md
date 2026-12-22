@@ -4,7 +4,7 @@ Canonical site: **https://sadidmartbd.com** (set `NEXT_PUBLIC_SITE_URL`). `www` 
 
 ## Technical
 
-- `lang="bn"` on every page; titles use the template `%s | Sadid Mart`.
+- `lang` marks Bangla text; titles use the template `%s | Sadid Mart`.
 - Each product, category and page has a unique Bangla title (under 60 characters) and description (under 155).
 - Canonical URLs on every page; filtered and sorted listing URLs canonicalise to the unfiltered category,
   and `?page=N` keeps its own canonical.
