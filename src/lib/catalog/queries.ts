@@ -107,7 +107,8 @@ export async function listProducts(f: ProductFilters): Promise<{ items: ProductC
   }
   query = query.order("id").range((page - 1) * perPage, page * perPage - 1);
   const { data, count, error } = await query;
-  if (error && !UNANSWERABLE.has(error.code)) throw error;
+  if (error && !UNANSWERABLE.has(error.code))
+    throw new Error(`Product list: ${error.message || "no answer from the database"}`);
   return { items: (data ?? []) as ProductCardRow[], total: count ?? 0 };
 }
 

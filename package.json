@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "check:repo": "node scripts/check/repo.mjs",
     "test:db": "vitest run --config vitest.db.config.mts",
     "backup": "node scripts/backup/backup.mjs",
     "backup:restore": "node scripts/backup/restore.mjs",

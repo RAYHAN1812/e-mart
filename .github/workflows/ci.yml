@@ -4,6 +4,10 @@ on:
     branches: [main]
   pull_request:
 
+# The checks only read the code.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -31,6 +35,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # No secret in the repository, and database updates only ever add.
+      - run: git fetch --depth=1 origin main:refs/remotes/origin/main
+      - run: pnpm check:repo
+      # Known security holes in what the live shop uses.
+      - run: pnpm audit --prod --audit-level high
       - run: pnpm check
       # Browser tests run against sample data served by PostgREST, standing in for Supabase.
       - run: sudo apt-get install -y postgresql-client
@@ -43,6 +52,7 @@ jobs:
           grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|SUPABASE_SECRET_KEY)=' stack.log > .env.local
           echo "NEXT_PUBLIC_SITE_URL=http://localhost:3100" >> .env.local
       - run: pnpm exec playwright install --with-deps chromium
+      # Builds the shop as production does, then runs every browser test, checkout included.
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

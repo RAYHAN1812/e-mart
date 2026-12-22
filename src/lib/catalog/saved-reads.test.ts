@@ -18,7 +18,7 @@ describe("saved database reads", () => {
       .filter((part) => part.includes('"use cache"') || part.includes("async function loadStoredBrand"));
     for (const body of functions) {
       const reads = body.match(/\.(?:from|rpc)\(\s*"/g)?.length ?? 0;
-      const checked = body.match(/\.throwOnError\(\)|throw error;/g)?.length ?? 0;
+      const checked = body.match(/\.throwOnError\(\)|throw new Error/g)?.length ?? 0;
       expect(checked, body.slice(0, 80)).toBeGreaterThanOrEqual(reads);
     }
   });

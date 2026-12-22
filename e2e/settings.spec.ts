@@ -50,8 +50,12 @@ test("general: details and logo pictures save, survive a reload and show in the 
   await open(page, "general");
   const form = formWith(page, "legalName");
   const save = form.getByRole("button", { name: "Save store details" });
-  await form.locator('[name="phone"]').fill("+8801700000001");
-  await expect(form.getByText("You have unsaved changes.")).toBeVisible();
+  // Right after a new build the first page can take a moment before it reacts to typing.
+  await expect(async () => {
+    await form.locator('[name="phone"]').fill("");
+    await form.locator('[name="phone"]').fill("+8801700000001");
+    await expect(form.getByText("You have unsaved changes.")).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await form.getByRole("button", { name: "Undo changes" }).click();
   await expect(form.locator('[name="phone"]')).not.toHaveValue("+8801700000001");
   await expect(form.getByText("You have unsaved changes.")).toHaveCount(0);
@@ -234,6 +238,24 @@ test("status sections open, and never show a secret", async ({ page }) => {
   await open(page, "performance");
   await page.getByRole("button", { name: "Refresh the storefront now" }).click();
   await expect(page.getByText("The next visit to each page loads fresh data.")).toBeVisible();
+});
+
+test("performance: problems the server noted are listed for the owner, not for other staff", async ({
+  page,
+  request,
+}) => {
+  await query("select public.note_problem('courier', 'Book with Steadfast', 'E2E: no answer', 'abc123')");
+  await query("select public.note_problem('courier', 'Book with Steadfast', 'E2E: no answer', 'abc123')");
+  await signIn(page);
+  await open(page, "performance");
+  const row = page.getByRole("listitem").filter({ hasText: "E2E: no answer" });
+  await expect(row).toContainText("Courier: Book with Steadfast");
+  await expect(row).toContainText("2 times");
+  await query("delete from public.problem_log where message = 'E2E: no answer'");
+  // What an uptime service asks: yes or no, nothing else.
+  const health = await request.get("/api/health");
+  expect(health.status()).toBe(200);
+  expect(await health.json()).toEqual({ ok: true });
 });
 
 test("backup: pausing stops new orders and reopening allows them; only a Super Admin can do it", async ({
