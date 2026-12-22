@@ -2,16 +2,17 @@
 
 ```
 Browser ──► Vercel (Next.js 16, App Router, cache components)
-              ├─ Storefront (Server Components, Bangla)      src/app/(store)
+              ├─ Storefront (English, checkout in Bangla)     src/app/(store)
+              ├─ Landing pages for campaigns                 src/app/lp
               ├─ Admin console (permission-checked)          src/app/admin
-              ├─ Route handlers: search, webhooks            src/app/api
+              ├─ Route handlers: search, webhooks, health    src/app/api
               └─ Server actions: cart, checkout, admin ops
                     │  publishable key + user session (RLS applies)
                     │  service key only for webhooks and jobs (server only)
                     ▼
             Supabase: Postgres (RLS on every table), Auth, Storage (product images)
                     ▲
-   Couriers (Steadfast, Pathao) and payment gateways call our webhooks; we verify every call.
+   Couriers (Steadfast, Pathao) call our webhooks; we verify every call. Online payment is not built yet.
 ```
 
 ## Layers
@@ -22,19 +23,23 @@ Browser ──► Vercel (Next.js 16, App Router, cache components)
   and applies stock side effects.
 - **Permissions are checked three times:** the admin sidebar hides what a role can't use, every server action
   calls `requirePermission`, and RLS policies call `has_permission()` in the database.
-- **Caching:** catalogue reads use `"use cache"` with `cacheTag`; admin writes call `revalidateTag`. Per-user data
-  (cart, account) is never cached.
+- **Caching:** catalogue reads use `"use cache"` with `cacheTag`; admin writes call `updateTag`. Per-user data
+  (cart, account) is never cached. A failed database read is never saved: every read inside a `"use cache"` function ends
+  with `.throwOnError()`, so a short outage can't turn into "product not found" (`src/lib/catalog/saved-reads.test.ts`).
 - **Secrets:** server-only modules import `server-only`, so a client import fails the build.
+- **Problems** are counted without personal details in `problem_log` (`src/lib/monitor.ts`): see [OPERATIONS.md](OPERATIONS.md).
 
 ## Integrations
 
-| Area      | Module                                                     | How it is trusted                                                                                     |
-| --------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Steadfast | `src/lib/couriers/steadfast.ts`, `/api/webhooks/steadfast` | Api-Key/Secret-Key headers; webhook Bearer token compared in constant time                            |
-| Pathao    | `src/lib/couriers/pathao.ts`, `/api/webhooks/pathao`       | OAuth token issued server-side; webhook `X-PATHAO-Signature` compared in constant time                |
-| Booking   | `src/lib/couriers/book.ts`                                 | Placeholder row + unique index stop double booking; order moves to shipped through `set_order_status` |
-| Payments  | planned `src/lib/payments/*`                               | Order is marked paid only after the gateway's validation API confirms amount and transaction ID       |
-| Marketing | planned `src/lib/analytics/*`                              | Browser Pixel and server Conversions API share an `event_id` for deduplication; consent gates both    |
+| Area           | Module                                                     | How it is trusted                                                                                     |
+| -------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Steadfast      | `src/lib/couriers/steadfast.ts`, `/api/webhooks/steadfast` | Api-Key/Secret-Key headers; webhook Bearer token compared in constant time                            |
+| Pathao         | `src/lib/couriers/pathao.ts`, `/api/webhooks/pathao`       | OAuth token issued server-side; webhook `X-PATHAO-Signature` compared in constant time                |
+| Booking        | `src/lib/couriers/book.ts`                                 | Placeholder row + unique index stop double booking; order moves to shipped through `set_order_status` |
+| FraudChecker   | `src/lib/admin/fraudchecker.ts`                            | Asked from the server only, at most 30 times an hour; the answer is advice for staff                  |
+| Checkout check | `src/lib/checkout/verify-server.ts`                        | Off by default. May hold an order for review, never refuses a customer for good                       |
+| Payments       | not built                                                  | Order is marked paid only after the gateway's validation API confirms amount and transaction ID       |
+| Marketing      | `src/lib/tracking/*`, `src/components/tracking/*`          | Google Tag Manager or Meta Pixel, only after consent; no personal details in events                   |
 
 ## Directory map
 
@@ -42,4 +47,11 @@ Browser ──► Vercel (Next.js 16, App Router, cache components)
 - `src/lib/catalog`: listing filters, sort and search. `src/lib/content`: pages and policy templates.
 - `src/lib/bn.ts`, `src/lib/money.ts`: Bangla numbers, dates and taka formatting.
 - `supabase/migrations`: schema, functions and RLS; `supabase/seed*.sql`: configuration and sample data.
+- `scripts/backup`: locked backup and checked restore. `scripts/load`: load test. `scripts/check`: checks for secrets and database updates.
 - `docker-compose.yml`, `scripts/local*.mjs`: one-command local stack (Postgres + PostgREST + dev auth).
+
+## Other guides
+
+[Database](DATABASE_SCHEMA.md) · [Addresses](API.md) · [Couriers, history checks and tags](INTEGRATIONS.md) ·
+[Deploying and going back](DEPLOYMENT.md) · [Backup and recovery](BACKUP_AND_RECOVERY.md) ·
+[Watching the shop](OPERATIONS.md) · [Customer data](PRIVACY_AND_DATA.md) · [Testing](TESTING.md) · [Load test](LOAD_TEST.md)
