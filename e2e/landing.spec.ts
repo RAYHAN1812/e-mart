@@ -378,6 +378,68 @@ test("packages, reviews and questions: visitors see what staff show, in their or
   await v.close();
 });
 
+test("banners, product words and letters reach visitors, each on the screens and dates staff chose", async ({
+  page,
+}) => {
+  await page.goto(`/admin/landing-pages/${await pageId()}`);
+  await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
+  /** A Dhaka time so many hours from now, as the date boxes take it. */
+  const hours = (n: number) => new Date(Date.now() + (n + 6) * 3600_000).toISOString().slice(0, 16);
+  const rows = page.locator("[data-banner-row]");
+  await page.getByTestId("banner-upload").setInputFiles(await picture(page, "orange"));
+  await expect(rows).toHaveCount(1, { timeout: 15_000 });
+  await rows.first().getByLabel("Which screens").selectOption("mobile");
+  for (const [heading, end] of [
+    ["E2E offer", hours(24)],
+    ["E2E ended", hours(-1)],
+  ] as const) {
+    await page.getByRole("button", { name: "Text banner" }).click();
+    await rows.last().getByLabel("Banner heading").fill(heading);
+    await rows.last().getByLabel("Banner button text").fill("E2E see it");
+    await rows.last().getByLabel("Banner end").fill(end);
+    await rows.last().getByLabel("Banner countdown", { exact: true }).check();
+  }
+  await expect(rows.last().getByText("Ended", { exact: true })).toBeVisible();
+  await rows.nth(1).getByRole("button", { name: "Move banner up" }).click();
+
+  await page.locator("#ov-name").fill("E2E own name");
+  await page.locator("#ov-desc").fill("E2E নিজের বিবরণ");
+  const title = page.locator("[data-typo=headline]");
+  await title.locator("summary").click();
+  await title.getByLabel("Hero title mobile size").fill("22");
+  await title.getByLabel("Hero title desktop size").fill("60");
+  await title.locator("#typo-headline-color").fill("#aa3300");
+  await publish(page);
+
+  const v = await visit(page);
+  const [offer, photo] = [v.guest.locator("[data-banner]").first(), v.guest.locator("[data-banner]").nth(1)];
+  await expect(v.guest.locator("[data-banner]")).toHaveCount(2);
+  await expect(offer).toContainText("E2E offer");
+  await expect(offer.getByRole("link", { name: "E2E see it" })).toHaveAttribute("href", "#order");
+  await expect(offer.locator("[data-banner-countdown]")).toBeVisible();
+  await expect(v.guest.getByText("E2E ended")).toHaveCount(0);
+  await expect(v.guest.locator("[data-lp=description]")).toHaveText("E2E নিজের বিবরণ");
+  const h1 = v.guest.locator("h1");
+  await expect(h1).toHaveCSS("font-size", "60px");
+  await expect(h1).toHaveCSS("color", "rgb(170, 51, 0)");
+  await expect(photo).toBeHidden();
+  await v.guest.setViewportSize({ width: 390, height: 844 });
+  await expect(h1).toHaveCSS("font-size", "22px");
+  await expect(photo.locator("img")).toBeVisible();
+  await expect(v.guest.getByText("E2E own name").first()).toBeVisible();
+  await v.close();
+
+  // The product in the shop keeps its own name.
+  const [kept] = await query("select name from public.products where slug = 'sample-portable-speaker'");
+  expect(kept.name).not.toContain("E2E");
+  await rows.first().getByRole("button", { name: "Delete banner" }).click();
+  await rows.first().getByLabel("Show", { exact: true }).uncheck();
+  await publish(page);
+  const later = await visit(page);
+  await expect(later.guest.locator("[data-banner]")).toHaveCount(0);
+  await later.close();
+});
+
 test("fits a phone, for visitors and for staff", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const wide = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
