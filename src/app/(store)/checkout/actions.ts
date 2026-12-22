@@ -17,7 +17,7 @@ import { getUiSettings } from "@/lib/ui-settings/get";
 const tooManyOrders = "অনেকবার চেষ্টা করা হয়েছে। কয়েক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।";
 
 export async function quoteAction(
-  items: { variant_id: string; quantity: number }[],
+  items: { variant_id: string; quantity: number; landing?: string }[],
   district: string,
   area: string,
   coupon?: string,
@@ -33,7 +33,10 @@ export async function quoteAction(
  * The delivery charge this exact order would pay inside and outside Dhaka, for the two delivery choices.
  * Uses the same database calculation as the order itself, so per-product charges and offers are included.
  */
-export async function deliveryFeesAction(items: { variant_id: string; quantity: number }[], coupon?: string) {
+export async function deliveryFeesAction(
+  items: { variant_id: string; quantity: number; landing?: string }[],
+  coupon?: string,
+) {
   const parsed = cartItems.safeParse(items);
   if (!parsed.success) return null;
   const c = coupon?.slice(0, 32);

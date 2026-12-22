@@ -218,6 +218,20 @@ export const layoutSectionSchema = z.object({
 });
 export type LayoutSection = z.infer<typeof layoutSectionSchema>;
 
+/**
+ * A price shown only on this landing page, and charged at checkout only when valid (see migration 20261222000400).
+ * Prices are whole paisa. `original_price` is the struck-through "was" price shown here and is display only.
+ */
+export const offerSchema = z.object({
+  variant_id: z.string().uuid(),
+  price: z.coerce.number().int().min(1).max(999_999_999),
+  original_price: z.coerce.number().int().min(1).max(999_999_999).nullable().default(null),
+  enabled: z.boolean().default(true),
+  /** The owner confirmed a deep discount (see offer-guard.ts). */
+  confirmed: z.boolean().default(false),
+});
+export type LandingOffer = z.infer<typeof offerSchema>;
+
 export const BANNER_POSITIONS = ["top", "after_hero", "before_order"] as const;
 export const bannerSchema = z.object({
   id: z.string().min(1).max(60),
@@ -420,6 +434,7 @@ export const landingConfigSchema = z.object({
   /** Order of the page sections. Empty means the standard order. */
   layout: z.object({ sections: z.array(layoutSectionSchema).max(24).default([]) }).default({ sections: [] }),
   banners: z.object({ items: z.array(bannerSchema).max(10).default([]) }).default({ items: [] }),
+  offers: z.object({ items: z.array(offerSchema).max(30).default([]) }).default({ items: [] }),
   /** Text shown on this landing page instead of the product's own. Orders still record the real product. */
   overrides: z
     .object({
@@ -519,6 +534,7 @@ export function defaultLandingConfig(): LandingConfig {
     typography: {},
     layout: { sections: [] },
     banners: { items: [] },
+    offers: { items: [] },
     overrides: { product_name: "", short_description: "" },
   };
 }
@@ -603,6 +619,7 @@ export function normalizeLandingConfig(
     typography: cleanTypography(obj.typography),
     layout: { sections: cleanList(isObj(obj.layout) ? obj.layout.sections : null, layoutSectionSchema, 24) },
     banners: { items: cleanList(isObj(obj.banners) ? obj.banners.items : null, bannerSchema, 10) },
+    offers: { items: cleanList(isObj(obj.offers) ? obj.offers.items : null, offerSchema, 30) },
     overrides: { ...base.overrides, ...(isObj(obj.overrides) ? obj.overrides : {}) },
   };
   const parsed = landingConfigSchema.safeParse(merged);

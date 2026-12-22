@@ -27,7 +27,7 @@ export function OrderSummary({
   deliveryTime?: string;
   quote: Quote | null;
   /** What the shopper has chosen right now. Lines show this at once; the server's answer follows. */
-  items?: { variant_id: string; quantity: number }[];
+  items?: { variant_id: string; quantity: number; landing?: string }[];
   pending?: boolean;
   /** When given, each line gets − / + buttons; the totals are re-quoted by the server. */
   onQuantity?: (variantId: string, quantity: number) => void;

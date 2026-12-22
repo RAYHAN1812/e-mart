@@ -254,7 +254,7 @@ export function LandingOrder({
       >
         <UiTextProvider deliveryTime={showDeliveryTime ? uiText.deliveryTime : ""}>
           <CheckoutForm
-            items={[{ variant_id: activeVariant.id, quantity: qty }]}
+            items={[{ variant_id: activeVariant.id, quantity: qty, landing: slug }]}
             onQuantity={(_, q) => setQty(Math.max(1, Math.min(max, q)))}
             methods={methods}
             fees={fees}

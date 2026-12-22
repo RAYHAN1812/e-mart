@@ -27,7 +27,7 @@ export const PENDING_MESSAGE = "আপনার অর্ডারের অন�
 
 /** The one delivery and price calculation, used by cart, checkout and landing pages. */
 export async function getQuote(
-  items: { variant_id: string; quantity: number }[],
+  items: { variant_id: string; quantity: number; landing?: string }[],
   district = "",
   area = "",
   coupon?: string,
