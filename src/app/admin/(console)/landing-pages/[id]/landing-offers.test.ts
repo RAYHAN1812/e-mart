@@ -30,6 +30,8 @@ describe("landing offers config", () => {
       },
     });
     expect(cfg.theme.bg_color).toBe("#112233");
-    expect(cfg.offers.items).toEqual([{ variant_id: id, price: 30000, original_price: null, enabled: true }]);
+    expect(cfg.offers.items).toEqual([
+      { variant_id: id, price: 30000, original_price: null, enabled: true, confirmed: false },
+    ]);
   });
 });
