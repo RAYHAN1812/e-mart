@@ -450,6 +450,42 @@ test("banners, chosen products, words and letters reach visitors, on the screens
   await later.close();
 });
 
+test("search and sharing: staff's words are on the page, and Google may list it only when staff allow it", async ({
+  page,
+}) => {
+  await page.goto(`/admin/landing-pages/${await pageId()}`);
+  await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
+  /** What a search engine reads: may it list the page, under which address, and is the page in the sitemap. */
+  const found = async () => {
+    const v = await visit(page);
+    const robots = await v.guest.locator("meta[name=robots]").first().getAttribute("content");
+    const main = v.guest.locator("link[rel=canonical]");
+    const canonical = (await main.count()) ? new URL((await main.getAttribute("href"))!).pathname : null;
+    await v.close();
+    const sitemap = await (await page.request.get("/sitemap.xml")).text();
+    return { robots, canonical, listed: sitemap.includes(`/lp/${SLUG}<`) };
+  };
+  expect(await found()).toEqual({ robots: "noindex, follow", canonical: null, listed: false });
+
+  await page.locator("#lp-seo-desc").fill("E2E words for Google");
+  await page.locator("#lp-og-title").fill("E2E title when shared");
+  await page.getByLabel("Let Google list this page").check();
+  await publish(page);
+  expect(await found()).toEqual({ robots: "index, follow", canonical: `/lp/${SLUG}`, listed: true });
+  const v = await visit(page);
+  await expect(v.guest.locator("meta[name=description]")).toHaveAttribute("content", "E2E words for Google");
+  await expect(v.guest.locator('meta[property="og:title"]')).toHaveAttribute("content", "E2E title when shared");
+  await v.close();
+
+  await page.getByLabel("Main address for search engines").selectOption("product");
+  await publish(page);
+  expect(await found()).toEqual({
+    robots: "index, follow",
+    canonical: "/product/sample-portable-speaker",
+    listed: false,
+  });
+});
+
 test("fits a phone, for visitors and for staff", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const wide = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
