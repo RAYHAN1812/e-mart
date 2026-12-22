@@ -437,6 +437,10 @@ export function BackupPanel({ rows, readOnly, ctx }: PanelProps) {
           The database is backed up by Supabase, not by this admin, so the last backup time can&apos;t be read here. See
           it in the Supabase dashboard under Database, then Backups. Uploaded pictures are not part of database backups.
         </p>
+        <p className="mt-2 text-sm">
+          You can also keep a locked copy on your own computer, pictures included, with the shop&apos;s backup command.
+          The steps, and how to test a restore, are in the guide BACKUP_AND_RECOVERY in the project&apos;s docs folder.
+        </p>
         <p className="mt-2 text-sm text-muted-foreground">
           Restoring replaces live data, so it is never offered as a button here.
         </p>
