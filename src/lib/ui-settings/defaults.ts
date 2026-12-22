@@ -1,7 +1,7 @@
 /** Light, zod-free pieces of the storefront UI settings, safe to import from client components. */
-import type { UiSettings } from "./schema";
+import type { GridLook, UiSettings } from "./schema";
 
-export type { UiSettings };
+export type { GridLook, UiSettings };
 
 export const UI_SETTINGS_KEY = "storefront.ui";
 export const UI_CACHE_TAG = "settings:ui";
@@ -17,7 +17,41 @@ export const BUTTON_META: Record<ButtonKey, { label: string; sample: string; bg:
   call: { label: "কল করুন", sample: "কল করুন", bg: "#006B43", fg: "#FFFFFF" },
 };
 
+/** Starting values for the Product Card & Grid form: they match today's built-in card. */
+export const defaultGridLook: GridLook = {
+  cols: { desktop: 4, tablet: 3, mobile: 2 },
+  gap: { x: 12, y: 12, mobile: 8 },
+  title: {
+    family: "default",
+    sizeDesktop: 14,
+    sizeMobile: 14,
+    weight: 400,
+    color: null,
+    lineHeight: 138,
+    align: "left",
+  },
+  price: {
+    regular: { size: 18, weight: 700, color: null },
+    sale: { size: 18, weight: 700, color: null },
+    original: { size: 14, weight: 400, color: null },
+  },
+  button: {
+    bg: null,
+    fg: null,
+    radius: 6,
+    sizeDesktop: 14,
+    sizeMobile: 13,
+    weight: 600,
+    heightDesktop: 40,
+    heightMobile: 40,
+    padX: 8,
+    padY: 0,
+  },
+  card: { bg: null, border: null, borderWidth: 1, radius: 8, shadow: "soft", transition: 200, padding: 12 },
+};
+
 export const defaultUiSettings: UiSettings = {
+  grid: null,
   buttons: { order: null, cart: null, whatsapp: null, messenger: null, call: null, callLabel: "কল করুন" },
   delivery: { enabled: true },
   texts: {

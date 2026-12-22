@@ -18,6 +18,7 @@ export function QuickAdd({
   name,
   hasOptions,
   soldOut,
+  style,
 }: {
   productId: string;
   variantId?: string;
@@ -25,6 +26,8 @@ export function QuickAdd({
   name: string;
   hasOptions: boolean;
   soldOut: boolean;
+  /** Owner-set button look (Settings → Product Card & Grid). */
+  style?: React.CSSProperties;
 }) {
   const router = useRouter();
   if (soldOut) return null;
@@ -37,7 +40,7 @@ export function QuickAdd({
   );
   if (hasOptions || !variantId)
     return (
-      <Link href={`/product/${slug}`} aria-label={label} className={base}>
+      <Link href={`/product/${slug}`} aria-label={label} className={base} style={style}>
         {content}
       </Link>
     );
@@ -46,6 +49,7 @@ export function QuickAdd({
       type="button"
       aria-label={label}
       className={base}
+      style={style}
       onClick={() => {
         setBuyNow({ variantId, productId, quantity: 1 });
         router.push("/checkout?now=1");

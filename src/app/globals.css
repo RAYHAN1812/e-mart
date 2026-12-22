@@ -287,3 +287,108 @@
     font-size: var(--ann-size-d, 16px);
   }
 }
+
+/* Product Card & Grid Customization (admin Settings). Only used when the owner has saved a custom look. */
+.pgl {
+  display: grid;
+  grid-template-columns: repeat(var(--g-cm), minmax(0, 1fr));
+  gap: var(--g-gm);
+  --t-fs: var(--t-fs-m);
+  --b-fs: var(--b-fs-m);
+  --b-h: var(--b-h-m);
+}
+@media (min-width: 640px) {
+  .pgl {
+    grid-template-columns: repeat(var(--g-ct), minmax(0, 1fr));
+    gap: var(--g-gy) var(--g-gx);
+    --t-fs: var(--t-fs-d);
+    --b-fs: var(--b-fs-d);
+    --b-h: var(--b-h-d);
+  }
+}
+@media (min-width: 1024px) {
+  .pgl {
+    grid-template-columns: repeat(var(--g-cd), minmax(0, 1fr));
+  }
+}
+/* The admin preview pins one screen size whatever the browser width. */
+.pgl.pgl-mobile {
+  grid-template-columns: repeat(var(--g-cm), minmax(0, 1fr));
+  gap: var(--g-gm);
+  --t-fs: var(--t-fs-m);
+  --b-fs: var(--b-fs-m);
+  --b-h: var(--b-h-m);
+}
+.pgl.pgl-tablet,
+.pgl.pgl-desktop {
+  gap: var(--g-gy) var(--g-gx);
+  --t-fs: var(--t-fs-d);
+  --b-fs: var(--b-fs-d);
+  --b-h: var(--b-h-d);
+}
+.pgl.pgl-tablet {
+  grid-template-columns: repeat(var(--g-ct), minmax(0, 1fr));
+}
+.pgl.pgl-desktop {
+  grid-template-columns: repeat(var(--g-cd), minmax(0, 1fr));
+}
+.pgl .pcard {
+  transition: box-shadow var(--c-tr);
+}
+/* Phones: product name on the left, price on the right, on one line. */
+.pgl .pc-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.pgl .pc-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pgl .pc-price {
+  flex: 0 0 auto;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 0;
+  white-space: nowrap;
+  text-align: right;
+}
+.pgl .pc-price > span:first-child {
+  font-size: inherit;
+}
+.pgl .pc-price > span:not(:first-child):not(s) {
+  display: none;
+}
+@media (min-width: 640px) {
+  .pgl:not(.pgl-mobile) .pc-head {
+    display: block;
+  }
+  .pgl:not(.pgl-mobile) .pc-price {
+    flex-direction: row;
+    align-items: baseline;
+    white-space: normal;
+    text-align: left;
+  }
+  .pgl:not(.pgl-mobile) .pc-price > span:not(:first-child):not(s) {
+    display: inline;
+  }
+}
+.pgl.pgl-tablet .pc-head,
+.pgl.pgl-desktop .pc-head {
+  display: block;
+}
+.pgl.pgl-tablet .pc-price,
+.pgl.pgl-desktop .pc-price {
+  flex-direction: row;
+  align-items: baseline;
+  white-space: normal;
+  text-align: left;
+}
+.pgl.pgl-tablet .pc-price > span:not(:first-child):not(s),
+.pgl.pgl-desktop .pc-price > span:not(:first-child):not(s) {
+  display: inline;
+}
+.pgl .pcard:hover {
+  box-shadow: var(--c-sh);
+}

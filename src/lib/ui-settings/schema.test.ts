@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buttonColors, defaultUiSettings, fillTemplate, mergeUiSettings } from "./schema";
+import {
+  buttonColors,
+  defaultGridLook,
+  defaultUiSettings,
+  fillTemplate,
+  gridLookSchema,
+  mergeUiSettings,
+} from "./schema";
 
 describe("ui settings", () => {
   it("falls back to defaults for missing or invalid data", () => {
@@ -28,5 +35,22 @@ describe("ui settings", () => {
       backgroundColor: "#111111",
       color: "#ffffff",
     });
+  });
+  it("keeps the built-in card look until a grid look is saved", () => {
+    expect(mergeUiSettings(null).grid).toBeNull();
+    expect(mergeUiSettings({ grid: { cols: { desktop: 99 } } }).grid).toBeNull();
+  });
+  it("accepts a valid saved grid look and rejects out-of-range values", () => {
+    expect(gridLookSchema.safeParse(defaultGridLook).success).toBe(true);
+    expect(mergeUiSettings({ grid: defaultGridLook }).grid).toEqual(defaultGridLook);
+    const bad = (over: object) => gridLookSchema.safeParse({ ...defaultGridLook, ...over }).success;
+    expect(bad({ cols: { desktop: 7, tablet: 3, mobile: 2 } })).toBe(false);
+    expect(bad({ cols: { desktop: 1, tablet: 3, mobile: 2 } })).toBe(false);
+    expect(bad({ cols: { desktop: 6, tablet: 3, mobile: 3 } })).toBe(false);
+    expect(bad({ card: { ...defaultGridLook.card, bg: "red" } })).toBe(false);
+  });
+  it("a saved grid look survives merging other settings", () => {
+    const grid = { ...defaultGridLook, cols: { desktop: 6, tablet: 3, mobile: 1 } };
+    expect(mergeUiSettings({ ...defaultUiSettings, grid }).grid?.cols).toEqual({ desktop: 6, tablet: 3, mobile: 1 });
   });
 });

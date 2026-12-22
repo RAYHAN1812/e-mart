@@ -1,18 +1,38 @@
 import type { ProductCardRow } from "@/lib/catalog/types";
 import { cn } from "@/lib/utils";
+import type { GridLook } from "@/lib/ui-settings/defaults";
+import { gridListProps, type GridMode } from "@/lib/ui-settings/grid-style";
 import { ProductCard, toCardData } from "./product-card";
 
-export function ProductGrid({ products, className }: { products: ProductCardRow[]; className?: string }) {
+export function ProductGrid({
+  products,
+  className,
+  look,
+  mode,
+}: {
+  products: ProductCardRow[];
+  className?: string;
+  /** Owner-saved Product Card & Grid look; leave out for the built-in look. */
+  look?: GridLook | null;
+  /** Pins one screen size (admin preview only). */
+  mode?: GridMode;
+}) {
+  const custom = look ? gridListProps(look, mode) : null;
   return (
     <ul
-      className={cn(
-        "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6",
-        className,
-      )}
+      className={
+        custom
+          ? custom.className
+          : cn(
+              "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6",
+              className,
+            )
+      }
+      style={custom?.style}
     >
       {products.map((p, i) => (
         <li key={p.id} data-reveal="" style={{ "--i": i % 10 } as React.CSSProperties}>
-          <ProductCard product={toCardData(p)} />
+          <ProductCard product={toCardData(p)} look={look} />
         </li>
       ))}
     </ul>

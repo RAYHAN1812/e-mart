@@ -186,10 +186,22 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
   // Read separately so product pages keep working even if this column isn't in the database yet.
   const styleRow = await db.from("products").select("text_style").eq("id", raw.id).maybeSingle();
   const text_style = styleRow.error ? {} : cleanStyles((styleRow.data as { text_style?: unknown } | null)?.text_style);
+  // Same for the two optional product-page lines.
+  const linesRow = await db
+    .from("products")
+    .select("status_line, estimated_delivery_line")
+    .eq("id", raw.id)
+    .maybeSingle();
+  const lines = (linesRow.error ? null : linesRow.data) as {
+    status_line: string | null;
+    estimated_delivery_line: string | null;
+  } | null;
   const byPos = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
   return {
     ...raw,
     text_style,
+    status_line: lines?.status_line?.trim() || null,
+    estimated_delivery_line: lines?.estimated_delivery_line?.trim() || null,
     images: [...raw.images].sort((a, b) => byPos(a as never, b as never)),
     videos: [...raw.videos].sort((a, b) => byPos(a as never, b as never)),
     specs: [...raw.specs].sort((a, b) => byPos(a as never, b as never)),

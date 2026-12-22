@@ -61,6 +61,9 @@ export type ProductDetail = {
   description: string | null;
   package_select: boolean;
   text_style: TextStyles;
+  /** Optional lines for the product page; null or blank means not shown. */
+  status_line: string | null;
+  estimated_delivery_line: string | null;
   warranty: string | null;
   delivery_note: string | null;
   extra_delivery_fee: Paisa;

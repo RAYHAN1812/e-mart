@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { discountPercent, formatBDT, type Paisa } from "@/lib/money";
 import { styleCss, type TextStyle } from "@/lib/catalog/text-style";
 import { cn } from "@/lib/utils";
@@ -9,12 +10,17 @@ export function Price({
   size = "md",
   className,
   textStyle,
+  priceCss,
+  compareCss,
 }: {
   price: Paisa;
   compareAt?: Paisa | null;
   size?: "sm" | "md" | "lg";
   className?: string;
   textStyle?: TextStyle;
+  /** Owner-set card look (Settings): inline overrides for the price and the struck-through old price. */
+  priceCss?: CSSProperties;
+  compareCss?: CSSProperties;
 }) {
   const off = compareAt ? discountPercent(compareAt, price) : 0;
   const alignClass =
@@ -43,9 +49,10 @@ export function Price({
                 : "text-sm",
         )}
         style={
-          textStyle
+          textStyle || priceCss
             ? {
-                ...styleCss({ ...textStyle, bg: undefined, align: undefined }),
+                ...(textStyle ? styleCss({ ...textStyle, bg: undefined, align: undefined }) : {}),
+                ...priceCss,
               }
             : undefined
         }
@@ -54,7 +61,9 @@ export function Price({
       </span>
       {off > 0 && compareAt ? (
         <>
-          <s className="text-sm text-muted-foreground sm:text-base">{formatBDT(compareAt)}</s>
+          <s className="text-sm text-muted-foreground sm:text-base" style={compareCss}>
+            {formatBDT(compareAt)}
+          </s>
           <span className="rounded-full bg-sale/10 px-2.5 py-0.5 text-xs font-semibold text-sale sm:text-sm">
             {bnNum(off)}% off
           </span>

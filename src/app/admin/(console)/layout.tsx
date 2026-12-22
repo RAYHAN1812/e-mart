@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { BrandMark } from "@/components/brand/brand-mark";
-import { AdminSidebarNav } from "@/components/admin/sidebar";
+import { AdminSidebarNav, MobileNavDrawer } from "@/components/admin/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminNav } from "@/lib/admin/nav";
 import { can } from "@/lib/auth/permissions";
@@ -33,14 +33,11 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b bg-card/95 px-4 backdrop-blur sm:px-6">
-          <details className="relative lg:hidden">
-            <summary className="cursor-pointer list-none rounded-md border px-3 py-1.5 text-sm">Menu</summary>
-            <div className="absolute top-10 left-0 max-h-[calc(100dvh-4rem)] w-64 overflow-y-auto overscroll-contain rounded-lg border bg-card p-3 shadow-lg">
-              <Suspense fallback={null}>
-                <StaffNav />
-              </Suspense>
-            </div>
-          </details>
+          <MobileNavDrawer>
+            <Suspense fallback={null}>
+              <StaffNav />
+            </Suspense>
+          </MobileNavDrawer>
           <Link href="/" className="text-sm text-muted-foreground hover:text-foreground" target="_blank">
             View store
           </Link>
