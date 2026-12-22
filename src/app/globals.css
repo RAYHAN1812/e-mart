@@ -335,6 +335,60 @@
 .pgl .pcard {
   transition: box-shadow var(--c-tr);
 }
+/* Phones: product name on the left, price on the right, on one line. */
+.pgl .pc-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.pgl .pc-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pgl .pc-price {
+  flex: 0 0 auto;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 0;
+  white-space: nowrap;
+  text-align: right;
+}
+.pgl .pc-price > span:first-child {
+  font-size: inherit;
+}
+.pgl .pc-price > span:not(:first-child):not(s) {
+  display: none;
+}
+@media (min-width: 640px) {
+  .pgl:not(.pgl-mobile) .pc-head {
+    display: block;
+  }
+  .pgl:not(.pgl-mobile) .pc-price {
+    flex-direction: row;
+    align-items: baseline;
+    white-space: normal;
+    text-align: left;
+  }
+  .pgl:not(.pgl-mobile) .pc-price > span:not(:first-child):not(s) {
+    display: inline;
+  }
+}
+.pgl.pgl-tablet .pc-head,
+.pgl.pgl-desktop .pc-head {
+  display: block;
+}
+.pgl.pgl-tablet .pc-price,
+.pgl.pgl-desktop .pc-price {
+  flex-direction: row;
+  align-items: baseline;
+  white-space: normal;
+  text-align: left;
+}
+.pgl.pgl-tablet .pc-price > span:not(:first-child):not(s),
+.pgl.pgl-desktop .pc-price > span:not(:first-child):not(s) {
+  display: inline;
+}
 .pgl .pcard:hover {
   box-shadow: var(--c-sh);
 }

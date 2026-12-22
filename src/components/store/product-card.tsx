@@ -101,23 +101,26 @@ export function ProductCard({ product, look }: { product: ProductCardData; look?
         ) : null}
       </div>
       <div className="flex flex-1 flex-col gap-1 pt-2.5">
-        <h3 className={cn("line-clamp-2 min-h-[2.5em]", css ? "" : "text-sm leading-snug")} style={css?.title}>
-          <Link
-            href={`/product/${product.slug}`}
-            className="after:absolute after:inset-0 hover:text-primary hover:underline focus-visible:outline-none"
-          >
-            {product.name}
-          </Link>
-        </h3>
-        {product.rating ? <Rating value={product.rating.value} count={product.rating.count} /> : null}
-        <Price
-          price={product.price}
-          compareAt={product.compareAt}
-          size="lg"
-          className="[&>span:first-child]:text-lg"
-          priceCss={css?.price}
-          compareCss={css?.original}
-        />
+        <div className={css ? "pc-head" : "contents"}>
+          <h3 className={cn("line-clamp-2 min-h-[2.5em]", css ? "pc-name" : "text-sm leading-snug")} style={css?.title}>
+            <Link
+              href={`/product/${product.slug}`}
+              className="after:absolute after:inset-0 hover:text-primary hover:underline focus-visible:outline-none"
+            >
+              {product.name}
+            </Link>
+          </h3>
+          {css ? null : product.rating ? <Rating value={product.rating.value} count={product.rating.count} /> : null}
+          <Price
+            price={product.price}
+            compareAt={product.compareAt}
+            size="lg"
+            className={cn("[&>span:first-child]:text-lg", css && "pc-price")}
+            priceCss={css?.price}
+            compareCss={css?.original}
+          />
+        </div>
+        {css && product.rating ? <Rating value={product.rating.value} count={product.rating.count} /> : null}
         {product.soldShare != null && product.soldShare >= 0.1 && !soldOut ? (
           <div>
             <div className="h-1.5 overflow-hidden rounded-full bg-sale/15">
