@@ -1,28 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
-import pg from "pg";
+import { ensureStaff, query, staffSignIn } from "./staff";
 
 /** Admin → Settings, one test per section: change, save, reload, and check that the shop really behaves differently. */
 test.skip(!process.env.E2E_AUTH || !process.env.E2E_DB_URL, "Needs the local stack with staff accounts");
 test.describe.configure({ mode: "serial" });
 
-const password = "local-dev-password";
-async function query(sql: string, args: unknown[] = []) {
-  const c = new pg.Client({ connectionString: process.env.E2E_DB_URL });
-  await c.connect();
-  try {
-    return (await c.query(sql, args)).rows;
-  } finally {
-    await c.end();
-  }
-}
-async function signIn(page: Page, who = "owner") {
-  await query("delete from public.rate_limits");
-  await page.goto("/admin/login");
-  await page.getByLabel("Email").fill(`${who}@pasara.local`);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(/\/admin(?!\/login)/);
-}
+const staff = {
+  owner: "e2e-settings-owner@pasara.local",
+  admin: "e2e-settings-admin@pasara.local",
+  support: "e2e-settings-support@pasara.local",
+};
+const signIn = (page: Page, who: keyof typeof staff = "owner") => staffSignIn(page, staff[who]);
 const open = (page: Page, tab: string) => page.goto(`/admin/settings?tab=${tab}`);
 const formWith = (page: Page, name: string) => page.locator("form", { has: page.locator(`[name="${name}"]`) });
 const setting = async (key: string) =>
@@ -31,6 +19,11 @@ const setting = async (key: string) =>
 let before: { key: string; value: unknown; is_public: boolean }[] = [];
 let zones: { id: string; base_fee: string }[] = [];
 test.beforeAll(async () => {
+  await ensureStaff({
+    [staff.owner]: "super_admin",
+    [staff.admin]: "administrator",
+    [staff.support]: "support_agent",
+  });
   before = await query("select key, value, is_public from public.settings");
   zones = await query("select id, base_fee from public.delivery_zones");
 });
@@ -90,7 +83,7 @@ test("a second person's change is not overwritten", async ({ page, browser }) =>
   await signIn(page);
   await open(page, "general");
   const other = await (await browser.newContext()).newPage();
-  await signIn(other, "admin2");
+  await signIn(other, "admin");
   await open(other, "general");
   const theirs = formWith(other, "legalName");
   await theirs.locator('[name="tagline"]').fill("Saved by the second person");
@@ -248,7 +241,7 @@ test("backup: pausing stops new orders and reopening allows them; only a Super A
   browser,
 }) => {
   test.setTimeout(120_000);
-  await signIn(page, "admin2");
+  await signIn(page, "admin");
   await open(page, "backup");
   await expect(page.getByRole("switch", { name: /Pause new orders/ })).toBeDisabled();
 
