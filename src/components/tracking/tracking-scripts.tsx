@@ -2,6 +2,7 @@
 import Script from "next/script";
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
+import { grantConsent, initConsent } from "@/lib/tracking/data-layer";
 
 const PIXEL = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 const KEY = "sm_consent";
@@ -65,6 +66,12 @@ export function TrackingScripts({ gtmId = "", ecommerce = true }: { gtmId?: stri
   }, [ecommerce, gtmId]);
   const choice = useSyncExternalStore(subscribe, read, () => "pending" as const);
   const ready = choice !== "pending";
+  // Runs before the lazily loaded tags, so they start with the right consent state.
+  useLayoutEffect(() => {
+    if ((!gtmId && !pixelId) || choice === "pending") return;
+    if (choice === "granted") grantConsent();
+    else initConsent();
+  }, [choice, gtmId]);
   if (!gtmId && !pixelId) return null;
 
   const decide = (c: "granted" | "denied") => {
@@ -85,14 +92,8 @@ export function TrackingScripts({ gtmId = "", ecommerce = true }: { gtmId?: stri
 
   return (
     <>
-      <Script id="dl-init" strategy="afterInteractive">
-        {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('consent','default',{ad_storage:'denied',analytics_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});`}
-      </Script>
       {choice === "granted" ? (
         <>
-          <Script id="consent-update" strategy="afterInteractive">
-            {`window.dataLayer=window.dataLayer||[];window.dataLayer.push(['consent','update',{ad_storage:'granted',analytics_storage:'granted',ad_user_data:'granted',ad_personalization:'granted'}]);`}
-          </Script>
           {gtmId ? (
             <Script id="gtm" strategy="lazyOnload">
               {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');`}

@@ -5,8 +5,8 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { deleteDraft } from "./actions";
 
-/** Convert (opens the existing completion page) and Delete (asks first) for one incomplete order. */
-export function RowActions({ id, canWrite, converted }: { id: string; canWrite: boolean; converted: boolean }) {
+/** Opens the entry (named for what staff will do there) and Delete, which asks first, for one incomplete order. */
+export function RowActions({ id, canWrite, status }: { id: string; canWrite: boolean; status: string }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -17,7 +17,7 @@ export function RowActions({ id, canWrite, converted }: { id: string; canWrite: 
         href={`/admin/incomplete-orders/${id}`}
         className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
       >
-        {converted ? "View" : "Convert"}
+        {!canWrite ? "View" : status === "held" ? "Review" : status === "open" ? "Convert" : "View"}
       </Link>
       {canWrite ? (
         confirming ? (

@@ -54,6 +54,8 @@ export const checkoutSchema = z.object({
   expectedTotal: z.number().int().min(0),
   source: z.string().max(120).optional(),
   attribution: z.record(z.string(), z.string().max(300)).optional(),
+  /** Filled only by simple bots (see the invisible field in the checkout form). */
+  trap: z.string().max(200).optional(),
 });
 export type CheckoutInput = z.input<typeof checkoutSchema>;
 

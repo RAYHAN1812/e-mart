@@ -12,6 +12,9 @@ export type SteadfastPart =
       delivered: number | null;
       cancelled: number | null;
       totalReports: number | null;
+      /** Provider's own percentages, when it sent them. Absent on results saved before these were kept. */
+      cancellationRatio?: number | null;
+      returnRatio?: number | null;
       checkedAt: string;
     }
   | { state: "unavailable"; error: string };
@@ -57,6 +60,8 @@ export function steadfastPart(score: SteadfastFraudScore, checkedAt: string): St
     delivered: d,
     cancelled: c,
     totalReports: score.totalReports,
+    cancellationRatio: score.cancellationRatio,
+    returnRatio: score.returnRatio,
     checkedAt,
   };
 }

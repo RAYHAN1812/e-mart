@@ -1,7 +1,8 @@
 import "server-only";
 import { parseFraudChecker, type FraudCheckerResult } from "./parse";
 
-const ENDPOINT = "https://fraudchecker.link/api/v1/qc/";
+/** FRAUDCHECKER_BASE_URL is only for tests against a mock; leave it unset in production. */
+const endpoint = () => process.env.FRAUDCHECKER_BASE_URL?.trim() || "https://fraudchecker.link/api/v1/qc/";
 const TIMEOUT_MS = 10_000;
 
 /** Carries only a plain-language message. It never contains the request URL, the API key or the response body. */
@@ -22,7 +23,7 @@ export async function lookupFraudChecker(phone: string): Promise<FraudCheckerRes
   const key = process.env.FRAUDCHECKER_API_KEY?.trim();
   if (!key) throw new FraudCheckerError("FraudChecker is not set up on the server (FRAUDCHECKER_API_KEY is missing).");
   if (!/^01[3-9]\d{8}$/.test(phone)) throw new FraudCheckerError("That isn't a valid Bangladeshi mobile number.");
-  const url = new URL(ENDPOINT);
+  const url = new URL(endpoint());
   url.searchParams.set("api_key", key);
   url.searchParams.set("phone", phone);
   let res: Response;

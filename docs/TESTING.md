@@ -14,6 +14,10 @@ pnpm local            # starts Docker database, API gateway and the app
 E2E_DATA=1 E2E_AUTH=1 E2E_DB_URL=postgresql://postgres@localhost:54322/pasara_dev pnpm test:e2e
 ```
 
+`playwright.config.ts` also starts `scripts/mock-providers.mjs`, a stand-in for Steadfast, FraudChecker.link and Pathao, and points
+the app at it. If you start the app yourself, set `STEADFAST_BASE_URL`, `FRAUDCHECKER_BASE_URL` and `PATHAO_BASE_URL` as shown at
+the top of that file. `e2e/verification.spec.ts` uses special phone numbers (0199...) to get each kind of answer.
+
 `E2E_DATA` enables tests that need sample products; `E2E_AUTH` enables sign-in tests; `E2E_DB_URL` lets tests
 read order numbers directly.
 

@@ -88,6 +88,8 @@ export function CheckoutForm({
   const itemsKey = JSON.stringify(items);
   const draftKey = useRef<string | null>(null);
   const checkoutKey = useRef<string | null>(null);
+  /** An invisible field people never fill; simple bots do. */
+  const trap = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     draftKey.current = sessionId(`sm.draft.${source}`);
@@ -229,6 +231,8 @@ export function CheckoutForm({
       return;
     }
     startPlacing(async () => {
+      // A lost connection must not throw the typed details away. The same checkout key is sent again on a retry, so an
+      // order that did reach the server is returned, never placed twice.
       const res = await placeOrderAction({
         checkoutKey: checkoutKey.current!,
         draftKey: draftKey.current ?? undefined,
@@ -245,7 +249,12 @@ export function CheckoutForm({
         expectedTotal: quote.total,
         source,
         attribution: readAttribution(),
-      });
+        trap: trap.current?.value || undefined,
+      }).catch(() => null);
+      if (!res) {
+        setFormError("ইন্টারনেট সংযোগে সমস্যা হয়েছে। আপনার তথ্য ঠিক আছে, আবার অর্ডার বাটনে চাপুন।");
+        return;
+      }
       if (res.ok) {
         resetSessionId(`sm.checkout.${source}`);
         resetSessionId(`sm.draft.${source}`);
@@ -296,6 +305,12 @@ export function CheckoutForm({
       className={summaryPosition === "side" ? "grid gap-6 lg:grid-cols-[1fr_380px]" : "space-y-6"}
     >
       <div className="space-y-6">
+        <div aria-hidden="true" className="absolute left-[-9999px] h-px w-px overflow-hidden">
+          <label>
+            Leave this empty
+            <input ref={trap} type="text" name="sm_extra" tabIndex={-1} autoComplete="off" />
+          </label>
+        </div>
         <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">
           <div>
             <Label htmlFor="co-name" className="text-base font-semibold">
@@ -308,6 +323,7 @@ export function CheckoutForm({
               placeholder="আপনার সম্পূর্ণ নাম লিখুন"
               value={contact.name}
               aria-invalid={!!errors.name}
+              aria-describedby={errors.name ? "co-name-err" : undefined}
               onChange={(e) => setContact({ ...contact, name: e.target.value })}
               maxLength={120}
               required
@@ -331,6 +347,7 @@ export function CheckoutForm({
                 placeholder="১১ ডিজিটের মোবাইল নম্বর লিখুন"
                 value={contact.phone}
                 aria-invalid={!!errors.phone}
+                aria-describedby={errors.phone ? "co-phone-err" : undefined}
                 onChange={(e) => setContact({ ...contact, phone: e.target.value })}
                 maxLength={14}
                 required

@@ -27,6 +27,8 @@ type W = Window & {
   __smEcom?: boolean;
   /** True when Google Tag Manager is the one loading tags (the Pixel then lives inside it). */
   __smGtm?: boolean;
+  /** The consent state already put on the dataLayer for this page. */
+  __smConsent?: "granted" | "denied";
   dataLayer?: Record<string, unknown>[];
   fbq?: (...a: unknown[]) => void;
 };
@@ -57,13 +59,64 @@ export function trafficSource(): string {
   }
 }
 
+const CONSENT_KEY = "sm_consent";
+const CONSENT_TYPES = ["ad_storage", "analytics_storage", "ad_user_data", "ad_personalization"] as const;
+
+/**
+ * Google's tags read consent commands only when they arrive as the `arguments` object of a gtag() call. A plain array
+ * (["consent", "update", …]) is ignored, which would leave consent at "denied" after the visitor accepted.
+ */
+function gtag(..._args: unknown[]) {
+  const w = window as W;
+  w.dataLayer = w.dataLayer || [];
+  // eslint-disable-next-line prefer-rest-params
+  w.dataLayer.push(arguments as unknown as Record<string, unknown>);
+}
+const consentState = (v: "granted" | "denied") => Object.fromEntries(CONSENT_TYPES.map((k) => [k, v]));
+
+/**
+ * Puts the consent default on the dataLayer once, before the first event: "denied" until the visitor accepts, or
+ * "granted" straight away for someone who accepted on an earlier visit, so the first event of a page isn't lost.
+ */
+export function initConsent() {
+  const w = window as W;
+  if (w.__smConsent) return;
+  let saved = false;
+  try {
+    saved = navigator.doNotTrack !== "1" && localStorage.getItem(CONSENT_KEY) === "granted";
+  } catch {
+    // Storage blocked: treated as not accepted.
+  }
+  w.__smConsent = saved ? "granted" : "denied";
+  gtag("consent", "default", consentState(w.__smConsent));
+}
+
+/** Tells already-queued and future tags that the visitor accepted. */
+export function grantConsent() {
+  initConsent();
+  const w = window as W;
+  if (w.__smConsent === "granted") return;
+  w.__smConsent = "granted";
+  gtag("consent", "update", consentState("granted"));
+}
+
 const seen = new Set<string>();
 
 /** Pushes an event once per `key` (page lifetime), or once ever when `persist` is set (e.g. a purchase). */
 export function track(
   event: TrackEvent,
   items: TrackedItem[],
-  extra: { value?: number; transaction_id?: string; key?: string; persist?: boolean; step?: string } = {},
+  extra: {
+    value?: number;
+    transaction_id?: string;
+    /** Taka, for purchases: the delivery charge and VAT that are part of `value`. */
+    shipping?: number;
+    tax?: number;
+    coupon?: string;
+    key?: string;
+    persist?: boolean;
+    step?: string;
+  } = {},
 ) {
   if (typeof window === "undefined") return;
   const w = window as W;
@@ -85,6 +138,7 @@ export function track(
     // Storage blocked: the in-page guard above still prevents repeats.
   }
   const value = extra.value ?? sumValue(items);
+  initConsent();
   w.dataLayer = w.dataLayer || [];
   w.dataLayer.push({ ecommerce: null }); // clear the previous ecommerce object, as GTM expects
   w.dataLayer.push({
@@ -95,6 +149,9 @@ export function track(
       currency: "BDT",
       value,
       ...(extra.transaction_id ? { transaction_id: extra.transaction_id } : {}),
+      ...(extra.shipping != null ? { shipping: extra.shipping } : {}),
+      ...(extra.tax != null ? { tax: extra.tax } : {}),
+      ...(extra.coupon ? { coupon: extra.coupon } : {}),
       items,
     },
   });

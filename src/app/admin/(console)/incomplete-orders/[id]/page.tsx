@@ -10,10 +10,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { can, canViewRisk } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { bnDateTime } from "@/lib/bn";
+import { paymentLabel } from "@/lib/admin/orders";
+import { staffNames } from "@/lib/admin/staff-names";
 import { getQuote } from "@/lib/checkout/server";
+import type { Quote } from "@/lib/checkout/types";
+import { formatBDT } from "@/lib/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { draftStatus, riskStatuses } from "../status";
-import { ConvertForm, DraftStatusForm, HeldActions } from "./draft-forms";
+import { ConvertForm, DraftCommentForm, DraftStatusForm, HeldActions } from "./draft-forms";
 import { VerificationSummary } from "@/components/admin/verification-summary";
 import type { Verification } from "@/lib/checkout/verification";
 
@@ -57,7 +61,12 @@ type DraftRow = {
   payment_method: string | null;
   coupon_code: string | null;
   expected_total: number | null;
+  /** The price breakdown at the moment the customer submitted. Only on checkouts held for review. */
+  quote: Quote | null;
+  reviewed_at: string | null;
+  handled_by: string | null;
 };
+type CommentRow = { id: string; body: string; author_id: string | null; created_at: string };
 
 async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">, "params">) {
   const ctx = await requirePermission("orders.read");
@@ -68,9 +77,25 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
   if (!d) notFound();
   // Held, approved and rejected checkouts contain fraud-check details: not for staff who cannot view risk.
   if (riskStatuses.includes(d.status) && !canViewRisk(ctx)) forbidden();
-  const quote = d.items.length ? await getQuote(d.items, d.district ?? "", d.area ?? "") : null;
+  const submitted = d.quote;
+  const [quote, { data: commentRows }] = await Promise.all([
+    d.items.length ? getQuote(d.items, d.district ?? "", d.area ?? "", d.coupon_code ?? undefined) : null,
+    // Empty until the comments migration is applied; the older staff note still shows.
+    db
+      .from("checkout_draft_comments")
+      .select("id, body, author_id, created_at")
+      .eq("draft_id", d.id)
+      .order("created_at")
+      .returns<CommentRow[]>(),
+  ]);
+  const comments = commentRows ?? [];
+  const names = await staffNames([...comments.map((c) => c.author_id), d.reviewed_at ? d.handled_by : null]);
+  const totalChanged =
+    d.status === "held" && d.expected_total != null && quote != null && quote.total !== d.expected_total;
   const [label, tone] = draftStatus[d.status];
   const canWrite = can(ctx, "orders.write");
+  // Keys that start with "_" are for the system (the browser's one-order limit), not where the customer came from.
+  const source = Object.entries(d.attribution ?? {}).filter(([k]) => !k.startsWith("_"));
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
@@ -96,6 +121,12 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
           <section className="rounded-lg border bg-card p-4">
             <h2 className="mb-3 font-medium">Delivery-history check</h2>
             <VerificationSummary v={d.verification} />
+            {totalChanged ? (
+              <p role="status" className="mt-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+                Prices changed since this was submitted. The customer agreed to {formatBDT(d.expected_total!)}; today it
+                would be {formatBDT(quote!.total)}.
+              </p>
+            ) : null}
             {canWrite && d.status === "held" ? <HeldActions id={d.id} /> : null}
           </section>
         ) : null}
@@ -109,8 +140,16 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
                 ["Address", d.address_line],
                 ["Area", [d.area, d.district, d.division].filter(Boolean).join(", ")],
                 ["Delivery note", d.note],
-                ["Payment", d.payment_method],
+                ["Payment", d.payment_method ? (paymentLabel[d.payment_method] ?? d.payment_method) : null],
                 ["Coupon", d.coupon_code],
+                ["Submitted", d.held_at ? bnDateTime(d.held_at) : null],
+                ["Total agreed by the customer", d.expected_total != null ? formatBDT(d.expected_total) : null],
+                [
+                  "Reviewed",
+                  d.reviewed_at
+                    ? `${bnDateTime(d.reviewed_at)}${d.handled_by ? ` by ${names.get(d.handled_by) ?? "staff"}` : ""}`
+                    : null,
+                ],
               ].map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="text-muted-foreground">{k}</dt>
@@ -145,19 +184,46 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
       </div>
       <aside className="space-y-4">
         <section className="rounded-lg border bg-card p-4">
-          <h2 className="mb-3 font-medium">What was in the cart</h2>
-          {quote ? <OrderSummary quote={quote} /> : <p className="text-sm text-muted-foreground">No products.</p>}
+          <h2 className="mb-1 font-medium">{submitted ? "What the customer submitted" : "What was in the cart"}</h2>
+          <p className="mb-3 text-xs text-muted-foreground">
+            {submitted
+              ? "Products, prices and delivery charge exactly as they were when the customer pressed the order button."
+              : "Prices are today's prices."}
+          </p>
+          {(submitted ?? quote) ? (
+            <OrderSummary quote={(submitted ?? quote)!} />
+          ) : (
+            <p className="text-sm text-muted-foreground">No products.</p>
+          )}
         </section>
-        {canWrite ? (
+        {canWrite && (d.staff_note || d.status === "open" || d.status === "dismissed") ? (
           <section className="rounded-lg border bg-card p-4">
             <DraftStatusForm id={d.id} status={d.status} staffNote={d.staff_note ?? ""} />
           </section>
         ) : null}
-        {Object.keys(d.attribution ?? {}).length ? (
+        <section className="rounded-lg border bg-card p-4">
+          <h2 className="mb-3 font-medium">Comments (internal, customers never see these)</h2>
+          {canWrite ? <DraftCommentForm id={d.id} /> : null}
+          {comments.length ? (
+            <ul className="mt-4 space-y-3 text-sm">
+              {comments.map((c) => (
+                <li key={c.id} className="rounded-md bg-secondary p-3">
+                  <p className="break-words whitespace-pre-line">{c.body}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {c.author_id ? (names.get(c.author_id) ?? "Admin") : "Former staff"} · {bnDateTime(c.created_at)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted-foreground">No comments yet.</p>
+          )}
+        </section>
+        {source.length ? (
           <section className="rounded-lg border bg-card p-4 text-sm">
             <h2 className="mb-2 font-medium">Source</h2>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-              {Object.entries(d.attribution).map(([k, v]) => (
+              {source.map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="text-muted-foreground">{k}</dt>
                   <dd className="truncate">{v}</dd>

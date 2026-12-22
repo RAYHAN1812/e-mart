@@ -36,7 +36,7 @@ export function VerificationSummary({ v }: { v: Verification | null }) {
           {v.decision === "hold" ? "Held for review" : "Passed the rules"}
         </Badge>
         <span className="text-xs text-muted-foreground">
-          Checked {bnDateTime(v.verifiedAt)} · Minimum Steadfast rate then: {v.rules.minSteadfastRate}%
+          {v.phone} · Checked {bnDateTime(v.verifiedAt)} · Minimum Steadfast rate then: {v.rules.minSteadfastRate}%
         </span>
       </div>
       {v.reasons.length ? (
@@ -63,7 +63,14 @@ export function VerificationSummary({ v }: { v: Verification | null }) {
             />
             <Row k="Delivered" v={n(sf.delivered)} />
             <Row k="Cancelled" v={n(sf.cancelled)} />
+            <Row
+              k="Total completed (delivered + cancelled)"
+              v={sf.delivered != null && sf.cancelled != null ? String(sf.delivered + sf.cancelled) : dash}
+            />
+            <Row k="Cancellation rate (Steadfast's own)" v={pct(sf.cancellationRatio)} />
+            <Row k="Return rate (Steadfast's own)" v={pct(sf.returnRatio)} />
             <Row k="Total reports" v={n(sf.totalReports)} />
+            <Row k="Last looked up" v={bnDateTime(sf.checkedAt)} />
             <Row k="Provider status" v="Answered" />
           </dl>
         ) : (
@@ -89,6 +96,7 @@ export function VerificationSummary({ v }: { v: Verification | null }) {
                 v={`${n(c.delivered)} delivered / ${n(c.cancelled)} cancelled / ${n(c.total)} total`}
               />
             ))}
+            <Row k="Last looked up" v={bnDateTime(fc.checkedAt)} />
             <Row k="Provider status" v="Answered" />
           </dl>
         ) : fc.state === "disabled" ? (

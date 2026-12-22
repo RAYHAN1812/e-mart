@@ -89,6 +89,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/reviews">, "sear
                   day: "numeric",
                   month: "short",
                   year: "numeric",
+                  timeZone: "Asia/Dhaka",
                 })}
               </span>
             </div>

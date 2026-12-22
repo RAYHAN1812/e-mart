@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sumValue, takaOf, track } from "./data-layer";
+import { grantConsent, initConsent, sumValue, takaOf, track } from "./data-layer";
 
 type W = Window & { dataLayer?: Record<string, unknown>[] };
 const item = { item_id: "p1", item_name: "Thing", price: 150, quantity: 2 };
@@ -31,8 +31,56 @@ describe("track", () => {
     expect((window as W).dataLayer!.filter((e) => e.event === "purchase")).toHaveLength(1);
   });
 
+  it("adds delivery, VAT and coupon to a purchase, and nothing about the person", () => {
+    track("purchase", [item], { transaction_id: "SM-2", value: 370, shipping: 70, tax: 0, coupon: "EID", key: "p2" });
+    const e = (window as W).dataLayer!.find((x) => x.event === "purchase")!;
+    expect(e.ecommerce).toEqual({
+      currency: "BDT",
+      value: 370,
+      transaction_id: "SM-2",
+      shipping: 70,
+      tax: 0,
+      coupon: "EID",
+      items: [item],
+    });
+    expect(Object.keys(e).sort()).toEqual(["ecommerce", "event", "source"]);
+  });
+
   it("converts paisa to taka and sums lines without float drift", () => {
     expect(takaOf(12345)).toBe(123.45);
     expect(sumValue([{ ...item, price: 0.1, quantity: 3 }])).toBe(0.3);
+  });
+});
+
+describe("consent", () => {
+  type C = W & { __smConsent?: string };
+  const commands = () =>
+    (window as W)
+      .dataLayer!.filter((e) => Object.prototype.toString.call(e) === "[object Arguments]")
+      .map((e) => Array.from(e as unknown as ArrayLike<unknown>));
+
+  beforeEach(() => {
+    (window as W).dataLayer = [];
+    delete (window as C).__smConsent;
+    localStorage.clear();
+  });
+
+  it("starts denied, before the first event, and is granted once the visitor accepts", () => {
+    track("view_item", [item], { key: "c1" });
+    expect((window as W).dataLayer!.findIndex((e) => "event" in e)).toBeGreaterThan(0);
+    grantConsent();
+    grantConsent();
+    // Google reads consent only from an `arguments` object; a plain array would be ignored.
+    expect(commands().map(([a, b, c]) => [a, b, (c as Record<string, string>).analytics_storage])).toEqual([
+      ["consent", "default", "denied"],
+      ["consent", "update", "granted"],
+    ]);
+  });
+
+  it("starts granted for someone who accepted on an earlier visit", () => {
+    localStorage.setItem("sm_consent", "granted");
+    initConsent();
+    expect(commands()).toHaveLength(1);
+    expect(commands()[0][2]).toMatchObject({ ad_storage: "granted", analytics_storage: "granted" });
   });
 });

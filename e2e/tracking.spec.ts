@@ -1,0 +1,73 @@
+import { expect, test, type Page } from "@playwright/test";
+import pg from "pg";
+
+// Reads the real dataLayer of a real purchase. googletagmanager.com is blocked, so nothing is ever sent to Google.
+test.skip(!process.env.E2E_AUTH || !process.env.E2E_DB_URL || !process.env.E2E_DATA, "Needs the local stack");
+
+type Ecom = {
+  currency: string;
+  value: number;
+  transaction_id?: string;
+  shipping?: number;
+  tax?: number;
+  items: { item_id: string; item_name: string; price: number; quantity: number }[];
+};
+type Entry = { event?: string; ecommerce?: Ecom | null };
+const events = (page: Page) =>
+  page.evaluate(() =>
+    ((window as unknown as { dataLayer?: Entry[] }).dataLayer ?? []).filter((e) => e.event && e.ecommerce),
+  ) as Promise<Required<Entry>[]>;
+const eventNamed = async (page: Page, name: string) => {
+  await expect.poll(async () => (await events(page)).some((e) => e.event === name)).toBe(true);
+  return (await events(page)).filter((e) => e.event === name);
+};
+
+test("view, cart, checkout and purchase events carry the right numbers, once, with no personal data", async ({
+  page,
+}) => {
+  await page.route(/googletagmanager\.com|google-analytics\.com/, (r) => r.abort());
+  const phone = `018${String(Date.now()).slice(-8)}`;
+  await page.goto("/product/sample-silicone-phone-case");
+  const [view] = await eventNamed(page, "view_item");
+  expect(view.ecommerce).toMatchObject({ currency: "BDT", value: 450 });
+  await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
+  const [add] = await eventNamed(page, "add_to_cart");
+  expect(add.ecommerce!.items[0]).toMatchObject({ price: 450, quantity: 1 });
+
+  await page.goto("/checkout");
+  await page.locator("#co-name").fill("Tracking Person");
+  await page.locator("#co-phone").fill(phone);
+  await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
+  await page.locator("#co-address").fill("Secret House 77, Dhanmondi");
+  await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
+  const begin = await eventNamed(page, "begin_checkout");
+  expect(begin).toHaveLength(1);
+  expect((await events(page)).filter((e) => e.event === "purchase")).toHaveLength(0);
+  await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
+  await expect(page).toHaveURL(/\/order\/(SM-|\d)/, { timeout: 20_000 });
+
+  const bought = await eventNamed(page, "purchase");
+  expect(bought).toHaveLength(1);
+  const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
+  await db.connect();
+  const { rows } = await db.query(
+    "select number, grand_total::int as total, delivery_fee::int as fee from orders where phone = $1",
+    [phone],
+  );
+  await db.end();
+  expect(bought[0].ecommerce).toMatchObject({
+    transaction_id: rows[0].number,
+    currency: "BDT",
+    value: rows[0].total / 100,
+    shipping: rows[0].fee / 100,
+    tax: 0,
+  });
+  const all = await page.evaluate(() => JSON.stringify((window as unknown as { dataLayer: unknown[] }).dataLayer));
+  for (const secret of [phone, "Tracking Person", "Secret House"]) expect(all).not.toContain(secret);
+
+  // Refreshing the confirmation page must not count the sale again.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: /আপনার অর্ডার গ্রহণ করা হয়েছে/ })).toBeVisible();
+  await page.waitForTimeout(800);
+  expect((await events(page)).filter((e) => e.event === "purchase")).toHaveLength(0);
+});
