@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { parseTakaToPaisa } from "@/lib/admin/product-validation";
 import { mediaUrl } from "@/lib/media";
+import { sendPhoto } from "@/lib/photo-upload";
 import { uploadProductImage } from "../../products/actions";
 import { createLandingProduct, type LandingProductResult } from "../actions";
 import type { PreviewProduct } from "./live-preview";
@@ -44,9 +45,7 @@ export function CreateLandingProduct({
     setError("");
     try {
       for (const file of Array.from(files).slice(0, 10 - images.length)) {
-        const fd = new FormData();
-        fd.set("file", file);
-        const r = await uploadProductImage(fd);
+        const r = await sendPhoto(file, uploadProductImage);
         if (r.error) setError(r.error);
         else if (r.path) setImages((cur) => [...cur, r.path!].slice(0, 10));
       }

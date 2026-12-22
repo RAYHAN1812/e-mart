@@ -3,6 +3,7 @@ import { useActionState, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { mediaUrl } from "@/lib/media";
+import { sendPhoto } from "@/lib/photo-upload";
 import {
   addSection,
   deleteSection,
@@ -125,9 +126,7 @@ function BannerImage({ initial }: { initial: string }) {
   const upload = async (file: File) => {
     setBusy(true);
     setError("");
-    const fd = new FormData();
-    fd.set("file", file);
-    const res = await uploadSiteImage(fd);
+    const res = await sendPhoto(file, uploadSiteImage);
     setBusy(false);
     if (res.error) setError(res.error);
     else if (res.path) setPath(res.path);
@@ -159,7 +158,7 @@ function BannerImage({ initial }: { initial: string }) {
         />
       </div>
       <span className="text-xs text-muted-foreground">
-        Best size: 1600 × 600 pixels. JPG, PNG, WebP or AVIF, up to 5 MB.
+        Best size: 1600 × 600 pixels. JPG, PNG, WebP or AVIF. Large photos are made smaller for you.
       </span>
       {error ? (
         <span role="alert" className="text-sm text-destructive">

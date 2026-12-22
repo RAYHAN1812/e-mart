@@ -34,6 +34,7 @@ import {
 } from "@/lib/catalog/text-style";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
+import { sendPhoto } from "@/lib/photo-upload";
 import { cn } from "@/lib/utils";
 
 type VariantDraft = {
@@ -465,9 +466,7 @@ export function ProductEditor({
 
   const upload = async (file: File) => {
     setUploading(true);
-    const fd = new FormData();
-    fd.set("file", file);
-    const res = await uploadProductImage(fd);
+    const res = await sendPhoto(file, uploadProductImage);
     setUploading(false);
     if (res.error) setError(res.error);
     else if (res.path) setImages((im) => [...im, { storage_path: res.path!, alt: "" }]);

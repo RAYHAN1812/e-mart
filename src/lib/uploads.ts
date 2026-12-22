@@ -2,7 +2,9 @@
  * Checks an uploaded image by its first bytes, not the browser-supplied type, so a renamed
  * HTML or script file can't be stored as a "photo". Returns the real type and extension.
  */
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** The hosting accepts requests up to 4.5 MB (see serverActions.bodySizeLimit in next.config.ts). */
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+export const tooBig = "Images must be 4 MB or smaller.";
 
 export function sniffImage(head: Uint8Array): { type: string; ext: string } | null {
   const b = (i: number) => head[i];
@@ -20,7 +22,7 @@ export async function checkImage(
   file: FormDataEntryValue | null,
 ): Promise<{ file: File; type: string; ext: string } | { error: string }> {
   if (!(file instanceof File) || file.size === 0) return { error: "Choose an image." };
-  if (file.size > MAX_IMAGE_BYTES) return { error: "Images must be 5 MB or smaller." };
+  if (file.size > MAX_IMAGE_BYTES) return { error: tooBig };
   const kind = sniffImage(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
   if (!kind) return { error: "Use a JPG, PNG, WebP or AVIF image." };
   return { file, ...kind };

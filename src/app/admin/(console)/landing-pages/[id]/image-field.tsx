@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { mediaUrl } from "@/lib/media";
+import { sendPhoto } from "@/lib/photo-upload";
 import { importLandingImageUrl, uploadLandingImage } from "../actions";
 
 export type PickedImage = { path: string; w: number | null; h: number | null };
@@ -19,9 +20,7 @@ const measure = (src: string) =>
 
 /** Uploads a file, or copies the picture behind an https link, into the shop's own storage. */
 export async function storeImage(from: File | string): Promise<{ image: PickedImage } | { error: string }> {
-  const form = new FormData();
-  if (from instanceof File) form.set("file", from);
-  const r = from instanceof File ? await uploadLandingImage(form) : await importLandingImageUrl(from.trim());
+  const r = from instanceof File ? await sendPhoto(from, uploadLandingImage) : await importLandingImageUrl(from.trim());
   if (!r.path) return { error: r.error ?? "Couldn't add that picture." };
   const src = mediaUrl(r.path, "site-media");
   const size = src ? await measure(src) : { w: null, h: null };

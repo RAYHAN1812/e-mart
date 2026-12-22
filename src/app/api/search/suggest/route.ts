@@ -1,8 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { mediaUrl } from "@/lib/media";
+import { flooded } from "@/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
+  const busy = await flooded();
+  if (busy) return busy;
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 60);
   const empty = { products: [], categories: [] };
   if (q.length < 2) return NextResponse.json(empty);

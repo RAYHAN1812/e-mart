@@ -935,7 +935,7 @@ export function LandingForm({
           >
             <ImageField
               label="Banner picture"
-              hint="JPG, PNG, WebP or AVIF up to 5 MB, best at 1920 × 1080. Empty uses the product's own picture."
+              hint="JPG, PNG, WebP or AVIF, best at 1920 × 1080. Empty uses the product's own picture."
               value={form.hero_image_path}
               canWrite={canWrite}
               onChange={(p) => setForm((prev) => ({ ...prev, hero_image_path: p.path }))}

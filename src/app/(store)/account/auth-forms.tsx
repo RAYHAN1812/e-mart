@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { Trap } from "@/components/store/trap";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -95,7 +96,8 @@ function SignUpForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState(signUp, {});
   if (state.message) return <Feedback state={state} />;
   return (
-    <form action={action} className="grid gap-4">
+    <form action={action} className="relative grid gap-4">
+      <Trap />
       <input type="hidden" name="next" value={next ?? ""} />
       <Field id="full_name" name="full_name" label="Full name" autoComplete="name" required />
       <Field id="su-email" name="email" label="Email" type="email" autoComplete="email" required />

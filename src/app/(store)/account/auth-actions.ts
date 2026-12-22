@@ -5,8 +5,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isSupabaseConfigured, publicEnv } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { trapped } from "@/lib/trap";
 
 export type AuthState = { error?: string; message?: string };
+
+const checkEmail = { message: "Check your email for a link to confirm your account." };
 
 const email = z.string().trim().toLowerCase().email("Enter a valid email address");
 const password = z.string().min(8, "Use at least 8 characters").max(72, "Use at most 72 characters");
@@ -38,6 +41,7 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
 
 export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   if (!isSupabaseConfigured) return unavailable;
+  if (trapped(form)) return checkEmail;
   if (!(await within("signup-ip", await clientIp()))) return { error: tooMany };
   const parsed = z
     .object({ full_name: z.string().trim().min(2, "Enter your name").max(120), email, password })
@@ -61,7 +65,7 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     };
   if (data.session) redirect(safeNext(form.get("next")));
   // Same message whether or not the email already has an account, so sign-up can't be used to look up emails.
-  return { message: "Check your email for a link to confirm your account." };
+  return checkEmail;
 }
 
 export async function requestPasswordReset(_: AuthState, form: FormData): Promise<AuthState> {

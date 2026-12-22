@@ -1,13 +1,15 @@
 "use client";
 import { useActionState } from "react";
 import { subscribeNewsletter, type NewsletterState } from "@/app/newsletter-actions";
+import { Trap } from "@/components/store/trap";
 import { Button } from "@/components/ui/button";
 
 export function NewsletterForm() {
   const [state, action, pending] = useActionState<NewsletterState, FormData>(subscribeNewsletter, {});
   if (state.ok) return <p className="text-lg">Subscribed. You’ll get new offers in your inbox.</p>;
   return (
-    <form action={action} className="grid gap-3">
+    <form action={action} className="relative grid gap-3">
+      <Trap />
       <div className="flex flex-col gap-2 sm:flex-row">
         <label htmlFor="newsletter-email" className="sr-only">
           Email address
