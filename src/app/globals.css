@@ -307,9 +307,9 @@
     --t-fs: var(--t-fs-d);
     --b-fs: var(--b-fs-d);
     --b-h: var(--b-h-d);
-  --pr: var(--pr-d);
-  --ps: var(--ps-d);
-  --po: var(--po-d);
+    --pr: var(--pr-d);
+    --ps: var(--ps-d);
+    --po: var(--po-d);
   }
 }
 @media (min-width: 1024px) {

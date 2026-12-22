@@ -50,7 +50,9 @@ describe("ProductCard", () => {
       <ProductCard product={{ ...base, compareAt: 199000, variantId: "v1", variantCount: 1 }} look={look} />,
     );
     expect(container.querySelector("article")).toHaveStyle({ borderRadius: "20px", backgroundColor: "#fafafa" });
-    expect(screen.getByText("৳1,650")).toHaveStyle({ fontSize: "26px", color: "#cc0000" });
+    // The size comes from the list, which sets --ps for phones and for larger screens.
+    expect(screen.getByText("৳1,650").style.fontSize).toBe("var(--ps)");
+    expect(screen.getByText("৳1,650")).toHaveStyle({ color: "#cc0000" });
     expect(screen.getByText("৳1,990").tagName).toBe("S");
     expect(screen.getByRole("button", { name: /অর্ডার করুন/ })).toHaveStyle({
       backgroundColor: "#112233",
