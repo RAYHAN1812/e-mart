@@ -6,7 +6,8 @@ test.skip(!process.env.E2E_AUTH || !process.env.E2E_DB_URL, "Needs the local sta
 test.describe.configure({ mode: "serial" });
 test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "Same code on every screen size"));
 
-const OWNER = "e2e-security-owner@pasara.local";
+// Its first letters are its own, because the sign-in log keeps only those and other tests sign in at the same time.
+const OWNER = "zz-security-owner@pasara.local";
 const SHOPPER = "e2e-security-shopper@pasara.local";
 const AUTH = process.env.E2E_SUPABASE_URL ?? "http://localhost:54321";
 
@@ -84,7 +85,8 @@ test("page scripts can't read the sign-in session, and an email link still signs
 });
 
 test("staff sign-ins are recorded without the full address", async ({ page }) => {
-  await query("delete from public.audit_logs where table_name = 'staff_sign_in'");
+  const noted = () => query("select 1 from public.audit_logs where new_data->>'name' = 'zz…@pasara.local'");
+  await query("delete from public.audit_logs where new_data->>'name' = 'zz…@pasara.local'");
   await query("delete from public.rate_limits");
   await page.goto("/admin/login");
   await page.getByLabel("Email").fill(OWNER);
@@ -92,14 +94,12 @@ test("staff sign-ins are recorded without the full address", async ({ page }) =>
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("Email or password is incorrect.")).toBeVisible();
   await staffSignIn(page, OWNER);
-  await expect
-    .poll(async () => (await query("select new_data from public.audit_logs where table_name = 'staff_sign_in'")).length)
-    .toBe(2);
+  await expect.poll(async () => (await noted()).length).toBe(2);
   await page.goto("/admin/settings?tab=security");
-  await expect(page.getByText("e2…@pasara.local: wrong email or password")).toBeVisible();
+  await expect(page.getByText("zz…@pasara.local: wrong email or password")).toBeVisible();
   await expect(page.getByText(`${OWNER}: `)).toHaveCount(0);
   await page.getByRole("link", { name: "See all sign-ins" }).click();
-  await expect(page.getByText("e2…@pasara.local signed in")).toBeVisible();
+  await expect(page.getByText("zz…@pasara.local signed in")).toBeVisible();
 });
 
 test("guessing order numbers for a phone number is stopped", async ({ page }) => {

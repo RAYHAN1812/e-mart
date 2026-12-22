@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FraudCheckState } from "@/lib/admin/fraudchecker";
 
 const actions = vi.hoisted(() => ({ checkFraudRisk: vi.fn() }));
-vi.mock("./risk-actions", () => actions);
+vi.mock("./risk-load", () => actions);
 import { FraudCheckerCard } from "./fraudchecker-card";
 
 const ok = (over = {}): FraudCheckState => ({

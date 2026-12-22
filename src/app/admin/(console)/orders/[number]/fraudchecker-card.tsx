@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { FileWarning, ShieldAlert } from "lucide-react";
 import type { FraudCheckState } from "@/lib/admin/fraudchecker";
 import { calculatedDeliveryRate, type FraudCheckerCourier } from "@/lib/fraudchecker/parse";
-import { checkFraudRisk } from "./risk-actions";
+import { checkFraudRisk } from "./risk-load";
 
 const NP = "Not provided";
 const text = (n: number | null) => (n == null ? NP : String(n));

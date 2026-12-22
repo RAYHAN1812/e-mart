@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import pg from "pg";
+import { placeTestOrder } from "./staff";
 
 // These tests need the sample storefront data (scripts/db-local-reset.sh with WITH_STOREFRONT=1)
 // served through the local stack or a staging Supabase project. Set E2E_DATA=1 to run them.
@@ -74,20 +74,7 @@ test.describe("order tracking", () => {
   let number = "";
   test.beforeAll(async () => {
     test.skip(!process.env.E2E_DB_URL, "Needs E2E_DB_URL to create a test order");
-    const c = new pg.Client({ connectionString: process.env.E2E_DB_URL });
-    await c.connect();
-    await c.query("begin; set local role service_role");
-    const { rows } = await c.query(`select public.place_order($1::jsonb) ->> 'number' as n`, [
-      JSON.stringify({
-        customer: { name: "E2E Buyer", phone: "01722000000" },
-        address: { division: "Dhaka", district: "Dhaka", area: "dhanmondi", address_line: "House 1, Road 2" },
-        payment_method: "cod",
-        items: [{ variant_id: "074773eb-de14-518b-8e35-d6472da08a1f", quantity: 1 }],
-      }),
-    ]);
-    await c.query("commit");
-    await c.end();
-    number = rows[0].n;
+    number = await placeTestOrder("01722000000");
   });
 
   test("needs both the order number and the phone", async ({ page }) => {
