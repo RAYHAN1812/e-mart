@@ -16,7 +16,8 @@ export default defineConfig({
   },
   projects: [
     { name: "desktop", testIgnore: "settings.spec.ts", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", testIgnore: "settings.spec.ts", use: { ...devices["Pixel 7"] } },
+    // The landing page editor is one shared record: a second run beside the first would clear its pages.
+    { name: "mobile", testIgnore: ["settings.spec.ts", "landing.spec.ts"], use: { ...devices["Pixel 7"] } },
     // Changes settings the whole shop uses, so it runs alone after the others. By itself: --project=settings --no-deps
     {
       name: "settings",

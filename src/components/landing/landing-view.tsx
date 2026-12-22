@@ -523,7 +523,7 @@ export function LandingView({
           {product.rating_count > 0 ? (
             <div className="flex items-center justify-center gap-2 text-sm">
               <Rating value={product.rating_avg} count={product.rating_count} className="text-sm" />
-              <span style={muted}>Verified reviews</span>
+              <span style={muted}>Customer reviews</span>
             </div>
           ) : null}
 

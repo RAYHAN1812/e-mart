@@ -17,6 +17,7 @@ export type PreviewProduct = {
   name: string;
   slug: string;
   image_path: string | null;
+  free_delivery_min_qty: number | null;
   variants: { id: string; title: string; price: number; compare_at_price: number | null; free_delivery: boolean }[];
 };
 
@@ -149,6 +150,9 @@ export function LandingLivePreview({
     cfg,
     now,
     name,
+    undefined,
+    undefined,
+    product?.free_delivery_min_qty,
   );
   const first = headlineVariant(variants);
 

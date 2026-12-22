@@ -57,6 +57,11 @@ describe("landing prices", () => {
     const costs = new Map([[variant.id, 90_000]]);
     expect(landingVariants([variant], priced(80_000), noon, "Name", new Map(), costs)[0]!.sale_price).toBeUndefined();
   });
+  it("say delivery is free only where checkout makes it free", () => {
+    const from = (options: Record<string, string>, freeFrom?: number | null) =>
+      landingVariants([{ ...variant, options }], priced(1e9), noon, "N", undefined, undefined, freeFrom)[0]!.free_from;
+    expect([from({}), from({}, null), from({}, 3), from({ _free_delivery: "1" }, 3)]).toEqual([null, null, 3, 1]);
+  });
   it("show the first option in stock in the headline", () => {
     const [a, b] = landingVariants(
       [

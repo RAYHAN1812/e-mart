@@ -21,6 +21,7 @@ import { fetchRemoteImage } from "@/lib/remote-image";
 import { checkImage } from "@/lib/uploads";
 import { landingProductSchema, packageSku } from "@/lib/landing/product-input";
 import { saveProduct } from "../products/actions";
+import type { PreviewProduct } from "./[id]/live-preview";
 
 export type LandingSaveState = {
   ok?: string;
@@ -452,13 +453,7 @@ export type LandingProductResult = {
   error?: string;
   /** Id of the variant saved as the pre-selected package (never matched by title). */
   defaultVariantId?: string | null;
-  product?: {
-    id: string;
-    name: string;
-    slug: string;
-    image_path: string | null;
-    variants: { id: string; title: string; price: number; compare_at_price: number | null; free_delivery: boolean }[];
-  };
+  product?: PreviewProduct;
 };
 
 /**
@@ -525,7 +520,7 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
   const { data: row } = await db
     .from("products")
     .select(
-      "id, name, slug, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, is_active, is_default, position)",
+      "id, name, slug, free_delivery_min_qty, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, is_active, is_default, position)",
     )
     .eq("id", saved.savedId)
     .maybeSingle();
@@ -550,6 +545,7 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
       name: row.name as string,
       slug: row.slug as string,
       image_path: imgs[0]?.storage_path ?? null,
+      free_delivery_min_qty: row.free_delivery_min_qty as number | null,
       variants: ((row.variants as V[] | null) ?? [])
         .filter((v) => v.is_active)
         .sort((a, b) => a.position - b.position)

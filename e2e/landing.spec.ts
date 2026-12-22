@@ -26,16 +26,45 @@ async function retitle(page: Page, text: string) {
   await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
   await page.locator("#lp-hero-title").fill(text);
 }
+/** Saves and puts online, and waits until both are done. */
+async function publish(page: Page) {
+  await button(page, "Publish").click();
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await expect(page.getByText("Draft not published")).toBeHidden();
+}
+/** A picture in one colour, made in the browser. */
+async function picture(page: Page, colour: string) {
+  const base64 = await page.evaluate((fill) => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [600, 600];
+    const pen = canvas.getContext("2d")!;
+    pen.fillStyle = fill;
+    pen.fillRect(0, 0, 600, 600);
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  }, colour);
+  return { name: `${colour}.png`, mimeType: "image/png", buffer: Buffer.from(base64, "base64") };
+}
 const wipe = () => query("delete from public.landing_pages where slug like $1", ["e2e-landing%"]);
+/** The shop remembers a product once it has read it, so its stock and delivery offer are set before the first test. */
+const product = (stock: number | null, freeFrom: number | null) =>
+  query(
+    `with p as (update public.products set free_delivery_min_qty = $2 where slug = 'sample-portable-speaker' returning id)
+     update public.inventory_levels l set on_hand = coalesce(l.reserved + $1::int, l.on_hand)
+     from public.product_variants v, p where v.product_id = p.id and l.variant_id = v.id`,
+    [stock, freeFrom],
+  );
 
 test.beforeAll(async () => {
   await wipe();
+  await product(9, 3);
   await ensureStaff({ [OWNER]: "super_admin", [SUPPORT]: "support_agent" });
 });
-test.afterAll(wipe);
+test.afterAll(async () => {
+  await wipe();
+  await product(null, null);
+});
 test.setTimeout(60_000);
-test.beforeEach(async ({ page }, info) => {
-  test.skip(info.project.name !== "desktop", "The editor is one shared record; the mobile look is checked in here too");
+test.beforeEach(async ({ page }) => {
   page.on("dialog", (d) => void d.accept());
   await staffSignIn(page, OWNER);
   page.setDefaultTimeout(8000);
@@ -220,6 +249,132 @@ test("campaign prices and expiry dates: visitors pay the price shown", async ({ 
   await expect.poll(quote).toBe(Number(variant.price));
   v = await visit(page);
   await expect(v.guest.locator("#order")).not.toContainText(amount);
+  await v.close();
+});
+
+test("pictures: upload, reorder, replace and remove reach the page, and a bad link says why", async ({ page }) => {
+  await page.goto(`/admin/landing-pages/${await pageId()}`);
+  await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
+  const removes = page.getByRole("button", { name: "Remove image", exact: true });
+  const files = () =>
+    page
+      .locator("div:has(> button[aria-label='Remove image']) > img")
+      .evaluateAll((all) => all.map((img) => (img as HTMLImageElement).src.split("/").pop()!));
+  const upload = page.locator("input[type=file][multiple]");
+  await upload.setInputFiles([await picture(page, "red"), await picture(page, "blue")]);
+  await expect(removes).toHaveCount(2, { timeout: 15_000 });
+  const [red, blue] = (await files()) as [string, string];
+  await page.getByRole("button", { name: "Move image later" }).first().click();
+  expect(await files()).toEqual([blue, red]);
+  await page.getByLabel("Replace image 2").setInputFiles(await picture(page, "green"));
+  await expect.poll(async () => (await files())[1], { timeout: 15_000 }).not.toBe(red);
+  const green = (await files())[1]!;
+
+  // A link inside the shop's own network is refused with a reason, and nothing is added.
+  await page.getByPlaceholder("Or paste image URL...").fill("https://localhost/picture.png");
+  await page.getByRole("button", { name: "Add URL" }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText("That address can't be used.");
+  await expect(removes).toHaveCount(2);
+
+  await publish(page);
+  const shown = async () => {
+    const v = await visit(page);
+    const html = await v.guest.locator("[data-section=showcase]").innerHTML();
+    await v.close();
+    return [red, blue, green].map((name) => html.indexOf(name));
+  };
+  let [r, b, g] = (await shown()) as [number, number, number];
+  expect(r).toBe(-1);
+  expect(b).toBeGreaterThan(-1);
+  expect(g).toBeGreaterThan(b);
+
+  await removes.first().click();
+  await publish(page);
+  [r, b, g] = (await shown()) as [number, number, number];
+  expect([r, b, g > -1]).toEqual([-1, -1, true]);
+  // Without its own pictures the page shows the product's again.
+  await removes.first().click();
+  await publish(page);
+  expect(await shown()).toEqual([-1, -1, -1]);
+});
+
+test("packages, reviews and questions: visitors see what staff show, in their order, and pay the package", async ({
+  page,
+}) => {
+  const id = await pageId();
+  const [variant] = await query(
+    "select v.price from public.product_variants v join public.landing_pages l on l.product_id = v.product_id where l.id = $1 and v.is_active order by v.position limit 1",
+    [id],
+  );
+  await page.goto(`/admin/landing-pages/${id}`);
+  await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
+  await page.getByRole("button", { name: /^Pax Pricing/ }).click();
+  for (const name of ["E2E single", "E2E family"]) {
+    await page.getByRole("button", { name: "Add Pricing Tier" }).click();
+    await page.getByPlaceholder("Label (e.g. 2 Pack)").last().fill(name);
+  }
+  await page.getByLabel("Quantity", { exact: true }).last().fill("3");
+  await expect(page.getByPlaceholder("Subtitle (e.g. Family Pack)").last()).toHaveValue("Bundle of 3");
+  await expect(page.getByText("Delivery is charged")).toHaveCount(1);
+  await expect(page.getByText("Delivery is free")).toHaveCount(1);
+  await page.getByRole("button", { name: "Move package up" }).last().click();
+  for (const [i, who] of ["Rahim", "Karim"].entries()) {
+    await page.getByRole("button", { name: "Add review" }).click();
+    await page.getByLabel(`Review ${i + 1} customer name`).fill(`E2E ${who}`);
+    await page.getByLabel(`Review ${i + 1} text`).fill(`E2E words of ${who}`);
+  }
+  await page.getByLabel("Published", { exact: true }).last().check();
+  for (const n of [1, 2]) {
+    await page.getByRole("button", { name: "Add FAQ" }).click();
+    await page
+      .getByPlaceholder(/^Question/)
+      .last()
+      .fill(`E2E question ${n}`);
+    await page.getByPlaceholder("Answer...").last().fill(`E2E answer ${n}`);
+  }
+  await page.getByLabel("Show question 1").uncheck();
+  await publish(page);
+
+  let v = await visit(page);
+  const packages = v.guest.locator("#order button:has([data-lp=package])");
+  await expect(packages).toHaveText([/E2E family.*Free Delivery/, /E2E single(?!.*Free Delivery)/]);
+  await expect(v.guest.getByText("E2E words of Karim")).toBeVisible();
+  await expect(v.guest.getByText("E2E words of Rahim")).toHaveCount(0);
+  await expect(v.guest.getByText("E2E question 1")).toHaveCount(0);
+  await expect(v.guest.getByText("E2E answer 2")).toBeHidden();
+  await v.guest.getByText("E2E question 2").click();
+  await expect(v.guest.getByText("E2E answer 2")).toBeVisible();
+
+  // Three pieces at the shop's own price, shown on the page and saved in the order.
+  await packages.first().click();
+  const total = (3 * Number(variant.price)) / 100;
+  await expect(v.guest.locator("#order .lp-price").last()).toContainText(total.toLocaleString("en-IN"));
+  const form = v.guest.locator("#order");
+  await form.locator("#co-name").fill("E2E Package");
+  await form.locator("#co-phone").fill("01712345679");
+  await form.locator("#co-address").fill("House 3, Road 4, Dhanmondi, Dhaka");
+  await expect(form.locator("[aria-busy]")).toHaveAttribute("aria-busy", "false");
+  await form.locator("button[type=submit]").click();
+  await v.guest.waitForURL(/\/order\//, { timeout: 20_000 });
+  const [order] = await query(
+    "select o.subtotal, o.delivery_fee, i.quantity from public.orders o join public.order_items i on i.order_id = o.id where o.attribution->>'source' = $1 order by o.placed_at desc limit 1",
+    [`landing:${SLUG}`],
+  );
+  expect([Number(order.subtotal), Number(order.delivery_fee), order.quantity]).toEqual([
+    3 * Number(variant.price),
+    0,
+    3,
+  ]);
+  await v.close();
+
+  await page.getByLabel("Show to shoppers").first().uncheck();
+  await page.getByRole("button", { name: "Remove package" }).last().click();
+  await page.getByRole("button", { name: "Delete review 2" }).click();
+  await page.getByRole("button", { name: "Remove question" }).last().click();
+  await publish(page);
+  v = await visit(page);
+  await expect(v.guest.locator("#order")).toBeVisible();
+  await expect(v.guest.getByText(/E2E (family|single|words|question)/)).toHaveCount(0);
   await v.close();
 });
 
