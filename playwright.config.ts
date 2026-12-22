@@ -33,12 +33,13 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 240_000,
       // Couriers and history services always point at the mock, so a test can never book or look up anything real.
+      // The keys share a word that appears nowhere else, so a test can see whether one ends up in a page.
       env: {
         STEADFAST_BASE_URL: "http://localhost:4010/steadfast",
-        STEADFAST_API_KEY: "test",
-        STEADFAST_SECRET_KEY: "test",
+        STEADFAST_API_KEY: "fake-key-steadfast",
+        STEADFAST_SECRET_KEY: "fake-key-steadfast-secret",
         FRAUDCHECKER_BASE_URL: "http://localhost:4010/fraudchecker",
-        FRAUDCHECKER_API_KEY: "test",
+        FRAUDCHECKER_API_KEY: "fake-key-fraudchecker",
         PATHAO_BASE_URL: "http://localhost:4010/pathao",
       },
     },
