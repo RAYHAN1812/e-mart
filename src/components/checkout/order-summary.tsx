@@ -86,8 +86,8 @@ export function OrderSummary({
                   {onRemove ? (
                     <button
                       type="button"
-                      aria-label="সরিয়ে ফেলুন"
-                      className="text-destructive hover:opacity-70 disabled:opacity-40"
+                      aria-label={`${l.name}: সরিয়ে ফেলুন`}
+                      className="-mt-2 -mr-2 grid size-9 place-items-center rounded-md text-destructive hover:opacity-70 disabled:opacity-40"
                       disabled={pending}
                       onClick={() => onRemove(l.variant_id)}
                     >
@@ -97,11 +97,15 @@ export function OrderSummary({
                     <span />
                   )}
                   {onQuantity ? (
-                    <div className="inline-flex items-center rounded-md border" role="group" aria-label="পরিমাণ">
+                    <div
+                      className="inline-flex items-center rounded-md border"
+                      role="group"
+                      aria-label={`${l.name}: পরিমাণ`}
+                    >
                       <button
                         type="button"
                         aria-label="পরিমাণ কমান"
-                        className="grid size-9 place-items-center rounded-l-md hover:bg-secondary disabled:opacity-40"
+                        className="grid size-10 place-items-center rounded-l-md hover:bg-secondary disabled:opacity-40"
                         disabled={l.quantity <= 1}
                         onClick={() => onQuantity(l.variant_id, l.quantity - 1)}
                       >
@@ -113,7 +117,7 @@ export function OrderSummary({
                       <button
                         type="button"
                         aria-label="পরিমাণ বাড়ান"
-                        className="grid size-9 place-items-center rounded-r-md hover:bg-secondary disabled:opacity-40"
+                        className="grid size-10 place-items-center rounded-r-md hover:bg-secondary disabled:opacity-40"
                         disabled={l.quantity >= MAX_QTY}
                         onClick={() => onQuantity(l.variant_id, l.quantity + 1)}
                       >
@@ -127,7 +131,7 @@ export function OrderSummary({
           );
         })}
       </ul>
-      <dl className="space-y-1.5 border-t pt-3 text-sm">
+      <dl lang="bn" className="space-y-1.5 border-t pt-3 text-sm">
         <div className="flex justify-between">
           <dt>সাবটোটাল</dt>
           <dd className="tabular-nums">{formatBDT(subtotal)}</dd>
@@ -138,20 +142,20 @@ export function OrderSummary({
             <dd className="tabular-nums">-{formatBDT(quote.discount)}</dd>
           </div>
         ) : null}
-        <div className="flex justify-between">
+        <div className="flex flex-wrap justify-between gap-y-1.5">
           <dt>ডেলিভারি চার্জ{hasZone ? ` (${zoneName(quote.zone!.name)})` : ""}</dt>
           <dd className="tabular-nums">
             {hasZone ? (quote.delivery_fee === 0 ? "ফ্রি" : formatBDT(quote.delivery_fee)) : "জেলা নির্বাচন করুন"}
           </dd>
+          {hasZone && quote.free_delivery_offer ? (
+            <dd className="w-full text-xs font-medium text-success">ফ্রি ডেলিভারি অফার প্রযোজ্য</dd>
+          ) : null}
+          {hasZone && deliveryTime.trim() ? (
+            <dd className="w-full text-xs text-muted-foreground">
+              {fillTemplate(deliveryTime, { min: bnNum(quote.zone!.min_days), max: bnNum(quote.zone!.max_days) })}
+            </dd>
+          ) : null}
         </div>
-        {hasZone && quote.free_delivery_offer ? (
-          <p className="text-xs font-medium text-success">ফ্রি ডেলিভারি অফার প্রযোজ্য</p>
-        ) : null}
-        {hasZone && deliveryTime.trim() ? (
-          <p className="text-xs text-muted-foreground">
-            {fillTemplate(deliveryTime, { min: bnNum(quote.zone!.min_days), max: bnNum(quote.zone!.max_days) })}
-          </p>
-        ) : null}
         <div className="flex justify-between border-t pt-2 text-base font-bold">
           <dt>সর্বমোট</dt>
           <dd className="tabular-nums">{formatBDT(total)}</dd>

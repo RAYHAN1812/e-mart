@@ -169,7 +169,7 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
           </button>
         </form>
         {error ? <p className="text-sm text-destructive">Couldn’t load the report.</p> : null}
-        <div className="overflow-x-auto">
+        <div role="region" aria-label="Sales by source" tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b text-left text-xs text-muted-foreground">
               <tr>

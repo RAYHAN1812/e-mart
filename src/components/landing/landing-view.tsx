@@ -10,7 +10,7 @@ import { SectionBox } from "@/components/landing/section-box";
 import { ShowcaseGallery, type ShowcaseMediaItem } from "@/components/landing/showcase-gallery";
 import { ProductCard, toCardData } from "@/components/store/product-card";
 import { Rating } from "@/components/store/rating";
-import { bnDate } from "@/lib/bn";
+import { bnDate, langOf } from "@/lib/bn";
 import type { ProductCardRow, Review } from "@/lib/catalog/types";
 import { buildVideoEmbedUrl, whatsappUrl, type LandingBanner, type LandingConfig } from "@/lib/landing/config";
 import type { LayoutSection } from "@/lib/landing/config";
@@ -438,6 +438,7 @@ export function LandingView({
 
   return (
     <div
+      lang={langOf([cfg.hero.title_html, cfg.hero.subtitle_html].join(" "))}
       className={cn("lp-root flex min-h-dvh flex-col overflow-x-clip", fontClassName)}
       style={{ ...landingVars(theme), backgroundColor: theme.bg_color, color: theme.text_color } as CSSProperties}
     >

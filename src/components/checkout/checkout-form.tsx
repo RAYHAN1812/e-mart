@@ -200,8 +200,9 @@ export function CheckoutForm({
     if (contact.name.trim().length < 2) e.name = "আপনার নাম লিখুন";
     if (!isBdPhone(contact.phone)) e.phone = "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)";
     if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = "সঠিক ইমেইল ঠিকানা দিন";
-    if (!address.district) e.district = "ডেলিভারি এলাকা নির্বাচন করুন";
+    // In the order of the page: the first one gets the focus.
     if (address.address.trim().length < 5) e.address = "আপনার সম্পূর্ণ ঠিকানা লিখুন";
+    if (!address.district) e.district = "ডেলিভারি এলাকা নির্বাচন করুন";
     return e;
   }, [contact, address]);
 
@@ -297,6 +298,7 @@ export function CheckoutForm({
 
   return (
     <form
+      lang="bn"
       onSubmit={submit}
       noValidate
       className={
@@ -307,7 +309,7 @@ export function CheckoutForm({
     >
       <div className="space-y-6">
         <div aria-hidden="true" className="absolute left-[-9999px] h-px w-px overflow-hidden">
-          <label>
+          <label lang="en">
             Leave this empty
             <input ref={trap} type="text" name="sm_extra" tabIndex={-1} autoComplete="off" />
           </label>

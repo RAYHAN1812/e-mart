@@ -195,7 +195,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                 <>
                   {" "}
                   ·{" "}
-                  <Link href={`/admin/customers/${customer.id}`} className="text-primary hover:underline">
+                  <Link href={`/admin/customers/${customer.id}`} className="text-primary underline underline-offset-2">
                     Profile
                   </Link>
                 </>

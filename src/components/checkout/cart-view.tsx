@@ -87,10 +87,14 @@ export function CartView({ emptyText = "আপনার কার্ট খা�
                   </p>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
-                  <div className="inline-flex items-center rounded-md border">
+                  <div
+                    role="group"
+                    aria-label={q ? `${q.name}: পরিমাণ` : "পরিমাণ"}
+                    className="inline-flex items-center rounded-md border"
+                  >
                     <button
                       type="button"
-                      className="grid size-9 place-items-center hover:bg-secondary disabled:opacity-40"
+                      className="grid size-10 place-items-center hover:bg-secondary disabled:opacity-40"
                       aria-label="কমান"
                       disabled={l.quantity <= 1}
                       onClick={() => setQuantity(l.variantId, l.quantity - 1)}
@@ -102,7 +106,7 @@ export function CartView({ emptyText = "আপনার কার্ট খা�
                     </span>
                     <button
                       type="button"
-                      className="grid size-9 place-items-center hover:bg-secondary disabled:opacity-40"
+                      className="grid size-10 place-items-center hover:bg-secondary disabled:opacity-40"
                       aria-label="বাড়ান"
                       disabled={l.quantity >= MAX_QTY}
                       onClick={() => setQuantity(l.variantId, l.quantity + 1)}
@@ -112,7 +116,8 @@ export function CartView({ emptyText = "আপনার কার্ট খা�
                   </div>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-destructive"
+                    aria-label={q ? `${q.name}: সরান` : undefined}
+                    className="inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-destructive"
                     onClick={() => setQuantity(l.variantId, 0)}
                   >
                     <Trash2 className="size-4" aria-hidden /> সরান

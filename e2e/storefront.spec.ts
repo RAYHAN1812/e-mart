@@ -19,7 +19,7 @@ test("shopper finds a product from the homepage and adds a size to the cart", as
   await expect(page.getByText(/Sold by|SKU|Availability/)).toHaveCount(0);
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   await expect(page.getByRole("button", { name: "কার্টে যোগ হয়েছে" })).toBeVisible();
-  if (!isMobile) await expect(page.getByRole("link", { name: "Cart, 1 item" })).toBeVisible();
+  if (!isMobile) await expect(page.getByRole("link", { name: "Cart (1 item)" })).toBeVisible();
 });
 
 test("product page has Product and Breadcrumb structured data", async ({ page }) => {

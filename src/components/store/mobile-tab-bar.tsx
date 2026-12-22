@@ -32,7 +32,7 @@ function TabBar({ path }: { path: string | null }) {
   if (path?.startsWith("/checkout")) return null;
   return (
     <nav
-      aria-label="Quick links"
+      aria-label="Bottom menu"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
       <ul className="grid grid-cols-5">

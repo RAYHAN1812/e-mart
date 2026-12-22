@@ -101,6 +101,15 @@
   .theme-admin {
     font-size: 0.875rem;
   }
+  /* The product page's buy bar on phones and tablets: the end of the page and what the Tab key reaches stay above it. */
+  @media (max-width: 63.99rem) {
+    [data-buy-bar] {
+      scroll-padding-bottom: 9.5rem !important;
+    }
+    [data-buy-bar] body {
+      padding-bottom: 4.5rem;
+    }
+  }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
   }
@@ -153,7 +162,8 @@
 .announcement-track {
   animation: pasara-marquee 40s linear infinite;
 }
-.announcement-track:hover {
+.announcement-track:hover,
+[data-paused] .announcement-track {
   animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {

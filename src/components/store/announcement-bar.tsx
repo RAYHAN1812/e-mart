@@ -1,5 +1,7 @@
 import { defaultUiSettings, type UiSettings } from "@/lib/ui-settings/schema";
+import { langOf } from "@/lib/bn";
 import { cn } from "@/lib/utils";
+import { TickerPause } from "./ticker-pause";
 
 const DEFAULT_TEXT =
   "Sadid Mart Online Shop-এ আপনাকে স্বাগতম। বাংলাদেশের বিশ্বস্ত অনলাইন শপ। সারা দেশে ক্যাশ অন ডেলিভারি (৪৮ থেকে ৭২ ঘণ্টার মধ্যে নিশ্চিত ডেলিভারি)। সকাল ১০টা থেকে রাত ১০টা পর্যন্ত।";
@@ -20,14 +22,19 @@ export function AnnouncementBar({
 }) {
   if (ticker.hidden) return null;
   const hotline = ticker.showHotline && phone;
-  const line = (
+  /** `copy`: the second run of the text that makes the loop seamless. It can't be reached with the keyboard. */
+  const line = (copy = false) => (
     <span
       className={cn("inline-flex items-center gap-2", ticker.scroll ? "mx-10 shrink-0 whitespace-nowrap" : "flex-wrap")}
     >
-      <span>{text ?? DEFAULT_TEXT}</span>
+      <span lang={langOf(text ?? DEFAULT_TEXT)}>{text ?? DEFAULT_TEXT}</span>
       {hotline ? (
-        <a href={`tel:${phone}`} className="font-bold underline-offset-2 hover:underline">
-          হটলাইন: {phone}
+        <a
+          href={`tel:${phone}`}
+          tabIndex={copy ? -1 : undefined}
+          className="font-bold underline-offset-2 hover:underline"
+        >
+          <span lang="bn">হটলাইন:</span> {phone}
         </a>
       ) : null}
     </span>
@@ -36,7 +43,7 @@ export function AnnouncementBar({
   return (
     <aside
       aria-label="Announcement"
-      className={cn("overflow-hidden", !custom && "bg-primary text-primary-foreground")}
+      className={cn("relative overflow-hidden", !custom && "bg-primary text-primary-foreground")}
       style={custom ? { backgroundColor: ticker.bg ?? undefined, color: ticker.color ?? undefined } : undefined}
     >
       <div
@@ -60,15 +67,16 @@ export function AnnouncementBar({
       >
         {ticker.scroll ? (
           <div className="announcement-track flex w-max" style={{ animationDuration: `${ticker.speed}s` }}>
-            {line}
+            {line()}
             <span aria-hidden="true" className="flex">
-              {line}
+              {line(true)}
             </span>
           </div>
         ) : (
-          line
+          line()
         )}
       </div>
+      {ticker.scroll ? <TickerPause /> : null}
     </aside>
   );
 }

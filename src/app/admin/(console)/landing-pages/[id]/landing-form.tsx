@@ -856,6 +856,7 @@ export function LandingForm({
               <RichTextEditor
                 key={round}
                 id="lp-hero-title"
+                label="Hero title"
                 value={form.config.hero.title_html ?? ""}
                 onChange={(html) => updateCfg("hero", { title_html: html })}
                 placeholder="আপনার প্রোডাক্টের আকর্ষণীয় শিরোনাম লিখুন..."
@@ -870,6 +871,7 @@ export function LandingForm({
               <RichTextEditor
                 key={round}
                 id="lp-hero-sub"
+                label="Hero subtitle"
                 value={form.config.hero.subtitle_html ?? ""}
                 onChange={(html) => updateCfg("hero", { subtitle_html: html })}
                 placeholder="কাস্টমার কেন এই পণ্যটি এখনই কিনবেন সংক্ষেপে লিখুন..."
@@ -1067,6 +1069,7 @@ export function LandingForm({
               <RichTextEditor
                 key={round}
                 id="lp-feat-title"
+                label="Features section title"
                 value={form.config.features.title_html ?? ""}
                 onChange={(html) => updateCfg("features", { title_html: html })}
                 placeholder="কেন এই পণ্যটি নিবেন?"
@@ -1173,6 +1176,7 @@ export function LandingForm({
               <RichTextEditor
                 key={round}
                 id="lp-showcase-title"
+                label="Showcase section title"
                 value={form.config.showcase.title_html ?? ""}
                 onChange={(html) => updateCfg("showcase", { title_html: html })}
                 placeholder="পণ্যের ছবি ও বিস্তারিত দেখুন"
@@ -1504,6 +1508,7 @@ export function LandingForm({
                             variant="ghost"
                             size="sm"
                             className="text-destructive"
+                            aria-label="Remove package"
                             onClick={() =>
                               updateCfg("pricing", {
                                 tiers: form.config.pricing.tiers.filter((_, i) => i !== idx),
@@ -1901,6 +1906,7 @@ export function LandingForm({
                     variant="ghost"
                     size="sm"
                     className="text-destructive"
+                    aria-label="Remove trust badge"
                     onClick={() => updateCfg("trust", { items: form.config.trust.items.filter((_, idx) => idx !== i) })}
                     disabled={!canWrite}
                   >
@@ -1987,6 +1993,7 @@ export function LandingForm({
                         variant="ghost"
                         size="sm"
                         className="text-destructive"
+                        aria-label="Remove question"
                         onClick={() => setForm((p) => ({ ...p, faqs: p.faqs.filter((_, idx) => idx !== i) }))}
                         disabled={!canWrite}
                       >

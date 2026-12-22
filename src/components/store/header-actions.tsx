@@ -9,6 +9,7 @@ function CountBadge({ n }: { n: number }) {
   return (
     <span
       key={n}
+      aria-hidden="true"
       className="tabular absolute -top-1.5 -right-2 grid h-4.5 min-w-4.5 animate-pop place-items-center rounded-full bg-sale px-1 text-[10px] leading-none font-semibold text-white"
     >
       {n > 99 ? "99+" : bnNum(n)}
@@ -23,13 +24,15 @@ export function HeaderActions() {
       <Link
         href="/cart"
         className="flex items-center gap-1.5 rounded-md px-2 py-1.5 transition-colors hover:bg-secondary"
-        aria-label={`Cart, ${cart} items`}
       >
         <span className="relative">
-          <ShoppingBag className="size-7 text-primary" />
+          <ShoppingBag className="size-7 text-primary" aria-hidden="true" />
           <CountBadge n={cart} />
         </span>
-        <span className="hidden text-sm font-semibold lg:inline">Cart</span>
+        <span className="text-sm font-semibold max-lg:sr-only">Cart</span>
+        <span className="sr-only">
+          ({cart} {cart === 1 ? "item" : "items"})
+        </span>
       </Link>
     </nav>
   );

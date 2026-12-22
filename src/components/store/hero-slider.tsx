@@ -2,7 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bnNum } from "@/lib/bn";
 
@@ -21,11 +21,13 @@ const INTERVAL = 6500;
 
 /**
  * Compact crossfading hero. Each indicator fills over the slide's time on screen.
- * Hover, focus or reduced motion stop it.
+ * Hover, focus or reduced motion stop it, and so does the pause button (phones have no hover).
  */
 export function HeroSlider({ slides, className }: { slides: Slide[]; className?: string }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const paused = held || stopped;
   const [still, setStill] = useState(false);
   const touch = useRef<number | null>(null);
   /** Each banner's width / height, so mobile can show the whole picture. Learned when it loads if not known yet. */
@@ -58,10 +60,10 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
       aria-roledescription="carousel"
       aria-label="Promotions"
       className={cn("relative isolate overflow-hidden rounded-2xl bg-primary text-white", className)}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
       onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
         if (touch.current === null) return;
@@ -83,7 +85,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
               key={s.id}
               role="group"
               aria-roledescription="slide"
-              aria-label={`${bnNum(i + 1)}/${bnNum(count)}`}
+              aria-label={`${bnNum(i + 1)} of ${bnNum(count)}`}
               aria-hidden={!active}
               className={cn(
                 "absolute inset-0 transition-opacity duration-1000 ease-out",
@@ -141,13 +143,31 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
             ))}
           </div>
           <div className="flex gap-2">
+            {still ? null : (
+              <button
+                type="button"
+                onClick={() => {
+                  setStopped(!stopped);
+                  // Pressing play means now, not once the pointer has left the banner.
+                  if (stopped) setHeld(false);
+                }}
+                aria-label={stopped ? "Play the slides" : "Pause the slides"}
+                className="grid size-6 place-items-center rounded-full bg-black/35 text-white transition hover:bg-black/60 sm:size-10 sm:border sm:border-white/30 sm:bg-white/10 sm:backdrop-blur sm:hover:bg-white sm:hover:text-foreground"
+              >
+                {stopped ? (
+                  <Play className="size-3 fill-current sm:size-4" aria-hidden="true" />
+                ) : (
+                  <Pause className="size-3 fill-current sm:size-4" aria-hidden="true" />
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => go(index - 1)}
               aria-label="Previous slide"
               className="hidden size-10 place-items-center rounded-full border border-white/30 bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground sm:grid"
             >
-              <ChevronLeft className="size-5" />
+              <ChevronLeft className="size-5" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -155,7 +175,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
               aria-label="Next slide"
               className="hidden size-10 place-items-center rounded-full border border-white/30 bg-white/10 backdrop-blur transition hover:bg-white hover:text-foreground sm:grid"
             >
-              <ChevronRight className="size-5" />
+              <ChevronRight className="size-5" aria-hidden="true" />
             </button>
           </div>
         </div>

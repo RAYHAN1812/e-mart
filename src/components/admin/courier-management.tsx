@@ -84,7 +84,7 @@ export async function CourierManagement({ searchParams, basePath, extraParams = 
               )}
             >
               <span>{courierTabLabel[tab]}</span>
-              <span className="tabular opacity-80">({bnNum(counts[tab])})</span>
+              <span className="tabular">({bnNum(counts[tab])})</span>
             </Link>
           );
         })}

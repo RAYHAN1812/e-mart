@@ -68,7 +68,7 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
         <div>
           <h1 className="text-xl font-semibold">{c.full_name}</h1>
           <p className="text-sm text-muted-foreground">
-            <a href={`tel:${c.phone}`} className="text-primary hover:underline">
+            <a href={`tel:${c.phone}`} className="text-primary underline underline-offset-2">
               {c.phone}
             </a>
             {c.email ? `, ${c.email}` : ""}, customer since {day(c.created_at)} From

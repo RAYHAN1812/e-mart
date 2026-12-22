@@ -10,6 +10,12 @@ export function bnNum(n: number): string {
   return numberFormat.format(n);
 }
 
+/** The language of a text that may be Bangla on an English page, so screen readers pronounce it right. */
+export function langOf(text: string | null | undefined): "bn" | undefined {
+  // Letters only: the ৳ sign is in the same block but stands in English text too.
+  return text && /[\u0985-\u09b9]/.test(text) ? "bn" : undefined;
+}
+
 /** Order and phone numbers are shown as they are. */
 export function bnDigits(s: string): string {
   return s;

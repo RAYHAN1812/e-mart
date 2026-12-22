@@ -9,7 +9,7 @@ import { mediaUrl } from "@/lib/media";
 import { QuickAdd } from "./quick-add";
 import { discountPercent } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { bnNum } from "@/lib/bn";
+import { bnNum, langOf } from "@/lib/bn";
 import type { GridLook } from "@/lib/ui-settings/defaults";
 import { cardLook } from "@/lib/ui-settings/grid-style";
 
@@ -78,7 +78,8 @@ export function ProductCard({
       style={css?.card}
       data-price={product.price}
     >
-      <div className="relative z-[1] aspect-square overflow-hidden rounded-md bg-white">
+      {/* The title's link covers the whole card, so the picture opens the product too. */}
+      <div className="relative aspect-square overflow-hidden rounded-md bg-white">
         <Image
           src={product.imageUrl}
           alt={product.imageAlt}
@@ -91,8 +92,6 @@ export function ProductCard({
             soldOut && "opacity-60 grayscale",
           )}
         />
-        {/* The picture opens the product too; the title link below is the one in the tab order. */}
-        <Link href={`/product/${product.slug}`} tabIndex={-1} aria-hidden="true" className="absolute inset-0" />
         <div className="absolute top-1.5 left-1.5 flex flex-col items-start gap-1">
           {off >= 5 ? (
             <span className="tabular rounded-sm bg-sale px-1.5 py-0.5 text-[11px] font-bold text-white">
@@ -116,7 +115,8 @@ export function ProductCard({
           <h3 className={cn("line-clamp-2 min-h-[2.5em]", css ? "pc-name" : "text-sm leading-snug")} style={css?.title}>
             <Link
               href={`/product/${product.slug}`}
-              className="after:absolute after:inset-0 hover:text-primary hover:underline focus-visible:outline-none"
+              lang={langOf(product.name)}
+              className="after:absolute after:inset-0 after:rounded-lg hover:text-primary hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
             >
               {product.name}
             </Link>

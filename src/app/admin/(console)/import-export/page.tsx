@@ -62,6 +62,7 @@ async function Body() {
             <input
               type="file"
               name="file"
+              aria-label="CSV file"
               accept=".csv,text/csv"
               className="block text-sm file:mr-3 file:rounded-md file:border file:bg-muted file:px-3 file:py-1.5"
             />

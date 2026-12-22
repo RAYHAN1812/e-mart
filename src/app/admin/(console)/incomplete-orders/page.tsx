@@ -129,7 +129,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
                     {r.customer_name || "No name given"}
                   </Link>
                   {r.phone ? (
-                    <a href={`tel:${r.phone}`} className="block text-xs text-primary hover:underline">
+                    <a href={`tel:${r.phone}`} className="block py-1 text-xs text-primary hover:underline">
                       {r.phone}
                     </a>
                   ) : (
@@ -147,7 +147,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
                       )!}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block text-xs text-primary hover:underline"
+                      className="block py-1 text-xs text-primary hover:underline"
                     >
                       WhatsApp follow-up
                     </a>

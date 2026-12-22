@@ -11,19 +11,22 @@ function Grid({ ids, empty }: { ids: string[]; empty: React.ReactNode }) {
   const { items, loading } = useProductCards(ids);
   if (!ids.length) return <>{empty}</>;
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-      {loading
-        ? ids.slice(0, 8).map((id) => (
-            <li key={id}>
-              <Skeleton className="aspect-[4/5] rounded-xl" />
-            </li>
-          ))
-        : items.map((p) => (
-            <li key={p.id}>
-              <ProductCard product={toCardData(p)} />
-            </li>
-          ))}
-    </ul>
+    <>
+      <h2 className="sr-only">Product list</h2>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        {loading
+          ? ids.slice(0, 8).map((id) => (
+              <li key={id}>
+                <Skeleton className="aspect-[4/5] rounded-xl" />
+              </li>
+            ))
+          : items.map((p) => (
+              <li key={p.id}>
+                <ProductCard product={toCardData(p)} />
+              </li>
+            ))}
+      </ul>
+    </>
   );
 }
 

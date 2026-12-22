@@ -276,6 +276,7 @@ export function LandingLayoutEditor({
                 <div className="space-y-2">
                   <RichTextEditor
                     id={`sec-${s.id}-body`}
+                    label="Section text"
                     value={s.body_html}
                     onChange={(html) => patch(i, { body_html: html })}
                     placeholder="Text for this section"

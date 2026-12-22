@@ -76,6 +76,12 @@ export function AddressFields({
         {errors[k]}
       </p>
     ) : null;
+  /** Ties a field to its message, so a screen reader reads both. */
+  const invalid = (k: keyof AddressValue) => ({
+    "aria-invalid": !!errors[k],
+    "aria-describedby": errors[k] ? `${idPrefix}-${k}-err` : undefined,
+  });
+  const scopeOnly = simple || (fees && !scope);
   const outsideChoice = ["outside", "ঢাকার বাইরে", fees?.outside] as const;
   const insideChoice = ["inside", "ঢাকার ভেতরে", fees?.inside] as const;
   const choices = simple ? [outsideChoice, insideChoice] : [insideChoice, outsideChoice];
@@ -84,12 +90,15 @@ export function AddressFields({
       <fieldset className="sm:col-span-3">
         <legend className="mb-2 font-semibold">ডেলিভারি এলাকা</legend>
         <div className="grid gap-2">
-          {choices.map(([k, label, fee]) => (
+          {choices.map(([k, label, fee], i) => (
             <label
               key={k}
               className="flex cursor-pointer items-center gap-3 rounded-md border border-transparent bg-secondary p-3.5 has-checked:border-primary has-checked:bg-primary/5"
             >
               <input
+                // Where the form moves the shopper to when no delivery area is chosen.
+                id={scopeOnly && i === 0 ? `${idPrefix}-district` : undefined}
+                aria-describedby={errors.district ? `${idPrefix}-district-err` : undefined}
                 type="radio"
                 name={`${idPrefix}-scope`}
                 value={k}
@@ -116,7 +125,7 @@ export function AddressFields({
           id={`${idPrefix}-address`}
           className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive md:text-sm"
           value={value.address}
-          aria-invalid={!!errors.address}
+          {...invalid("address")}
           placeholder="বাড়ি নম্বর, রাস্তা, মহল্লা, কাছাকাছি পরিচিত স্থান"
           maxLength={300}
           onChange={(e) => onChange({ ...value, address: e.target.value })}
@@ -125,7 +134,7 @@ export function AddressFields({
         {err("address")}
       </div>
       {scopeRadios}
-      {simple || (fees && !scope) ? null : (
+      {scopeOnly ? null : (
         <>
           <div className={inside ? "hidden" : undefined}>
             <Label htmlFor={`${idPrefix}-division`}>বিভাগ</Label>
@@ -133,7 +142,7 @@ export function AddressFields({
               id={`${idPrefix}-division`}
               className={selectClass}
               value={value.division}
-              aria-invalid={!!errors.division}
+              {...invalid("division")}
               onChange={(e) => onChange({ ...value, division: e.target.value, district: "", area: "" })}
               required
             >
@@ -153,7 +162,7 @@ export function AddressFields({
               className={selectClass}
               value={value.district}
               disabled={!division}
-              aria-invalid={!!errors.district}
+              {...invalid("district")}
               onChange={(e) => onChange({ ...value, district: e.target.value, area: "" })}
               required
             >
@@ -173,7 +182,7 @@ export function AddressFields({
                 id={`${idPrefix}-area`}
                 className={selectClass}
                 value={value.area}
-                aria-invalid={!!errors.area}
+                {...invalid("area")}
                 onChange={(e) => onChange({ ...value, area: e.target.value })}
                 required
               >
@@ -189,7 +198,7 @@ export function AddressFields({
                 id={`${idPrefix}-area`}
                 value={value.area}
                 disabled={!value.district}
-                aria-invalid={!!errors.area}
+                {...invalid("area")}
                 placeholder="যেমন: সদর"
                 maxLength={120}
                 onChange={(e) => onChange({ ...value, area: e.target.value })}

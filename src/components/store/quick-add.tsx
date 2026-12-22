@@ -40,13 +40,14 @@ export function QuickAdd({
   );
   if (hasOptions || !variantId)
     return (
-      <Link href={`/product/${slug}`} aria-label={label} className={base} style={style}>
+      <Link href={`/product/${slug}`} lang="bn" aria-label={label} className={base} style={style}>
         {content}
       </Link>
     );
   return (
     <button
       type="button"
+      lang="bn"
       aria-label={label}
       className={base}
       style={style}

@@ -12,7 +12,7 @@ export type ButtonKey = (typeof BUTTON_KEYS)[number];
 export const BUTTON_META: Record<ButtonKey, { label: string; sample: string; bg: string; fg: string }> = {
   order: { label: "অর্ডার করুন", sample: "অর্ডার করুন", bg: "#FF7900", fg: "#1A1A1A" },
   cart: { label: "কার্টে যোগ করুন", sample: "কার্টে যোগ করুন", bg: "#FFFFFF", fg: "#006B43" },
-  whatsapp: { label: "WhatsApp", sample: "WhatsApp Message", bg: "#1B8A3B", fg: "#FFFFFF" },
+  whatsapp: { label: "WhatsApp", sample: "WhatsApp Message", bg: "#1B883A", fg: "#FFFFFF" },
   messenger: { label: "Messenger", sample: "মেসেজ করতে ক্লিক করুন", bg: "#006AFF", fg: "#FFFFFF" },
   call: { label: "কল করুন", sample: "কল করুন", bg: "#006B43", fg: "#FFFFFF" },
 };
