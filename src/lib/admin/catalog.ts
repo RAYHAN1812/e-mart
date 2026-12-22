@@ -103,6 +103,8 @@ export type EditableProduct = {
   is_featured: boolean;
   package_select: boolean;
   text_style: TextStyles;
+  status_line: string;
+  estimated_delivery_line: string;
   warranty: string;
   delivery_note: string;
   extra_delivery_fee: number;
@@ -140,10 +142,17 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
   // Read separately so the editor still opens if this column isn't in the database yet.
   const styleRow = await db.from("products").select("text_style").eq("id", id).maybeSingle();
   const text_style = styleRow.error ? {} : cleanStyles((styleRow.data as { text_style?: unknown } | null)?.text_style);
+  const linesRow = await db.from("products").select("status_line, estimated_delivery_line").eq("id", id).maybeSingle();
+  const lines = (linesRow.error ? null : linesRow.data) as {
+    status_line: string | null;
+    estimated_delivery_line: string | null;
+  } | null;
   const byPos = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
   return {
     ...data,
     text_style,
+    status_line: lines?.status_line ?? "",
+    estimated_delivery_line: lines?.estimated_delivery_line ?? "",
     brand_id: data.brand_id,
     short_description: data.short_description ?? "",
     description: data.description ?? "",

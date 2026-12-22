@@ -71,6 +71,9 @@ export const productSchema = z
     is_featured: z.boolean(),
     package_select: z.boolean().optional(),
     text_style: z.unknown().optional(),
+    // Optional product-page lines: blank is fine and stored as empty.
+    status_line: text(200).optional(),
+    estimated_delivery_line: text(200).optional(),
     warranty: text(300),
     delivery_note: text(300),
     extra_delivery_fee: deliveryPaisaSchema,

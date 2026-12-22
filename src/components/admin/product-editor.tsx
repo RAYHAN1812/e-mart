@@ -168,6 +168,8 @@ export function ProductEditor({
     status: product?.status ?? "draft",
     is_featured: product?.is_featured ?? false,
     text_style: (product?.text_style ?? {}) as TextStyles,
+    status_line: product?.status_line ?? "",
+    estimated_delivery_line: product?.estimated_delivery_line ?? "",
     warranty: product?.warranty ?? "",
     delivery_note: product?.delivery_note ?? "",
     extra_delivery_fee: takaStr(product?.extra_delivery_fee ?? 0),
@@ -432,6 +434,8 @@ export function ProductEditor({
       is_featured: p.is_featured,
       package_select: isPackageMode,
       text_style: cleanStyles(p.text_style),
+      status_line: p.status_line,
+      estimated_delivery_line: p.estimated_delivery_line,
       warranty: p.warranty,
       delivery_note: p.delivery_note,
       extra_delivery_fee: extraFee,
@@ -1470,6 +1474,30 @@ export function ProductEditor({
               </div>
             )}
 
+            <Labeled
+              label="Status line (optional)"
+              hint="Shown on the product page as “বর্তমান অবস্থা: …”. Leave blank to hide it."
+            >
+              <input
+                className={field}
+                value={p.status_line}
+                maxLength={200}
+                onChange={(e) => set("status_line", e.target.value)}
+                placeholder="For example: স্টকে আছে"
+              />
+            </Labeled>
+            <Labeled
+              label="Estimated delivery line (optional)"
+              hint="Shown on the product page as “আনুমানিক ডেলিভারি: …”. Leave blank to hide it."
+            >
+              <input
+                className={field}
+                value={p.estimated_delivery_line}
+                maxLength={200}
+                onChange={(e) => set("estimated_delivery_line", e.target.value)}
+                placeholder="For example: ৩–৫ দিনের মধ্যে"
+              />
+            </Labeled>
             <Labeled label="Warranty">
               <input
                 className={field}

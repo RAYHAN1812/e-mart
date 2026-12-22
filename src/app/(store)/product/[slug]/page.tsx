@@ -13,6 +13,7 @@ import { ProductGallery } from "@/components/product/gallery";
 import { ProductTabs } from "@/components/product/product-tabs";
 import { ContactButtons, ContactFloat } from "@/components/product/contact-buttons";
 import { getUiSettings } from "@/lib/ui-settings/get";
+import { ProductInfoLines } from "@/components/product/info-lines";
 import { PurchasePanel } from "@/components/product/purchase-panel";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { ProductRail } from "@/components/store/product-grid";
@@ -280,6 +281,10 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                   <Countdown endsAt={flashEnds} tone="light" />
                 </div>
               ) : null}
+              <ProductInfoLines
+                statusLine={product.status_line}
+                estimatedDeliveryLine={product.estimated_delivery_line}
+              />
             </>
           }
         />

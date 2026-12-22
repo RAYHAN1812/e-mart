@@ -140,4 +140,27 @@ describe("productSchema validation", () => {
     expect(productSchema.safeParse({ ...baseProduct, free_delivery_min_qty: 1 }).success).toBe(false);
     expect(productSchema.safeParse({ ...baseProduct, free_delivery_min_qty: 100 }).success).toBe(false);
   });
+
+  describe("optional status and estimated delivery lines", () => {
+    it("accepts a product with both lines missing, blank or filled", () => {
+      expect(productSchema.safeParse(baseProduct).success).toBe(true);
+      expect(productSchema.safeParse({ ...baseProduct, status_line: "", estimated_delivery_line: "" }).success).toBe(
+        true,
+      );
+      expect(productSchema.safeParse({ ...baseProduct, status_line: "   ", estimated_delivery_line: "" }).success).toBe(
+        true,
+      );
+      const filled = productSchema.safeParse({
+        ...baseProduct,
+        status_line: "স্টকে আছে",
+        estimated_delivery_line: "৩–৫ দিন",
+      });
+      expect(filled.success && filled.data.status_line).toBe("স্টকে আছে");
+    });
+    it("accepts either line alone and rejects only an over-long one", () => {
+      expect(productSchema.safeParse({ ...baseProduct, status_line: "x" }).success).toBe(true);
+      expect(productSchema.safeParse({ ...baseProduct, estimated_delivery_line: "x" }).success).toBe(true);
+      expect(productSchema.safeParse({ ...baseProduct, status_line: "x".repeat(201) }).success).toBe(false);
+    });
+  });
 });

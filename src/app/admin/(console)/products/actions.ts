@@ -42,6 +42,20 @@ export async function saveProduct(input: ProductInput): Promise<SaveState> {
     if (r.error)
       return { error: "Saved, but the text styling could not be updated. Apply the latest database update." };
   }
+  if (parsed.data.status_line !== undefined || parsed.data.estimated_delivery_line !== undefined) {
+    // Blank clears the line (stored as NULL); the product page then hides it.
+    const r = await db
+      .from("products")
+      .update({
+        status_line: parsed.data.status_line?.trim() || null,
+        estimated_delivery_line: parsed.data.estimated_delivery_line?.trim() || null,
+      })
+      .eq("id", data as string);
+    if (r.error)
+      return {
+        error: "Saved, but the status and delivery lines could not be updated. Apply the latest database update.",
+      };
+  }
   updateTag(CATALOG_TAG);
   return { savedId: data as string };
 }
