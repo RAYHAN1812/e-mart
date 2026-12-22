@@ -110,6 +110,18 @@ export async function saveLandingPageConfig(input: LandingSaveInput): Promise<La
     img.path = r.path;
   }
 
+  for (const b of v.config.banners.items) {
+    const r = await toStored(b.image_path);
+    if ("error" in r) return { error: r.error };
+    b.image_path = r.path;
+  }
+  for (const sec of v.config.layout.sections) {
+    if (!sec.image_path) continue;
+    const r = await toStored(sec.image_path);
+    if ("error" in r) return { error: r.error };
+    sec.image_path = r.path;
+  }
+
   const row = {
     product_id: v.product_id,
     slug: v.slug,

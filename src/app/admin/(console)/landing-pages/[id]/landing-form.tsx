@@ -48,7 +48,11 @@ import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { importLandingImageUrl, saveLandingPageConfig, uploadLandingImage } from "../actions";
 import { CreateLandingProduct } from "./create-product";
+import { areaCls, ColorInput, fieldCls, makeId, SectionCard } from "./form-bits";
+import { LandingBannersEditor } from "./landing-banners";
+import { LandingLayoutEditor } from "./landing-layout";
 import { LandingReviewsEditor } from "./landing-reviews";
+import { LandingTypographyEditor } from "./landing-typography";
 import { LandingLivePreview, type PreviewProduct } from "./live-preview";
 
 export type LandingFormValue = {
@@ -69,92 +73,12 @@ export type LandingFormValue = {
   config: LandingConfig;
 };
 
-const fieldCls = "flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
-const areaCls = "flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
-
 const slugify = (s: string) =>
   s
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
-
-const makeId = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2, 8)}`;
-
-function SectionCard({
-  icon: Icon,
-  title,
-  subtitle,
-  children,
-  action,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-xl border bg-card shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-secondary/25 px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Icon className="size-4" aria-hidden />
-          </span>
-          <div>
-            <h2 className="text-sm font-semibold">{title}</h2>
-            {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
-          </div>
-        </div>
-        {action}
-      </div>
-      <div className="space-y-4 p-4">{children}</div>
-    </section>
-  );
-}
-
-function ColorInput({
-  id,
-  label,
-  hint,
-  value,
-  onChange,
-  disabled,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  value: string;
-  onChange: (hex: string) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="space-y-1">
-      <Label htmlFor={id} className="text-xs font-medium">
-        {label}
-      </Label>
-      <div className="flex items-center gap-2">
-        <input
-          type="color"
-          id={id}
-          value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : "#006B43"}
-          onChange={(e) => onChange(e.target.value.toUpperCase())}
-          disabled={disabled}
-          className="h-9 w-12 cursor-pointer rounded border border-input bg-background p-0.5 disabled:opacity-50"
-        />
-        <Input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          disabled={disabled}
-          maxLength={7}
-          className="h-9 font-mono text-xs uppercase"
-          aria-label={`${label} hex code`}
-        />
-      </div>
-      {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
-    </div>
-  );
-}
 
 export function LandingForm({
   initial,
@@ -316,6 +240,14 @@ export function LandingForm({
     if (target < 0 || target >= next.length) return;
     [next[idx], next[target]] = [next[target]!, next[idx]!];
     updateCfg("features", { items: next });
+  };
+
+  const moveShowcase = (idx: number, dir: -1 | 1) => {
+    const next = [...form.config.showcase.images];
+    const target = idx + dir;
+    if (target < 0 || target >= next.length) return;
+    [next[idx], next[target]] = [next[target]!, next[idx]!];
+    updateCfg("showcase", { images: next });
   };
 
   const addTier = () => {
@@ -1190,6 +1122,26 @@ export function LandingForm({
                         >
                           <Trash2 className="size-3" />
                         </button>
+                        <div className="absolute bottom-1 left-1 flex gap-1">
+                          <button
+                            type="button"
+                            disabled={!canWrite || i === 0}
+                            onClick={() => moveShowcase(i, -1)}
+                            aria-label="Move image earlier"
+                            className="grid size-6 place-items-center rounded-full bg-black/65 text-white disabled:opacity-30"
+                          >
+                            <ArrowUp className="size-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!canWrite || i === form.config.showcase.images.length - 1}
+                            onClick={() => moveShowcase(i, 1)}
+                            aria-label="Move image later"
+                            className="grid size-6 place-items-center rounded-full bg-black/65 text-white disabled:opacity-30"
+                          >
+                            <ArrowDown className="size-3" />
+                          </button>
+                        </div>
                       </div>
                       <Input
                         value={img.alt ?? ""}
@@ -1208,6 +1160,61 @@ export function LandingForm({
                 })}
               </div>
             )}
+          </SectionCard>
+
+          {/* Banners */}
+          <SectionCard
+            icon={Megaphone}
+            title="Banners"
+            subtitle="Several banners with their own position, screens and schedule (Dhaka time)"
+          >
+            <LandingBannersEditor
+              items={form.config.banners.items}
+              onChange={(items) => updateCfg("banners", { items })}
+              canWrite={canWrite}
+              onError={setUploadError}
+            />
+          </SectionCard>
+
+          {/* Landing-only product text */}
+          <SectionCard
+            icon={Tag}
+            title="Product text for this page only"
+            subtitle="Replaces the product name and description on this landing page. The store product is not changed"
+          >
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label htmlFor="ov-name" className="text-xs font-medium">
+                  Display name
+                </Label>
+                <Input
+                  id="ov-name"
+                  value={form.config.overrides.product_name}
+                  maxLength={160}
+                  disabled={!canWrite}
+                  placeholder={selectedProduct?.name ?? "Product name"}
+                  onChange={(e) => updateCfg("overrides", { product_name: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ov-desc" className="text-xs font-medium">
+                  Description
+                </Label>
+                <textarea
+                  id="ov-desc"
+                  rows={4}
+                  maxLength={4000}
+                  className={areaCls}
+                  disabled={!canWrite}
+                  value={form.config.overrides.short_description}
+                  placeholder="Empty uses the product's own description"
+                  onChange={(e) => updateCfg("overrides", { short_description: e.target.value })}
+                />
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Orders still record the real product name, price and variant.
+              </p>
+            </div>
           </SectionCard>
 
           {/* 💰 Pricing Configuration */}
@@ -1521,6 +1528,42 @@ export function LandingForm({
                 disabled={!canWrite}
               />
             </div>
+          </SectionCard>
+
+          {/* Typography */}
+          <SectionCard
+            icon={Palette}
+            title="Typography"
+            subtitle="Font, size, weight, colour and alignment for each part, separately for phones and larger screens"
+          >
+            <LandingTypographyEditor
+              value={form.config.typography}
+              onChange={(typography) => setForm((p) => ({ ...p, config: { ...p.config, typography } }))}
+              canWrite={canWrite}
+            />
+          </SectionCard>
+
+          {/* Page sections */}
+          <SectionCard
+            icon={LayoutGrid}
+            title="Page sections"
+            subtitle="Add, edit, delete, turn on or off and reorder the sections under the hero"
+          >
+            <LandingLayoutEditor
+              config={form.config}
+              canWrite={canWrite}
+              onError={setUploadError}
+              onChange={({ sections, show }) =>
+                setForm((p) => ({
+                  ...p,
+                  config: {
+                    ...p.config,
+                    layout: { sections },
+                    sections: { ...p.config.sections, ...show },
+                  },
+                }))
+              }
+            />
           </SectionCard>
 
           {/* 🛡️ Trust Strip & Urgency */}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BENGALI_FONTS, ENGLISH_FONTS } from "@/lib/typography/catalog";
 import { sanitizeRichText } from "./rich-text";
 
 const hexColor = z
@@ -153,6 +154,81 @@ export const landingReviewSchema = z.object({
   published: z.boolean().default(false),
 });
 export type LandingReview = z.infer<typeof landingReviewSchema>;
+
+/** A link a banner or button may use: this page's order form, a site path, or an https address. */
+const safeLink = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(
+    (v) => !v || v === "#order" || /^https:\/\/[^\s]+$/.test(v) || /^\/(?!\/)[A-Za-z0-9/_.?=&#%-]*$/.test(v),
+    "Use #order, a site path like /products, or an https:// link",
+  );
+
+/** Local Dhaka time as typed in a datetime-local box: 2026-12-25T18:30. Empty means no limit. */
+const dhakaDateTime = z
+  .string()
+  .trim()
+  .regex(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/, "Use a date and time")
+  .optional()
+  .default("");
+
+/** Per-element typography. Every value is optional: empty keeps the page's own style for that element. */
+export const TYPO_FONT_IDS = [...BENGALI_FONTS, ...ENGLISH_FONTS].map((f) => f.id) as [string, ...string[]];
+export const TYPO_WEIGHTS = [400, 500, 600, 700, 800] as const;
+const deviceStyleSchema = z.object({
+  size: z.coerce.number().int().min(10).max(96).nullable().default(null),
+  weight: z.coerce
+    .number()
+    .refine((n) => (TYPO_WEIGHTS as readonly number[]).includes(n), "Weight must be 400 to 800")
+    .nullable()
+    .default(null),
+  align: z.enum(["left", "center", "right"]).nullable().default(null),
+});
+export const elementStyleSchema = z.object({
+  font: z.enum(TYPO_FONT_IDS).nullable().default(null),
+  color: hexColor.nullable().default(null),
+  desktop: deviceStyleSchema.default({ size: null, weight: null, align: null }),
+  mobile: deviceStyleSchema.default({ size: null, weight: null, align: null }),
+});
+export type ElementStyle = z.infer<typeof elementStyleSchema>;
+
+/** Sections the page can show. The order form and the hero cannot be removed. */
+export const BUILTIN_SECTIONS = ["media", "trust", "features", "showcase", "description", "reviews", "faq"] as const;
+export const SECTION_TYPES = [...BUILTIN_SECTIONS, "order", "text", "image"] as const;
+export type SectionType = (typeof SECTION_TYPES)[number];
+export const layoutSectionSchema = z.object({
+  id: z.string().min(1).max(60),
+  type: z.enum(SECTION_TYPES),
+  enabled: z.boolean().default(true),
+  // Used by custom "text" and "image" sections only.
+  title: z.string().trim().max(160).optional().default(""),
+  body_html: z
+    .string()
+    .max(4000)
+    .optional()
+    .default("")
+    .transform((v) => sanitizeRichText(v, 4000)),
+  image_path: safeMediaPath.optional().default(""),
+  image_alt: z.string().trim().max(200).optional().default(""),
+  button_label: z.string().trim().max(60).optional().default(""),
+  button_url: safeLink.optional().default(""),
+});
+export type LayoutSection = z.infer<typeof layoutSectionSchema>;
+
+export const BANNER_POSITIONS = ["top", "after_hero", "before_order"] as const;
+export const bannerSchema = z.object({
+  id: z.string().min(1).max(60),
+  enabled: z.boolean().default(true),
+  image_path: safeMediaPath.refine((v) => v.length > 0, "Banner image required"),
+  alt: z.string().trim().max(200).optional().default(""),
+  link_url: safeLink.optional().default(""),
+  position: z.enum(BANNER_POSITIONS).default("after_hero"),
+  device: z.enum(["all", "mobile", "desktop"]).default("all"),
+  starts_at: dhakaDateTime,
+  ends_at: dhakaDateTime,
+});
+export type LandingBanner = z.infer<typeof bannerSchema>;
 
 export const landingConfigSchema = z.object({
   header: z
@@ -331,6 +407,18 @@ export const landingConfigSchema = z.object({
     })
     .default({ meta_description: "" }),
   reviews: z.object({ items: z.array(landingReviewSchema).max(30).default([]) }).default({ items: [] }),
+  /** Style per element key (see TYPO_ELEMENTS). Unknown keys are dropped. */
+  typography: z.record(z.string(), elementStyleSchema).default({}),
+  /** Order of the page sections. Empty means the standard order. */
+  layout: z.object({ sections: z.array(layoutSectionSchema).max(24).default([]) }).default({ sections: [] }),
+  banners: z.object({ items: z.array(bannerSchema).max(10).default([]) }).default({ items: [] }),
+  /** Text shown on this landing page instead of the product's own. Orders still record the real product. */
+  overrides: z
+    .object({
+      product_name: z.string().trim().max(160).optional().default(""),
+      short_description: z.string().trim().max(4000).optional().default(""),
+    })
+    .default({ product_name: "", short_description: "" }),
 });
 
 export type LandingConfig = z.infer<typeof landingConfigSchema>;
@@ -420,6 +508,10 @@ export function defaultLandingConfig(): LandingConfig {
       meta_description: "",
     },
     reviews: { items: [] },
+    typography: {},
+    layout: { sections: [] },
+    banners: { items: [] },
+    overrides: { product_name: "", short_description: "" },
   };
 }
 
@@ -499,6 +591,11 @@ export function normalizeLandingConfig(
       ...base.reviews,
       ...(isObj(obj.reviews) ? obj.reviews : {}),
     },
+    // One bad entry is dropped on its own; it never resets the rest of the page's settings.
+    typography: cleanTypography(obj.typography),
+    layout: { sections: cleanList(isObj(obj.layout) ? obj.layout.sections : null, layoutSectionSchema, 24) },
+    banners: { items: cleanList(isObj(obj.banners) ? obj.banners.items : null, bannerSchema, 10) },
+    overrides: { ...base.overrides, ...(isObj(obj.overrides) ? obj.overrides : {}) },
   };
   const parsed = landingConfigSchema.safeParse(merged);
   if (!parsed.success) return base;
@@ -514,6 +611,27 @@ export function normalizeLandingConfig(
   }
   if (!isObj(obj.countdown) && legacy?.offer_ends_at) {
     out.countdown.enabled = true;
+  }
+  return out;
+}
+
+function cleanList<T>(raw: unknown, schema: z.ZodType<T>, max: number): T[] {
+  if (!Array.isArray(raw)) return [];
+  const out: T[] = [];
+  for (const item of raw.slice(0, max)) {
+    const r = schema.safeParse(item);
+    if (r.success) out.push(r.data);
+  }
+  return out;
+}
+
+function cleanTypography(raw: unknown): Record<string, ElementStyle> {
+  if (!isObj(raw)) return {};
+  const out: Record<string, ElementStyle> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!/^[a-z_]{2,30}$/.test(k)) continue;
+    const r = elementStyleSchema.safeParse(v);
+    if (r.success) out[k] = r.data;
   }
   return out;
 }
