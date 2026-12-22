@@ -71,7 +71,7 @@ test("owner edits an order, totals follow, history is kept, comments can be edit
   await page.goto("/admin/orders");
   const row = page.getByRole("row").nth(1);
   const number = (await row.getByRole("cell").first().textContent())!.trim();
-  await row.getByRole("link", { name: `View order #${number}` }).click();
+  await row.getByRole("link", { name: `View order ${number}` }).click();
   await page.locator("section", { hasText: "Edit order" }).getByRole("button", { name: "Edit", exact: true }).click();
   const address = `E2E edited address ${Date.now()}`;
   await page.getByLabel("Full address").fill(address);
