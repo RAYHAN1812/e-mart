@@ -227,6 +227,8 @@ export const offerSchema = z.object({
   price: z.coerce.number().int().min(1).max(999_999_999),
   original_price: z.coerce.number().int().min(1).max(999_999_999).nullable().default(null),
   enabled: z.boolean().default(true),
+  /** The owner confirmed a deep discount (see offer-guard.ts). */
+  confirmed: z.boolean().default(false),
 });
 export type LandingOffer = z.infer<typeof offerSchema>;
 

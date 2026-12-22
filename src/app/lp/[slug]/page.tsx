@@ -17,6 +17,7 @@ import { getProductBySlug, getReviews } from "@/lib/catalog/queries";
 import { deliveryFees, enabledPaymentMethods } from "@/lib/checkout/server";
 import { fontClasses } from "@/app/fonts";
 import { whatsappUrl, type LandingBanner, type LayoutSection } from "@/lib/landing/config";
+import { MIN_PERCENT_OF_STORE_PRICE } from "@/lib/landing/offer-guard";
 import { bannerCountdown, bannersAt, currentTimeMs, resolveLayout, sectionOn } from "@/lib/landing/layout";
 import { landingFontIds, landingTypographyCss } from "@/lib/landing/typography";
 import { embedUrl, getLandingPage, getLandingPagePreview } from "@/lib/landing/queries";
@@ -92,7 +93,9 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
   // This page's own prices. Checkout re-checks them in the database, so a wrong value here can only show, never charge.
   const offers = new Map(cfg.offers.items.filter((o) => o.enabled).map((o) => [o.variant_id, o]));
   const variants = product.variants.map((v) => {
-    const offer = offers.get(v.id);
+    const found = offers.get(v.id);
+    // Same floor as the database, so what is shown is what can be charged.
+    const offer = found && found.price >= Math.ceil((v.price * MIN_PERCENT_OF_STORE_PRICE) / 100) ? found : undefined;
     const normal = flash.get(v.id) ?? v.price;
     return {
       id: v.id,

@@ -96,4 +96,96 @@ describe("landing promotional prices", () => {
     const items = [{ variant_id: ids.kettle, quantity: 1, landing: "kettle-offer" }];
     await expect(placeOrder(c, orderPayload({ items, expected_total: 100 }))).rejects.toThrow(/total_changed/);
   });
+
+  it("discount coupons apply to the landing price, never to the store price", async () => {
+    await page();
+    await c.query(
+      `insert into public.coupons (code, kind, value) values ('FLAT50', 'fixed', 5000), ('TEN', 'percent', 10)`,
+    );
+    const flat = await placeOrder(
+      c,
+      orderPayload({
+        coupon_code: "FLAT50",
+        items: [{ variant_id: ids.kettle, quantity: 1, landing: "kettle-offer" }],
+      }),
+    );
+    expect(flat.grand_total).toBe(120000 - 5000 + 7000);
+    const pct = await placeOrder(
+      c,
+      orderPayload({
+        coupon_code: "TEN",
+        customer: { name: "Other Buyer", phone: "01711000001" },
+        items: [{ variant_id: ids.kettle, quantity: 2, landing: "kettle-offer" }],
+      }),
+    );
+    expect(pct.grand_total).toBe(240000 - 24000); // over the free-delivery threshold, so no delivery fee
+    expect(await price()).toBe(165000);
+  });
+
+  it("with a flash sale running, the lower of the two prices wins and the flash sale is only used when it wins", async () => {
+    await c.query(`with f as (insert into public.flash_sales (name, starts_at, ends_at) values ('Flash', now() - interval '1 hour', now() + interval '1 hour') returning id)
+      insert into public.flash_sale_items (flash_sale_id, variant_id, sale_price, quantity_limit) select id, '${ids.kettle}', 140000, 5 from f`);
+    await page(); // landing 120000 is lower than flash 140000
+    const low = await quote([{ variant_id: ids.kettle, quantity: 1, landing: "kettle-offer" }]);
+    expect(low.lines[0]).toMatchObject({ unit_price: 120000, landing_price_applied: true });
+    const o = await placeOrder(
+      c,
+      orderPayload({ items: [{ variant_id: ids.kettle, quantity: 1, landing: "kettle-offer" }] }),
+    );
+    expect(o.grand_total).toBe(120000 + 7000);
+    const sold = await c.query("select sold_quantity from public.flash_sale_items where variant_id = $1", [ids.kettle]);
+    expect(Number(sold.rows[0].sold_quantity)).toBe(0); // the flash sale stock was not used
+
+    await c.query("delete from public.landing_pages");
+    await page({ offers: [{ variant_id: ids.kettle, price: 150000 }] }); // landing 150000 is higher than flash 140000
+    const high = await quote([{ variant_id: ids.kettle, quantity: 1, landing: "kettle-offer" }]);
+    expect(high.lines[0]).toMatchObject({ unit_price: 140000, landing_price_applied: false });
+    const sale = await placeOrder(
+      c,
+      orderPayload({
+        customer: { name: "Flash Buyer", phone: "01711000002" },
+        items: [{ variant_id: ids.kettle, quantity: 1, landing: "kettle-offer" }],
+      }),
+    );
+    expect(sale.grand_total).toBe(140000 + 7000);
+    const used = await c.query("select sold_quantity from public.flash_sale_items where variant_id = $1", [ids.kettle]);
+    expect(Number(used.rows[0].sold_quantity)).toBe(1);
+  });
+
+  it("ignore a price below cost or below 10% of the store price, and accept one at the floor", async () => {
+    const at = async (p: number) => {
+      await c.query("delete from public.landing_pages");
+      await page({ offers: [{ variant_id: ids.kettle, price: p }] });
+      return (await quote([{ variant_id: ids.kettle, quantity: 1, landing: "kettle-offer" }])).lines[0]!;
+    };
+    expect((await at(109999)).unit_price).toBe(165000); // cost price is 110000
+    expect((await at(16500)).unit_price).toBe(165000); // above 10% but below cost
+    expect((await at(110000)).unit_price).toBe(110000); // exactly the cost price
+    await c.query("update public.product_variants set cost_price = null where id = $1", [ids.kettle]);
+    expect((await at(16499)).unit_price).toBe(165000); // below 10% of 165000
+    expect((await at(16500)).unit_price).toBe(16500); // exactly 10%
+  });
+
+  it("scale with quantity and apply per option of a package", async () => {
+    await c.query(
+      `insert into public.product_variants (product_id, sku, title, price) values ($1, 'KETTLE-PACK2', 'Pack of 2', 300000)`,
+      [KETTLE_PRODUCT],
+    );
+    const pack = (await c.query("select id from public.product_variants where sku = 'KETTLE-PACK2'")).rows[0]
+      .id as string;
+    await page({
+      offers: [
+        { variant_id: ids.kettle, price: 120000 },
+        { variant_id: pack, price: 220000 },
+      ],
+    });
+    const q = await quote([
+      { variant_id: ids.kettle, quantity: 3, landing: "kettle-offer" },
+      { variant_id: pack, quantity: 2, landing: "kettle-offer" },
+    ]);
+    expect(q.lines.map((l) => l.unit_price)).toEqual([120000, 220000]);
+    expect(q.subtotal).toBe(3 * 120000 + 2 * 220000);
+    const only = await quote([{ variant_id: pack, quantity: 1 }]);
+    expect(only.lines[0]!.unit_price).toBe(300000);
+  });
 });

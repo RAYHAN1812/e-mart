@@ -2,6 +2,7 @@
 import { formatBDT } from "@/lib/money";
 import type { LandingOffer } from "@/lib/landing/config";
 import type { PreviewProduct } from "./live-preview";
+import { landingPriceCheck } from "@/lib/landing/offer-guard";
 import { fieldCls } from "./form-bits";
 
 /** "123.45" to 12345 paisa without floating point. Empty or invalid returns null. */
@@ -36,7 +37,10 @@ export function LandingOffersEditor({
     const rest = items.filter((o) => o.variant_id !== variantId);
     if (patch === null) return onChange(rest);
     const cur = items.find((o) => o.variant_id === variantId);
-    onChange([...rest, { variant_id: variantId, price: 1, original_price: null, enabled: true, ...cur, ...patch }]);
+    onChange([
+      ...rest,
+      { variant_id: variantId, price: 1, original_price: null, enabled: true, confirmed: false, ...cur, ...patch },
+    ]);
   };
   return (
     <div className="space-y-3">
@@ -99,10 +103,54 @@ export function LandingOffersEditor({
                 />
                 Use this price
               </label>
+              {o ? (
+                <OfferNotice
+                  offer={o}
+                  storePrice={v.price}
+                  canWrite={canWrite}
+                  onConfirm={(confirmed) => upsert(v.id, { confirmed })}
+                />
+              ) : null}
             </li>
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+function OfferNotice({
+  offer,
+  storePrice,
+  canWrite,
+  onConfirm,
+}: {
+  offer: LandingOffer;
+  storePrice: number;
+  canWrite: boolean;
+  onConfirm: (v: boolean) => void;
+}) {
+  const c = landingPriceCheck({ price: offer.price, originalPrice: offer.original_price, storePrice });
+  if (c.level === "ok") return null;
+  return (
+    <div
+      data-offer-notice={c.level}
+      className={`text-xs sm:col-span-4 ${c.level === "block" ? "text-destructive" : "text-amber-700"}`}
+    >
+      <p>{c.message}</p>
+      {c.level === "confirm" ? (
+        <label className="mt-1 inline-flex items-center gap-1.5">
+          <input
+            type="checkbox"
+            className="accent-primary"
+            checked={offer.confirmed}
+            disabled={!canWrite}
+            aria-label="Confirm large discount"
+            onChange={(e) => onConfirm(e.target.checked)}
+          />
+          Yes, this large discount is intended
+        </label>
+      ) : null}
     </div>
   );
 }

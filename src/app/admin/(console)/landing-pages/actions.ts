@@ -3,8 +3,10 @@ import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/session";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { landingConfigSchema, type LandingConfig } from "@/lib/landing/config";
 import { stripRichText } from "@/lib/landing/rich-text";
+import { landingPriceCheck } from "@/lib/landing/offer-guard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { fetchRemoteImage } from "@/lib/remote-image";
 import { checkImage } from "@/lib/uploads";
@@ -110,13 +112,30 @@ export async function saveLandingPageConfig(input: LandingSaveInput): Promise<La
     img.path = r.path;
   }
 
-  // A landing price may only be set for a variant of the chosen product.
+  // A landing price may only be set for a variant of the chosen product, and must pass the price safety checks.
   if (v.config.offers.items.length) {
-    const own = await createSupabaseServerClient();
-    const { data: vs } = await own.from("product_variants").select("id").eq("product_id", v.product_id);
-    const allowed = new Set((vs ?? []).map((x: { id: string }) => x.id));
-    if (v.config.offers.items.some((o) => !allowed.has(o.variant_id)))
-      return { error: "A landing price is set for an option that is not part of the chosen product." };
+    // Cost price is hidden from staff sessions, so it is read with the server key here (the caller has already been
+    // checked for marketing.write above) and only used to refuse a price below cost, never sent to the browser.
+    const { data: vs } = await createSupabaseAdminClient()
+      .from("product_variants")
+      .select("id, title, price, cost_price")
+      .eq("product_id", v.product_id);
+    const rows = new Map(
+      (vs ?? []).map((x: { id: string; title: string; price: number; cost_price: number | null }) => [x.id, x]),
+    );
+    for (const o of v.config.offers.items) {
+      const row = rows.get(o.variant_id);
+      if (!row) return { error: "A landing price is set for an option that is not part of the chosen product." };
+      if (!o.enabled) continue;
+      const c = landingPriceCheck({
+        price: o.price,
+        originalPrice: o.original_price,
+        storePrice: row.price,
+        costPrice: row.cost_price,
+      });
+      if (c.level === "block") return { error: `${row.title}: ${c.message}` };
+      if (c.level === "confirm" && !o.confirmed) return { error: `${row.title}: ${c.message}` };
+    }
   }
 
   for (const b of v.config.banners.items) {

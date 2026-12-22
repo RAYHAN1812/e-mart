@@ -2,7 +2,8 @@
 -- A landing page can list a lower price for a variant of its own product (config.offers.items: variant_id, price in paisa,
 -- optional enabled flag). Checkout and the order function price an item at that price only when the item names the landing
 -- page by its slug (items[].landing), the page is published, and it belongs to the item's product. The result is never higher
--- than the normal price or an active flash-sale price, and products.price / product_variants.price are never changed.
+-- than the normal price or an active flash-sale price, and never below 10% of the store price or the cost price.
+-- products.price / product_variants.price are never changed.
 -- Same signature as before; additive behaviour; no table changes. Needs the owner's approval before it is applied.
 
 create or replace function public.quote_internal_base(
@@ -101,6 +102,8 @@ begin
         and (o ->> 'price') ~ '^[0-9]{1,9}$'
       limit 1;
       if v_ov is not null and v_ov < 1 then v_ov := null; end if;
+      -- Safety floor against typing mistakes: never below 10% of the store price, nor below the cost price when one is set.
+      if v_ov is not null and v_ov < greatest(coalesce(r.cost_price, 0), ceil(r.price * 0.10)) then v_ov := null; end if;
     end if;
     if v_ov is not null and v_ov < v_unit then v_unit := v_ov; else v_ov := null; end if;
     v_line_eligible := v_cats is null or r.category_id = any (v_cats);
