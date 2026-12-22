@@ -577,10 +577,11 @@ export type ShowcaseImage = z.infer<typeof showcaseImageSchema>;
 export type TrustItem = z.infer<typeof trustItemSchema>;
 export type PricingTier = z.infer<typeof pricingTierSchema>;
 
+/** Starting badges of a new landing page. Only what is true for every order; the owner can add their own promises. */
 export const DEFAULT_TRUST_ITEMS: TrustItem[] = [
-  { icon: "truck", title: "Home delivery across Bangladesh", subtitle: "Fast courier delivery" },
-  { icon: "shield", title: "Check before you pay", subtitle: "100% Cash on Delivery" },
-  { icon: "undo", title: "Easy returns", subtitle: "Hassle-free exchange" },
+  { icon: "truck", title: "Home delivery across Bangladesh", subtitle: "By courier, to your door" },
+  { icon: "shield", title: "Cash on delivery", subtitle: "Pay when the parcel arrives" },
+  { icon: "undo", title: "Returns and exchange", subtitle: "See our return policy" },
 ];
 
 export function defaultLandingConfig(): LandingConfig {

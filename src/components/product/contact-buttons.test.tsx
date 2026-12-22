@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { ContactButtons, ContactFloat, whatsappLink } from "./contact-buttons";
+import { whatsappLink } from "@/lib/whatsapp";
+import { ContactButtons, ContactFloat } from "./contact-buttons";
 
 afterEach(cleanup);
 

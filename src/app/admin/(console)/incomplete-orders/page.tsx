@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Pagination } from "@/components/store/pagination";
-import { whatsappLink } from "@/components/product/contact-buttons";
+import { whatsappLink } from "@/lib/whatsapp";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requirePermission } from "@/lib/auth/session";
@@ -125,7 +125,10 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
             {rows.map((r) => (
               <tr key={r.id} className="hover:bg-secondary/60">
                 <td className="px-4 py-2">
-                  <Link href={`/admin/incomplete-orders/${r.id}`} className="font-medium hover:underline">
+                  <Link
+                    href={`/admin/incomplete-orders/${r.id}`}
+                    className="inline-block py-1.5 font-medium hover:underline"
+                  >
                     {r.customer_name || "No name given"}
                   </Link>
                   {r.phone ? (

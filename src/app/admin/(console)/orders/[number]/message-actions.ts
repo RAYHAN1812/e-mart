@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { whatsappLink } from "@/components/product/contact-buttons";
+import { whatsappLink } from "@/lib/whatsapp";
 import { requirePermission } from "@/lib/auth/session";
 import { orderMessage, sentKey, type OrderForMessage } from "@/lib/messages/server";
 import { messageLabel, smsLink } from "@/lib/messages/templates";

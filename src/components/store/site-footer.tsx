@@ -1,11 +1,12 @@
 import { SiteText } from "@/components/site-text";
 import { CookieSettingsButton } from "@/components/tracking/tracking-scripts";
 import Link from "next/link";
-import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { getBrand } from "@/lib/brand/get-brand";
 import { getCategories } from "@/lib/catalog/queries";
+import { getTrackingConfig } from "@/lib/tracking/get-config";
 import { BackToTop } from "./back-to-top";
+import { ContactList } from "./contact-list";
 
 const quickLinks = [
   ["Home", "/"],
@@ -15,10 +16,16 @@ const quickLinks = [
   ["Terms & Conditions", "/terms"],
 ] as const;
 
+const helpLinks = [
+  ["Contact us", "/contact"],
+  ["Delivery", "/shipping-policy"],
+  ["Returns and refunds", "/return-refund-policy"],
+  ["Privacy", "/privacy-policy"],
+  ["Questions and answers", "/faq"],
+] as const;
+
 const linkClass =
   "inline-block transition-[color,transform] duration-300 hover:translate-x-1 hover:text-primary-foreground";
-
-import { getTrackingConfig } from "@/lib/tracking/get-config";
 
 export async function SiteFooter() {
   const [brand, categories] = await Promise.all([getBrand(), getCategories()]);
@@ -34,31 +41,9 @@ export async function SiteFooter() {
       ["TikTok", brand.social.tiktok],
     ] as const
   ).filter(([, url]) => url);
-  const contact = [
-    brand.contact.email
-      ? { icon: Mail, text: `Email: ${brand.contact.email}`, href: `mailto:${brand.contact.email}` }
-      : null,
-    brand.contact.phone
-      ? {
-          icon: Phone,
-          text: `Phone: ${brand.contact.phone}`,
-          href: `tel:${brand.contact.phone.replace(/[^\d+]/g, "")}`,
-        }
-      : null,
-    brand.contact.whatsapp
-      ? {
-          icon: MessageCircle,
-          text: `WhatsApp ${brand.contact.whatsapp}`,
-          href: `https://wa.me/${brand.contact.whatsapp.replace(/\D/g, "")}`,
-        }
-      : null,
-    brand.contact.address ? { icon: MapPin, text: `Address: ${brand.contact.address}` } : null,
-    { icon: Clock, text: brand.contact.hours },
-  ].filter(Boolean) as { icon: typeof Phone; text: string; href?: string }[];
-
   return (
     <footer className="relative mt-24 overflow-hidden rounded-t-[2.5rem] bg-primary text-primary-foreground">
-      <div className="mx-auto grid max-w-[1440px] gap-12 px-4 pt-16 pb-10 sm:px-6 lg:grid-cols-[1.2fr_2fr]">
+      <div className="mx-auto grid max-w-[1440px] gap-12 px-4 pt-16 pb-10 sm:px-6 lg:grid-cols-[1fr_2.7fr]">
         <div className="space-y-6">
           <BrandLogo brand={brand} inverted />
           <p className="max-w-sm text-[15px] leading-relaxed text-primary-foreground/85">{brand.about}</p>
@@ -79,23 +64,30 @@ export async function SiteFooter() {
             </ul>
           ) : null}
         </div>
-        <div className="grid grid-cols-2 gap-8 lg:grid-cols-3">
-          <nav aria-label="Quick links">
-            <h2 className="mb-4 text-sm font-semibold text-white">Quick Links</h2>
-            <ul className="space-y-3 text-[15px] text-primary-foreground/80">
-              {quickLinks.map(([label, href]) => (
-                <li key={href}>
-                  <Link href={href} className={linkClass}>
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          {rootCategories.length ? (
-            <nav aria-label="Categories">
-              <h2 className="mb-4 text-sm font-semibold text-white">Categories</h2>
+        <div className="grid grid-cols-2 gap-8 lg:grid-cols-[1fr_1fr_1fr_1.5fr]">
+          {(
+            [
+              ["Quick Links", quickLinks],
+              ["Help", helpLinks],
+            ] as const
+          ).map(([heading, links]) => (
+            <nav key={heading} aria-label={heading}>
+              <h2 className="mb-4 text-sm font-semibold text-white">{heading}</h2>
               <ul className="space-y-3 text-[15px] text-primary-foreground/80">
+                {links.map(([label, href]) => (
+                  <li key={href}>
+                    <Link href={href} className={linkClass}>
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+          {rootCategories.length ? (
+            <nav aria-label="Categories" className="col-span-2 lg:col-span-1">
+              <h2 className="mb-4 text-sm font-semibold text-white">Categories</h2>
+              <ul className="grid grid-cols-2 gap-x-8 gap-y-3 text-[15px] text-primary-foreground/80 lg:block lg:space-y-3">
                 {rootCategories.map((c) => (
                   <li key={c.id}>
                     <Link href={`/c/${c.slug}`} className={linkClass}>
@@ -108,20 +100,12 @@ export async function SiteFooter() {
           ) : null}
           <div className="col-span-2 lg:col-span-1">
             <h2 className="mb-4 text-sm font-semibold text-white">Contact</h2>
-            <ul className="space-y-2.5 text-sm text-primary-foreground/80">
-              {contact.map(({ icon: Icon, text, href }) => (
-                <li key={text} className="flex items-start gap-3">
-                  <Icon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
-                  {href ? (
-                    <a href={href} className="transition-colors hover:text-primary-foreground">
-                      {text}
-                    </a>
-                  ) : (
-                    <span>{text}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <ContactList
+              brand={brand}
+              className="space-y-2.5 text-sm text-primary-foreground/80"
+              iconClassName="text-accent"
+              linkClassName="transition-colors hover:text-primary-foreground"
+            />
           </div>
         </div>
       </div>

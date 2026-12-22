@@ -2,14 +2,7 @@ import { langOf } from "@/lib/bn";
 import { styleCss, type TextStyle } from "@/lib/catalog/text-style";
 import { buttonColors, type UiSettings } from "@/lib/ui-settings/schema";
 import { cn } from "@/lib/utils";
-
-/** wa.me wants the number with country code and no symbols: 01XXXXXXXXX becomes 8801XXXXXXXXX. */
-export function whatsappLink(number: string, text: string): string | null {
-  const digits = number.replace(/\D/g, "");
-  if (digits.length < 10) return null;
-  const full = digits.startsWith("880") ? digits : digits.startsWith("0") ? `88${digits}` : digits;
-  return `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
-}
+import { whatsappLink } from "@/lib/whatsapp";
 
 /** Formats a local Bangladesh WhatsApp number cleanly for display. */
 function displayPhone(number: string): string {

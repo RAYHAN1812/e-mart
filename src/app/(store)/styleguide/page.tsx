@@ -132,7 +132,7 @@ export default async function StoreStyleguide() {
               ["Heading 36", "font-display text-4xl font-medium", "New arrivals this week"],
               ["Heading 24", "font-display text-2xl font-medium", "Frequently bought together"],
               ["Body 16", "text-base", "Delivered in 1 to 2 days inside Dhaka and 3 to 5 days elsewhere."],
-              ["Small 14", "text-sm text-muted-foreground", "Cash on delivery available. 7-day easy return."],
+              ["Small 14", "text-sm text-muted-foreground", "Cash on delivery available."],
             ].map(([label, cls, text]) => (
               <div key={label} className="grid items-baseline gap-2 py-4 sm:grid-cols-[140px_1fr]">
                 <span className="text-xs text-muted-foreground">{label}</span>

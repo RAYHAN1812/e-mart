@@ -1,7 +1,7 @@
 # Customer data: what is kept, who sees it, how to remove it
 
-Written for the owner and staff. The public page is `/privacy-policy`, edited in Admin > Storefront content. Keep the two
-in agreement. This is a description of the software, not legal advice.
+Written for the owner and staff. The public page is `/privacy-policy`, edited in Admin > Storefront content; its starting text
+is in `src/lib/content/default-pages.ts`. Keep the two in agreement. This is a description of the software, not legal advice.
 
 ## What is kept
 
@@ -20,8 +20,9 @@ in agreement. This is a description of the software, not legal advice.
 | Counters per network, phone, email or browser                              | `rate_limits`, `device_order_locks`               | Stops misuse                      | Nobody in the admin             | 1 day after they end                                            |
 
 In the browser: `sm_dev` (a random number in a cookie for one year, used to spot repeated orders from one browser; the
-database keeps only a scrambled form), the sign-in cookies, `sm_consent` (the cookie choice), `sm_vid` and `sm_sid` (page
-views), and the cart, wishlist, recently viewed list and unsent checkout.
+database keeps only a scrambled form), the sign-in cookies, `sm_consent` (the cookie choice), `sm_vid` and `sm_sid` (random
+numbers for page views, in the browser's storage, not set for visitors who send Do Not Track), and the cart, wishlist,
+recently viewed list and unsent checkout.
 
 ## Who receives it
 

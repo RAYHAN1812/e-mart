@@ -1,19 +1,12 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
+import { bnPlace } from "@/lib/bd-locations-bn";
 import { bnNum } from "@/lib/bn";
 import type { Quote } from "@/lib/checkout/types";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { MAX_QTY } from "@/lib/stores/cart";
 import { defaultUiSettings, fillTemplate } from "@/lib/ui-settings/defaults";
-
-/** Delivery zone names come from the database in English; show them in Bangla. */
-const zoneNames: Record<string, string> = {
-  "Inside Dhaka city": "ঢাকা সিটির ভেতরে",
-  "Dhaka suburbs": "ঢাকার আশেপাশে",
-  "Outside Dhaka": "ঢাকার বাইরে",
-};
-const zoneName = (n: string) => zoneNames[n] ?? n;
 
 export function OrderSummary({
   quote,
@@ -143,7 +136,7 @@ export function OrderSummary({
           </div>
         ) : null}
         <div className="flex flex-wrap justify-between gap-y-1.5">
-          <dt>ডেলিভারি চার্জ{hasZone ? ` (${zoneName(quote.zone!.name)})` : ""}</dt>
+          <dt>ডেলিভারি চার্জ{hasZone ? ` (${bnPlace(quote.zone!.name)})` : ""}</dt>
           <dd className="tabular-nums">
             {hasZone ? (quote.delivery_fee === 0 ? "ফ্রি" : formatBDT(quote.delivery_fee)) : "জেলা নির্বাচন করুন"}
           </dd>
