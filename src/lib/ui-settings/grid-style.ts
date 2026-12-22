@@ -19,7 +19,14 @@ const px = (n: number) => `${n}px`;
 
 /** Class and CSS variables for the product list (`ul`). `mode` pins one screen size, for the admin preview. */
 export function gridListProps(look: GridLook, mode?: GridMode) {
+  const p = look.price;
   const style = {
+    "--pr-m": px(p.regular.sizeMobile ?? p.regular.size),
+    "--pr-d": px(p.regular.size),
+    "--ps-m": px(p.sale.sizeMobile ?? p.sale.size),
+    "--ps-d": px(p.sale.size),
+    "--po-m": px(p.original.sizeMobile ?? p.original.size),
+    "--po-d": px(p.original.size),
     "--g-cm": look.cols.mobile,
     "--g-ct": look.cols.tablet,
     "--g-cd": look.cols.desktop,
@@ -61,9 +68,13 @@ export function cardLook(look: GridLook, hasDiscount: boolean) {
       ...(t.color ? { color: t.color } : {}),
       ...(FAMILY[t.family] ? { fontFamily: FAMILY[t.family] } : {}),
     } as CSSProperties,
-    price: { fontSize: px(pr.size), fontWeight: pr.weight, ...(pr.color ? { color: pr.color } : {}) } as CSSProperties,
+    price: {
+      fontSize: hasDiscount ? "var(--ps)" : "var(--pr)",
+      fontWeight: pr.weight,
+      ...(pr.color ? { color: pr.color } : {}),
+    } as CSSProperties,
     original: {
-      fontSize: px(look.price.original.size),
+      fontSize: "var(--po)",
       fontWeight: look.price.original.weight,
       textDecoration: "line-through",
       ...(look.price.original.color ? { color: look.price.original.color } : {}),

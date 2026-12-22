@@ -296,6 +296,9 @@
   --t-fs: var(--t-fs-m);
   --b-fs: var(--b-fs-m);
   --b-h: var(--b-h-m);
+  --pr: var(--pr-m);
+  --ps: var(--ps-m);
+  --po: var(--po-m);
 }
 @media (min-width: 640px) {
   .pgl {
@@ -304,6 +307,9 @@
     --t-fs: var(--t-fs-d);
     --b-fs: var(--b-fs-d);
     --b-h: var(--b-h-d);
+  --pr: var(--pr-d);
+  --ps: var(--ps-d);
+  --po: var(--po-d);
   }
 }
 @media (min-width: 1024px) {
@@ -318,6 +324,9 @@
   --t-fs: var(--t-fs-m);
   --b-fs: var(--b-fs-m);
   --b-h: var(--b-h-m);
+  --pr: var(--pr-m);
+  --ps: var(--ps-m);
+  --po: var(--po-m);
 }
 .pgl.pgl-tablet,
 .pgl.pgl-desktop {
@@ -325,6 +334,9 @@
   --t-fs: var(--t-fs-d);
   --b-fs: var(--b-fs-d);
   --b-h: var(--b-h-d);
+  --pr: var(--pr-d);
+  --ps: var(--ps-d);
+  --po: var(--po-d);
 }
 .pgl.pgl-tablet {
   grid-template-columns: repeat(var(--g-ct), minmax(0, 1fr));

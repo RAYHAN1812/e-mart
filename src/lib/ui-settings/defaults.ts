@@ -31,9 +31,9 @@ export const defaultGridLook: GridLook = {
     align: "left",
   },
   price: {
-    regular: { size: 18, weight: 700, color: null },
-    sale: { size: 18, weight: 700, color: null },
-    original: { size: 14, weight: 400, color: null },
+    regular: { size: 18, sizeMobile: 18, weight: 700, color: null },
+    sale: { size: 18, sizeMobile: 18, weight: 700, color: null },
+    original: { size: 14, sizeMobile: 14, weight: 400, color: null },
   },
   button: {
     bg: null,
