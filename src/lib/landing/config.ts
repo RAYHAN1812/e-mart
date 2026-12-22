@@ -184,12 +184,14 @@ const deviceStyleSchema = z.object({
     .nullable()
     .default(null),
   align: z.enum(["left", "center", "right"]).nullable().default(null),
+  /** Unitless multiplier, 1 to 3 (for example 1.4). */
+  line_height: z.coerce.number().min(1).max(3).nullable().default(null),
 });
 export const elementStyleSchema = z.object({
   font: z.enum(TYPO_FONT_IDS).nullable().default(null),
   color: hexColor.nullable().default(null),
-  desktop: deviceStyleSchema.default({ size: null, weight: null, align: null }),
-  mobile: deviceStyleSchema.default({ size: null, weight: null, align: null }),
+  desktop: deviceStyleSchema.default({ size: null, weight: null, align: null, line_height: null }),
+  mobile: deviceStyleSchema.default({ size: null, weight: null, align: null, line_height: null }),
 });
 export type ElementStyle = z.infer<typeof elementStyleSchema>;
 

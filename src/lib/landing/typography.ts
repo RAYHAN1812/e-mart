@@ -36,6 +36,7 @@ const deviceRules = (d: Device) =>
     d.size != null ? `font-size:${d.size}px` : "",
     d.weight != null ? `font-weight:${d.weight}` : "",
     d.align ? `text-align:${d.align}` : "",
+    d.line_height != null ? `line-height:${d.line_height}` : "",
   ]
     .filter(Boolean)
     .join(";");

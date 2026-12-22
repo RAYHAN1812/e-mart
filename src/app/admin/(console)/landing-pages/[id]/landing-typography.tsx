@@ -7,11 +7,13 @@ import { TYPO_ELEMENTS } from "@/lib/landing/typography";
 import { BENGALI_FONTS, ENGLISH_FONTS } from "@/lib/typography/catalog";
 import { ColorInput, fieldCls } from "./form-bits";
 
-const NONE: ElementStyle["desktop"] = { size: null, weight: null, align: null };
+const NONE: ElementStyle["desktop"] = { size: null, weight: null, align: null, line_height: null };
 const blank = (): ElementStyle => ({ font: null, color: null, desktop: { ...NONE }, mobile: { ...NONE } });
 
 const isEmpty = (s: ElementStyle) =>
-  !s.font && !s.color && [s.desktop, s.mobile].every((d) => d.size == null && d.weight == null && !d.align);
+  !s.font &&
+  !s.color &&
+  [s.desktop, s.mobile].every((d) => d.size == null && d.weight == null && !d.align && d.line_height == null);
 
 /**
  * Font, size, weight, colour and alignment for each part of the page, with separate sizes, weights and alignment
@@ -125,6 +127,29 @@ export function LandingTypographyEditor({
                           </option>
                         ))}
                       </select>
+                    </label>
+                    <label className="grid gap-1 text-xs">
+                      Line height (1 to 3)
+                      <input
+                        type="number"
+                        min={1}
+                        max={3}
+                        step={0.05}
+                        className={fieldCls}
+                        disabled={!canWrite}
+                        aria-label={`${label} ${dev} line height`}
+                        value={st[dev].line_height ?? ""}
+                        placeholder="Default"
+                        onChange={(e) =>
+                          set(key, (s) => ({
+                            ...s,
+                            [dev]: {
+                              ...s[dev],
+                              line_height: e.target.value.trim() === "" ? null : Number(e.target.value),
+                            },
+                          }))
+                        }
+                      />
                     </label>
                     <label className="grid gap-1 text-xs">
                       Alignment

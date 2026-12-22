@@ -102,14 +102,14 @@ describe("typography css", () => {
   const st = {
     font: "poppins",
     color: "#112233",
-    mobile: { size: 24, weight: 700, align: "center" as const },
-    desktop: { size: 40, weight: null, align: null },
+    mobile: { size: 24, weight: 700, align: "center" as const, line_height: 1.4 },
+    desktop: { size: 40, weight: null, align: null, line_height: null },
   };
   it("emits separate mobile and desktop rules and skips empty settings", () => {
     const css = landingTypographyCss({ headline: st });
     expect(css).toContain(".lp-root [data-lp=headline]{font-family:var(--f-poppins)");
     expect(css).toContain(
-      "@media (max-width: 639.98px){.lp-root [data-lp=headline]{font-size:24px;font-weight:700;text-align:center}}",
+      "@media (max-width: 639.98px){.lp-root [data-lp=headline]{font-size:24px;font-weight:700;text-align:center;line-height:1.4}}",
     );
     expect(css).toContain("@media (min-width: 640px){.lp-root [data-lp=headline]{font-size:40px}}");
     expect(landingFontIds({ headline: st })).toEqual(["poppins"]);
