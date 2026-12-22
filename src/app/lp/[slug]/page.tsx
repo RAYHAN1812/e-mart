@@ -17,7 +17,7 @@ import { getProductBySlug, getReviews } from "@/lib/catalog/queries";
 import { deliveryFees, enabledPaymentMethods } from "@/lib/checkout/server";
 import { fontClasses } from "@/app/fonts";
 import { whatsappUrl, type LandingBanner, type LayoutSection } from "@/lib/landing/config";
-import { bannersAt, currentTimeMs, resolveLayout, sectionOn } from "@/lib/landing/layout";
+import { bannerCountdown, bannersAt, currentTimeMs, resolveLayout, sectionOn } from "@/lib/landing/layout";
 import { landingFontIds, landingTypographyCss } from "@/lib/landing/typography";
 import { embedUrl, getLandingPage, getLandingPagePreview } from "@/lib/landing/queries";
 import { requirePermission } from "@/lib/auth/session";
@@ -155,6 +155,7 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
               className="h-auto w-full rounded-2xl border border-black/10 shadow-sm"
             />
           );
+          const cd = bannerCountdown(b, now);
           return (
             <div
               key={b.id}
@@ -171,6 +172,18 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
               ) : (
                 img
               )}
+              {cd ? (
+                <div data-banner-countdown={b.id} className="mt-2 flex justify-center">
+                  <LandingCountdown
+                    mode="fixed"
+                    endsAt={cd.endsAtIso}
+                    storageKey={`${lp.slug}.${b.id}`}
+                    label={cd.label || "অফার শেষ হতে বাকি"}
+                    accentColor={cfg.theme.cta_bg_color}
+                    textColor={cfg.theme.cta_text_color}
+                  />
+                </div>
+              ) : null}
             </div>
           );
         })}

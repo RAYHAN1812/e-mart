@@ -241,6 +241,12 @@ export const bannerSchema = z.object({
   device: z.enum(["all", "mobile", "desktop"]).default("all"),
   starts_at: dhakaDateTime,
   ends_at: dhakaDateTime,
+  /** Optional countdown under this banner only; independent of the page-level countdown. */
+  countdown_enabled: z.boolean().default(false),
+  countdown_label: z.string().trim().max(80).optional().default(""),
+  /** Dhaka time. Empty start: shows as soon as the banner is live. Empty end: counts down to the banner's own end. */
+  countdown_starts_at: dhakaDateTime,
+  countdown_ends_at: dhakaDateTime,
 });
 export type LandingBanner = z.infer<typeof bannerSchema>;
 

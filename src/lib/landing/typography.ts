@@ -46,7 +46,12 @@ const deviceRules = (d: Device) =>
  * this string, so it is safe to place in a style tag. A setting left empty emits nothing, so the page keeps its own
  * style for it. Rules are plain (unlayered) CSS, so they win over the page's utility classes.
  */
-export function landingTypographyCss(t: Record<string, ElementStyle> | undefined, scope = ".lp-root"): string {
+export function landingTypographyCss(
+  t: Record<string, ElementStyle> | undefined,
+  scope = ".lp-root",
+  /** For the editor preview: apply one device's sizes outright instead of through the screen-width media queries. */
+  force?: "mobile" | "desktop",
+): string {
   const out: string[] = [];
   for (const [key, st] of Object.entries(t ?? {})) {
     if (!KEYS.has(key) || !/^[a-z_]+$/.test(key)) continue;
@@ -56,8 +61,13 @@ export function landingTypographyCss(t: Record<string, ElementStyle> | undefined
       .join(";");
     if (shared) out.push(`${sel}{${shared}}`);
     const m = deviceRules(st.mobile);
-    if (m) out.push(`@media ${MOBILE}{${sel}{${m}}}`);
     const d = deviceRules(st.desktop);
+    if (force) {
+      const only = force === "mobile" ? m : d;
+      if (only) out.push(`${sel}{${only}}`);
+      continue;
+    }
+    if (m) out.push(`@media ${MOBILE}{${sel}{${m}}}`);
     if (d) out.push(`@media ${DESKTOP}{${sel}{${d}}}`);
   }
   return out.join("\n");

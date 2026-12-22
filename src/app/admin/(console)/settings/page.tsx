@@ -14,9 +14,9 @@ import { fontClasses, optionalFonts } from "@/app/fonts";
 import { parseTypography, TYPOGRAPHY_KEY } from "@/lib/typography/catalog";
 import { TypographyForm } from "./typography-form";
 import { UiSettingsForm } from "./ui-forms";
+import { BrandForm, NotificationsForm, PaymentsForm, ZonesForm } from "./forms";
 import { TrackingForm } from "./tracking-form";
 import { resolveTrackingConfig } from "@/lib/tracking/config";
-import { BrandForm, NotificationsForm, PaymentsForm, ZonesForm } from "./forms";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -111,19 +111,6 @@ async function Content() {
           readOnly={readOnly}
         />
       </Card>
-      <Card
-        title="Google Tag Manager and shopping events"
-        hint="Connects the storefront to your Google Tag Manager container."
-      >
-        <TrackingForm
-          value={resolveTrackingConfig(get("tracking.config", {}), process.env.NEXT_PUBLIC_GTM_ID)}
-          saved={{
-            gtmEnabled: get<{ gtmEnabled?: boolean }>("tracking.config", {}).gtmEnabled === true,
-            gtmId: String(get<{ gtmId?: string }>("tracking.config", {}).gtmId ?? ""),
-          }}
-          readOnly={readOnly}
-        />
-      </Card>
       <Card title="Couriers" hint="Courier booking arrives in the delivery integration phase.">
         <ul className="space-y-1 text-sm">
           {(Object.entries(status.couriers) as [string, boolean][]).map(([k, ok]) => (
@@ -139,6 +126,19 @@ async function Content() {
       <Card title="Staff notifications" hint="Separate several addresses with commas.">
         <NotificationsForm
           value={get("notifications.staff", { new_order_emails: [], low_stock_emails: [], daily_report_emails: [] })}
+          readOnly={readOnly}
+        />
+      </Card>
+      <Card
+        title="Google Tag Manager and shopping events"
+        hint="Connects the storefront to your Google Tag Manager container."
+      >
+        <TrackingForm
+          value={resolveTrackingConfig(get("tracking.config", {}), process.env.NEXT_PUBLIC_GTM_ID)}
+          saved={{
+            gtmEnabled: get<{ gtmEnabled?: boolean }>("tracking.config", {}).gtmEnabled === true,
+            gtmId: String(get<{ gtmId?: string }>("tracking.config", {}).gtmId ?? ""),
+          }}
           readOnly={readOnly}
         />
       </Card>
