@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultLandingConfig, normalizeLandingConfig, type LandingBanner } from "./config";
-import { bannerLive, bannersAt, resolveLayout, sectionOn } from "./layout";
+import { bannerCountdown, bannerLive, bannersAt, resolveLayout, sectionOn } from "./layout";
 import { landingFontIds, landingTypographyCss } from "./typography";
 
 const banner = (over: Partial<LandingBanner> = {}): LandingBanner => ({
@@ -13,6 +13,10 @@ const banner = (over: Partial<LandingBanner> = {}): LandingBanner => ({
   device: "all",
   starts_at: "",
   ends_at: "",
+  countdown_enabled: false,
+  countdown_label: "",
+  countdown_starts_at: "",
+  countdown_ends_at: "",
   ...over,
 });
 // 2026-12-25 12:00 in Dhaka (UTC+6) is 06:00 UTC.
@@ -82,6 +86,33 @@ describe("layout", () => {
   });
 });
 
+describe("banner countdown (own settings, Dhaka time)", () => {
+  it("is off by default and independent of the page countdown", () => {
+    expect(bannerCountdown(banner({ ends_at: "2026-12-26T12:00" }), at("2026-12-25T06:00:00Z"))).toBeNull();
+  });
+  it("counts down to its own end, else to the banner end", () => {
+    const own = banner({ countdown_enabled: true, ends_at: "2026-12-30T12:00", countdown_ends_at: "2026-12-26T12:00" });
+    expect(bannerCountdown(own, at("2026-12-25T06:00:00Z"))?.endsAtIso).toBe("2026-12-26T06:00:00.000Z");
+    const inherit = banner({ countdown_enabled: true, ends_at: "2026-12-30T12:00" });
+    expect(bannerCountdown(inherit, at("2026-12-25T06:00:00Z"))?.endsAtIso).toBe("2026-12-30T06:00:00.000Z");
+  });
+  it("hides before its start and after its end, and with no end at all", () => {
+    const b = banner({
+      countdown_enabled: true,
+      countdown_starts_at: "2026-12-25T12:00",
+      countdown_ends_at: "2026-12-26T12:00",
+    });
+    expect(bannerCountdown(b, at("2026-12-25T05:59:00Z"))).toBeNull();
+    expect(bannerCountdown(b, at("2026-12-25T06:00:00Z"))).not.toBeNull();
+    expect(bannerCountdown(b, at("2026-12-26T06:00:00Z"))).toBeNull();
+    expect(bannerCountdown(banner({ countdown_enabled: true }), at("2026-12-25T06:00:00Z"))).toBeNull();
+  });
+  it("old saved banners without countdown fields still load", () => {
+    const cfg = normalizeLandingConfig({ banners: { items: [{ id: "old", image_path: "landing-pages/a.png" }] } });
+    expect(cfg.banners.items[0]).toMatchObject({ id: "old", countdown_enabled: false, countdown_ends_at: "" });
+  });
+});
+
 describe("banner schedule (Dhaka time)", () => {
   it("is live only between start and end", () => {
     const b = banner({ starts_at: "2026-12-25T12:00", ends_at: "2026-12-26T12:00" });
@@ -116,5 +147,24 @@ describe("typography css", () => {
   });
   it("ignores unknown element keys", () => {
     expect(landingTypographyCss({ "x]{}body{display:none": st })).toBe("");
+  });
+});
+
+describe("typography for the editor preview", () => {
+  it("applies one device's sizes outright instead of media queries", () => {
+    const t = {
+      headline: {
+        font: null,
+        color: null,
+        mobile: { size: 22, weight: null, align: null, line_height: 1.4 },
+        desktop: { size: 60, weight: 700, align: null, line_height: null },
+      },
+    } as never;
+    const mobile = landingTypographyCss(t, ".lp-preview", "mobile");
+    expect(mobile).toContain(".lp-preview [data-lp=headline]{font-size:22px");
+    expect(mobile).toContain("line-height:1.4");
+    expect(mobile).not.toContain("@media");
+    expect(mobile).not.toContain("60px");
+    expect(landingTypographyCss(t, ".lp-preview", "desktop")).toContain("font-size:60px");
   });
 });

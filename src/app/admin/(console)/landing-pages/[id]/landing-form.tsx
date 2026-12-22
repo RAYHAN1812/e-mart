@@ -87,6 +87,7 @@ export function LandingForm({
   canWrite,
   brandName,
   brandPhone,
+  fontClassName = "",
 }: {
   initial: LandingFormValue;
   products: PreviewProduct[];
@@ -94,6 +95,7 @@ export function LandingForm({
   canWrite: boolean;
   brandName: string;
   brandPhone?: string | null;
+  fontClassName?: string;
 }) {
   const router = useRouter();
   const [pending, startSave] = useTransition();
@@ -1863,6 +1865,7 @@ export function LandingForm({
             offerText={form.offer_text}
             heroImagePath={form.hero_image_path}
             videoUrl={form.video_url}
+            fontClassName={fontClassName}
           />
         </aside>
       </div>

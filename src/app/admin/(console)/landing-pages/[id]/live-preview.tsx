@@ -1,9 +1,11 @@
 "use client";
 import { Flame, MessageCircle, Monitor, Phone, Play, ShoppingBag, Smartphone, Truck } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LandingIcon } from "@/components/landing/landing-icons";
 import { RichTextView } from "@/components/landing/rich-text-view";
-import type { LandingConfig } from "@/lib/landing/config";
+import type { LandingBanner, LandingConfig, LayoutSection } from "@/lib/landing/config";
+import { bannerCountdown, bannerLive, currentTimeMs, resolveLayout, sectionOn } from "@/lib/landing/layout";
+import { landingTypographyCss } from "@/lib/landing/typography";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -16,6 +18,9 @@ export type PreviewProduct = {
   variants: { id: string; title: string; price: number; compare_at_price: number | null; free_delivery: boolean }[];
 };
 
+/** The page is drawn at a real phone / laptop width and scaled to fit, so font sizes are the real sizes. */
+const FRAME_WIDTH = { mobile: 390, desktop: 1024 } as const;
+
 export function LandingLivePreview({
   brandName,
   brandPhone,
@@ -25,6 +30,7 @@ export function LandingLivePreview({
   offerText,
   heroImagePath,
   videoUrl,
+  fontClassName = "",
 }: {
   brandName: string;
   brandPhone?: string | null;
@@ -34,14 +40,273 @@ export function LandingLivePreview({
   offerText: string;
   heroImagePath: string;
   videoUrl: string;
+  /** Font variable classes for every landing font, so a chosen font shows before saving. */
+  fontClassName?: string;
 }) {
   const [viewport, setViewport] = useState<"mobile" | "desktop">("mobile");
+  const [now] = useState(() => currentTimeMs());
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [avail, setAvail] = useState(0);
+  const [innerH, setInnerH] = useState(0);
+  useEffect(() => {
+    const a = outer.current;
+    const b = inner.current;
+    if (!a || !b) return;
+    const ro = new ResizeObserver(() => {
+      setAvail(a.clientWidth);
+      setInnerH(b.offsetHeight);
+    });
+    ro.observe(a);
+    ro.observe(b);
+    return () => ro.disconnect();
+  }, [viewport]);
+
+  const m = viewport === "mobile";
+  const W = FRAME_WIDTH[viewport];
+  const scale = avail ? Math.min(1, avail / W) : 1;
   const bannerUrl = mediaUrl(heroImagePath, "site-media") ?? mediaUrl(product?.image_path);
   const callPhone = config.header.call_phone || brandPhone || "";
   const firstVariant = product?.variants[0];
   const showcaseThumbs = config.showcase.images
     .map((img) => ({ url: mediaUrl(img.path, "site-media"), alt: img.alt }))
     .filter((x): x is { url: string; alt: string } => Boolean(x.url));
+  const layout = resolveLayout(config);
+  const typoCss = landingTypographyCss(config.typography, ".lp-preview", viewport);
+
+  const bannerRow = (pos: LandingBanner["position"]) => {
+    const list = config.banners.items.filter(
+      (b) =>
+        b.enabled &&
+        b.image_path &&
+        b.position === pos &&
+        (b.device === "all" || b.device === (m ? "mobile" : "desktop")),
+    );
+    if (!list.length) return null;
+    return (
+      <div className="space-y-2">
+        {list.map((b) => {
+          const src = mediaUrl(b.image_path, "site-media");
+          if (!src) return null;
+          const live = bannerLive(b, now);
+          const cd = live ? bannerCountdown(b, now) : null;
+          return (
+            <div key={b.id} data-preview-banner={b.id} className={live ? "" : "opacity-50"}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt={b.alt || ""} className="h-auto w-full rounded-2xl border border-black/10" />
+              {!live ? (
+                <p className="mt-1 text-center text-xs font-semibold text-amber-700">
+                  Not showing right now (off, scheduled or ended)
+                </p>
+              ) : null}
+              {cd ? (
+                <div className="mt-2 flex items-center justify-center gap-1.5" data-preview-banner-countdown={b.id}>
+                  <span className="text-xs font-semibold opacity-75">{cd.label || "অফার শেষ হতে বাকি"}</span>
+                  {["05", "18", "42"].map((n, i) => (
+                    <span
+                      key={i}
+                      className="rounded px-2 py-1 text-sm font-bold tabular-nums"
+                      style={{ backgroundColor: config.theme.cta_bg_color, color: config.theme.cta_text_color }}
+                    >
+                      {n}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const card = { backgroundColor: config.theme.card_bg_color };
+  const h2 = cn("text-center font-display font-bold", m ? "text-2xl" : "text-3xl");
+
+  const section = (s: LayoutSection): ReactNode => {
+    switch (s.type) {
+      case "media":
+        return videoUrl || bannerUrl ? (
+          <div className="space-y-3">
+            {videoUrl ? (
+              <div className="flex aspect-video w-full flex-col items-center justify-center rounded-2xl bg-zinc-900 text-white">
+                <span className="grid size-12 place-items-center rounded-full bg-red-600">
+                  <Play className="size-5 fill-current" />
+                </span>
+                <span className="mt-2 text-xs opacity-80">
+                  {config.hero.video_autoplay_muted ? "Video • Autoplay Muted" : "Video Embed"}
+                </span>
+              </div>
+            ) : null}
+            {bannerUrl ? (
+              <div className="overflow-hidden rounded-2xl border border-black/10" style={card}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={bannerUrl} alt="Banner preview" className="aspect-[16/9] w-full object-contain" />
+              </div>
+            ) : null}
+          </div>
+        ) : null;
+      case "features":
+        return config.features.items.length ? (
+          <section className="space-y-4 rounded-2xl border border-black/10 p-5" style={card}>
+            <h2 data-lp="features_title" className={h2}>
+              <RichTextView html={config.features.title_html} fallback="কেন এই পণ্যটি নিবেন?" />
+            </h2>
+            <div className={cn("grid gap-3", m ? "" : "grid-cols-2")}>
+              {config.features.items.map((f) => (
+                <div key={f.id} className="flex items-center gap-3 text-sm">
+                  <span
+                    className="grid size-9 shrink-0 place-items-center rounded-lg text-white"
+                    style={{ backgroundColor: config.theme.accent_color }}
+                  >
+                    <LandingIcon name={f.icon} className="size-5" />
+                  </span>
+                  <span data-lp="features_item" className="font-semibold">
+                    {f.title}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null;
+      case "showcase":
+        return showcaseThumbs.length ? (
+          <section className="space-y-3">
+            <h2 data-lp="showcase_title" className={h2}>
+              <RichTextView html={config.showcase.title_html} fallback="Product Showcase" />
+            </h2>
+            <div className={cn("grid gap-2", m ? "grid-cols-2" : "grid-cols-3")}>
+              {showcaseThumbs.map((img, i) => (
+                <div key={i} className="aspect-square overflow-hidden rounded-xl border border-black/10" style={card}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={img.url} alt={img.alt || ""} className="size-full object-contain p-1" />
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null;
+      case "trust":
+        return (
+          <section className="rounded-2xl border border-dashed border-black/20 p-3 text-center text-xs opacity-70">
+            Trust badges
+          </section>
+        );
+      case "description":
+        return (
+          <section
+            data-lp="description"
+            className={cn("rounded-2xl border border-black/10 p-5 leading-relaxed", m ? "text-sm" : "text-base")}
+            style={card}
+          >
+            The product description from the product page appears here.
+          </section>
+        );
+      case "reviews":
+        return (
+          <section className="space-y-3">
+            <h2 data-lp="reviews_title" className={h2}>
+              Customer reviews
+            </h2>
+            <p className="text-center text-xs opacity-70">Reviews added in the Customer Reviews card appear here.</p>
+          </section>
+        );
+      case "faq":
+        return (
+          <section className="space-y-3">
+            <h2 data-lp="faq_title" className={h2}>
+              Frequently asked questions
+            </h2>
+            <div className="rounded-xl border border-black/10 p-4" style={card}>
+              <p data-lp="faq_item" className="font-semibold">
+                A sample question
+              </p>
+            </div>
+          </section>
+        );
+      case "order":
+        return (
+          <section
+            className="space-y-3 rounded-2xl border-2 p-5"
+            style={{ ...card, borderColor: config.theme.accent_color }}
+          >
+            <h2 data-lp="order_title" className={cn("font-display font-extrabold", m ? "text-2xl" : "text-3xl")}>
+              Fill in the form below to order
+            </h2>
+            {config.pricing.mode === "pax" && config.pricing.tiers.some((t) => t.enabled !== false) ? (
+              <div className="grid gap-2">
+                {config.pricing.tiers
+                  .filter((t) => t.enabled !== false)
+                  .map((t) => {
+                    const matched =
+                      (t.variant_id ? product?.variants.find((v) => v.id === t.variant_id) : null) ?? firstVariant;
+                    return (
+                      <div
+                        key={t.id}
+                        className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
+                        style={
+                          t.is_default
+                            ? {
+                                borderColor: config.theme.accent_color,
+                                backgroundColor: `${config.theme.accent_color}0D`,
+                              }
+                            : undefined
+                        }
+                      >
+                        <span className="flex items-center gap-1.5 font-semibold">
+                          {t.label}
+                          {t.free_delivery_badge ? <Truck className="size-3.5 text-emerald-700" /> : null}
+                        </span>
+                        <span className="font-bold text-sale">
+                          {matched ? formatBDT(matched.price * Math.max(1, t.quantity)) : `×${t.quantity}`}
+                        </span>
+                      </div>
+                    );
+                  })}
+              </div>
+            ) : (
+              <p className="text-lg font-extrabold text-sale">
+                {firstVariant ? formatBDT(firstVariant.price) : "৳ 1,250"}
+              </p>
+            )}
+          </section>
+        );
+      case "text":
+        return s.title || s.body_html || (s.button_label && s.button_url) ? (
+          <section className="space-y-3 rounded-2xl border border-black/10 p-5" style={card}>
+            {s.title ? (
+              <h2 data-lp="custom_title" className={h2}>
+                {s.title}
+              </h2>
+            ) : null}
+            {s.body_html ? (
+              <div data-lp="custom_body" className={m ? "text-sm" : "text-base"}>
+                <RichTextView html={s.body_html} fallback="" />
+              </div>
+            ) : null}
+            {s.button_label && s.button_url ? (
+              <div className="flex justify-center">
+                <span
+                  data-lp="cta"
+                  className="inline-flex h-11 items-center rounded-xl px-7 font-bold"
+                  style={{ backgroundColor: config.theme.cta_bg_color, color: config.theme.cta_text_color }}
+                >
+                  {s.button_label}
+                </span>
+              </div>
+            ) : null}
+          </section>
+        ) : null;
+      case "image": {
+        const src = mediaUrl(s.image_path, "site-media");
+        return src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt={s.image_alt || ""} className="h-auto w-full rounded-2xl border border-black/10" />
+        ) : null;
+      }
+      default:
+        return null;
+    }
+  };
 
   return (
     <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
@@ -83,294 +348,191 @@ export function LandingLivePreview({
       </div>
 
       <div className="bg-muted/50 p-3">
-        <div
-          className={cn(
-            "mx-auto overflow-hidden rounded-lg border border-black/15 shadow-md transition-all",
-            viewport === "mobile" ? "max-w-[340px]" : "w-full",
-          )}
-          style={{
-            backgroundColor: config.theme.bg_color,
-            color: config.theme.text_color,
-          }}
-        >
-          {/* Topper Message */}
-          {config.header.topper_message ? (
-            <div
-              className="px-2.5 py-1.5 text-center text-[10px] font-semibold"
-              style={{
-                backgroundColor: config.header.topper_bg || config.theme.accent_color,
-                color: config.header.topper_text || "#FFFFFF",
-              }}
-            >
-              {config.header.topper_message}
-            </div>
-          ) : null}
-
-          {/* Header */}
-          {config.header.show_logo || (config.header.show_call_button && callPhone) ? (
-            <div
-              className="flex items-center justify-between border-b border-black/10 px-3 py-2"
-              style={{ backgroundColor: config.theme.card_bg_color }}
-            >
-              {config.header.show_logo ? (
-                <span className="text-xs font-extrabold tracking-tight" style={{ color: config.theme.accent_color }}>
-                  {brandName}
-                </span>
-              ) : (
-                <span />
-              )}
-              {config.header.show_call_button && callPhone ? (
-                <span
-                  className="inline-flex items-center gap-1 rounded-full border border-black/10 px-2 py-0.5 text-[10px] font-semibold"
-                  style={{ color: config.theme.accent_color }}
-                >
-                  <Phone className="size-2.5" />
-                  {callPhone}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-
-          <div className="space-y-3 p-3.5 text-center">
-            {/* Hero Badge */}
-            {config.hero.badge_text ? (
-              <div className="flex justify-center">
-                <span
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
-                  style={{ backgroundColor: `${config.theme.accent_color}1A`, color: config.theme.accent_color }}
-                >
-                  <Flame className="size-2.5" />
-                  {config.hero.badge_text}
-                </span>
-              </div>
-            ) : null}
-
-            {/* Sample / Real Hero Title */}
-            <h3 className="font-display text-base leading-snug font-extrabold">
-              <RichTextView html={config.hero.title_html} fallback="Your Landing Page Title" />
-            </h3>
-
-            {/* Hero Subtitle */}
-            {config.hero.subtitle_html ? (
-              <p className="text-[11px] leading-relaxed" style={{ color: config.theme.muted_color }}>
-                <RichTextView html={config.hero.subtitle_html} />
-              </p>
-            ) : (
-              <p className="text-[11px]" style={{ color: config.theme.muted_color }}>
-                Sample subtitle appears here with your formatting and colors.
-              </p>
-            )}
-
-            {/* Offer + Countdown Preview */}
-            {offerText || config.countdown.enabled ? (
+        <style>{typoCss}</style>
+        <div ref={outer} className="w-full" style={{ height: innerH ? innerH * scale : undefined }}>
+          <div
+            ref={inner}
+            className={cn("lp-preview overflow-hidden rounded-lg border border-black/15 shadow-md", fontClassName)}
+            style={{
+              width: W,
+              marginLeft: avail ? Math.max(0, (avail - W * scale) / 2) : 0,
+              transform: `scale(${scale})`,
+              transformOrigin: "top left",
+              backgroundColor: config.theme.bg_color,
+              color: config.theme.text_color,
+            }}
+          >
+            {config.header.topper_message ? (
               <div
-                className="space-y-1.5 rounded-lg border p-2"
+                data-lp="topper"
+                className="px-3 py-2 text-center text-sm font-semibold"
                 style={{
-                  backgroundColor: config.theme.card_bg_color,
-                  borderColor: `${config.theme.accent_color}33`,
+                  backgroundColor: config.header.topper_bg || config.theme.accent_color,
+                  color: config.header.topper_text || "#FFFFFF",
                 }}
               >
-                {offerText ? (
-                  <p className="text-[10px] font-bold" style={{ color: config.theme.accent_color }}>
-                    {offerText}
-                  </p>
-                ) : null}
-                {config.countdown.enabled ? (
-                  <div className="flex items-center justify-center gap-1">
-                    {config.countdown.label ? (
-                      <span className="mr-1 text-[9px] font-semibold opacity-75">{config.countdown.label}</span>
-                    ) : null}
-                    {["05", "18", "42"].map((n, i) => (
-                      <span key={i} className="flex items-center gap-1">
-                        {i > 0 ? <span className="text-[10px] opacity-50">:</span> : null}
-                        <span
-                          className="rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
-                          style={{
-                            backgroundColor: config.theme.cta_bg_color,
-                            color: config.theme.cta_text_color,
-                          }}
-                        >
-                          {n}
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
+                {config.header.topper_message}
               </div>
             ) : null}
 
-            {/* CTAs */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold shadow-sm"
-                style={{ backgroundColor: config.theme.cta_bg_color, color: config.theme.cta_text_color }}
-              >
-                <ShoppingBag className="size-3.5" />
-                {ctaLabel || "এখনই অর্ডার করুন"}
-              </span>
-              {config.hero.whatsapp_phone ? (
-                <span className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-3 py-2 text-xs font-bold text-white shadow-sm">
-                  <MessageCircle className="size-3.5" />
-                  {config.hero.whatsapp_label || "WhatsApp"}
-                </span>
-              ) : null}
-            </div>
-
-            {/* Media Preview */}
-            {config.sections.show_media && (videoUrl || bannerUrl) ? (
-              <div className="space-y-2">
-                {videoUrl ? (
-                  <div className="flex aspect-video w-full flex-col items-center justify-center rounded-lg bg-zinc-900 text-white">
-                    <span className="grid size-8 place-items-center rounded-full bg-red-600">
-                      <Play className="size-3.5 fill-current" />
-                    </span>
-                    <span className="mt-1 text-[9px] opacity-80">
-                      {config.hero.video_autoplay_muted ? "Video • Autoplay Muted" : "Video Embed"}
-                    </span>
-                  </div>
-                ) : null}
-                {bannerUrl ? (
-                  <div
-                    className="overflow-hidden rounded-lg border border-black/10"
-                    style={{ backgroundColor: config.theme.card_bg_color }}
+            {config.header.show_logo || (config.header.show_call_button && callPhone) ? (
+              <div className="flex items-center justify-between border-b border-black/10 px-4 py-3" style={card}>
+                {config.header.show_logo ? (
+                  <span
+                    className="text-base font-extrabold tracking-tight"
+                    style={{ color: config.theme.accent_color }}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={bannerUrl} alt="Banner preview" className="aspect-[16/9] w-full object-contain" />
-                  </div>
+                    {brandName}
+                  </span>
+                ) : (
+                  <span />
+                )}
+                {config.header.show_call_button && callPhone ? (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border border-black/10 px-3 py-1 text-sm font-semibold"
+                    style={{ color: config.theme.accent_color }}
+                  >
+                    <Phone className="size-3.5" />
+                    {callPhone}
+                  </span>
                 ) : null}
               </div>
             ) : null}
 
-            {/* Features Preview */}
-            {config.sections.show_features && config.features.items.length > 0 ? (
-              <div
-                className="space-y-2 rounded-lg border border-black/10 p-2.5 text-left"
-                style={{ backgroundColor: config.theme.card_bg_color }}
-              >
-                <p className="text-center text-xs font-bold">
-                  <RichTextView html={config.features.title_html} fallback="কেন এই পণ্যটি নিবেন?" />
-                </p>
-                <div className="grid gap-1.5">
-                  {config.features.items.slice(0, 4).map((f) => (
-                    <div key={f.id} className="flex items-center gap-2 text-[10px]">
-                      <span
-                        className="grid size-5 shrink-0 place-items-center rounded text-white"
-                        style={{ backgroundColor: config.theme.accent_color }}
+            <div className={cn("space-y-6", m ? "p-4" : "p-8")}>
+              {bannerRow("top")}
+              <section className="space-y-4 text-center">
+                {config.hero.badge_text ? (
+                  <div className="flex justify-center">
+                    <span
+                      data-lp="badge"
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 font-bold tracking-wide",
+                        m ? "text-xs" : "text-sm",
+                      )}
+                      style={{ backgroundColor: `${config.theme.accent_color}1A`, color: config.theme.accent_color }}
+                    >
+                      <Flame className="size-3.5" />
+                      {config.hero.badge_text}
+                    </span>
+                  </div>
+                ) : null}
+
+                <h1
+                  data-lp="headline"
+                  className={cn("font-display leading-tight font-extrabold", m ? "text-3xl" : "text-5xl")}
+                >
+                  <RichTextView html={config.hero.title_html} fallback="Your Landing Page Title" />
+                </h1>
+
+                <div
+                  data-lp="subheadline"
+                  className={cn("mx-auto max-w-3xl leading-relaxed", m ? "text-base" : "text-lg")}
+                  style={{ color: config.theme.muted_color }}
+                >
+                  {config.hero.subtitle_html ? (
+                    <RichTextView html={config.hero.subtitle_html} />
+                  ) : (
+                    "Sample subtitle appears here with your formatting and colors."
+                  )}
+                </div>
+
+                {offerText || config.countdown.enabled ? (
+                  <div
+                    className="mx-auto flex max-w-2xl flex-col items-center gap-3 rounded-2xl border p-4"
+                    style={{ ...card, borderColor: `${config.theme.accent_color}33` }}
+                  >
+                    {offerText ? (
+                      <p
+                        data-lp="offer"
+                        className={cn("font-bold", m ? "text-sm" : "text-base")}
+                        style={{ color: config.theme.accent_color }}
                       >
-                        <LandingIcon name={f.icon} className="size-3" />
-                      </span>
-                      <span className="truncate font-medium">{f.title}</span>
-                    </div>
-                  ))}
-                  {config.features.items.length > 4 ? (
-                    <p className="text-center text-[9px] opacity-60">
-                      +{config.features.items.length - 4} more features
-                    </p>
+                        {offerText}
+                      </p>
+                    ) : null}
+                    {config.countdown.enabled ? (
+                      <div className="flex items-center justify-center gap-1.5">
+                        {config.countdown.label ? (
+                          <span className="mr-1 text-xs font-semibold opacity-75">{config.countdown.label}</span>
+                        ) : null}
+                        {["05", "18", "42"].map((n, i) => (
+                          <span
+                            key={i}
+                            className="rounded px-2 py-1 text-sm font-bold tabular-nums"
+                            style={{ backgroundColor: config.theme.cta_bg_color, color: config.theme.cta_text_color }}
+                          >
+                            {n}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                  <span
+                    data-lp="cta"
+                    className={cn(
+                      "inline-flex items-center gap-2 rounded-xl font-bold shadow-md",
+                      m ? "h-12 px-8 text-base" : "h-14 px-10 text-lg",
+                    )}
+                    style={{ backgroundColor: config.theme.cta_bg_color, color: config.theme.cta_text_color }}
+                  >
+                    <ShoppingBag className="size-5" />
+                    {ctaLabel || "এখনই অর্ডার করুন"}
+                  </span>
+                  {config.hero.whatsapp_phone ? (
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-2 rounded-xl bg-[#16A34A] px-6 font-bold text-white shadow-md",
+                        m ? "h-12 text-base" : "h-14 text-lg",
+                      )}
+                    >
+                      <MessageCircle className="size-5" />
+                      {config.hero.whatsapp_label || "WhatsApp"}
+                    </span>
                   ) : null}
                 </div>
-              </div>
-            ) : null}
+              </section>
 
-            {/* Showcase Preview */}
-            {config.sections.show_showcase && showcaseThumbs.length > 0 ? (
-              <div className="space-y-1.5">
-                <p className="text-xs font-bold">
-                  <RichTextView html={config.showcase.title_html} fallback="Product Showcase" />
-                </p>
-                <div className="grid grid-cols-3 gap-1">
-                  {showcaseThumbs.slice(0, 6).map((img, i) => (
-                    <div
-                      key={i}
-                      className="aspect-square overflow-hidden rounded border border-black/10"
-                      style={{ backgroundColor: config.theme.card_bg_color }}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={img.url} alt={img.alt || ""} className="size-full object-contain p-0.5" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
+              {bannerRow("after_hero")}
 
-            {/* Pricing Preview */}
-            <div
-              className="space-y-1.5 rounded-lg border-2 p-2.5 text-left"
-              style={{
-                backgroundColor: config.theme.card_bg_color,
-                borderColor: config.theme.accent_color,
-              }}
-            >
-              <p className="text-center text-[10px] font-bold">
-                {config.pricing.mode === "pax" ? config.pricing.section_title || "Choose Package" : "Regular Price"}
-              </p>
-              {config.pricing.mode === "pax" && config.pricing.tiers.some((t) => t.enabled !== false) ? (
-                <div className="grid gap-1">
-                  {config.pricing.tiers
-                    .filter((t) => t.enabled !== false)
-                    .slice(0, 3)
-                    .map((t) => {
-                      const matched =
-                        (t.variant_id ? product?.variants.find((v) => v.id === t.variant_id) : null) ?? firstVariant;
-                      return (
-                        <div
-                          key={t.id}
-                          className="flex items-center justify-between rounded border px-2 py-1 text-[10px]"
-                          style={
-                            t.is_default
-                              ? {
-                                  borderColor: config.theme.accent_color,
-                                  backgroundColor: `${config.theme.accent_color}0D`,
-                                }
-                              : undefined
-                          }
-                        >
-                          <div className="flex items-center gap-1.5 truncate">
-                            <span className="font-semibold">{t.label}</span>
-                            {t.free_delivery_badge ? <Truck className="size-2.5 text-emerald-700" /> : null}
-                          </div>
-                          <span className="font-bold text-sale">
-                            {matched ? formatBDT(matched.price * Math.max(1, t.quantity)) : `×${t.quantity}`}
-                          </span>
-                        </div>
-                      );
-                    })}
-                </div>
-              ) : (
-                <p className="text-center text-sm font-extrabold text-sale">
-                  {firstVariant ? formatBDT(firstVariant.price) : "৳ 1,250"}
-                </p>
+              {layout.map((s) =>
+                sectionOn(config, s) ? (
+                  <div key={s.id} data-preview-section={s.type}>
+                    {s.type === "order" ? bannerRow("before_order") : null}
+                    {section(s)}
+                  </div>
+                ) : null,
               )}
             </div>
-          </div>
 
-          {/* Footer Preview */}
-          {config.footer.show ? (
-            <div
-              className="border-t border-black/10 px-3 py-2 text-center text-[9px]"
-              style={{ backgroundColor: config.theme.card_bg_color, color: config.theme.muted_color }}
-            >
-              {config.footer.custom_text ? <p className="mb-0.5 truncate">{config.footer.custom_text}</p> : null}
-              <p>© {brandName}</p>
-            </div>
-          ) : null}
-
-          {/* Mobile Sticky Bar Preview */}
-          {viewport === "mobile" && config.sections.show_sticky_bar ? (
-            <div
-              className="flex items-center justify-between border-t border-black/10 px-2.5 py-1.5"
-              style={{ backgroundColor: config.theme.card_bg_color }}
-            >
-              <span className="text-[10px] font-bold text-sale">
-                {firstVariant ? formatBDT(firstVariant.price) : "৳ —"}
-              </span>
-              <span
-                className="rounded px-2.5 py-1 text-[10px] font-bold"
-                style={{ backgroundColor: config.theme.cta_bg_color, color: config.theme.cta_text_color }}
+            {config.footer.show ? (
+              <div
+                data-lp="footer"
+                className="border-t border-black/10 px-4 py-5 text-center text-xs"
+                style={{ ...card, color: config.theme.muted_color }}
               >
-                {ctaLabel || "এখনই অর্ডার করুন"}
-              </span>
-            </div>
-          ) : null}
+                {config.footer.custom_text ? <p className="mb-1">{config.footer.custom_text}</p> : null}
+                <p>© {brandName}</p>
+              </div>
+            ) : null}
+
+            {m && config.sections.show_sticky_bar ? (
+              <div className="flex items-center justify-between border-t border-black/10 px-3 py-2" style={card}>
+                <span className="text-sm font-bold text-sale">
+                  {firstVariant ? formatBDT(firstVariant.price) : "৳ —"}
+                </span>
+                <span
+                  className="rounded px-3 py-1.5 text-sm font-bold"
+                  style={{ backgroundColor: config.theme.cta_bg_color, color: config.theme.cta_text_color }}
+                >
+                  {ctaLabel || "এখনই অর্ডার করুন"}
+                </span>
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>

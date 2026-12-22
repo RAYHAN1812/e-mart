@@ -11,6 +11,8 @@ import { defaultLandingConfig, normalizeLandingConfig } from "@/lib/landing/conf
 import { getCategoryOptions } from "@/lib/admin/catalog";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deleteLandingPage, duplicateLandingPage } from "../actions";
+import { fontClasses } from "@/app/fonts";
+import { TYPO_FONT_IDS as ALL_LANDING_FONT_IDS } from "@/lib/landing/config";
 import { LandingForm, type LandingFormValue } from "./landing-form";
 import type { PreviewProduct } from "./live-preview";
 
@@ -169,6 +171,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
         canWrite={canWrite}
         brandName={brand.name}
         brandPhone={brand.contact.phone}
+        fontClassName={fontClasses(ALL_LANDING_FONT_IDS)}
       />
 
       {initial.id && canWrite ? (

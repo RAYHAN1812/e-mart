@@ -60,6 +60,10 @@ export function LandingBannersEditor({
           device: "all" as const,
           starts_at: "",
           ends_at: "",
+          countdown_enabled: false,
+          countdown_label: "",
+          countdown_starts_at: "",
+          countdown_ends_at: "",
         },
       ].slice(0, 10),
     );
@@ -237,6 +241,58 @@ export function LandingBannersEditor({
                     onChange={(e) => patch(i, { ends_at: e.target.value })}
                   />
                 </label>
+                <div className="grid gap-3 rounded-md border bg-background p-3 sm:col-span-2 sm:grid-cols-2">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={b.countdown_enabled}
+                      disabled={!canWrite}
+                      aria-label="Banner countdown"
+                      onChange={(e) => patch(i, { countdown_enabled: e.target.checked })}
+                      className="accent-primary"
+                    />
+                    Show a countdown under this banner
+                  </label>
+                  {b.countdown_enabled ? (
+                    <>
+                      <label className="grid gap-1 text-xs">
+                        Countdown text (optional)
+                        <Input
+                          value={b.countdown_label}
+                          disabled={!canWrite}
+                          aria-label="Banner countdown text"
+                          placeholder="অফার শেষ হতে বাকি"
+                          onChange={(e) => patch(i, { countdown_label: e.target.value })}
+                        />
+                      </label>
+                      <span className="self-end text-[11px] text-muted-foreground">
+                        Counts down to the time below, or to the banner end when that is empty.
+                      </span>
+                      <label className="grid gap-1 text-xs">
+                        Show countdown from (Dhaka time, optional)
+                        <input
+                          type="datetime-local"
+                          className={fieldCls}
+                          disabled={!canWrite}
+                          value={b.countdown_starts_at}
+                          aria-label="Banner countdown start"
+                          onChange={(e) => patch(i, { countdown_starts_at: e.target.value })}
+                        />
+                      </label>
+                      <label className="grid gap-1 text-xs">
+                        Countdown ends (Dhaka time, optional)
+                        <input
+                          type="datetime-local"
+                          className={fieldCls}
+                          disabled={!canWrite}
+                          value={b.countdown_ends_at}
+                          aria-label="Banner countdown end"
+                          onChange={(e) => patch(i, { countdown_ends_at: e.target.value })}
+                        />
+                      </label>
+                    </>
+                  ) : null}
+                </div>
                 <label className="grid gap-1 text-xs">
                   Link when tapped (optional)
                   <Input

@@ -102,6 +102,19 @@ export function bannerLive(b: LandingBanner, nowMs: number): boolean {
   return true;
 }
 
+/**
+ * A banner's own countdown: switched on, inside its start/end window, and counting to the countdown end
+ * (or the banner's end when no countdown end is set). Returns the target as an ISO instant, or null for no countdown.
+ */
+export function bannerCountdown(b: LandingBanner, nowMs: number): { endsAtIso: string; label: string } | null {
+  if (!b.countdown_enabled) return null;
+  const target = at(b.countdown_ends_at || b.ends_at);
+  if (Number.isNaN(target) || target <= nowMs) return null;
+  const from = at(b.countdown_starts_at);
+  if (!Number.isNaN(from) && nowMs < from) return null;
+  return { endsAtIso: new Date(target).toISOString(), label: b.countdown_label };
+}
+
 export function bannersAt(cfg: LandingConfig, position: LandingBanner["position"], nowMs: number): LandingBanner[] {
   return cfg.banners.items.filter((b) => b.position === position && bannerLive(b, nowMs));
 }
