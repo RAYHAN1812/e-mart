@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { defaultGridLook } from "@/lib/ui-settings/defaults";
 import { ProductCard } from "./product-card";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -37,5 +38,27 @@ describe("ProductCard", () => {
     rerender(<ProductCard product={{ ...base, variantId: "v1", variantCount: 3 }} />);
     expect(screen.getByRole("link", { name: /অর্ডার করুন/ })).toHaveAttribute("href", "/product/x");
     expect(screen.queryByRole("button", { name: /wishlist/i })).toBeNull();
+  });
+  it("applies a saved look to the card, title, prices and order button without changing the data", () => {
+    const look = {
+      ...defaultGridLook,
+      card: { ...defaultGridLook.card, bg: "#fafafa", radius: 20 },
+      price: { ...defaultGridLook.price, sale: { size: 26, weight: 800 as const, color: "#cc0000" } },
+      button: { ...defaultGridLook.button, bg: "#112233", fg: "#ffffff", radius: 30 },
+    };
+    const { container } = render(
+      <ProductCard product={{ ...base, compareAt: 199000, variantId: "v1", variantCount: 1 }} look={look} />,
+    );
+    expect(container.querySelector("article")).toHaveStyle({ borderRadius: "20px", backgroundColor: "#fafafa" });
+    expect(screen.getByText("৳1,650")).toHaveStyle({ fontSize: "26px", color: "#cc0000" });
+    expect(screen.getByText("৳1,990").tagName).toBe("S");
+    expect(screen.getByRole("button", { name: /অর্ডার করুন/ })).toHaveStyle({
+      backgroundColor: "#112233",
+      borderRadius: "30px",
+    });
+  });
+  it("keeps the built-in look when no look is saved", () => {
+    const { container } = render(<ProductCard product={base} look={null} />);
+    expect(container.querySelector("article")?.getAttribute("style")).toBeNull();
   });
 });

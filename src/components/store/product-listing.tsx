@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { takaOf } from "@/lib/tracking/data-layer";
 import { FilterSidebar, MobileFilters, SortSelect } from "./listing-controls";
 import { Pagination } from "./pagination";
+import { getUiSettings } from "@/lib/ui-settings/get";
 import { ProductGrid } from "./product-grid";
 
 type SP = Record<string, string | string[] | undefined>;
@@ -19,17 +20,23 @@ async function Results({
   searchParams,
   basePath,
   defaultSort,
+  customLook,
 }: {
   base: ProductFilters;
   searchParams: Promise<SP>;
   basePath: string;
   defaultSort?: ProductFilters["sort"];
+  customLook?: boolean;
 }) {
   const params = await searchParams;
   const parsed = parseFilters(params);
   const filters = { ...parsed, ...base, sort: parsed.sort ?? defaultSort, perPage: PER_PAGE };
   if (base.q === undefined && filters.q === undefined) delete filters.q;
-  const [{ items, total }, ids] = await Promise.all([listProducts(filters), getTrackingIds()]);
+  const [{ items, total }, ids, ui] = await Promise.all([
+    listProducts(filters),
+    getTrackingIds(),
+    customLook ? getUiSettings() : null,
+  ]);
   const page = filters.page ?? 1;
   const emptyText = (await siteTextValue("listing.empty")) ?? "No products match these filters.";
   return (
@@ -50,7 +57,11 @@ async function Results({
           }))}
         />
       ) : null}
-      {items.length ? <ProductGrid products={items} className="xl:grid-cols-4 2xl:grid-cols-5" /> : <EmptyState />}
+      {items.length ? (
+        <ProductGrid products={items} className="xl:grid-cols-4 2xl:grid-cols-5" look={ui?.grid} />
+      ) : (
+        <EmptyState />
+      )}
       <Pagination page={page} total={total} perPage={PER_PAGE} basePath={basePath} params={params} />
     </>
   );
@@ -84,11 +95,14 @@ export async function ProductListing({
   searchParams,
   basePath,
   defaultSort,
+  customLook,
 }: {
   base: ProductFilters;
   searchParams: Promise<SP>;
   basePath: string;
   defaultSort?: ProductFilters["sort"];
+  /** Apply the owner-saved Product Card & Grid look (used by All Products). */
+  customLook?: boolean;
 }) {
   const brands = await getBrands();
   return (
@@ -106,7 +120,13 @@ export async function ProductListing({
           </Suspense>
         </div>
         <Suspense fallback={<GridSkeleton />}>
-          <Results base={base} searchParams={searchParams} basePath={basePath} defaultSort={defaultSort} />
+          <Results
+            base={base}
+            searchParams={searchParams}
+            basePath={basePath}
+            defaultSort={defaultSort}
+            customLook={customLook}
+          />
         </Suspense>
       </div>
     </div>

@@ -158,9 +158,14 @@ export function UiSettingsForm({ ui, readOnly }: { ui: UiSettings; readOnly: boo
             defaultValue={ui.texts.confirmMessage}
             maxLength={400}
           />
-          <Text label="Status line" name="statusLine" defaultValue={ui.texts.statusLine} maxLength={160} />
           <Text
-            label="Estimated delivery line"
+            label="Status line (optional: leave blank to hide)"
+            name="statusLine"
+            defaultValue={ui.texts.statusLine}
+            maxLength={160}
+          />
+          <Text
+            label="Estimated delivery line (optional: leave blank to hide)"
             name="estimatedDelivery"
             defaultValue={ui.texts.estimatedDelivery}
             maxLength={200}

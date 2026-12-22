@@ -275,6 +275,21 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
               </p>
             ) : null}
           </section>
+          <section className="rounded-lg border bg-card p-4 text-sm">
+            <h2 className="mb-2 font-medium">Delivery address</h2>
+            <p>{o.address_line}</p>
+            <p>
+              {o.area ? `${areaLabel(o.district, o.area)}, ` : ""}
+              {districtLabel(o.district)}
+              {o.postcode ? ` ${o.postcode}` : ""}
+            </p>
+            <p className="mt-2 text-muted-foreground">
+              {bnNum(o.delivery_min_days)} From {bnNum(o.delivery_max_days)} days expected
+            </p>
+            {o.customer_note ? (
+              <p className="mt-3 rounded-md bg-accent/15 p-2.5">Customer note: {o.customer_note}</p>
+            ) : null}
+          </section>
           {can(ctx, "orders.write") ? (
             <EditOrder
               orderId={o.id}
@@ -314,21 +329,6 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
           <section className="rounded-lg border bg-card p-4">
             <h2 className="mb-2 text-sm font-medium">Customer history (internal)</h2>
             <PhoneHistoryCard h={phoneHistory} />
-          </section>
-          <section className="rounded-lg border bg-card p-4 text-sm">
-            <h2 className="mb-2 font-medium">Delivery address</h2>
-            <p>{o.address_line}</p>
-            <p>
-              {o.area ? `${areaLabel(o.district, o.area)}, ` : ""}
-              {districtLabel(o.district)}
-              {o.postcode ? ` ${o.postcode}` : ""}
-            </p>
-            <p className="mt-2 text-muted-foreground">
-              {bnNum(o.delivery_min_days)} From {bnNum(o.delivery_max_days)} days expected
-            </p>
-            {o.customer_note ? (
-              <p className="mt-3 rounded-md bg-accent/15 p-2.5">Customer note: {o.customer_note}</p>
-            ) : null}
           </section>
           <section className="rounded-lg border bg-card p-4 text-sm">
             <h2 className="mb-2 font-medium">Payment</h2>

@@ -9,6 +9,7 @@ import {
   UI_CACHE_TAG,
   UI_SETTINGS_KEY,
   mergeUiSettings,
+  gridLookSchema,
   uiSettingsSchema,
 } from "@/lib/ui-settings/schema";
 import type { SettingsState } from "./actions";
@@ -23,9 +24,14 @@ export async function saveUiSettings(_: SettingsState, f: FormData): Promise<Set
   for (const k of BUTTON_KEYS) {
     buttons[k] = f.get(`${k}_default`) === "on" ? null : { bg: s(f, `${k}_bg`), fg: s(f, `${k}_fg`) };
   }
+  // The Product Card & Grid look has its own form; keep whatever is saved.
+  const db0 = await createSupabaseServerClient();
+  const { data: current } = await db0.from("settings").select("value").eq("key", UI_SETTINGS_KEY).maybeSingle();
+  const grid = mergeUiSettings(current?.value ?? null).grid;
   const tickerBg = s(f, "ticker_bg");
   const tickerColor = s(f, "ticker_color");
   const candidate = {
+    grid,
     buttons,
     delivery: { enabled: f.get("delivery_enabled") === "on" },
     texts: {
@@ -75,4 +81,46 @@ export async function saveUiSettings(_: SettingsState, f: FormData): Promise<Set
   updateTag(UI_CACHE_TAG);
   revalidatePath("/admin/settings");
   return { ok: "Saved. The storefront shows the new settings now." };
+}
+
+async function writeGrid(grid: unknown): Promise<SettingsState> {
+  const db = await createSupabaseServerClient();
+  const { data: current } = await db.from("settings").select("value").eq("key", UI_SETTINGS_KEY).maybeSingle();
+  const next = mergeUiSettings({ ...mergeUiSettings(current?.value ?? null), grid });
+  const { error } = await db
+    .from("settings")
+    .upsert({ key: UI_SETTINGS_KEY, value: next, is_public: true }, { onConflict: "key" });
+  if (error) return { error: "Couldn't save these settings." };
+  updateTag(UI_CACHE_TAG);
+  revalidatePath("/admin/settings");
+  revalidatePath("/products");
+  return { ok: grid ? "Saved. The All Products page shows the new look now." : "Reset to the built-in look." };
+}
+
+/** Saves the Product Card & Grid look for the All Products catalog (display only, validated here). */
+export async function saveGridSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
+  await requirePermission("settings.write");
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(f.get("look") ?? ""));
+  } catch {
+    return { error: "These settings could not be read. Reload the page and try again." };
+  }
+  const parsed = gridLookSchema.safeParse(raw);
+  if (!parsed.success) {
+    const i = parsed.error.issues[0];
+    return { error: `${i?.path.join(" › ")}: ${i?.message}` };
+  }
+  const b = parsed.data.button;
+  if (b.bg && b.fg && contrastRatio(b.bg, b.fg) < 3)
+    return {
+      error: "Order button: the text colour is too close to the button colour. Pick colours with more contrast.",
+    };
+  return writeGrid(parsed.data);
+}
+
+/** Goes back to the built-in card and grid look. */
+export async function resetGridSettings(): Promise<SettingsState> {
+  await requirePermission("settings.write");
+  return writeGrid(null);
 }

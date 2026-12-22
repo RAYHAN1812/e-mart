@@ -13,7 +13,61 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #006B43");
 const colorPair = z.object({ bg: hex, fg: hex }).nullable();
 const line = (max: number) => z.string().trim().max(max);
 
+const int = (min: number, max: number) => z.number().int().min(min).max(max);
+const weight = z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]);
+const optColor = hex.nullable();
+const priceLook = z.object({ size: int(10, 40), weight, color: optColor });
+
+/**
+ * "Product Card & Grid Customization" for the All Products catalog. Display only: nothing here
+ * touches prices, stock or ordering. `null` (the stored default) keeps the built-in look.
+ */
+export const gridLookSchema = z.object({
+  cols: z.object({
+    desktop: int(2, 6),
+    tablet: int(2, 4),
+    mobile: z.union([z.literal(1), z.literal(2)]),
+  }),
+  /** Gaps in px; tablet uses the desktop gaps. */
+  gap: z.object({ x: int(0, 64), y: int(0, 64), mobile: int(0, 32) }),
+  title: z.object({
+    family: z.enum(["default", "display", "serif"]),
+    sizeDesktop: int(10, 28),
+    sizeMobile: int(10, 24),
+    weight,
+    color: optColor,
+    /** Percent of the font size, e.g. 140 = 1.4. */
+    lineHeight: int(100, 200),
+    align: z.enum(["left", "center", "right"]),
+  }),
+  price: z.object({ regular: priceLook, sale: priceLook, original: priceLook }),
+  button: z.object({
+    bg: optColor,
+    fg: optColor,
+    radius: int(0, 40),
+    sizeDesktop: int(11, 22),
+    sizeMobile: int(11, 20),
+    weight,
+    heightDesktop: int(32, 64),
+    heightMobile: int(32, 64),
+    padX: int(4, 40),
+    padY: int(0, 20),
+  }),
+  card: z.object({
+    bg: optColor,
+    border: optColor,
+    borderWidth: int(0, 6),
+    radius: int(0, 32),
+    shadow: z.enum(["none", "soft", "medium", "strong"]),
+    /** Hover transition in milliseconds. */
+    transition: int(0, 600),
+    padding: int(0, 32),
+  }),
+});
+export type GridLook = z.infer<typeof gridLookSchema>;
+
 export const uiSettingsSchema = z.object({
+  grid: gridLookSchema.nullable(),
   buttons: z.object({
     order: colorPair,
     cart: colorPair,
@@ -55,6 +109,9 @@ export const uiSettingsSchema = z.object({
 });
 export type UiSettings = z.infer<typeof uiSettingsSchema>;
 
+/** Texts the owner may leave empty; an empty one is simply not shown. */
+const OPTIONAL_TEXTS: string[] = ["deliveryTime", "statusLine", "estimatedDelivery"];
+
 /** Merges a stored row over the defaults; anything invalid falls back to the defaults. */
 export function mergeUiSettings(stored: unknown): UiSettings {
   const s = (stored && typeof stored === "object" ? stored : {}) as Partial<UiSettings>;
@@ -63,14 +120,15 @@ export function mergeUiSettings(stored: unknown): UiSettings {
     delivery: { ...defaultUiSettings.delivery, ...s.delivery },
     texts: { ...defaultUiSettings.texts, ...s.texts },
     ticker: { ...defaultUiSettings.ticker, ...s.ticker },
+    grid: gridLookSchema.safeParse(s.grid).data ?? null,
   };
   const parsed = uiSettingsSchema.safeParse(merged);
   if (parsed.success) {
     // A blank text box means "use the default wording".
     const t = parsed.data.texts;
-    // A blank delivery time hides the line; every other blank text uses the default wording.
+    // Blank delivery time, status line and estimated delivery lines are hidden; every other blank text uses the default wording.
     for (const k of Object.keys(t) as (keyof typeof t)[])
-      if (!t[k] && k !== "deliveryTime") t[k] = defaultUiSettings.texts[k];
+      if (!t[k] && !OPTIONAL_TEXTS.includes(k)) t[k] = defaultUiSettings.texts[k];
     if (!parsed.data.buttons.callLabel) parsed.data.buttons.callLabel = defaultUiSettings.buttons.callLabel;
     return parsed.data;
   }

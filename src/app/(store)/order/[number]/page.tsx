@@ -121,10 +121,13 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
         <p className="mt-2 text-muted-foreground">
           {fillTemplate(ui.confirmMessage, { number: displayOrderNumber(o.number), phone: bnDigits(o.phone) })}
         </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {fillTemplate(ui.statusLine, { status: statusBn[o.status] ?? o.status })}{" "}
-          {fillTemplate(ui.estimatedDelivery, days)}
-        </p>
+        {ui.statusLine || ui.estimatedDelivery ? (
+          <p className="mt-1 text-sm text-muted-foreground">
+            {ui.statusLine ? fillTemplate(ui.statusLine, { status: statusBn[o.status] ?? o.status }) : null}
+            {ui.statusLine && ui.estimatedDelivery ? " " : null}
+            {ui.estimatedDelivery ? fillTemplate(ui.estimatedDelivery, days) : null}
+          </p>
+        ) : null}
       </div>
 
       <section className="rounded-lg border bg-card p-5">

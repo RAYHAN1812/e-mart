@@ -10,6 +10,8 @@ import { QuickAdd } from "./quick-add";
 import { discountPercent } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { bnNum } from "@/lib/bn";
+import type { GridLook } from "@/lib/ui-settings/defaults";
+import { cardLook } from "@/lib/ui-settings/grid-style";
 
 export type ProductCardData = {
   id: string;
@@ -51,13 +53,20 @@ export function toCardData(row: ProductCardRow): ProductCardData {
   };
 }
 
-export function ProductCard({ product }: { product: ProductCardData }) {
+export function ProductCard({ product, look }: { product: ProductCardData; look?: GridLook | null }) {
   const soldOut = product.stock <= 0;
   const lowStock = !soldOut && product.stock <= 5;
   const off = product.compareAt ? discountPercent(product.compareAt, product.price) : 0;
+  const css = look ? cardLook(look, off > 0) : null;
   return (
     <article
-      className="group relative flex h-full flex-col rounded-lg border bg-card p-2.5 transition-shadow duration-200 hover:shadow-[0_6px_24px_-10px_rgb(0_0_0/0.28)] sm:p-3"
+      className={cn(
+        "group relative flex h-full flex-col bg-card",
+        css
+          ? "pcard border-border"
+          : "rounded-lg border p-2.5 transition-shadow duration-200 hover:shadow-[0_6px_24px_-10px_rgb(0_0_0/0.28)] sm:p-3",
+      )}
+      style={css?.card}
       data-price={product.price}
     >
       <div className="relative z-[1] aspect-square overflow-hidden rounded-md bg-white">
@@ -92,7 +101,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         ) : null}
       </div>
       <div className="flex flex-1 flex-col gap-1 pt-2.5">
-        <h3 className="line-clamp-2 min-h-[2.5em] text-sm leading-snug">
+        <h3 className={cn("line-clamp-2 min-h-[2.5em]", css ? "" : "text-sm leading-snug")} style={css?.title}>
           <Link
             href={`/product/${product.slug}`}
             className="after:absolute after:inset-0 hover:text-primary hover:underline focus-visible:outline-none"
@@ -101,7 +110,14 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           </Link>
         </h3>
         {product.rating ? <Rating value={product.rating.value} count={product.rating.count} /> : null}
-        <Price price={product.price} compareAt={product.compareAt} size="lg" className="[&>span:first-child]:text-lg" />
+        <Price
+          price={product.price}
+          compareAt={product.compareAt}
+          size="lg"
+          className="[&>span:first-child]:text-lg"
+          priceCss={css?.price}
+          compareCss={css?.original}
+        />
         {product.soldShare != null && product.soldShare >= 0.1 && !soldOut ? (
           <div>
             <div className="h-1.5 overflow-hidden rounded-full bg-sale/15">
@@ -126,6 +142,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
               name={product.name}
               hasOptions={(product.variantCount ?? 1) > 1}
               soldOut={soldOut}
+              style={css?.button}
             />
           )}
         </div>

@@ -17,7 +17,7 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
         <HomeButton />
       </div>
       <h1 className="mt-3 mb-8 font-display text-4xl font-medium tracking-[-0.02em]">All products</h1>
-      <ProductListing base={{}} searchParams={searchParams} basePath="/products" />
+      <ProductListing base={{}} searchParams={searchParams} basePath="/products" customLook />
     </div>
   );
 }

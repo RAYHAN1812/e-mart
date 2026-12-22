@@ -13,6 +13,7 @@ import { ContentEditor } from "./content-editor";
 import { fontClasses, optionalFonts } from "@/app/fonts";
 import { parseTypography, TYPOGRAPHY_KEY } from "@/lib/typography/catalog";
 import { TypographyForm } from "./typography-form";
+import { GridForm } from "./grid-form";
 import { UiSettingsForm } from "./ui-forms";
 import { BrandForm, NotificationsForm, PaymentsForm, ZonesForm } from "./forms";
 
@@ -73,6 +74,12 @@ async function Content() {
         hint="Product button colours, order and delivery messages, order confirmation wording and the top announcement bar."
       >
         <UiSettingsForm ui={mergeUiSettings(get("storefront.ui", null))} readOnly={readOnly} />
+      </Card>
+      <Card
+        title="Product Card & Grid Customization"
+        hint="Controls the product cards and grid on the All Products page for every product, old and new. Display only: prices, discounts and ordering are never changed."
+      >
+        <GridForm saved={mergeUiSettings(get("storefront.ui", null)).grid} readOnly={readOnly} />
       </Card>
       <Card
         title="Typography (Appearance)"

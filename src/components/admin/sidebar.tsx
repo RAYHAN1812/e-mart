@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
@@ -94,5 +95,30 @@ function Nav({ groups, path }: { groups: NavGroup[]; path: string | null }) {
         </div>
       ))}
     </nav>
+  );
+}
+
+/**
+ * Mobile/tablet admin menu. Closes as soon as any link inside it is chosen, so the page opens
+ * with the menu out of the way. Desktop uses the fixed sidebar and never renders this.
+ */
+export function MobileNavDrawer({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="relative lg:hidden"
+      open={open}
+      onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
+    >
+      <summary className="cursor-pointer list-none rounded-md border px-3 py-1.5 text-sm">Menu</summary>
+      <div
+        className="absolute top-10 left-0 max-h-[calc(100dvh-4rem)] w-64 overflow-y-auto overscroll-contain rounded-lg border bg-card p-3 shadow-lg"
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("a[href]")) setOpen(false);
+        }}
+      >
+        {children}
+      </div>
+    </details>
   );
 }
