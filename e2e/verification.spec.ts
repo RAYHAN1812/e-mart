@@ -139,8 +139,10 @@ test("the rules decide: above, at and below the minimum, no history, failures an
   );
   for (const [phone, want, reason] of cases) {
     const orders = await ordersOf(phone);
-    const held = (await draftOf(phone)).filter((d) => d.status === "held");
-    // Exactly one record: an order or a held submission, never both.
+    const drafts = await draftOf(phone);
+    const held = drafts.filter((d) => d.status === "held");
+    // Exactly one record: an order or a held submission, never both, and no second "open" entry from a late save.
+    expect([phone, drafts.filter((d) => d.status === "open").length]).toEqual([phone, 0]);
     expect([phone, orders.length, held.length]).toEqual([phone, want === "order" ? 1 : 0, want === "held" ? 1 : 0]);
     if (reason) expect(held[0].hold_reason).toMatch(reason);
   }
