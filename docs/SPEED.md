@@ -17,6 +17,9 @@ Local production build with sample data, before and after the changes below. Lig
 The home page is the middle of seven runs; single runs gave 87 to 98. Desktop: 100 on all four; the product list was 77 because
 the page jumped while loading (CLS 0.662 → 0.017). Accessibility and best practices: 100 on all four.
 
+A landing page with pictures, questions and the order form (after the changes, middle of three runs): phone 98, LCP 1.22 s, CLS
+0.040, 629 KB; desktop 100.
+
 Lighthouse calculates LCP for a slow phone network. In a browser really slowed down to slow 4G, the product list showed its
 first pictures after 0.7 s (2.3 s before). The calculated value is still above 2.5 s on lists and products.
 

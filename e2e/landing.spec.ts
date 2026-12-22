@@ -378,7 +378,7 @@ test("packages, reviews and questions: visitors see what staff show, in their or
   await v.close();
 });
 
-test("banners, product words and letters reach visitors, each on the screens and dates staff chose", async ({
+test("banners, chosen products, words and letters reach visitors, on the screens and dates staff chose", async ({
   page,
 }) => {
   await page.goto(`/admin/landing-pages/${await pageId()}`);
@@ -402,6 +402,12 @@ test("banners, product words and letters reach visitors, each on the screens and
   await expect(rows.last().getByText("Ended", { exact: true })).toBeVisible();
   await rows.nth(1).getByRole("button", { name: "Move banner up" }).click();
 
+  await page.getByLabel("Section to add").selectOption("products");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByLabel("Which products").last().selectOption("picked");
+  for (const label of ["Sample table lamp", "Sample jute tote bag"])
+    await page.getByLabel("Add a product to this block").selectOption({ label });
+
   await page.locator("#ov-name").fill("E2E own name");
   await page.locator("#ov-desc").fill("E2E নিজের বিবরণ");
   const title = page.locator("[data-typo=headline]");
@@ -419,6 +425,10 @@ test("banners, product words and letters reach visitors, each on the screens and
   await expect(offer.locator("[data-banner-countdown]")).toBeVisible();
   await expect(v.guest.getByText("E2E ended")).toHaveCount(0);
   await expect(v.guest.locator("[data-lp=description]")).toHaveText("E2E নিজের বিবরণ");
+  await expect(v.guest.locator("[data-section=products] li")).toContainText([
+    "Sample table lamp",
+    "Sample jute tote bag",
+  ]);
   const h1 = v.guest.locator("h1");
   await expect(h1).toHaveCSS("font-size", "60px");
   await expect(h1).toHaveCSS("color", "rgb(170, 51, 0)");
