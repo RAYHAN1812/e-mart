@@ -15,6 +15,8 @@
     "test:e2e": "playwright test",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "test:db": "vitest run --config vitest.db.config.mts",
+    "backup": "node scripts/backup/backup.mjs",
+    "backup:restore": "node scripts/backup/restore.mjs",
     "db:local:reset": "scripts/db-local-reset.sh",
     "local": "node scripts/local.mjs start",
     "local:reset": "node scripts/local.mjs reset",

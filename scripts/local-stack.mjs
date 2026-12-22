@@ -5,7 +5,7 @@
 import { createHmac } from "node:crypto";
 import { spawn } from "node:child_process";
 import http from "node:http";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import pg from "pg";
 
@@ -164,6 +164,21 @@ const bucketPermission = { "product-media": "products.write", "site-media": "con
 const imageTypes = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", avif: "image/avif" };
 const safePath = (p) => /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.(jpg|jpeg|png|webp|avif)$/.test(p) && !p.includes("..");
 
+/** The server's own key may use every bucket; a signed-in person needs the permission the real storage rules ask for. */
+async function mayUseBucket(claims, permission) {
+  if (claims?.role === "service_role") return true;
+  if (!claims?.sub) return false;
+  const c = await adminDb.connect();
+  try {
+    await c.query("begin");
+    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
+    return (await c.query("select public.has_permission($1) as ok", [permission])).rows[0]?.ok === true;
+  } finally {
+    await c.query("rollback");
+    c.release();
+  }
+}
+
 async function storage(req, res) {
   const url = new URL(req.url, "http://local");
   const pub = url.pathname.match(/^\/storage\/v1\/object\/public\/([a-z-]+)\/(.+)$/);
@@ -182,25 +197,48 @@ async function storage(req, res) {
       return send(res, 404, { message: "Not found" });
     }
   }
-  const up = url.pathname.match(/^\/storage\/v1\/object\/([a-z-]+)\/(.+)$/);
-  if (!up || (req.method !== "POST" && req.method !== "PUT"))
-    return send(res, 404, { message: "Not available in the local stack" });
-  const [, bucket, path] = up;
-  const perm = bucketPermission[bucket];
-  if (!perm || !safePath(path)) return send(res, 400, { message: "Unsupported bucket or file name" });
   const claims = verify(String(req.headers.authorization ?? "").replace(/^Bearer /i, ""));
-  if (!claims?.sub) return send(res, 403, { message: "Sign in first" });
-  const c = await adminDb.connect();
-  let allowed = false;
-  try {
-    await c.query("begin");
-    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
-    allowed = (await c.query("select public.has_permission($1) as ok", [perm])).rows[0]?.ok === true;
-  } finally {
-    await c.query("rollback");
-    c.release();
+  const listing = url.pathname.match(/^\/storage\/v1\/object\/list\/([a-z-]+)$/);
+  const file = url.pathname.match(/^\/storage\/v1\/object\/([a-z-]+)\/(.+)$/);
+  const bucket = (listing ?? file)?.[1];
+  if (url.pathname === "/storage/v1/bucket" && req.method === "GET") {
+    if (claims?.role !== "service_role") return send(res, 403, { message: "Not allowed" });
+    return send(
+      res,
+      200,
+      Object.keys(bucketPermission).map((id) => ({ id, name: id, public: true })),
+    );
   }
-  if (!allowed) return send(res, 403, { message: "Not allowed" });
+  if (!bucket || !bucketPermission[bucket]) return send(res, 404, { message: "Not available in the local stack" });
+  if (!(await mayUseBucket(claims, bucketPermission[bucket]))) return send(res, 403, { message: "Not allowed" });
+  if (listing && req.method === "POST") {
+    const { prefix = "", limit = 100, offset = 0 } = await readJson(req);
+    const folder = join(storageRoot, bucket, prefix);
+    if (!folder.startsWith(join(storageRoot, bucket))) return send(res, 400, { message: "Bad path" });
+    const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
+    const page = entries.sort((a, b) => (a.name < b.name ? -1 : 1)).slice(offset, offset + limit);
+    return send(
+      res,
+      200,
+      await Promise.all(
+        page.map(async (e) => {
+          if (e.isDirectory()) return { name: e.name, id: null, updated_at: null, metadata: null };
+          const { size, mtime } = await stat(join(folder, e.name));
+          const metadata = { size, mimetype: imageTypes[e.name.split(".").pop()], cacheControl: "max-age=31536000" };
+          return { name: e.name, id: `${bucket}/${prefix}/${e.name}`, updated_at: mtime.toISOString(), metadata };
+        }),
+      ),
+    );
+  }
+  const path = file?.[2] ?? "";
+  if (!safePath(path)) return send(res, 400, { message: "Unsupported file name" });
+  if (req.method === "GET") {
+    const data = await readFile(join(storageRoot, bucket, path)).catch(() => null);
+    if (!data) return send(res, 404, { message: "Not found" });
+    res.writeHead(200, { "content-type": imageTypes[path.split(".").pop()] });
+    return res.end(data);
+  }
+  if (req.method !== "POST" && req.method !== "PUT") return send(res, 405, { message: "Not available" });
   const request = new Request(url, { method: req.method, headers: req.headers, body: req, duplex: "half" });
   let bytes;
   if (String(req.headers["content-type"] ?? "").startsWith("multipart/form-data")) {
