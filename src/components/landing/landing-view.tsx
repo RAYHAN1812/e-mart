@@ -1,0 +1,672 @@
+import { ArrowDown, Flame, MessageCircle, Phone, ShoppingBag } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+import { LandingCountdown } from "@/components/landing/evergreen-countdown";
+import { LandingBannerCard } from "@/components/landing/landing-banner";
+import { LandingIcon } from "@/components/landing/landing-icons";
+import { RichTextView } from "@/components/landing/rich-text-view";
+import { SectionBox } from "@/components/landing/section-box";
+import { ShowcaseGallery, type ShowcaseMediaItem } from "@/components/landing/showcase-gallery";
+import { ProductCard, toCardData } from "@/components/store/product-card";
+import { Rating } from "@/components/store/rating";
+import { bnDate } from "@/lib/bn";
+import type { ProductCardRow, Review } from "@/lib/catalog/types";
+import { buildVideoEmbedUrl, whatsappUrl, type LandingBanner, type LandingConfig } from "@/lib/landing/config";
+import type { LayoutSection } from "@/lib/landing/config";
+import { bannersAt, campaignOpen, resolveLayout, sectionLive } from "@/lib/landing/layout";
+import { hasBackground, landingStyleCss, landingVars, SPACING_CLASS, WIDTH_CLASS } from "@/lib/landing/section-style";
+import { landingTypographyCss } from "@/lib/landing/typography";
+import { mediaUrl } from "@/lib/media";
+import { formatBDT } from "@/lib/money";
+import { cn } from "@/lib/utils";
+
+/** Everything the page shows. The public page and the editor's live preview draw the same component with it. */
+export type LandingViewData = {
+  slug: string;
+  headline: string;
+  subheadline: string | null;
+  hero_image_path: string | null;
+  video_url: string | null;
+  offer_text: string | null;
+  offer_ends_at: string | null;
+  cta_label: string;
+  show_reviews: boolean;
+  faqs: { q: string; a: string; enabled?: boolean }[];
+  config: LandingConfig;
+};
+
+export type LandingViewProduct = {
+  name: string;
+  short_description: string | null;
+  images: { storage_path: string; alt: string | null }[];
+  rating_avg: number;
+  rating_count: number;
+};
+
+const CARD = "lp-card border border-[var(--lp-border)]";
+const cardStyle: CSSProperties = { backgroundColor: "var(--lp-card)", color: "var(--lp-text)" };
+const muted: CSSProperties = { color: "var(--lp-muted)" };
+const cta: CSSProperties = { backgroundColor: "var(--lp-cta)", color: "var(--lp-cta-ink)" };
+const H2 = "lp-text text-center font-display text-2xl font-bold sm:text-3xl";
+const external = (url: string) =>
+  url.startsWith("https://") ? { target: "_blank", rel: "noopener noreferrer" } : undefined;
+
+export function LandingView({
+  data,
+  product,
+  brandName,
+  logo,
+  phone,
+  now,
+  reviews,
+  blocks,
+  order,
+  headlinePrice,
+  fontClassName,
+}: {
+  data: LandingViewData;
+  product: LandingViewProduct;
+  brandName: string;
+  logo: ReactNode;
+  phone: string;
+  now: number;
+  /** Real reviews of the product, used when the page has no published reviews of its own. */
+  reviews: Review[];
+  /** Products of each product block, by section id. */
+  blocks: Record<string, ProductCardRow[]>;
+  order: ReactNode;
+  headlinePrice: number | null;
+  fontClassName?: string;
+}) {
+  const cfg = data.config;
+  const theme = cfg.theme;
+  const layout = resolveLayout(cfg);
+  const shown = layout.filter((s) => sectionLive(cfg, s, now));
+  const productName = cfg.overrides.product_name || product.name;
+  const description = cfg.overrides.short_description || product.short_description;
+  const ownReviews = data.show_reviews ? cfg.reviews.items.filter((r) => r.published) : [];
+
+  const heroImg = data.hero_image_path
+    ? mediaUrl(data.hero_image_path, "site-media")
+    : mediaUrl(product.images[0]?.storage_path);
+  const video = buildVideoEmbedUrl(data.video_url, {
+    autoplayMuted: cfg.hero.video_autoplay_muted,
+    loop: cfg.hero.video_loop,
+  });
+  const waHref = whatsappUrl(cfg.hero.whatsapp_phone, `Assalamu Alaikum! I want to order "${productName}".`);
+  const callPhone = cfg.header.call_phone || phone;
+
+  const pictures = cfg.showcase.images.length
+    ? cfg.showcase.images.map((i) => ({ url: mediaUrl(i.path, "site-media"), alt: i.alt }))
+    : product.images.slice(0, 8).map((i) => ({ url: mediaUrl(i.storage_path), alt: i.alt }));
+  const showcase = pictures.flatMap((i): ShowcaseMediaItem[] =>
+    i.url ? [{ url: i.url, alt: i.alt || productName }] : [],
+  );
+
+  // The offer text and the page countdown belong to the campaign, like the landing prices.
+  const offerOn = campaignOpen(cfg, now);
+  const campaignEnd = cfg.campaign.ends_at ? new Date(`${cfg.campaign.ends_at}:00+06:00`).toISOString() : null;
+  const countdownEnd = data.offer_ends_at ?? campaignEnd;
+  const countdownOn =
+    offerOn &&
+    cfg.countdown.enabled &&
+    (cfg.countdown.mode === "evergreen" || (countdownEnd !== null && Date.parse(countdownEnd) > now));
+  const offerText = offerOn ? data.offer_text : null;
+
+  const topBanners = bannersAt(cfg, "top", now);
+  const midBanners = bannersAt(cfg, "after_hero", now);
+  // Exactly one picture is loaded early: the first one down the page.
+  const early = topBanners.some((b) => b.image_path)
+    ? "top"
+    : midBanners.some((b) => b.image_path)
+      ? "after_hero"
+      : shown[0]?.type === "media" && !video
+        ? "media"
+        : null;
+
+  const bannerRow = (list: LandingBanner[], position?: string) =>
+    list.length ? (
+      <div className={cn("mx-auto w-full space-y-3 px-4", WIDTH_CLASS[theme.width])}>
+        {list.map((b, i) => (
+          <LandingBannerCard key={b.id} banner={b} slug={data.slug} now={now} early={i === 0 && early === position} />
+        ))}
+      </div>
+    ) : null;
+
+  const heading = (key: string, text: ReactNode) => (
+    <h2 data-lp={key} className={H2}>
+      {text}
+    </h2>
+  );
+  const orderButton = (label: string, href = "#order") => (
+    <a
+      href={href}
+      {...external(href)}
+      data-lp="cta"
+      className="lp-btn inline-flex h-11 items-center gap-2 rounded-xl px-7 text-sm font-bold shadow-xs sm:text-base"
+      style={cta}
+    >
+      {label}
+    </a>
+  );
+
+  const render = (s: LayoutSection): ReactNode => {
+    // A section with its own background is its own frame, so it drops the white card.
+    const plain = hasBackground(s.style);
+    const frame = plain ? "" : `rounded-2xl ${CARD} shadow-sm`;
+    const frameStyle = plain ? undefined : cardStyle;
+    switch (s.type) {
+      case "media":
+        return video || heroImg ? (
+          <div className="space-y-8 sm:space-y-10">
+            {video ? (
+              <div className={`overflow-hidden rounded-2xl bg-black shadow-lg ${CARD}`}>
+                <iframe
+                  src={video}
+                  title={`${productName} video`}
+                  className="aspect-video w-full"
+                  loading="lazy"
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
+                />
+              </div>
+            ) : null}
+            {heroImg ? (
+              <div className={`relative overflow-hidden rounded-2xl shadow-md ${CARD}`} style={cardStyle}>
+                <div className="relative aspect-[16/9] w-full">
+                  <Image
+                    src={heroImg}
+                    alt={productName}
+                    fill
+                    priority={early === "media"}
+                    sizes="(min-width: 1024px) 1024px, 100vw"
+                    className="object-contain"
+                  />
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null;
+
+      case "trust":
+        return cfg.trust.enabled && cfg.trust.items.length ? (
+          <div className="space-y-4">
+            {s.title ? heading("custom_title", s.title) : null}
+            <ul className="lp-grid grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {cfg.trust.items.map((item, i) => (
+                <li
+                  key={`${item.title}-${i}`}
+                  className={`flex items-center gap-3 rounded-xl p-4 shadow-xs ${CARD}`}
+                  style={cardStyle}
+                >
+                  <span
+                    className="grid size-10 shrink-0 place-items-center rounded-lg"
+                    style={{ backgroundColor: `${theme.accent_color}15`, color: theme.accent_color }}
+                  >
+                    <LandingIcon name={item.icon} className="size-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold">{item.title}</p>
+                    {item.subtitle ? (
+                      <p className="text-xs" style={muted}>
+                        {item.subtitle}
+                      </p>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null;
+
+      case "features":
+        return cfg.features.items.length ? (
+          <div className={cn("space-y-5", frame, !plain && "p-5 sm:p-8")} style={frameStyle}>
+            {heading("features_title", <RichTextView html={cfg.features.title_html} fallback="কেন এই পণ্যটি নিবেন?" />)}
+            <ul className="lp-grid grid gap-3.5 sm:grid-cols-2">
+              {cfg.features.items.map((f) => (
+                <li
+                  key={f.id}
+                  className={`flex items-start gap-3 rounded-xl p-3.5 ${CARD}`}
+                  style={{ backgroundColor: plain ? "var(--lp-card)" : "var(--lp-bg)", color: "var(--lp-text)" }}
+                >
+                  {f.icon === "none" ? null : f.icon === "tick" ? (
+                    <span aria-hidden className="mt-0.5 shrink-0 text-xl leading-8">
+                      ✅
+                    </span>
+                  ) : (
+                    <span
+                      className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg text-white"
+                      style={{ backgroundColor: theme.accent_color }}
+                    >
+                      <LandingIcon name={f.icon} className="size-4" />
+                    </span>
+                  )}
+                  <div className="min-w-0 space-y-0.5">
+                    <p data-lp="features_item" className="text-sm font-semibold sm:text-base">
+                      {f.title}
+                    </p>
+                    {f.description ? (
+                      <p className="text-xs leading-relaxed sm:text-sm" style={muted}>
+                        {f.description}
+                      </p>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="lp-actions flex justify-center pt-1">{orderButton(data.cta_label)}</div>
+          </div>
+        ) : null;
+
+      case "showcase":
+        return showcase.length ? (
+          <div className="space-y-4">
+            {heading(
+              "showcase_title",
+              <RichTextView html={cfg.showcase.title_html} fallback="পণ্যের ছবি ও বিস্তারিত দেখুন" />,
+            )}
+            <ShowcaseGallery images={showcase} cardBg={theme.card_bg_color} />
+          </div>
+        ) : null;
+
+      case "description":
+        return description ? (
+          <div className={cn("space-y-3", frame, !plain && "p-5 sm:p-6")} style={frameStyle}>
+            {s.title ? heading("custom_title", s.title) : null}
+            <div data-lp="description" className="lp-text text-sm leading-relaxed whitespace-pre-line sm:text-base">
+              {description}
+            </div>
+          </div>
+        ) : null;
+
+      case "reviews": {
+        const list = ownReviews.length
+          ? ownReviews.map((r) => ({
+              id: r.id,
+              rating: r.rating,
+              text: r.text,
+              by: r.name,
+              photo: r.image_path ? mediaUrl(r.image_path, "site-media") : null,
+              date: null as string | null,
+            }))
+          : data.show_reviews
+            ? reviews.slice(0, 6).map((r) => ({
+                id: r.id,
+                rating: r.rating,
+                text: r.body ?? "",
+                by: r.author + (r.is_verified ? " • Verified buyer" : ""),
+                photo: null,
+                date: bnDate(r.created_at),
+              }))
+            : [];
+        return list.length ? (
+          <div className="space-y-4">
+            {heading("reviews_title", s.title || "What customers say")}
+            <ul className="lp-grid grid gap-3 sm:grid-cols-2">
+              {list.map((r) => (
+                <li key={r.id} className={`rounded-xl p-4 text-sm shadow-xs ${CARD}`} style={cardStyle}>
+                  <div className="flex items-center justify-between">
+                    <Rating value={r.rating} count={1} className="[&>.tabular]:hidden" />
+                    {r.date ? (
+                      <span className="text-xs" style={muted}>
+                        {r.date}
+                      </span>
+                    ) : null}
+                  </div>
+                  {r.text ? <p className="mt-2 whitespace-pre-line">{r.text}</p> : null}
+                  <div className="mt-3 flex items-center gap-2">
+                    {r.photo ? (
+                      <Image src={r.photo} alt="" width={32} height={32} className="size-8 rounded-full object-cover" />
+                    ) : null}
+                    <p className="text-xs" style={muted}>
+                      {r.by}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null;
+      }
+
+      case "order":
+        return (
+          <div
+            className="lp-card rounded-2xl border-2 p-4 shadow-lg sm:p-7"
+            style={{ ...cardStyle, borderColor: theme.accent_color }}
+          >
+            <div className="lp-text mb-5 text-center">
+              <h2 data-lp="order_title" className="font-display text-2xl font-extrabold sm:text-3xl">
+                {s.title || "Fill in the form below to order"}
+              </h2>
+              <p className="mt-1 text-sm" style={muted}>
+                {s.subtitle || "We’ll call you to confirm the order. Pay Cash on Delivery."}
+              </p>
+            </div>
+            {order}
+          </div>
+        );
+
+      case "faq": {
+        const faqs = data.faqs.filter((f) => f.enabled !== false && f.q && f.a);
+        return faqs.length ? (
+          <div className="space-y-3">
+            {heading("faq_title", s.title || "Frequently asked questions")}
+            <div className="space-y-2">
+              {faqs.map((f, i) => (
+                <details key={i} className={`rounded-xl p-4 shadow-xs ${CARD}`} style={cardStyle}>
+                  <summary data-lp="faq_item" className="cursor-pointer font-semibold">
+                    {f.q}
+                  </summary>
+                  <p className="mt-2 text-sm leading-relaxed whitespace-pre-line" style={muted}>
+                    {f.a}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </div>
+        ) : null;
+      }
+
+      case "products": {
+        const list = blocks[s.id] ?? [];
+        return list.length ? (
+          <div className="space-y-4">
+            {s.title ? heading("custom_title", s.title) : null}
+            {s.subtitle ? (
+              <p data-lp="custom_body" className="lp-text text-center text-sm sm:text-base">
+                {s.subtitle}
+              </p>
+            ) : null}
+            <ul className="lp-grid grid grid-cols-2 gap-2 text-foreground sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+              {list.map((p) => (
+                <li key={p.id}>
+                  <ProductCard product={toCardData(p)} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null;
+      }
+
+      case "text": {
+        const button = s.button_label && s.button_url;
+        return s.title || s.body_html || button ? (
+          <div className={cn("space-y-3", frame, !plain && "p-5 sm:p-8")} style={frameStyle}>
+            {s.title ? heading("custom_title", s.title) : null}
+            {s.body_html ? (
+              <div data-lp="custom_body" className="lp-text text-sm leading-relaxed sm:text-base">
+                <RichTextView html={s.body_html} fallback="" />
+              </div>
+            ) : null}
+            {button ? (
+              <div className="lp-actions flex justify-center pt-1">{orderButton(s.button_label, s.button_url)}</div>
+            ) : null}
+          </div>
+        ) : null;
+      }
+
+      case "image": {
+        const src = mediaUrl(s.image_path, "site-media");
+        if (!src) return null;
+        const img = (
+          <Image
+            src={src}
+            alt={s.image_alt || ""}
+            width={s.image_w ?? 1200}
+            height={s.image_h ?? 675}
+            sizes="(min-width: 1024px) 1024px, 100vw"
+            className={`h-auto w-full rounded-2xl shadow-sm ${CARD}`}
+          />
+        );
+        return s.button_url ? (
+          <a href={s.button_url} {...external(s.button_url)} aria-label={s.image_alt || "Open link"}>
+            {img}
+          </a>
+        ) : (
+          img
+        );
+      }
+      default:
+        return null;
+    }
+  };
+
+  const typoCss = landingTypographyCss(cfg.typography);
+
+  return (
+    <div
+      className={cn("lp-root flex min-h-dvh flex-col overflow-x-clip", fontClassName)}
+      style={{ ...landingVars(theme), backgroundColor: theme.bg_color, color: theme.text_color } as CSSProperties}
+    >
+      <style>{`${landingStyleCss(theme, shown)}\n${typoCss}`}</style>
+      {cfg.header.topper_message ? (
+        <div
+          data-lp="topper"
+          className="px-4 py-2 text-center text-xs font-semibold sm:text-sm"
+          style={{ backgroundColor: cfg.header.topper_bg, color: cfg.header.topper_text }}
+        >
+          {cfg.header.topper_message}
+        </div>
+      ) : null}
+
+      {cfg.header.show_logo || (cfg.header.show_call_button && callPhone) ? (
+        <header
+          className="border-b border-[var(--lp-border)] backdrop-blur-sm"
+          style={{ backgroundColor: `${theme.card_bg_color}F2` }}
+        >
+          <div className={cn("mx-auto flex h-14 items-center justify-between gap-3 px-4", WIDTH_CLASS[theme.width])}>
+            {cfg.header.show_logo ? (
+              <Link href="/" aria-label={`${brandName} home`}>
+                {logo}
+              </Link>
+            ) : (
+              <span />
+            )}
+            {cfg.header.show_call_button && callPhone ? (
+              <a
+                href={`tel:${callPhone}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lp-border)] px-3 py-1.5 text-xs font-semibold sm:text-sm"
+                style={{ color: theme.accent_color, backgroundColor: theme.card_bg_color }}
+              >
+                <Phone className="size-3.5" aria-hidden />
+                <span>{callPhone}</span>
+              </a>
+            ) : null}
+          </div>
+        </header>
+      ) : null}
+
+      <article
+        className={cn(
+          "w-full flex-1 py-6 sm:py-10",
+          SPACING_CLASS[theme.spacing],
+          cfg.sections.show_sticky_bar && "pb-24 sm:pb-10",
+        )}
+      >
+        {bannerRow(topBanners, "top")}
+
+        <section className={cn("mx-auto w-full space-y-5 px-4 text-center", WIDTH_CLASS[theme.width])}>
+          {cfg.hero.badge_text ? (
+            <div className="flex justify-center">
+              <span
+                data-lp="badge"
+                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold tracking-wide shadow-xs sm:text-sm"
+                style={{
+                  backgroundColor: `${theme.secondary_color ?? theme.accent_color}1A`,
+                  color: "var(--lp-secondary)",
+                }}
+              >
+                <Flame className="size-3.5" aria-hidden />
+                {cfg.hero.badge_text}
+              </span>
+            </div>
+          ) : null}
+
+          <h1 data-lp="headline" className="font-display text-3xl leading-tight font-extrabold sm:text-4xl lg:text-5xl">
+            <RichTextView html={cfg.hero.title_html} fallback={data.headline} />
+          </h1>
+
+          {cfg.hero.subtitle_html || data.subheadline ? (
+            <div
+              data-lp="subheadline"
+              className="mx-auto max-w-3xl text-base leading-relaxed sm:text-lg"
+              style={{ color: theme.muted_color }}
+            >
+              <RichTextView html={cfg.hero.subtitle_html} fallback={data.subheadline} />
+            </div>
+          ) : null}
+
+          {product.rating_count > 0 ? (
+            <div className="flex items-center justify-center gap-2 text-sm">
+              <Rating value={product.rating_avg} count={product.rating_count} className="text-sm" />
+              <span style={muted}>Verified reviews</span>
+            </div>
+          ) : null}
+
+          {offerText || countdownOn ? (
+            <div
+              className="lp-card mx-auto flex max-w-2xl flex-col items-center gap-3 rounded-2xl border p-4 shadow-xs"
+              style={{ backgroundColor: theme.card_bg_color, borderColor: `${theme.accent_color}33` }}
+            >
+              {offerText ? (
+                <p data-lp="offer" className="text-sm font-bold sm:text-base" style={{ color: theme.accent_color }}>
+                  {offerText}
+                </p>
+              ) : null}
+              {countdownOn ? (
+                <LandingCountdown
+                  mode={cfg.countdown.mode}
+                  endsAt={countdownEnd}
+                  evergreenHours={cfg.countdown.evergreen_hours}
+                  storageKey={data.slug}
+                  label={cfg.countdown.label || "অফার শেষ হতে বাকি"}
+                  accentColor={theme.cta_bg_color}
+                  textColor={theme.cta_text_color}
+                />
+              ) : null}
+            </div>
+          ) : null}
+
+          {cfg.sections.show_stock_urgency && cfg.sections.urgency_text ? (
+            <p className="text-xs font-semibold text-amber-700 sm:text-sm">{cfg.sections.urgency_text}</p>
+          ) : null}
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <a
+              href="#order"
+              data-lp="cta"
+              className="lp-btn inline-flex h-12 items-center gap-2 rounded-xl px-8 text-base font-bold shadow-md sm:h-13 sm:px-10 sm:text-lg"
+              style={cta}
+            >
+              <ShoppingBag className="size-5" aria-hidden />
+              <span>{data.cta_label}</span>
+              <ArrowDown className="size-4" aria-hidden />
+            </a>
+            {waHref ? (
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="lp-btn inline-flex h-12 items-center gap-2 rounded-xl bg-[#15803D] px-6 text-base font-bold text-white shadow-md sm:h-13"
+              >
+                <MessageCircle className="size-5" aria-hidden />
+                <span>{cfg.hero.whatsapp_label || "WhatsApp Order"}</span>
+              </a>
+            ) : null}
+          </div>
+        </section>
+
+        {bannerRow(midBanners, "after_hero")}
+
+        {shown.map((s) => {
+          const node = render(s);
+          if (!node) return null;
+          const box = (
+            <SectionBox key={s.id} section={s} theme={theme}>
+              {node}
+            </SectionBox>
+          );
+          if (s.type !== "order") return box;
+          const before = bannerRow(bannersAt(cfg, "before_order", now));
+          return before ? (
+            <div key={s.id} className={SPACING_CLASS[theme.spacing]}>
+              {before}
+              {box}
+            </div>
+          ) : (
+            box
+          );
+        })}
+      </article>
+
+      {cfg.footer.show ? (
+        <footer
+          data-lp="footer"
+          className="border-t border-[var(--lp-border)] px-4 py-6 text-center text-xs"
+          style={{ backgroundColor: theme.card_bg_color, color: theme.muted_color }}
+        >
+          {cfg.footer.custom_text ? (
+            <p className="mx-auto mb-2 max-w-2xl text-sm whitespace-pre-line" style={{ color: theme.text_color }}>
+              {cfg.footer.custom_text}
+            </p>
+          ) : null}
+          <p>
+            © {brandName}.
+            {cfg.footer.show_policy_links ? (
+              <>
+                {" "}
+                <Link href="/return-refund-policy" className="underline">
+                  Return policy
+                </Link>{" "}
+                |{" "}
+                <Link href="/privacy-policy" className="underline">
+                  Privacy policy
+                </Link>
+              </>
+            ) : null}
+          </p>
+        </footer>
+      ) : null}
+
+      {cfg.sections.show_sticky_bar ? (
+        <div
+          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-2 border-t border-[var(--lp-border)] px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] sm:hidden"
+          style={{ backgroundColor: theme.card_bg_color }}
+        >
+          <div className="min-w-0">
+            <p className="truncate text-[11px]" style={muted}>
+              {productName}
+            </p>
+            {headlinePrice !== null ? (
+              <p className="lp-price text-base leading-tight font-extrabold">{formatBDT(headlinePrice)}</p>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {waHref ? (
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Order on WhatsApp"
+                className="grid size-10 place-items-center rounded-lg bg-[#15803D] text-white"
+              >
+                <MessageCircle className="size-5" aria-hidden />
+              </a>
+            ) : null}
+            <a
+              href="#order"
+              data-lp="cta"
+              className="lp-btn inline-flex h-10 items-center rounded-lg px-4 text-sm font-bold shadow-xs"
+              style={cta}
+            >
+              {data.cta_label}
+            </a>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

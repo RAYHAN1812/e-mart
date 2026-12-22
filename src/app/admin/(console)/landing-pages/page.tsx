@@ -40,7 +40,6 @@ type Row = {
   title: string;
   is_published: boolean;
   updated_at: string;
-  view_count?: number;
   config?: { pricing?: { mode?: string } } | null;
   product: { name: string } | null;
 };
@@ -50,23 +49,16 @@ async function List() {
   const canWrite = can(ctx, "marketing.write");
   const db = await createSupabaseServerClient();
 
-  let rows: Row[] = [];
-  const withCfg = await db
-    .from("landing_pages")
-    .select("id, slug, title, is_published, updated_at, view_count, config, product:products(name)")
-    .order("updated_at", { ascending: false })
-    .returns<Row[]>();
-
-  if (withCfg.error && withCfg.error.message.includes("config")) {
-    const legacy = await db
+  const [{ data }, { data: drafts }] = await Promise.all([
+    db
       .from("landing_pages")
-      .select("id, slug, title, is_published, updated_at, view_count, product:products(name)")
+      .select("id, slug, title, is_published, updated_at, config, product:products(name)")
       .order("updated_at", { ascending: false })
-      .returns<Row[]>();
-    rows = legacy.data ?? [];
-  } else {
-    rows = withCfg.data ?? [];
-  }
+      .returns<Row[]>(),
+    db.from("landing_page_drafts").select("landing_page_id, updated_at"),
+  ]);
+  const rows = data ?? [];
+  const draftAt = new Map((drafts ?? []).map((d) => [d.landing_page_id as string, d.updated_at as string]));
 
   const slugs = rows.map((r) => `landing:${r.slug}`);
   const { data: orders } = slugs.length
@@ -87,7 +79,6 @@ async function List() {
             <th className="px-4 py-2.5 font-normal">Product</th>
             <th className="px-4 py-2.5 font-normal">Pricing</th>
             <th className="px-4 py-2.5 font-normal">Status</th>
-            <th className="px-4 py-2.5 text-right font-normal">Views</th>
             <th className="px-4 py-2.5 text-right font-normal">Orders</th>
             <th className="px-4 py-2.5 font-normal">Updated</th>
             <th className="px-4 py-2.5 text-right font-normal">Actions</th>
@@ -96,7 +87,6 @@ async function List() {
         <tbody className="divide-y">
           {rows.map((r) => {
             const count = orderCount.get(`landing:${r.slug}`) ?? 0;
-            const views = Number(r.view_count ?? 0);
             const pricingMode = r.config?.pricing?.mode === "pax" ? "Pax Tiers" : "Regular";
             return (
               <tr key={r.id} className="hover:bg-secondary/60">
@@ -118,11 +108,13 @@ async function List() {
                   <Badge tone={pricingMode === "Pax Tiers" ? "info" : "neutral"}>{pricingMode}</Badge>
                 </td>
                 <td className="px-4 py-2.5">
-                  {r.is_published ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Draft</Badge>}
+                  <span className="flex flex-wrap gap-1">
+                    {r.is_published ? <Badge tone="success">Online</Badge> : <Badge tone="neutral">Offline</Badge>}
+                    {draftAt.has(r.id) ? <Badge tone="info">Draft not published</Badge> : null}
+                  </span>
                 </td>
-                <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{bnNum(views)}</td>
                 <td className="px-4 py-2.5 text-right font-medium tabular-nums">{bnNum(count)}</td>
-                <td className="px-4 py-2.5 text-muted-foreground">{bnDateTime(r.updated_at)}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{bnDateTime(draftAt.get(r.id) ?? r.updated_at)}</td>
                 <td className="px-4 py-2.5">
                   <div className="flex items-center justify-end gap-1.5">
                     <Button asChild variant="outline" size="sm" className="h-7 text-xs">

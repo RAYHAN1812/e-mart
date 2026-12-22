@@ -7,13 +7,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getBrand } from "@/lib/brand/get-brand";
-import { defaultLandingConfig, normalizeLandingConfig } from "@/lib/landing/config";
+import { defaultLandingConfig, TYPO_FONT_IDS } from "@/lib/landing/config";
+import { rowToForm, type LandingFormValue, type StoredPage } from "@/lib/landing/form-value";
 import { getCategoryOptions } from "@/lib/admin/catalog";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deleteLandingPage, duplicateLandingPage } from "../actions";
 import { fontClasses } from "@/app/fonts";
-import { TYPO_FONT_IDS as ALL_LANDING_FONT_IDS } from "@/lib/landing/config";
-import { LandingForm, type LandingFormValue } from "./landing-form";
+import { BrandLogo } from "@/components/brand/brand-logo";
+import { LandingForm } from "./landing-form";
+import type { LandingVersion } from "./landing-history";
 import type { PreviewProduct } from "./live-preview";
 
 export const metadata: Metadata = { title: "Edit Landing Page" };
@@ -30,10 +32,6 @@ export default function LandingEditPage(props: PageProps<"/admin/landing-pages/[
     </div>
   );
 }
-
-/** Formats a timestamp for a datetime-local input in Bangladesh time. */
-const toLocalInput = (iso: string | null) =>
-  iso ? new Date(Date.parse(iso) + 6 * 3600_000).toISOString().slice(0, 16) : "";
 
 type ProductQueryRow = {
   id: string;
@@ -110,60 +108,54 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
     offer_ends_at: "",
     cta_label: "এখনই অর্ডার করুন",
     show_reviews: true,
-    is_published: false,
     config: defaultLandingConfig(),
   };
 
+  let page = { published: false, draftAt: null as string | null, liveSlug: "", versions: [] as LandingVersion[] };
+
   if (id !== "new") {
     if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-    const { data } = await db.from("landing_pages").select("*").eq("id", id).maybeSingle();
+    const [{ data }, { data: draft }, { data: history }, staff] = await Promise.all([
+      db.from("landing_pages").select("*").eq("id", id).maybeSingle(),
+      db.from("landing_page_drafts").select("data, updated_at").eq("landing_page_id", id).maybeSingle(),
+      db
+        .from("landing_page_versions")
+        .select("id, version, action, restored_from, created_at, created_by, title:data->>title")
+        .eq("landing_page_id", id)
+        .order("version", { ascending: false })
+        .limit(50),
+      can(ctx, "staff.manage") ? db.rpc("admin_staff_list") : Promise.resolve({ data: [] }),
+    ]);
     if (!data) notFound();
+    const who = new Map(((staff.data ?? []) as { user_id: string; email: string }[]).map((x) => [x.user_id, x.email]));
+    type HistoryRow = Omit<LandingVersion, "by"> & { created_by: string | null };
+    page = {
+      published: data.is_published,
+      draftAt: draft?.updated_at ?? null,
+      liveSlug: data.slug,
+      versions: ((history ?? []) as unknown as HistoryRow[]).map(({ created_by, ...v }) => ({
+        ...v,
+        by: created_by ? (created_by === ctx.userId ? "you" : (who.get(created_by) ?? "another staff member")) : null,
+      })),
+    };
+    initial = rowToForm({ ...(data as StoredPage), ...((draft?.data as Partial<StoredPage>) ?? {}), id: data.id });
     // The linked product may be a draft (created from this editor), which the active-only list leaves out.
-    if (data.product_id && !products.some((p) => p.id === data.product_id)) {
+    if (initial.product_id && !products.some((p) => p.id === initial.product_id)) {
       const { data: own } = await db
         .from("products")
         .select(
           "id, name, slug, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, position)",
         )
-        .eq("id", data.product_id)
+        .eq("id", initial.product_id)
         .maybeSingle();
       if (own) products.unshift(...mapProducts([own as unknown as ProductQueryRow]));
     }
-    const benefits = Array.isArray(data.benefits) ? (data.benefits as string[]) : [];
-    const faqs = Array.isArray(data.faqs) ? (data.faqs as { q: string; a: string }[]) : [];
-    initial = {
-      id: data.id,
-      product_id: data.product_id,
-      slug: data.slug,
-      title: data.title,
-      headline: data.headline,
-      subheadline: data.subheadline ?? "",
-      hero_image_path: data.hero_image_path ?? "",
-      video_url: data.video_url ?? "",
-      faqs,
-      offer_text: data.offer_text ?? "",
-      offer_ends_at: toLocalInput(data.offer_ends_at),
-      cta_label: data.cta_label,
-      show_reviews: data.show_reviews,
-      is_published: data.is_published,
-      config: normalizeLandingConfig((data as { config?: unknown }).config, {
-        benefits,
-        offer_ends_at: data.offer_ends_at,
-        show_reviews: data.show_reviews,
-      }),
-    };
   }
 
   const canWrite = can(ctx, "marketing.write");
 
   return (
     <div className="space-y-4">
-      {sp.saved ? (
-        <p className="rounded-lg border border-emerald-500/30 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
-          Landing page saved successfully.
-        </p>
-      ) : null}
-
       <LandingForm
         initial={initial}
         products={products}
@@ -171,7 +163,9 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
         canWrite={canWrite}
         brandName={brand.name}
         brandPhone={brand.contact.phone}
-        fontClassName={fontClasses(ALL_LANDING_FONT_IDS)}
+        logo={<BrandLogo brand={brand} className="[&_img]:size-8 [&_span]:text-xl" />}
+        page={page}
+        fontClassName={fontClasses(TYPO_FONT_IDS)}
       />
 
       {initial.id && canWrite ? (

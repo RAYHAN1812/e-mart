@@ -36,15 +36,15 @@ export function ShowcaseGallery({ images, cardBg }: { images: ShowcaseMediaItem[
   return (
     <>
       <div
-        className={
+        className={`lp-grid ${
           images.length === 1
-            ? "mx-auto max-w-2xl"
+            ? "mx-auto grid max-w-2xl grid-cols-1"
             : images.length === 2
               ? "grid grid-cols-1 gap-3 sm:grid-cols-2"
               : images.length === 3
                 ? "grid grid-cols-1 gap-3 sm:grid-cols-3"
                 : "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4"
-        }
+        }`}
       >
         {images.map((img, i) => (
           <button
@@ -59,7 +59,7 @@ export function ShowcaseGallery({ images, cardBg }: { images: ShowcaseMediaItem[
               src={img.url}
               alt={img.alt}
               fill
-              sizes="(min-width: 768px) 280px, 50vw"
+              sizes={images.length === 1 ? "(min-width: 704px) 672px, 100vw" : "(min-width: 768px) 280px, 50vw"}
               className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-105"
               loading="lazy"
             />

@@ -17,6 +17,16 @@ const banner = (over: Partial<LandingBanner> = {}): LandingBanner => ({
   countdown_label: "",
   countdown_starts_at: "",
   countdown_ends_at: "",
+  image_w: null,
+  image_h: null,
+  mobile_image_path: "",
+  mobile_w: null,
+  mobile_h: null,
+  heading: "",
+  description: "",
+  button_label: "",
+  bg_color: null,
+  text_color: null,
   ...over,
 });
 // 2026-12-25 12:00 in Dhaka (UTC+6) is 06:00 UTC.

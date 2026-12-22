@@ -12,7 +12,9 @@ import { getPage } from "@/lib/content/queries";
 
 /** Static and policy pages. Unknown slugs 404 in Content, so this route never shadows other URLs. */
 export function generateStaticParams() {
-  return Object.keys(pageTitles).map((page) => ({ page }));
+  // The proxy sends every missing address to "__not-found". Built ahead of time, because the first visitor after a deploy
+  // would otherwise be sent the page before its 404 status is known.
+  return [...Object.keys(pageTitles), "__not-found"].map((page) => ({ page }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/[page]">): Promise<Metadata> {
