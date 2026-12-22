@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileWarning, ShieldAlert } from "lucide-react";
 import type { FraudCheckState } from "@/lib/admin/fraudchecker";
-import type { FraudCheckerCourier } from "@/lib/fraudchecker/parse";
+import { calculatedDeliveryRate, type FraudCheckerCourier } from "@/lib/fraudchecker/parse";
 import { checkFraudRisk } from "./risk-actions";
 
 const NP = "Not provided";
@@ -122,8 +122,18 @@ export function FraudCheckerView({ state }: { state: FraudCheckState | null }) {
             <Stat label="Total parcels" value={text(d.totalParcels)} />
             <Stat label="Delivered" value={text(d.totalDelivered)} />
             <Stat label="Cancelled" value={text(d.totalCancelled)} />
-            <Stat label="Delivery rate" value={d.deliveryRate == null ? NP : `${d.deliveryRate}%`} />
+            <Stat
+              label="Delivery rate (from FraudChecker)"
+              value={d.deliveryRate == null ? NP : `${d.deliveryRate}%`}
+            />
           </div>
+          {d.deliveryRate == null && calculatedDeliveryRate(d) != null ? (
+            <p className="text-sm">
+              Calculated from FraudChecker&apos;s totals ({d.totalDelivered} delivered of {d.totalParcels} parcels):{" "}
+              <strong className="tabular">{calculatedDeliveryRate(d)}%</strong>{" "}
+              <span className="text-xs text-muted-foreground">(FraudChecker did not send its own rate)</span>
+            </p>
+          ) : null}
           {d.couriers.length ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {d.couriers.map((c) => (

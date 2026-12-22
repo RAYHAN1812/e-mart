@@ -15,11 +15,11 @@ beforeEach(() => {
 });
 
 describe("FraudChecker server action", () => {
-  it("requires the orders.read permission before doing anything", async () => {
+  it("requires the orders.write permission (risk visibility) before doing anything", async () => {
     auth.requirePermission.mockRejectedValue(new Error("forbidden"));
     await expect(checkFraudRisk("01712345678")).rejects.toThrow("forbidden");
     expect(svc.runFraudCheck).not.toHaveBeenCalled();
-    expect(auth.requirePermission).toHaveBeenCalledWith("orders.read");
+    expect(auth.requirePermission).toHaveBeenCalledWith("orders.write");
   });
   it("passes the phone through to the server-side check", async () => {
     await checkFraudRisk("01712345678");

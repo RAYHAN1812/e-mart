@@ -30,3 +30,19 @@ read order numbers directly.
 
 - Never skip or delete a failing test to get green; fix the cause.
 - Tests never call real courier or payment APIs; they mock `fetch`.
+
+## What still needs live provider credentials (checkout verification)
+
+Unit and database tests use fixed sample answers and a local mock of Steadfast. They do not prove how the real services answer.
+Still to be confirmed once, by the owner or with the owner's approval, using the real credentials in Vercel:
+
+- **Steadfast** (`STEADFAST_API_KEY`, `STEADFAST_SECRET_KEY`): that `/fraud_check/score/{phone}` returns `delivery_ratio` as a percent
+  for a number with history, and what it returns for a number with none. The "no history" rule depends on this.
+- **FraudChecker.link** (`FRAUDCHECKER_API_KEY`): a successful answer (the only real answers seen so far were HTTP 429 limit errors and
+  an earlier shape without `delivery_rate` or `risk_status`). If it sends `delivery_rate`/`risk_status` they are shown as returned;
+  if not, the order page shows a clearly labelled rate calculated from its own totals.
+- **Pathao**: has no documented customer-history service, so it is never called.
+- Real checkout end to end with verification switched on (Admin, Settings, Checkout verification), using a real phone number.
+
+Fraud and risk details (order page, incomplete orders, stored verification) are visible only to staff with the existing `orders.write`
+permission. Support Agent, Product Manager and Marketing Manager do not see them.

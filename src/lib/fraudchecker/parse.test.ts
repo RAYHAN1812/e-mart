@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseFraudChecker } from "./parse";
+import { calculatedDeliveryRate, parseFraudChecker } from "./parse";
 
 const full = {
   success: true,
@@ -73,5 +73,18 @@ describe("parseFraudChecker", () => {
     expect(parseFraudChecker(null)).toBeNull();
     expect(parseFraudChecker([full])).toBeNull();
     expect(parseFraudChecker("ok")).toBeNull();
+  });
+});
+
+describe("delivery rate handling", () => {
+  it("reads a percent string without rescaling it", () => {
+    expect(parseFraudChecker({ ...full, delivery_rate: "88.89%" })?.deliveryRate).toBe(88.89);
+    expect(parseFraudChecker({ ...full, delivery_rate: "50" })?.deliveryRate).toBe(50);
+  });
+  it("calculates a labelled rate from totals only when both are present and consistent", () => {
+    expect(calculatedDeliveryRate({ totalParcels: 9, totalDelivered: 8 })).toBe(88.89);
+    expect(calculatedDeliveryRate({ totalParcels: 0, totalDelivered: 0 })).toBeNull();
+    expect(calculatedDeliveryRate({ totalParcels: null, totalDelivered: 3 })).toBeNull();
+    expect(calculatedDeliveryRate({ totalParcels: 3, totalDelivered: 5 })).toBeNull();
   });
 });

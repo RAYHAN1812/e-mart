@@ -25,7 +25,8 @@ export type FraudCheckerResult = {
 };
 
 const num = (v: unknown): number | null => {
-  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  // "88.89" and "88.89%" are both read as 88.89. Nothing is multiplied or rescaled.
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v.trim().replace(/%$/, "")) : v;
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 };
 
@@ -77,4 +78,14 @@ export function parseFraudChecker(body: unknown): FraudCheckerResult | null {
     r.riskStatus != null ||
     r.couriers.length > 0;
   return any ? r : null;
+}
+
+/**
+ * Delivered share of FraudChecker's own totals, as a percent with two decimals. Only for display next to (never in
+ * place of) the provider's own delivery_rate, and only when both totals exist and parcels > 0. Otherwise null.
+ */
+export function calculatedDeliveryRate(r: Pick<FraudCheckerResult, "totalParcels" | "totalDelivered">): number | null {
+  const { totalParcels: t, totalDelivered: d } = r;
+  if (t == null || d == null || t <= 0 || d < 0 || d > t) return null;
+  return Math.round((d / t) * 10000) / 100;
 }

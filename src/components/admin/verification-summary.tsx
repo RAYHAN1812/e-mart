@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { bnDateTime } from "@/lib/bn";
 import type { Verification } from "@/lib/checkout/verification";
+import { calculatedDeliveryRate } from "@/lib/fraudchecker/parse";
 
 const dash = "Not provided";
 const n = (v: number | null | undefined) => (v == null ? dash : String(v));
@@ -75,6 +76,9 @@ export function VerificationSummary({ v }: { v: Verification | null }) {
           <dl className="space-y-0.5">
             <Row k="Risk status (as returned)" v={fc.data.riskStatus ?? dash} />
             <Row k="Delivery rate (as returned)" v={pct(fc.data.deliveryRate)} />
+            {fc.data.deliveryRate == null && calculatedDeliveryRate(fc.data) != null ? (
+              <Row k="Calculated from its totals (not sent)" v={`${calculatedDeliveryRate(fc.data)}%`} />
+            ) : null}
             <Row k="Total parcels" v={n(fc.data.totalParcels)} />
             <Row k="Delivered" v={n(fc.data.totalDelivered)} />
             <Row k="Cancelled" v={n(fc.data.totalCancelled)} />

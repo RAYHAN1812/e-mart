@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AlertTriangle, Phone } from "lucide-react";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
 import { getAdminOrder, paymentLabel, paymentStatusLabel, shipmentStatusLabel } from "@/lib/admin/orders";
-import { can } from "@/lib/auth/permissions";
+import { can, canViewRisk } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { areaLabel, districtLabel } from "@/lib/bd-locations";
 import { bnDateTime, bnNum, countOf } from "@/lib/bn";
@@ -123,13 +123,17 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
     : { data: [], error: null };
   if (variantRowsError) throw new Error("Couldn't load the product variants for this order.");
   // Result of the automatic checkout check, when there was one. Absent before the migration is applied.
-  const { data: verificationRow } = await (
-    await createSupabaseServerClient()
-  )
-    .from("order_verifications")
-    .select("verification")
-    .eq("order_id", o.id)
-    .maybeSingle<{ verification: Verification }>();
+  // Fraud and risk details are for staff who can act on orders (see canViewRisk); others never receive them.
+  const showRisk = canViewRisk(ctx);
+  const { data: verificationRow } = showRisk
+    ? await (
+        await createSupabaseServerClient()
+      )
+        .from("order_verifications")
+        .select("verification")
+        .eq("order_id", o.id)
+        .maybeSingle<{ verification: Verification }>()
+    : { data: null };
   const customer = o.customer as {
     id: string;
     full_name: string;
@@ -245,15 +249,19 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             <OrderComments number={o.number} comments={comments} when={commentTimes} />
           </section>
 
-          <section className="rounded-lg border bg-card p-4">
-            <h2 className="mb-2 text-sm font-medium">Delivery risk</h2>
-            <RiskCheck phone={o.phone} />
-          </section>
+          {showRisk ? (
+            <>
+              <section className="rounded-lg border bg-card p-4">
+                <h2 className="mb-2 text-sm font-medium">Delivery risk</h2>
+                <RiskCheck phone={o.phone} />
+              </section>
 
-          <section className="rounded-lg border bg-card p-4">
-            <h2 className="mb-2 text-sm font-medium">Checkout verification</h2>
-            <VerificationSummary v={verificationRow?.verification ?? null} />
-          </section>
+              <section className="rounded-lg border bg-card p-4">
+                <h2 className="mb-2 text-sm font-medium">Checkout verification</h2>
+                <VerificationSummary v={verificationRow?.verification ?? null} />
+              </section>
+            </>
+          ) : null}
         </div>
 
         <aside className="space-y-5">

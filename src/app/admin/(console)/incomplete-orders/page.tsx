@@ -10,9 +10,9 @@ import { areaLabel, districtLabel } from "@/lib/bd-locations";
 import { bnDateTime, bnNum } from "@/lib/bn";
 import { formatBDT } from "@/lib/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { draftStatus } from "./status";
+import { draftStatus, riskStatuses } from "./status";
 import { RowActions } from "./row-actions";
-import { can } from "@/lib/auth/permissions";
+import { can, canViewRisk } from "@/lib/auth/permissions";
 
 export const metadata: Metadata = { title: "Incomplete orders" };
 const PER = 30;
@@ -51,15 +51,17 @@ type Row = {
 async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-orders">, "searchParams">) {
   const ctx = await requirePermission("orders.read");
   const canWrite = can(ctx, "orders.write");
+  // Held, approved and rejected checkouts carry fraud-check details, so only staff who can view risk see them.
+  const seeRisk = canViewRisk(ctx);
+  const allowed = Object.keys(draftStatus).filter((k) => seeRisk || !riskStatuses.includes(k));
   const sp = await searchParams;
   const db = await createSupabaseServerClient();
   // Held checkouts need a decision, so they come first whenever any are waiting.
-  const { count: heldCount } = await db
-    .from("checkout_drafts")
-    .select("id", { count: "exact", head: true })
-    .eq("status", "held");
+  const { count: heldCount } = seeRisk
+    ? await db.from("checkout_drafts").select("id", { count: "exact", head: true }).eq("status", "held")
+    : { count: 0 };
   const status =
-    typeof sp.status === "string" && sp.status in draftStatus ? sp.status : (heldCount ?? 0) > 0 ? "held" : "open";
+    typeof sp.status === "string" && allowed.includes(sp.status) ? sp.status : (heldCount ?? 0) > 0 ? "held" : "open";
   const q =
     typeof sp.q === "string"
       ? sp.q
@@ -95,11 +97,13 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
         <label className="grid gap-1">
           <span className="text-xs text-muted-foreground">Status</span>
           <select name="status" defaultValue={status} className="h-9 rounded-md border border-input bg-background px-2">
-            {Object.entries(draftStatus).map(([k, [l]]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
+            {Object.entries(draftStatus)
+              .filter(([k]) => allowed.includes(k))
+              .map(([k, [l]]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
           </select>
         </label>
         <button type="submit" className="h-9 rounded-md bg-primary px-4 text-primary-foreground">

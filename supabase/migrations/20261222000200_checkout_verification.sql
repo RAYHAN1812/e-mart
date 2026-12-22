@@ -33,7 +33,7 @@ create table if not exists public.order_verifications (
 );
 alter table public.order_verifications enable row level security;
 create policy "staff read order verifications" on public.order_verifications
-  for select using (public.has_permission('orders.read'));
+  for select using (public.has_permission('orders.write'));
 -- No other policy: the server writes with the service role.
 
 -- 3. Default settings row: off, so behaviour is unchanged until an admin enables it.
