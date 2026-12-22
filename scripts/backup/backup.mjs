@@ -27,6 +27,27 @@ function folder() {
   return dir;
 }
 
+/** A newer pg_dump starts with a setting that PostgreSQL 16 and older don't know. Only the lines above the first table are read. */
+async function* withoutNewSetting(stream) {
+  let top = Buffer.alloc(0);
+  for await (const part of stream) {
+    if (!top) {
+      yield part;
+      continue;
+    }
+    top = Buffer.concat([top, part]);
+    const end = top.indexOf("\nCOPY ");
+    if (end < 0) continue;
+    yield top
+      .subarray(0, end)
+      .toString()
+      .replace(/^SET transaction_timeout.*\n/m, "");
+    yield top.subarray(end);
+    top = null;
+  }
+  if (top) yield top.toString().replace(/^SET transaction_timeout.*\n/m, "");
+}
+
 /** Everything needed to rebuild the shop in an empty Supabase project, as one SQL text. The restore adds the final "commit". */
 async function* script(address, major, snapshot, around) {
   yield "begin;\n";
@@ -59,7 +80,7 @@ async function* script(address, major, snapshot, around) {
     "--table=auth.identities",
     ...NOT_KEPT.map((t) => `--exclude-table-data=${t}`),
   ]);
-  yield* rows.child.stdout;
+  yield* withoutNewSetting(rows.child.stdout);
   await rows.done;
   yield "set session_replication_role = origin;\n";
   yield around.after.join("\n") + "\n";
