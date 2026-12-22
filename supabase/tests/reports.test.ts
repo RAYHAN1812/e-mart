@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { connect, createUser, ids } from "./helpers";
@@ -85,6 +86,10 @@ async function order(o: Order): Promise<string> {
 }
 
 beforeAll(async () => {
+  execSync("scripts/db-local-reset.sh", {
+    stdio: "ignore",
+    env: { ...process.env, PGHOST: process.env.PGHOST ?? "/tmp" },
+  });
   c = await connect();
   await c.query("begin");
   await c.query("truncate public.orders, public.checkout_drafts cascade");
