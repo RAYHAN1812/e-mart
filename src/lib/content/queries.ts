@@ -20,6 +20,7 @@ export type Testimonial = {
   location: string | null;
   body: string;
   rating: number | null;
+  photo_path: string | null;
 };
 export type Page = {
   slug: string;
@@ -74,9 +75,10 @@ export async function getTestimonials(): Promise<Testimonial[]> {
   if (!db) return [];
   const { data } = await db
     .from("testimonials")
-    .select("id,customer_name,location,body,rating")
+    .select("id,customer_name,location,body,rating,photo_path")
+    .eq("is_published", true)
     .order("position")
-    .limit(6);
+    .limit(12);
   return (data ?? []) as Testimonial[];
 }
 
