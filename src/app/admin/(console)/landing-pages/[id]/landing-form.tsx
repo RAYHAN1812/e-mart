@@ -51,6 +51,7 @@ import { CreateLandingProduct } from "./create-product";
 import { areaCls, ColorInput, fieldCls, makeId, SectionCard } from "./form-bits";
 import { LandingBannersEditor } from "./landing-banners";
 import { LandingLayoutEditor } from "./landing-layout";
+import { LandingOffersEditor } from "./landing-offers";
 import { LandingReviewsEditor } from "./landing-reviews";
 import { LandingTypographyEditor } from "./landing-typography";
 import { LandingLivePreview, type PreviewProduct } from "./live-preview";
@@ -1215,6 +1216,20 @@ export function LandingForm({
                 Orders still record the real product name, price and variant.
               </p>
             </div>
+          </SectionCard>
+
+          {/* Landing-only prices */}
+          <SectionCard
+            icon={Tag}
+            title="Landing-page prices"
+            subtitle="A price for this page only. The store product price is not changed"
+          >
+            <LandingOffersEditor
+              variants={selectedProduct?.variants ?? []}
+              items={form.config.offers.items}
+              canWrite={canWrite}
+              onChange={(items) => updateCfg("offers", { items })}
+            />
           </SectionCard>
 
           {/* 💰 Pricing Configuration */}

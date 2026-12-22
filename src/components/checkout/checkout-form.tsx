@@ -15,7 +15,7 @@ import { AddressFields, simpleValues, type DeliveryFees, type AddressValue } fro
 import { OrderSummary } from "./order-summary";
 import { useUiText } from "@/components/ui-settings-provider";
 
-type Item = { variant_id: string; quantity: number };
+type Item = { variant_id: string; quantity: number; landing?: string };
 
 const methodLabel: Record<string, string> = {
   cod: "ক্যাশ অন ডেলিভারি",

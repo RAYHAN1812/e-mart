@@ -43,7 +43,7 @@ type DraftRow = {
   address_line: string | null;
   note: string | null;
   staff_note: string | null;
-  items: { variant_id: string; quantity: number }[];
+  items: { variant_id: string; quantity: number; landing?: string }[];
   attribution: Record<string, string>;
   order_id: string | null;
   created_at: string;

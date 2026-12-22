@@ -110,6 +110,15 @@ export async function saveLandingPageConfig(input: LandingSaveInput): Promise<La
     img.path = r.path;
   }
 
+  // A landing price may only be set for a variant of the chosen product.
+  if (v.config.offers.items.length) {
+    const own = await createSupabaseServerClient();
+    const { data: vs } = await own.from("product_variants").select("id").eq("product_id", v.product_id);
+    const allowed = new Set((vs ?? []).map((x: { id: string }) => x.id));
+    if (v.config.offers.items.some((o) => !allowed.has(o.variant_id)))
+      return { error: "A landing price is set for an option that is not part of the chosen product." };
+  }
+
   for (const b of v.config.banners.items) {
     const r = await toStored(b.image_path);
     if ("error" in r) return { error: r.error };

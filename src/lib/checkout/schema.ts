@@ -11,7 +11,18 @@ export const bdPhone = z
   .pipe(z.string().regex(/^01[3-9]\d{8}$/, "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)"));
 
 export const cartItems = z
-  .array(z.object({ variant_id: z.string().uuid(), quantity: z.number().int().min(1).max(99) }))
+  .array(
+    z.object({
+      variant_id: z.string().uuid(),
+      quantity: z.number().int().min(1).max(99),
+      /** Slug of the landing page the shopper ordered from. The database applies that page's own price only if it is valid. */
+      landing: z
+        .string()
+        .max(80)
+        .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+        .optional(),
+    }),
+  )
   .min(1, "কার্ট খালি")
   .max(50);
 
