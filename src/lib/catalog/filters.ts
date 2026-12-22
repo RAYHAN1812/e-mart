@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { toPaisa } from "@/lib/money";
-import type { ProductFilters, ProductSort } from "./types";
+import type { ProductFilters } from "./types";
 
 export { sortOptions, discountOptions } from "./sort-options";
 

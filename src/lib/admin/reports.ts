@@ -205,4 +205,4 @@ export const productSorts = {
 } as const;
 export type ProductSort = keyof typeof productSorts;
 export const readSort = (v: unknown): ProductSort =>
-  typeof v === "string" && v in productSorts ? (v as ProductSort) : "sales";
+  typeof v === "string" && Object.hasOwn(productSorts, v) ? (v as ProductSort) : "sales";
