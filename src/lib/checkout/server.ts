@@ -247,17 +247,21 @@ async function holdCheckout(
     hold_reason: verification.reasons.join(" ").slice(0, 600),
     held_at: new Date().toISOString(),
   };
-  // The shopper's open draft for this checkout becomes the held record, so there is one entry, not two.
+  const drafts = () => admin.from("checkout_drafts");
+  /** The shopper's open draft for this checkout becomes the held record, so there is one entry, not two. */
+  const upgradeDraft = async () => {
+    if (!v.draftKey) return false;
+    const { data } = await drafts().update(row).eq("session_key", v.draftKey).eq("status", "open").select("id");
+    return !!data?.length;
+  };
+  if (await upgradeDraft()) return true;
+  // Nothing typed was saved yet. Taking the draft's own key makes the late save below find this record and stop.
   if (v.draftKey) {
-    const upgraded = await admin
-      .from("checkout_drafts")
-      .update(row)
-      .eq("session_key", v.draftKey)
-      .eq("status", "open")
-      .select("id");
-    if (upgraded.data?.length) return true;
+    const { error } = await drafts().insert({ ...row, session_key: v.draftKey });
+    if (!error) return true;
+    if (await upgradeDraft()) return true;
   }
-  const { error } = await admin.from("checkout_drafts").insert({ ...row, session_key: v.checkoutKey });
+  const { error } = await drafts().insert({ ...row, session_key: v.checkoutKey });
   if (!error) return true;
   // A parallel submit of the same checkout saved it first: that one record is the right outcome.
   if (error.code === "23505") {
@@ -300,24 +304,29 @@ export async function saveDraft(raw: DraftInput) {
     const q = await getQuote(v.items);
     subtotal = q?.subtotal ?? 0;
   }
-  await admin.from("checkout_drafts").upsert(
-    {
-      session_key: v.draftKey,
-      source: v.source ?? "checkout",
-      customer_name: v.name || null,
-      phone: v.phone || null,
-      email: v.email || null,
-      division: v.division || null,
-      district: v.district || null,
-      area: v.area || null,
-      address_line: v.address || null,
-      note: v.note || null,
-      items: v.items,
-      subtotal,
-      attribution: v.attribution ?? {},
-    },
-    { onConflict: "session_key" },
-  );
+  const row = {
+    source: v.source ?? "checkout",
+    customer_name: v.name || null,
+    phone: v.phone || null,
+    email: v.email || null,
+    division: v.division || null,
+    district: v.district || null,
+    area: v.area || null,
+    address_line: v.address || null,
+    note: v.note || null,
+    items: v.items,
+    subtotal,
+    attribution: v.attribution ?? {},
+  };
+  // Only ever changes an open draft: the checkout may have been submitted while the total was being worked out.
+  const { data: saved } = await admin
+    .from("checkout_drafts")
+    .update(row)
+    .eq("session_key", v.draftKey)
+    .eq("status", "open")
+    .select("id");
+  // A key that is already taken here belongs to a submitted checkout, which stays as it is.
+  if (!saved?.length) await admin.from("checkout_drafts").insert({ ...row, session_key: v.draftKey });
 }
 
 /** The two delivery charges shown on the order page: Dhaka city, and everywhere else (the default zone). */

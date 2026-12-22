@@ -25,6 +25,8 @@ export const brandSchema = z.object({
   logo: z.object({
     wordmarkUrl: z.string().nullable(),
     markUrl: z.string().nullable(),
+    /** Browser tab icon. Empty: the built-in Sadid Mart icon. */
+    iconUrl: z.string().nullable().default(null),
     alt: z.string().min(1),
   }),
   colors: z.object({
@@ -78,7 +80,7 @@ export const defaultBrand: Brand = {
   // The owner asked for this one to be left out of the footer (Dec 2026). Editable in Settings.
   footerHiddenCategories: ["health-personal-care"],
   customerMemory: true,
-  logo: { wordmarkUrl: null, markUrl: null, alt: "Sadid Mart" },
+  logo: { wordmarkUrl: null, markUrl: null, iconUrl: null, alt: "Sadid Mart" },
   colors: {
     // Premium palette: deep emerald with antique gold, on a soft pearl surface.
     primary: "#0B4A37",

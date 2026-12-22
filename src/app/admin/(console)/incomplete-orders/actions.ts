@@ -6,7 +6,7 @@ import { getQuote, placeOrder } from "@/lib/checkout/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { fraudCheckerTag } from "@/lib/admin/fraudchecker";
 import { steadfastTag } from "@/lib/admin/risk-check";
-import { allow } from "@/lib/rate-limit";
+import { within } from "@/lib/rate-limit";
 import { getVerificationSettings, verifyCustomer } from "@/lib/checkout/verify-server";
 import type { Verification } from "@/lib/checkout/verification";
 import { formatBDT } from "@/lib/money";
@@ -271,8 +271,7 @@ export async function rejectHeld(id: string): Promise<DraftActionState> {
 export async function recheckHeld(id: string): Promise<DraftActionState> {
   const ctx = await requirePermission("orders.write");
   if (!idOk(id)) return { error: "Unknown incomplete order." };
-  if (!(await allow("verification_recheck", ctx.userId, 10, 3600)))
-    return { error: "Too many rechecks. Try again in a while." };
+  if (!(await within("verification_recheck", ctx.userId))) return { error: "Too many rechecks. Try again in a while." };
   const db = await createSupabaseServerClient();
   const { data: d } = await db
     .from("checkout_drafts")

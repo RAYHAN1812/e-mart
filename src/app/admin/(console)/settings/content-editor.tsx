@@ -3,6 +3,7 @@ import { useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SLOTS, type ContentDoc, type SlotDef, type SlotValue } from "@/lib/content/slots";
+import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { discardContentDraft, publishContent, saveContentDraft } from "./content-actions";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -15,10 +16,12 @@ const clean = (v: SlotValue): SlotValue | undefined => {
 export function ContentEditor({
   live,
   draft,
+  versions,
   readOnly,
 }: {
   live: ContentDoc;
   draft: ContentDoc | null;
+  versions: string;
   readOnly: boolean;
 }) {
   const [doc, setDoc] = useState<ContentDoc>(draft ?? live);
@@ -28,6 +31,7 @@ export function ContentEditor({
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const [pending, start] = useTransition();
   const dirty = !same(doc, saved);
+  useUnsavedWarning(dirty && !readOnly);
   const unpublished = !same(doc, published);
   const pages = useMemo(() => [...new Set(SLOTS.map((s) => s.page))], []);
 
@@ -74,7 +78,7 @@ export function ContentEditor({
             disabled={readOnly || pending || !dirty}
             onClick={() =>
               run(
-                () => saveContentDraft(body),
+                () => saveContentDraft(body, versions),
                 () => setSaved(doc),
               )
             }
@@ -87,7 +91,7 @@ export function ContentEditor({
             disabled={readOnly || pending || !unpublished}
             onClick={() =>
               run(
-                () => publishContent(body),
+                () => publishContent(body, versions),
                 () => {
                   setSaved(doc);
                   setPublished(doc);
@@ -103,10 +107,13 @@ export function ContentEditor({
             variant="ghost"
             disabled={readOnly || pending || same(doc, published)}
             onClick={() =>
-              run(discardContentDraft, () => {
-                setDoc(published);
-                setSaved(published);
-              })
+              run(
+                () => discardContentDraft(versions),
+                () => {
+                  setDoc(published);
+                  setSaved(published);
+                },
+              )
             }
           >
             Discard changes

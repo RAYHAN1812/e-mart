@@ -50,3 +50,6 @@ Still to be confirmed once, by the owner or with the owner's approval, using the
 
 Fraud and risk details (order page, incomplete orders, stored verification) are visible only to staff with the existing `orders.write`
 permission. Support Agent, Product Manager and Marketing Manager do not see them.
+
+`e2e/settings.spec.ts` changes settings the whole shop uses, so it runs last and alone (Playwright project `settings`).
+To run only that file: `pnpm test:e2e --project=settings --no-deps`.

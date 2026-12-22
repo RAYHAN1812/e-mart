@@ -42,6 +42,8 @@ integration is connected without checking it live.
 ## Where things are
 
 - `src/app/(store)`: storefront pages. `src/app/admin`: staff console. `src/app/api`: route handlers and webhooks.
+- `src/app/admin/(console)/settings`: one section per `?tab=`. Forms use `SettingsForm`; every save goes through
+  `saveSettings` (src/lib/settings/write.ts), which refuses to overwrite a newer change.
 - `src/lib/couriers`: Steadfast and Pathao clients and booking. `src/lib/catalog`: listing filters and queries.
 - `supabase/migrations`: additive SQL migrations, applied in filename order. Never edit an applied migration;
   add a new one.
@@ -55,7 +57,7 @@ and a 1366px viewport.
 
 ## Security notes (2026-12-11)
 
-- Rate limits: `allow()` in src/lib/rate-limit.ts, backed by `public.hit_rate_limit` (service role only). Used for sign-in, sign-up, password reset, orders, tracking, quotes, drafts, reviews, newsletter. Per-IP limits skip loopback/unknown IPs.
+- Rate limits: numbers in src/lib/limits.ts (shown in Settings), applied by `within()`/`allow()` in src/lib/rate-limit.ts, backed by `public.hit_rate_limit` (service role only). Used for sign-in, sign-up, password reset, orders, tracking, quotes, drafts, reviews, newsletter. Per-IP limits skip loopback/unknown IPs.
 - `track_order`, `compute_quote` and `setting` can't be called by anon/authenticated; the server calls them with the service key.
 - Uploads are checked by their bytes (src/lib/uploads.ts). Redirect targets go through `safeLocalPath`.
 - The local gateway (scripts/local-stack.mjs) also serves /storage/v1 from .local-storage/ so uploads work on a PC.

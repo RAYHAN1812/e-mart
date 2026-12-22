@@ -2,7 +2,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { saveSettings } from "@/lib/settings/write";
 import { gtmIdSchema, TRACKING_KEY, TRACKING_TAG } from "@/lib/tracking/config";
 
 export type TrackingState = { ok?: string; error?: string };
@@ -27,12 +27,13 @@ export async function saveTrackingSettings(_: TrackingState, f: FormData): Promi
     if (!id.success) return { error: id.error.issues[0]?.message ?? "Use a container id like GTM-ABC123." };
     gtmId = id.data;
   }
-  const db = await createSupabaseServerClient();
-  const { error } = await db
-    .from("settings")
-    .update({ value: { gtmEnabled: parsed.data.gtmEnabled, gtmId, ecommerce: parsed.data.ecommerce } })
-    .eq("key", TRACKING_KEY);
-  if (error) return { error: "Couldn't save. Apply the latest database update if this keeps happening." };
+  const error = await saveSettings(f.get("versions"), {
+    [TRACKING_KEY]: {
+      value: { gtmEnabled: parsed.data.gtmEnabled, gtmId, ecommerce: parsed.data.ecommerce },
+      isPublic: true,
+    },
+  });
+  if (error) return { error };
   updateTag(TRACKING_TAG);
   revalidatePath("/admin/settings");
   return { ok: "Saved. The storefront uses it now." };

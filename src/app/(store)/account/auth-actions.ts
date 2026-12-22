@@ -1,6 +1,6 @@
 "use server";
 import { safeLocalPath } from "@/lib/safe-redirect";
-import { allow, clientIp, tooMany } from "@/lib/rate-limit";
+import { within, clientIp, tooMany } from "@/lib/rate-limit";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isSupabaseConfigured, publicEnv } from "@/lib/env";
@@ -23,8 +23,7 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const ip = await clientIp();
-  if (!(await allow("login-ip", ip, 20, 900)) || !(await allow("login", parsed.data.email, 8, 900)))
-    return { error: tooMany };
+  if (!(await within("login-ip", ip)) || !(await within("login", parsed.data.email))) return { error: tooMany };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error)
@@ -39,7 +38,7 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
 
 export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   if (!isSupabaseConfigured) return unavailable;
-  if (!(await allow("signup-ip", await clientIp(), 5, 3600))) return { error: tooMany };
+  if (!(await within("signup-ip", await clientIp()))) return { error: tooMany };
   const parsed = z
     .object({ full_name: z.string().trim().min(2, "Enter your name").max(120), email, password })
     .safeParse(Object.fromEntries(form));
@@ -69,8 +68,7 @@ export async function requestPasswordReset(_: AuthState, form: FormData): Promis
   if (!isSupabaseConfigured) return unavailable;
   const parsed = email.safeParse(form.get("email"));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-  if (!(await allow("reset-ip", await clientIp(), 5, 3600)) || !(await allow("reset", parsed.data, 3, 3600)))
-    return { error: tooMany };
+  if (!(await within("reset-ip", await clientIp())) || !(await within("reset", parsed.data))) return { error: tooMany };
   const supabase = await createSupabaseServerClient();
   await supabase.auth.resetPasswordForEmail(parsed.data, {
     redirectTo: `${publicEnv.NEXT_PUBLIC_SITE_URL}/auth/callback?next=/account/reset-password`,

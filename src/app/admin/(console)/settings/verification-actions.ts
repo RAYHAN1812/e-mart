@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { saveSettings } from "@/lib/settings/write";
 import { verificationSettingsSchema, VERIFICATION_KEY } from "@/lib/checkout/verification-settings";
 
 export type VerificationState = { ok?: string; error?: string };
@@ -21,11 +21,8 @@ export async function saveVerificationSettings(_: VerificationState, f: FormData
   });
   if (!parsed.success)
     return { error: "Check the values: the minimum rate must be 0 to 100, and the waiting time 2 to 10 seconds." };
-  const db = await createSupabaseServerClient();
-  const { error } = await db
-    .from("settings")
-    .upsert({ key: VERIFICATION_KEY, value: parsed.data }, { onConflict: "key" });
-  if (error) return { error: "Couldn't save. Apply the latest database update if this keeps happening." };
+  const error = await saveSettings(f.get("versions"), { [VERIFICATION_KEY]: { value: parsed.data } });
+  if (error) return { error };
   revalidatePath("/admin/settings");
   return { ok: "Saved. It applies to the next checkout." };
 }

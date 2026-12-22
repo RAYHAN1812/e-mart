@@ -17,6 +17,8 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/[page]">): Promise<Metadata> {
   const { page } = await params;
+  // Unknown addresses end up here as the not-found page: nothing to look up for them.
+  if (!pageTitles[page]) return {};
   const stored = await getPage(page);
   return {
     title: stored?.seo_title ?? stored?.title ?? pageTitles[page],

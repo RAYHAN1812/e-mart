@@ -2,6 +2,8 @@
 import { useActionState, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { BENGALI_FONTS, ENGLISH_FONTS, FONT_WEIGHTS, type Typography } from "@/lib/typography/catalog";
+import { keepValues } from "@/lib/keep-values";
+import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { resetTypography, saveTypography, type TypographyState } from "./typography-actions";
 
 const select = "h-10 w-full rounded-md border bg-background px-3 text-sm";
@@ -10,16 +12,19 @@ const select = "h-10 w-full rounded-md border bg-background px-3 text-sm";
 export function TypographyForm({
   active,
   fontClassNames,
+  versions,
   readOnly,
 }: {
   active: Typography;
   /** CSS classes that define every selectable font's variable, so the preview can show them. */
   fontClassNames: string;
+  versions: string;
   readOnly: boolean;
 }) {
   const [bn, setBn] = useState<string>(active.bengali ?? "default");
   const [en, setEn] = useState<string>(active.english ?? "default");
   const [state, action, pending] = useActionState<TypographyState, FormData>(saveTypography, {});
+  useUnsavedWarning(!readOnly && (bn !== (active.bengali ?? "default") || en !== (active.english ?? "default")));
   const [resetting, startReset] = useTransition();
   const [resetMsg, setResetMsg] = useState<TypographyState>({});
   const stack = [en !== "default" && `var(--f-${en})`, bn !== "default" ? `var(--f-${bn})` : "var(--font-body)"]
@@ -29,7 +34,8 @@ export function TypographyForm({
     list.find((f) => f.id === id)?.label ?? fallback;
   const msg = resetMsg.ok || resetMsg.error ? resetMsg : state;
   return (
-    <form action={action} className={`space-y-4 ${fontClassNames}`}>
+    <form onSubmit={keepValues(action)} className={`space-y-4 ${fontClassNames}`}>
+      <input type="hidden" name="versions" value={versions} />
       <p className="text-sm">
         Active now: Bengali{" "}
         <b>{label(BENGALI_FONTS, active.bengali, "Hind Siliguri / Noto Sans Bengali (original)")}</b>, English{" "}
@@ -84,8 +90,16 @@ export function TypographyForm({
         Weights 400, 500, 600 and 700 are loaded where the font has them. Fonts are self-hosted by the site, and only
         the ones you pick are sent to visitors.
       </p>
-      {msg.error ? <p className="text-sm text-destructive">{msg.error}</p> : null}
-      {msg.ok ? <p className="text-sm text-success">{msg.ok}</p> : null}
+      {msg.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {msg.error}
+        </p>
+      ) : null}
+      {msg.ok ? (
+        <p role="status" className="text-sm text-success">
+          {msg.ok}
+        </p>
+      ) : null}
       {!readOnly ? (
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={pending || resetting}>
@@ -97,7 +111,9 @@ export function TypographyForm({
             disabled={pending || resetting}
             onClick={() =>
               startReset(async () => {
-                setResetMsg(await resetTypography());
+                const r = await resetTypography(versions);
+                setResetMsg(r);
+                if (r.error) return;
                 setBn("default");
                 setEn("default");
               })

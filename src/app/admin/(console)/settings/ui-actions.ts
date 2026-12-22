@@ -2,7 +2,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { requirePermission } from "@/lib/auth/session";
 import { contrastRatio } from "@/lib/brand/theme";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { saveSettings } from "@/lib/settings/write";
 import {
   BUTTON_KEYS,
   BUTTON_META,
@@ -11,90 +11,90 @@ import {
   mergeUiSettings,
   gridLookSchema,
   uiSettingsSchema,
+  type UiSettings,
 } from "@/lib/ui-settings/schema";
 import type { SettingsState } from "./actions";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => Number(s(f, k));
 
-/** Saves the storefront display settings: button colours, messages and the top announcement bar. */
-export async function saveUiSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
-  await requirePermission("settings.write");
-  const buttons: Record<string, unknown> = { callLabel: s(f, "callLabel") };
-  for (const k of BUTTON_KEYS) {
-    buttons[k] = f.get(`${k}_default`) === "on" ? null : { bg: s(f, `${k}_bg`), fg: s(f, `${k}_fg`) };
-  }
-  // The Product Card & Grid look has its own form; keep whatever is saved.
-  const db0 = await createSupabaseServerClient();
-  const { data: current } = await db0.from("settings").select("value").eq("key", UI_SETTINGS_KEY).maybeSingle();
-  const grid = mergeUiSettings(current?.value ?? null).grid;
-  const tickerBg = s(f, "ticker_bg");
-  const tickerColor = s(f, "ticker_color");
-  const candidate = {
-    grid,
-    buttons,
-    delivery: { enabled: f.get("delivery_enabled") === "on" },
-    texts: {
-      deviceBlocked: s(f, "deviceBlocked"),
-      deliveryTime: s(f, "deliveryTime"),
-      thanksHeading: s(f, "thanksHeading"),
-      confirmMessage: s(f, "confirmMessage"),
-      statusLine: s(f, "statusLine"),
-      estimatedDelivery: s(f, "estimatedDelivery"),
-    },
-    ticker: {
-      text: s(f, "ticker_text"),
-      color: f.get("ticker_default") === "on" ? null : tickerColor,
-      bg: f.get("ticker_default") === "on" ? null : tickerBg,
-      sizeDesktop: num(f, "ticker_size_desktop"),
-      sizeMobile: num(f, "ticker_size_mobile"),
-      bold: f.get("ticker_bold") === "on",
-      align: s(f, "ticker_align"),
-      scroll: f.get("ticker_scroll") === "on",
-      speed: num(f, "ticker_speed"),
-      showHotline: f.get("ticker_hotline") === "on",
-      hidden: f.get("ticker_hidden") === "on",
-    },
-  };
-  const parsed = uiSettingsSchema.safeParse(candidate);
+/** Saves one form's part of the storefront display settings; the other parts stay as they are. */
+async function saveUi(f: FormData, part: Record<string, unknown>, ok: string): Promise<SettingsState> {
+  const merge = (now: unknown) => ({ ...mergeUiSettings(now ?? null), ...part }) as UiSettings;
+  // Checked against the built-in settings first: a value that isn't allowed is refused with a reason, never replaced.
+  const parsed = uiSettingsSchema.safeParse(merge(null));
   if (!parsed.success) {
     const i = parsed.error.issues[0];
     return { error: `${i?.path.join(" › ")}: ${i?.message}` };
   }
-  const v = parsed.data;
+  const error = await saveSettings(f.get("versions"), {
+    [UI_SETTINGS_KEY]: { value: (now: unknown) => mergeUiSettings(merge(now)), isPublic: true },
+  });
+  if (error) return { error };
+  updateTag(UI_CACHE_TAG);
+  revalidatePath("/admin/settings");
+  return { ok };
+}
+
+/** Product button colours and the top announcement bar. */
+export async function saveLookSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
+  await requirePermission("settings.write");
+  const buttons: Record<string, unknown> = { callLabel: s(f, "callLabel") };
   for (const k of BUTTON_KEYS) {
-    const pair = v.buttons[k];
+    const pair = f.get(`${k}_default`) === "on" ? null : { bg: s(f, `${k}_bg`), fg: s(f, `${k}_fg`) };
     if (pair && contrastRatio(pair.bg, pair.fg) < 3)
       return {
         error: `${BUTTON_META[k].label}: the text colour is too close to the button colour. Pick colours with more contrast.`,
       };
+    buttons[k] = pair;
   }
-  if (v.ticker.bg && v.ticker.color && contrastRatio(v.ticker.bg, v.ticker.color) < 3)
+  const own = f.get("ticker_default") !== "on";
+  const bg = own ? s(f, "ticker_bg") : null;
+  const color = own ? s(f, "ticker_color") : null;
+  if (bg && color && contrastRatio(bg, color) < 3)
     return {
       error: "Announcement bar: the text colour is too close to the background. Pick colours with more contrast.",
     };
-  const db = await createSupabaseServerClient();
-  const { error } = await db
-    .from("settings")
-    .upsert({ key: UI_SETTINGS_KEY, value: mergeUiSettings(v), is_public: true }, { onConflict: "key" });
-  if (error) return { error: "Couldn't save these settings." };
-  updateTag(UI_CACHE_TAG);
-  revalidatePath("/admin/settings");
-  return { ok: "Saved. The storefront shows the new settings now." };
+  return saveUi(
+    f,
+    {
+      buttons,
+      ticker: {
+        text: s(f, "ticker_text"),
+        color,
+        bg,
+        sizeDesktop: num(f, "ticker_size_desktop"),
+        sizeMobile: num(f, "ticker_size_mobile"),
+        bold: f.get("ticker_bold") === "on",
+        align: s(f, "ticker_align"),
+        scroll: f.get("ticker_scroll") === "on",
+        speed: num(f, "ticker_speed"),
+        showHotline: f.get("ticker_hotline") === "on",
+        hidden: f.get("ticker_hidden") === "on",
+      },
+    },
+    "Saved. The storefront shows the new settings now.",
+  );
 }
 
-async function writeGrid(grid: unknown): Promise<SettingsState> {
-  const db = await createSupabaseServerClient();
-  const { data: current } = await db.from("settings").select("value").eq("key", UI_SETTINGS_KEY).maybeSingle();
-  const next = mergeUiSettings({ ...mergeUiSettings(current?.value ?? null), grid });
-  const { error } = await db
-    .from("settings")
-    .upsert({ key: UI_SETTINGS_KEY, value: next, is_public: true }, { onConflict: "key" });
-  if (error) return { error: "Couldn't save these settings." };
-  updateTag(UI_CACHE_TAG);
-  revalidatePath("/admin/settings");
-  revalidatePath("/products");
-  return { ok: grid ? "Saved. The All Products page shows the new look now." : "Reset to the built-in look." };
+/** Order, delivery and confirmation wording. */
+export async function saveMessageSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
+  await requirePermission("settings.write");
+  return saveUi(
+    f,
+    {
+      delivery: { enabled: f.get("delivery_enabled") === "on" },
+      texts: {
+        deviceBlocked: s(f, "deviceBlocked"),
+        deliveryTime: s(f, "deliveryTime"),
+        thanksHeading: s(f, "thanksHeading"),
+        confirmMessage: s(f, "confirmMessage"),
+        statusLine: s(f, "statusLine"),
+        estimatedDelivery: s(f, "estimatedDelivery"),
+      },
+    },
+    "Messages saved. The storefront shows them now.",
+  );
 }
 
 /** Saves the Product Card & Grid look for the All Products catalog (display only, validated here). */
@@ -116,11 +116,11 @@ export async function saveGridSettings(_: SettingsState, f: FormData): Promise<S
     return {
       error: "Order button: the text colour is too close to the button colour. Pick colours with more contrast.",
     };
-  return writeGrid(parsed.data);
+  return saveUi(f, { grid: parsed.data }, "Saved. The All Products page shows the new look now.");
 }
 
 /** Goes back to the built-in card and grid look. */
-export async function resetGridSettings(): Promise<SettingsState> {
+export async function resetGridSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
   await requirePermission("settings.write");
-  return writeGrid(null);
+  return saveUi(f, { grid: null }, "Reset to the built-in look.");
 }

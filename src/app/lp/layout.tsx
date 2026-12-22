@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { UiTextBoundary } from "@/components/ui-text-boundary";
 import { AttributionCapture } from "@/components/checkout/attribution-capture";
+import { OrdersPausedNotice } from "@/components/store/orders-paused-notice";
 import { Toaster } from "@/components/store/toaster";
 import { Tracking } from "@/components/tracking/tracking-boundary";
 
@@ -13,6 +14,9 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
     <div className="theme-store flex min-h-dvh flex-col">
       <Suspense fallback={null}>
         <Tracking />
+      </Suspense>
+      <Suspense fallback={null}>
+        <OrdersPausedNotice />
       </Suspense>
       <main id="main" className="flex-1">
         <UiTextBoundary>{children}</UiTextBoundary>

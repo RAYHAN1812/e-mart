@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath, updateTag } from "next/cache";
 import { requirePermission } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { saveSettings } from "@/lib/settings/write";
 import {
   BENGALI_FONTS,
   ENGLISH_FONTS,
@@ -25,22 +25,18 @@ export async function saveTypography(_: TypographyState, f: FormData): Promise<T
   )
     return { error: "Pick fonts from the list." };
   const value = parseTypography({ bengali: bn, english: en });
-  const db = await createSupabaseServerClient();
-  const { error } = await db
-    .from("settings")
-    .upsert({ key: TYPOGRAPHY_KEY, value, is_public: true }, { onConflict: "key" });
-  if (error) return { error: "Couldn't save the fonts." };
+  const error = await saveSettings(f.get("versions"), { [TYPOGRAPHY_KEY]: { value, isPublic: true } });
+  if (error) return { error };
   updateTag(TYPOGRAPHY_CACHE_TAG);
   revalidatePath("/", "layout");
   return { ok: "Saved. The whole website uses these fonts now." };
 }
 
-/** Removes the choice, so the site goes back to its original fonts. */
-export async function resetTypography(): Promise<TypographyState> {
+/** Puts the original fonts back. */
+export async function resetTypography(versions: string): Promise<TypographyState> {
   await requirePermission("settings.write");
-  const db = await createSupabaseServerClient();
-  const { error } = await db.from("settings").delete().eq("key", TYPOGRAPHY_KEY);
-  if (error) return { error: "Couldn't reset the fonts." };
+  const error = await saveSettings(versions, { [TYPOGRAPHY_KEY]: { value: parseTypography(null), isPublic: true } });
+  if (error) return { error };
   updateTag(TYPOGRAPHY_CACHE_TAG);
   revalidatePath("/", "layout");
   return { ok: "Back to the original fonts." };

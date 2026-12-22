@@ -11,14 +11,10 @@ import {
   deviceHasRecentOrder,
   releaseDeviceLock,
 } from "@/lib/checkout/device-limit";
-import { allow, clientIp } from "@/lib/rate-limit";
+import { within, clientIp } from "@/lib/rate-limit";
 import { getUiSettings } from "@/lib/ui-settings/get";
-
-/**
- * Many customers share one address on Bangladeshi mobile networks, so the per-IP limits only stop floods. The limits that
- * decide for one person are the phone number and the device (one order per 24 hours).
- */
-const IP_LIMITS = { quote: 600, fees: 300, order: 40, draft: 300 } as const; // per 10 minutes
+import { getStoreStatus } from "@/lib/store-status/get";
+import { pauseMessage } from "@/lib/store-status/status";
 
 const tooManyOrders = "অনেকবার চেষ্টা করা হয়েছে। কয়েক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।";
 
@@ -31,7 +27,7 @@ export async function quoteAction(
   const parsed = cartItems.safeParse(items);
   if (!parsed.success) return null;
   // Limits coupon-code guessing; real shoppers never get near this.
-  if (!(await allow("quote-ip", await clientIp(), IP_LIMITS.quote, 600))) return null;
+  if (!(await within("quote-ip", await clientIp()))) return null;
   return getQuote(parsed.data, district.slice(0, 60), area.slice(0, 120), coupon?.slice(0, 32));
 }
 
@@ -45,7 +41,7 @@ export async function deliveryFeesAction(
 ) {
   const parsed = cartItems.safeParse(items);
   if (!parsed.success) return null;
-  if (!(await allow("fees-ip", await clientIp(), IP_LIMITS.fees, 600))) return null;
+  if (!(await within("fees-ip", await clientIp()))) return null;
   const c = coupon?.slice(0, 32);
   const [inside, outside] = await Promise.all([
     getQuote(parsed.data, "Dhaka", "dhanmondi", c),
@@ -62,11 +58,13 @@ export async function placeOrderAction(input: CheckoutInput) {
   const phone = String(input?.phone ?? "")
     .replace(/\D/g, "")
     .slice(-11);
-  if (!(await allow("order-ip", ip, IP_LIMITS.order, 600)) || (phone && !(await allow("order-phone", phone, 5, 3600))))
+  if (!(await within("order-ip", ip)) || (phone && !(await within("order-phone", phone))))
     return { ok: false as const, error: tooManyOrders, field: "" };
   // The same attempt sent again (a dropped connection, a double tap) gets its first answer, not "one order per device".
   const earlier = await submittedResult(input?.checkoutKey);
   if (earlier) return earlier;
+  const status = await getStoreStatus();
+  if (status.ordersPaused) return { ok: false as const, error: pauseMessage(status), field: "" };
   // One order per device per 24 hours. Browsing and filling the form are never blocked, only placing a second order.
   const device = await deviceHash();
   // A short database lock stops two orders sent at the same moment from one browser both passing the check.
@@ -90,6 +88,6 @@ export async function placeOrderAction(input: CheckoutInput) {
 }
 
 export async function saveDraftAction(input: DraftInput) {
-  if (!(await allow("draft-ip", await clientIp(), IP_LIMITS.draft, 600))) return;
+  if (!(await within("draft-ip", await clientIp()))) return;
   await saveDraft(input);
 }

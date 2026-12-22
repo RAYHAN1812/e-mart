@@ -53,7 +53,9 @@ type Rules = Partial<
 
 /** Saves the rules through the settings screen, like an administrator would. */
 async function saveRules(page: Page, rules: Rules, timeout = 2) {
-  await page.goto("/admin/settings");
+  // Turning the check on or off asks first.
+  page.once("dialog", (d) => d.accept().catch(() => {}));
+  await page.goto("/admin/settings?tab=fraud");
   const form = page.locator("form", { has: page.locator('[name="minSteadfastRate"]') });
   await form.locator('[name="enabled"]').check();
   await form.locator('[name="minSteadfastRate"]').fill("60");
@@ -139,8 +141,10 @@ test("the rules decide: above, at and below the minimum, no history, failures an
   );
   for (const [phone, want, reason] of cases) {
     const orders = await ordersOf(phone);
-    const held = (await draftOf(phone)).filter((d) => d.status === "held");
-    // Exactly one record: an order or a held submission, never both.
+    const drafts = await draftOf(phone);
+    const held = drafts.filter((d) => d.status === "held");
+    // Exactly one record: an order or a held submission, never both, and no second "open" entry from a late save.
+    expect([phone, drafts.filter((d) => d.status === "open").length]).toEqual([phone, 0]);
     expect([phone, orders.length, held.length]).toEqual([phone, want === "order" ? 1 : 0, want === "held" ? 1 : 0]);
     if (reason) expect(held[0].hold_reason).toMatch(reason);
   }
@@ -257,7 +261,7 @@ test("staff review: details, comment, recheck, one approval, reject and delete",
 
   const deleted = phoneFor("500");
   await page.goto(`/admin/incomplete-orders?q=${deleted}`);
-  page.once("dialog", (x) => x.accept());
+  page.once("dialog", (x) => x.accept().catch(() => {}));
   const row = page.locator("tr, li").filter({ hasText: deleted }).first();
   await row.getByRole("button", { name: /Delete/ }).click();
   const yes = page.getByRole("button", { name: /Yes, delete|Delete permanently/ });

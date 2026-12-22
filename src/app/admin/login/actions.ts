@@ -1,6 +1,6 @@
 "use server";
 import { safeLocalPath } from "@/lib/safe-redirect";
-import { allow, clientIp, tooMany } from "@/lib/rate-limit";
+import { within, clientIp, tooMany } from "@/lib/rate-limit";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -19,7 +19,7 @@ export async function staffSignIn(_: LoginState, form: FormData): Promise<LoginS
   const parsed = schema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const ip = await clientIp();
-  if (!(await allow("staff-login-ip", ip, 20, 900)) || !(await allow("staff-login", parsed.data.email, 8, 900)))
+  if (!(await within("staff-login-ip", ip)) || !(await within("staff-login", parsed.data.email)))
     return { error: tooMany };
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword({
