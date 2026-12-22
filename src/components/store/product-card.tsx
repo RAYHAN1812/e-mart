@@ -53,7 +53,16 @@ export function toCardData(row: ProductCardRow): ProductCardData {
   };
 }
 
-export function ProductCard({ product, look }: { product: ProductCardData; look?: GridLook | null }) {
+export function ProductCard({
+  product,
+  look,
+  first,
+}: {
+  product: ProductCardData;
+  look?: GridLook | null;
+  /** In the first rows of a listing: its picture is among the first things a shopper sees, so it isn't put off. */
+  first?: boolean;
+}) {
   const soldOut = product.stock <= 0;
   const lowStock = !soldOut && product.stock <= 5;
   const off = product.compareAt ? discountPercent(product.compareAt, product.price) : 0;
@@ -75,6 +84,8 @@ export function ProductCard({ product, look }: { product: ProductCardData; look?
           alt={product.imageAlt}
           fill
           sizes="(min-width: 1280px) 16vw, (min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
+          loading={first ? "eager" : "lazy"}
+          fetchPriority={first ? "high" : "auto"}
           className={cn(
             "object-contain p-1 transition-transform duration-300 group-hover:scale-[1.04]",
             soldOut && "opacity-60 grayscale",

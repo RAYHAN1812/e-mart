@@ -32,7 +32,13 @@ export async function generateMetadata({ params }: PageProps<"/[page]">): Promis
 export default function ContentPage({ params }: PageProps<"/[page]">) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <Suspense fallback={<Skeleton className="h-80" />}>
+      <Suspense
+        fallback={
+          <div className="min-h-dvh">
+            <Skeleton className="h-80" />
+          </div>
+        }
+      >
         <Content params={params} />
       </Suspense>
     </div>

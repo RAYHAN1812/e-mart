@@ -72,7 +72,13 @@ const payBn: Record<string, string> = {
 export default function OrderPage(props: PageProps<"/order/[number]">) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-lg bg-secondary" />}>
+      <Suspense
+        fallback={
+          <div className="min-h-dvh">
+            <div className="h-96 animate-pulse rounded-lg bg-secondary" />
+          </div>
+        }
+      >
         <Confirmation {...props} />
       </Suspense>
     </div>

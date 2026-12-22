@@ -34,7 +34,13 @@ export function CheckoutClient({
     () => false,
   );
   if (received) return <ReceivedNotice message={received} />;
-  if (!hydrated) return <div className="h-96 animate-pulse rounded-lg bg-secondary" />;
+  // As tall as the screen, like the form that replaces it, so the footer doesn't jump in and out of view.
+  if (!hydrated)
+    return (
+      <div className="min-h-dvh">
+        <div className="h-96 animate-pulse rounded-lg bg-secondary" />
+      </div>
+    );
   if (!lines.length)
     return (
       <div className="rounded-lg border bg-card p-8 text-center">

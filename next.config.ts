@@ -74,6 +74,11 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/products/:slug", destination: "/product/:slug", permanent: true }];
   },
+  /** Later pages of the home page's product list are pages of their own, so the home page needs no server at all. */
+  async rewrites() {
+    const page = { type: "query" as const, key: "page", value: "(?<page>[2-9]|[1-9]\\d{1,2})" };
+    return { beforeFiles: [{ source: "/", has: [page], destination: "/home/:page" }], afterFiles: [], fallback: [] };
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

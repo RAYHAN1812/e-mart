@@ -39,7 +39,13 @@ export function OrderSummary({
 }) {
   if (!quote)
     return (
-      <div className="grid h-40 animate-pulse place-items-center rounded-lg bg-secondary p-4" aria-busy="true">
+      <div
+        key="waiting"
+        className="grid animate-pulse place-items-center rounded-lg bg-secondary p-4"
+        // About as tall as the list and the totals that take its place, so nothing below moves when they arrive.
+        style={{ minHeight: 96 * (items?.length || 1) + 124 }}
+        aria-busy="true"
+      >
         <p role="status" className="text-center text-sm">
           {failed ? "মোট দাম আনা যাচ্ছে না। আবার চেষ্টা করা হচ্ছে…" : null}
         </p>
@@ -58,7 +64,7 @@ export function OrderSummary({
   const subtotal = stale ? lines.reduce((n, l) => n + l.line_total, 0) : quote.subtotal;
   const total = stale ? Math.max(0, subtotal - quote.discount + quote.delivery_fee) : quote.total;
   return (
-    <div className="space-y-4" aria-busy={pending}>
+    <div key="summary" className="space-y-4" aria-busy={pending}>
       <ul className="divide-y">
         {lines.map((l) => {
           const src = mediaUrl(l.image_path);

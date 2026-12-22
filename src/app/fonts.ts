@@ -23,12 +23,17 @@ export const notoBengali = Noto_Sans_Bengali({
   preload: false,
 });
 
-/** Body text: Hind Siliguri, a highly legible Bengali and Latin text face. */
+/**
+ * Body text: Hind Siliguri, a highly legible Bengali and Latin text face.
+ * Not preloaded: Next.js can't know which font the owner picked in Settings, so every page fetched these six files
+ * (132 KB) ahead of its pictures even when the shop shows another font. Text appears in the fallback face at once.
+ */
 export const hindSiliguri = Hind_Siliguri({
   subsets: ["bengali", "latin"],
   weight: ["400", "600", "700"],
   variable: "--font-body",
   display: "swap",
+  preload: false,
 });
 
 export const fontVariables = [notoBengali.variable, hindSiliguri.variable].join(" ");

@@ -24,10 +24,11 @@ export function CartView({ emptyText = "আপনার কার্ট খা�
     JSON.stringify(lines.map((l) => ({ variant_id: l.variantId, quantity: l.quantity }))),
   );
 
-  if (!hydrated) return <div className="h-64 animate-pulse rounded-lg bg-secondary" />;
+  // About as tall as a cart with one product: stacked on phones, side by side on wide screens.
+  if (!hydrated) return <div key="waiting" className="h-96 animate-pulse rounded-lg bg-secondary lg:h-52" />;
   if (!lines.length)
     return (
-      <div className="rounded-lg border bg-card p-10 text-center">
+      <div key="empty" className="rounded-lg border bg-card p-10 text-center">
         <p className="text-lg font-medium">{emptyText}</p>
         <p className="mt-1 text-sm text-muted-foreground">কার্টে যোগ করা পণ্য এখানে দেখা যাবে।</p>
         <Button asChild className="mt-5">
@@ -45,19 +46,27 @@ export function CartView({ emptyText = "আপনার কার্ট খা�
   const blocking = quote?.errors.filter((e) => e.code !== "no_delivery_zone") ?? [];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+    <div key="cart" className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <ul className="divide-y rounded-lg border bg-card" aria-busy={pending}>
         {lines.map((l) => {
           const q = byVariant.get(l.variantId);
           const err = errorFor(l.variantId);
           const src = mediaUrl(q?.image_path);
           return (
-            <li key={l.variantId} className="flex gap-4 p-4">
+            <li key={l.variantId} className="flex gap-3 p-3 sm:gap-4 sm:p-4">
               <div className="relative size-20 shrink-0 overflow-hidden rounded-md border bg-secondary sm:size-24">
                 {src ? <Image src={src} alt="" fill sizes="96px" className="object-cover" /> : null}
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="line-clamp-2 font-medium">{q?.name ?? (err ? "এই পণ্যটি পাওয়া যাচ্ছে না" : "…")}</p>
+                {q || err ? (
+                  <p className="line-clamp-2 font-medium">{q?.name ?? "এই পণ্যটি পাওয়া যাচ্ছে না"}</p>
+                ) : (
+                  // The name and price arrive a moment later: their lines are kept free so the buttons don't move.
+                  <div className="space-y-1" aria-hidden="true">
+                    <p className="h-12 animate-pulse rounded bg-secondary sm:h-6" />
+                    <p className="h-5 w-24 animate-pulse rounded bg-secondary" />
+                  </div>
+                )}
                 {q?.variant_title && q.variant_title !== "Default" ? (
                   <p className="text-sm text-muted-foreground">{q.variant_title}</p>
                 ) : null}
@@ -77,7 +86,7 @@ export function CartView({ emptyText = "আপনার কার্ট খা�
                       : ""}
                   </p>
                 ) : null}
-                <div className="flex items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
                   <div className="inline-flex items-center rounded-md border">
                     <button
                       type="button"
@@ -110,7 +119,9 @@ export function CartView({ emptyText = "আপনার কার্ট খা�
                   </button>
                 </div>
               </div>
-              <p className="font-semibold tabular-nums">{q ? formatBDT(q.unit_price * l.quantity) : ""}</p>
+              <p className="min-w-13 text-right font-semibold tabular-nums">
+                {q ? formatBDT(q.unit_price * l.quantity) : ""}
+              </p>
             </li>
           );
         })}

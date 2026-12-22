@@ -11,6 +11,8 @@ export type Slide = {
   title: string;
   subtitle: string | null;
   image: string;
+  /** Width divided by height, when the server could read it. */
+  ratio?: number | null;
   href: string | null;
   cta: string | null;
 };
@@ -26,8 +28,10 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
   const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(false);
   const touch = useRef<number | null>(null);
-  /** Each banner's real width / height, learned when it loads, so mobile can show the whole picture. */
-  const [ratios, setRatios] = useState<Record<string, number>>({});
+  /** Each banner's width / height, so mobile can show the whole picture. Learned when it loads if not known yet. */
+  const [ratios, setRatios] = useState<Record<string, number>>(() =>
+    Object.fromEntries(slides.flatMap((s) => (s.ratio ? [[s.id, s.ratio]] : []))),
+  );
   const count = slides.length;
   const go = useCallback((i: number) => setIndex((i + count) % count), [count]);
 

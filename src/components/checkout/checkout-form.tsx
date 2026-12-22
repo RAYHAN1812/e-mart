@@ -299,7 +299,11 @@ export function CheckoutForm({
     <form
       onSubmit={submit}
       noValidate
-      className={summaryPosition === "side" ? "grid gap-6 lg:grid-cols-[1fr_380px]" : "space-y-6"}
+      className={
+        summaryPosition === "side"
+          ? "grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_380px]"
+          : "space-y-6"
+      }
     >
       <div className="space-y-6">
         <div aria-hidden="true" className="absolute left-[-9999px] h-px w-px overflow-hidden">

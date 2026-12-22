@@ -58,7 +58,7 @@ async function Results({
         />
       ) : null}
       {items.length ? (
-        <ProductGrid products={items} className="xl:grid-cols-4 2xl:grid-cols-5" look={ui?.grid} />
+        <ProductGrid products={items} className="xl:grid-cols-4 2xl:grid-cols-5" look={ui?.grid} first={4} />
       ) : (
         <EmptyState />
       )}
@@ -107,11 +107,12 @@ export async function ProductListing({
   const brands = await getBrands();
   return (
     <div className="grid gap-8 lg:grid-cols-[220px_1fr]">
-      <Suspense fallback={null}>
+      {/* The filters read the address, so they arrive a moment later: their column and row are kept free until then. */}
+      <Suspense fallback={<div className="hidden lg:block" />}>
         <FilterSidebar brands={brands} />
       </Suspense>
       <div>
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex min-h-9 items-center justify-between gap-3">
           <Suspense fallback={null}>
             <MobileFilters brands={brands} />
             <div className="ml-auto">

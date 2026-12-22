@@ -31,7 +31,7 @@ export default function CategoryPage({ params, searchParams }: PageProps<"/c/[sl
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+        <div className="mx-auto min-h-dvh max-w-[1440px] px-4 py-6 sm:px-6">
           <Skeleton className="h-4 w-48" />
           <Skeleton className="mt-4 h-10 w-72" />
         </div>

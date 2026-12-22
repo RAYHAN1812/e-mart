@@ -9,9 +9,12 @@ export function ProductGrid({
   className,
   look,
   mode,
+  first = 0,
 }: {
   products: ProductCardRow[];
   className?: string;
+  /** How many pictures are on screen when the page opens and should load at once. */
+  first?: number;
   /** Owner-saved Product Card & Grid look; leave out for the built-in look. */
   look?: GridLook | null;
   /** Pins one screen size (admin preview only). */
@@ -32,7 +35,7 @@ export function ProductGrid({
     >
       {products.map((p, i) => (
         <li key={p.id} data-reveal="" style={{ "--i": i % 10 } as React.CSSProperties}>
-          <ProductCard product={toCardData(p)} look={look} />
+          <ProductCard product={toCardData(p)} look={look} first={i < first} />
         </li>
       ))}
     </ul>

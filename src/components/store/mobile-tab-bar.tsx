@@ -37,7 +37,8 @@ function TabBar({ path }: { path: string | null }) {
     >
       <ul className="grid grid-cols-5">
         {tabs.map(({ href, label, icon: Icon }) => {
-          const active = !!path && (href === "/" ? path === "/" : path.startsWith(href));
+          // While being built, a later page of the home page's list knows itself as /home/2 (see next.config.ts).
+          const active = !!path && (href === "/" ? path === "/" || path.startsWith("/home/") : path.startsWith(href));
           return (
             <li key={href}>
               <Link

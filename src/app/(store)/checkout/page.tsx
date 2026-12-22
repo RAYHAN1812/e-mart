@@ -24,7 +24,13 @@ export default function CheckoutPage() {
         as="p"
         className="mb-4 block rounded-lg border bg-secondary/40 p-3 text-sm whitespace-pre-line"
       />
-      <Suspense fallback={<div className="h-96 animate-pulse rounded-lg bg-secondary" />}>
+      <Suspense
+        fallback={
+          <div className="min-h-dvh">
+            <div className="h-96 animate-pulse rounded-lg bg-secondary" />
+          </div>
+        }
+      >
         <Checkout />
       </Suspense>
     </div>
