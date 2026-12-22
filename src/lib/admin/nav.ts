@@ -9,6 +9,7 @@ export const adminNav: NavGroup[] = [
     label: "Revenue",
     items: [
       { href: "/admin", label: "Dashboard", icon: "home", perm: null },
+      { href: "/admin/reports", label: "Reports", icon: "reports", perm: "reports.read" },
       { href: "/admin/orders", label: "Orders", icon: "orders", perm: "orders.read" },
       { href: "/admin/incomplete-orders", label: "Incomplete orders", icon: "incomplete", perm: "orders.read" },
       { href: "/admin/couriers", label: "Couriers", icon: "orders", perm: "orders.read" },

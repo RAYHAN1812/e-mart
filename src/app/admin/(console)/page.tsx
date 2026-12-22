@@ -10,20 +10,26 @@ import {
   Banknote,
   CalendarDays,
   CheckCircle2,
+  CircleDollarSign,
+  ClipboardCheck,
   Clock3,
   Cog,
   MessageSquareText,
   Package,
+  PhoneCall,
   ShoppingBag,
   TrendingUp,
+  Truck,
+  Undo2,
   Users,
   Wallet,
 } from "lucide-react";
-import { DailyChart, type DailyPoint } from "@/components/admin/daily-chart";
+import { DailyChart } from "@/components/admin/daily-chart";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
 import { StatusDonut } from "@/components/admin/status-donut";
 import { CourierStats } from "@/components/admin/courier-stats";
 import { StatCard } from "@/components/admin/stat-card";
+import { chartPoints, statusGroups } from "@/lib/admin/reports";
 import { can } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/session";
 import { formatBDT } from "@/lib/money";
@@ -32,13 +38,22 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
+/** From admin_dashboard. `revenue` keeps its old name there but means sales; `delivered_value` is the revenue.
+ *  Fields marked optional come with the database update 20261225000100. */
 type Dashboard = {
   days: number;
   money: boolean;
   today: { orders: number; revenue: number | null };
-  period: { orders: number; revenue: number | null; delivered: number; cancelled: number };
+  period: {
+    orders: number;
+    sale_orders?: number;
+    revenue: number | null;
+    delivered: number;
+    delivered_value?: number | null;
+    cancelled: number;
+  };
   previous: { orders: number; revenue: number | null };
-  series: DailyPoint[];
+  series: { day: string; orders: number; revenue: number | null }[];
   queue: Partial<Record<OrderStatus, number>>;
   low_stock_count: number;
   low_stock: { name: string; slug: string; sku: string; title: string; available: number; threshold: number }[];
@@ -82,11 +97,16 @@ type Totals = {
   today_orders: number;
   today_sales: number | null;
   total_sales: number | null;
+  total_delivered?: number | null;
   pending: number;
+  confirmed?: number;
+  on_the_way?: number;
   processing: number;
   completed: number;
   cancelled: number;
   other: number;
+  incomplete?: number;
+  held?: number | null;
 };
 
 export default function DashboardPage({ searchParams }: PageProps<"/admin">) {
@@ -126,10 +146,11 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
   const totals = (totalsRes.error ? null : totalsRes.data) as Totals | null;
   const topMax = Math.max(1, ...d.top_products.map((p) => p.units));
   const queueMax = Math.max(1, ...queueOrder.map((q) => d.queue[q] ?? 0));
-  const aov =
-    d.money && d.period.orders
-      ? Math.round((d.period.revenue ?? 0) / Math.max(d.period.orders - d.period.cancelled, 1) / 100) * 100
-      : null;
+  // The same orders above and below the line: the ones that count as sales.
+  const saleOrders = d.period.sale_orders ?? d.period.orders - d.period.cancelled;
+  const aov = d.money && saleOrders > 0 ? Math.round((d.period.revenue ?? 0) / saleOrders / 100) * 100 : null;
+  const chart = chartPoints(d.series.map((p) => ({ ...p, sales: p.revenue ?? 0, delivered: 0 })));
+  const per = chart.unit.toLowerCase();
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -138,22 +159,29 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
           <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted-foreground">How the shop is doing, at a glance</p>
         </div>
-        <nav aria-label="Date range" className="flex gap-1 rounded-xl border bg-card p-1 text-sm shadow-xs">
-          {RANGES.map((r) => (
-            <Link
-              key={r}
-              href={`/admin?days=${r}`}
-              aria-current={r === days ? "true" : undefined}
-              className={
-                r === days
-                  ? "rounded-lg bg-primary px-3 py-1.5 text-primary-foreground"
-                  : "rounded-lg px-3 py-1.5 hover:bg-secondary"
-              }
-            >
-              {r} days
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {d.money ? (
+            <Link href="/admin/reports" className="text-sm font-medium text-primary hover:underline">
+              Full reports
             </Link>
-          ))}
-        </nav>
+          ) : null}
+          <nav aria-label="Date range" className="flex gap-1 rounded-xl border bg-card p-1 text-sm shadow-xs">
+            {RANGES.map((r) => (
+              <Link
+                key={r}
+                href={`/admin?days=${r}`}
+                aria-current={r === days ? "true" : undefined}
+                className={
+                  r === days
+                    ? "rounded-lg bg-primary px-3 py-1.5 text-primary-foreground"
+                    : "rounded-lg px-3 py-1.5 hover:bg-secondary"
+                }
+              >
+                {r} days
+              </Link>
+            ))}
+          </nav>
+        </div>
       </div>
 
       {totals ? (
@@ -203,7 +231,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
                   value={formatBDT(totals.total_sales ?? 0)}
                   icon={Banknote}
                   tone="green"
-                  detail="excludes cancelled"
+                  detail="without cancelled and returned"
                 />
               ) : null}
             </div>
@@ -219,14 +247,33 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
                 accent="border-amber-200 bg-amber-50/60"
                 href="/admin/orders?status=pending"
               />
-              <StatCard
-                label="Processing"
-                value={bnNum(totals.processing)}
-                icon={Cog}
-                tone="blue"
-                accent="border-blue-200 bg-blue-50/60"
-                href="/admin/orders?status=processing"
-              />
+              {totals.confirmed === undefined || totals.on_the_way === undefined ? (
+                <StatCard
+                  label="Processing"
+                  value={bnNum(totals.processing)}
+                  icon={Cog}
+                  tone="blue"
+                  accent="border-blue-200 bg-blue-50/60"
+                />
+              ) : (
+                <>
+                  <StatCard
+                    label="Confirmed"
+                    value={bnNum(totals.confirmed)}
+                    icon={ClipboardCheck}
+                    tone="sky"
+                    accent="border-sky-200 bg-sky-50/60"
+                    href="/admin/orders?status=confirmed"
+                  />
+                  <StatCard
+                    label="Packed or on the way"
+                    value={bnNum(totals.on_the_way)}
+                    icon={Truck}
+                    tone="blue"
+                    accent="border-blue-200 bg-blue-50/60"
+                  />
+                </>
+              )}
               <StatCard
                 label="Delivered"
                 value={bnNum(totals.completed)}
@@ -243,6 +290,25 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
                 accent="border-rose-200 bg-rose-50/60"
                 href="/admin/orders?status=cancelled"
               />
+              <StatCard
+                label="Returned or refunded"
+                value={bnNum(totals.other)}
+                icon={Undo2}
+                tone="violet"
+                accent="border-violet-200 bg-violet-50/60"
+                href={can(ctx, "orders.read") ? "/admin/refunds" : undefined}
+              />
+              {totals.incomplete !== undefined ? (
+                <StatCard
+                  label="Unfinished checkouts"
+                  value={bnNum(totals.incomplete)}
+                  icon={PhoneCall}
+                  tone="cyan"
+                  accent="border-cyan-200 bg-cyan-50/60"
+                  href={can(ctx, "orders.read") ? "/admin/incomplete-orders" : undefined}
+                  detail={totals.held ? `and ${bnNum(totals.held)} waiting for a check` : undefined}
+                />
+              ) : null}
             </div>
           </section>
         </>
@@ -252,62 +318,78 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
         </p>
       )}
 
-      <h2 className="-mb-3 text-sm font-semibold text-muted-foreground">Last {d.days} days</h2>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <StatCard
-          icon={TrendingUp}
-          tone="indigo"
-          label={`Orders, last ${d.days} days`}
-          value={bnNum(d.period.orders)}
-          trend={change(d.period.orders, d.previous.orders)}
-          detail={d.previous.orders ? "vs previous period" : undefined}
-        />
-        {d.money ? (
-          <>
-            <StatCard
-              icon={Banknote}
-              tone="emerald"
-              label={`Revenue, last ${d.days} days`}
-              value={formatBDT(d.period.revenue ?? 0)}
-              trend={change(d.period.revenue ?? 0, d.previous.revenue ?? 0)}
-              detail="excludes cancelled"
-            />
-            <StatCard icon={Wallet} tone="green" label="Average order" value={aov ? formatBDT(aov) : "–"} />
-          </>
-        ) : (
-          <>
-            <StatCard label="Delivered" value={bnNum(d.period.delivered)} />
-            <StatCard label="Cancelled or returned" value={bnNum(d.period.cancelled)} />
-          </>
-        )}
-      </div>
+      <section aria-label={`Last ${d.days} days`} className="space-y-2">
+        <h2 className="text-sm font-semibold text-muted-foreground">Last {d.days} days</h2>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard
+            icon={TrendingUp}
+            tone="indigo"
+            label="Orders"
+            value={bnNum(d.period.orders)}
+            trend={change(d.period.orders, d.previous.orders)}
+            detail={d.previous.orders ? "vs previous period" : undefined}
+          />
+          {d.money ? (
+            <>
+              <StatCard
+                icon={Banknote}
+                tone="emerald"
+                label="Sales"
+                value={formatBDT(d.period.revenue ?? 0)}
+                trend={change(d.period.revenue ?? 0, d.previous.revenue ?? 0)}
+                detail="without cancelled and returned"
+              />
+              {d.period.delivered_value != null ? (
+                <StatCard
+                  icon={CircleDollarSign}
+                  tone="teal"
+                  label="Revenue"
+                  value={formatBDT(d.period.delivered_value)}
+                  detail="delivered, minus refunds"
+                />
+              ) : null}
+              <StatCard icon={Wallet} tone="green" label="Average order" value={aov ? formatBDT(aov) : "–"} />
+            </>
+          ) : (
+            <>
+              <StatCard label="Delivered" value={bnNum(d.period.delivered)} />
+              <StatCard label="Cancelled or returned" value={bnNum(d.period.cancelled)} />
+            </>
+          )}
+        </div>
+      </section>
 
       {totals ? (
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="rounded-xl border bg-card p-4 shadow-xs">
-            <h2 className="mb-2 font-semibold">Order trend, last {d.days} days</h2>
-            <DailyChart series={d.series} measure="orders" />
+            <DailyChart {...chart} measure="orders" title={`Orders per ${per}`} />
           </section>
           <section className="rounded-xl border bg-card p-4 shadow-xs">
             <h2 className="mb-3 font-semibold">Orders by status (all time)</h2>
             <StatusDonut
-              slices={[
-                { label: "Pending", value: totals.pending, color: "#D97706" },
-                { label: "Processing", value: totals.processing, color: "#2563EB" },
-                { label: "Delivered", value: totals.completed, color: "#0D9488" },
-                { label: "Cancelled", value: totals.cancelled, color: "#E11D48" },
-                { label: "Returned/refunded", value: totals.other, color: "#7C3AED" },
-              ]}
+              slices={statusGroups
+                .map((g) => ({
+                  label: g.label,
+                  color: g.color,
+                  value: {
+                    pending: totals.pending,
+                    confirmed: totals.confirmed ?? 0,
+                    on_the_way: totals.on_the_way ?? totals.processing,
+                    delivered: totals.completed,
+                    returned: totals.other,
+                    cancelled: totals.cancelled,
+                  }[g.key],
+                }))
+                .filter((s) => s.label !== "Confirmed" || totals.confirmed !== undefined)}
             />
           </section>
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
         {d.money ? (
           <section className="rounded-xl border bg-card p-4 shadow-xs">
-            <h2 className="font-semibold">Daily revenue</h2>
-            <DailyChart series={d.series} measure="revenue" />
+            <DailyChart {...chart} measure="sales" title={`Sales per ${per}`} />
           </section>
         ) : (
           <div />

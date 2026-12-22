@@ -32,6 +32,9 @@ export const GROUP_LABEL: Record<StatusGroup, string> = {
   other: "Other status",
 };
 
+const names: Record<string, string> = { steadfast: "Steadfast", pathao: "Pathao", redx: "RedX", manual: "Manual" };
+export const courierName = (c: string) => names[c] ?? c.charAt(0).toUpperCase() + c.slice(1);
+
 /** Final outcomes. Success rate and return rate are measured against these only. */
 export const FINISHED: StatusGroup[] = ["delivered", "returned", "cancelled", "failed"];
 
@@ -104,13 +107,16 @@ export function groupStatus(courier: string, status: string): StatusGroup {
 /** Rows that are bookings in progress or bookings the courier refused are not shipments. */
 export const isBookedShipment = (status: string) => status !== "booking" && status !== "failed";
 
-export type ShipmentRow = {
+/** One row of report_couriers: all parcels of one courier with the same saved status. */
+export type CourierRow = {
   courier: string;
   status: string;
-  cod_amount: number | null;
-  booked_at: string;
-  updated_at: string;
-  last_synced_at: string | null;
+  parcels: number;
+  cod_value: number;
+  last_update: string | null;
+  /** Delivered parcels with a known arrival time, and the hours they took together. */
+  timed: number;
+  delivery_hours: number;
 };
 
 export type CourierSummary = {
@@ -123,6 +129,8 @@ export type CourierSummary = {
   returnRate: number | null;
   finished: number;
   codValue: number;
+  /** From booking to arrival, on average; null until a delivered parcel has both times. */
+  deliveryHours: number | null;
   /** Latest sync or status change we saved for this courier. */
   lastUpdated: string | null;
   /** The exact saved statuses behind "other", so nothing is hidden. */
@@ -134,12 +142,12 @@ const emptyCounts = (): Record<StatusGroup, number> =>
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : null);
 
-export function summariseCouriers(rows: ShipmentRow[]): { couriers: CourierSummary[]; bookingFailed: number } {
-  const map = new Map<string, CourierSummary>();
+export function summariseCouriers(rows: CourierRow[]): { couriers: CourierSummary[]; bookingFailed: number } {
+  const map = new Map<string, CourierSummary & { timed: number; hours: number }>();
   let bookingFailed = 0;
   for (const r of rows) {
     if (r.status === "failed") {
-      bookingFailed += 1;
+      bookingFailed += r.parcels;
       continue;
     }
     if (!isBookedShipment(r.status)) continue;
@@ -151,23 +159,28 @@ export function summariseCouriers(rows: ShipmentRow[]): { couriers: CourierSumma
       returnRate: null,
       finished: 0,
       codValue: 0,
+      deliveryHours: null,
       lastUpdated: null,
       otherStatuses: [],
+      timed: 0,
+      hours: 0,
     };
     const g = groupStatus(r.courier, r.status);
-    c.total += 1;
-    c.counts[g] += 1;
-    c.codValue += r.cod_amount ?? 0;
+    c.total += r.parcels;
+    c.counts[g] += r.parcels;
+    c.codValue += r.cod_value;
+    c.timed += r.timed;
+    c.hours += r.delivery_hours;
     if (g === "other" && !c.otherStatuses.includes(r.status)) c.otherStatuses.push(r.status);
-    const t = r.last_synced_at && r.last_synced_at > r.updated_at ? r.last_synced_at : r.updated_at;
-    if (!c.lastUpdated || t > c.lastUpdated) c.lastUpdated = t;
+    if (r.last_update && (!c.lastUpdated || r.last_update > c.lastUpdated)) c.lastUpdated = r.last_update;
     map.set(r.courier, c);
   }
-  const couriers = [...map.values()].map((c) => {
+  const couriers = [...map.values()].map(({ timed, hours, ...c }) => {
     const finished = FINISHED.reduce((n, g) => n + c.counts[g], 0);
     return {
       ...c,
       finished,
+      deliveryHours: timed ? hours / timed : null,
       successRate: pct(c.counts.delivered, finished),
       returnRate: pct(c.counts.returned + c.counts.cancelled, finished),
     };

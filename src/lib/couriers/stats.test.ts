@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { groupStatus, summariseCouriers, type ShipmentRow } from "./stats";
+import { groupStatus, summariseCouriers, type CourierRow } from "./stats";
 
-const row = (courier: string, status: string, over: Partial<ShipmentRow> = {}): ShipmentRow => ({
+const row = (courier: string, status: string, over: Partial<CourierRow> = {}): CourierRow => ({
   courier,
   status,
-  cod_amount: 10000,
-  booked_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-02T00:00:00Z",
-  last_synced_at: null,
+  parcels: 1,
+  cod_value: 10000,
+  last_update: "2026-12-02T00:00:00Z",
+  timed: 0,
+  delivery_hours: 0,
   ...over,
 });
 
@@ -39,34 +40,36 @@ describe("status mapping is per courier", () => {
 describe("summariseCouriers", () => {
   it("counts per courier, computes rates from finished shipments only, and sums COD", () => {
     const { couriers } = summariseCouriers([
-      row("steadfast", "delivered"),
-      row("steadfast", "delivered"),
-      row("steadfast", "cancelled"),
+      row("steadfast", "delivered", { parcels: 2, cod_value: 20000, timed: 1, delivery_hours: 30 }),
+      row("steadfast", "partial_delivered", { timed: 1, delivery_hours: 60 }),
+      row("steadfast", "cancelled", { parcels: 2, cod_value: 20000 }),
       row("steadfast", "pending"),
       row("pathao", "returned"),
       row("pathao", "in-transit"),
-      row("pathao", "delivered", { last_synced_at: "2026-12-05T00:00:00Z" }),
+      row("pathao", "delivered", { last_update: "2026-12-05T00:00:00Z" }),
     ]);
     const sf = couriers.find((c) => c.courier === "steadfast")!;
-    expect(sf.total).toBe(4);
-    expect(sf.counts.delivered).toBe(2);
-    expect(sf.finished).toBe(3);
-    expect(sf.successRate).toBe(67);
-    expect(sf.returnRate).toBe(33);
-    expect(sf.codValue).toBe(40000);
+    expect(sf.total).toBe(6);
+    expect(sf.counts.delivered).toBe(3);
+    expect(sf.finished).toBe(5);
+    expect(sf.successRate).toBe(60);
+    expect(sf.returnRate).toBe(40);
+    expect(sf.codValue).toBe(60000);
+    expect(sf.deliveryHours).toBe(45);
     const pa = couriers.find((c) => c.courier === "pathao")!;
     expect(pa.counts.in_transit).toBe(1);
     expect(pa.successRate).toBe(50);
+    expect(pa.deliveryHours).toBeNull();
     expect(pa.lastUpdated).toBe("2026-12-05T00:00:00Z");
   });
   it("does not count in-progress or refused bookings as shipments", () => {
     const { couriers, bookingFailed } = summariseCouriers([
       row("steadfast", "booking"),
-      row("steadfast", "failed"),
+      row("steadfast", "failed", { parcels: 3 }),
       row("steadfast", "delivered"),
     ]);
     expect(couriers[0]!.total).toBe(1);
-    expect(bookingFailed).toBe(1);
+    expect(bookingFailed).toBe(3);
   });
   it("gives null rates before anything has finished and lists unrecognised statuses", () => {
     const { couriers } = summariseCouriers([row("pathao", "pending"), row("pathao", "paid")]);
