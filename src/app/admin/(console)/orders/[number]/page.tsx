@@ -26,6 +26,7 @@ import { OrderRefunds } from "../../refunds/order-refunds";
 import { staffNames } from "@/lib/admin/staff-names";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { HISTORY_PREFIX } from "@/lib/order-history";
+import { OrderMessages } from "./order-messages";
 import {
   CourierBooking,
   EditOrder,
@@ -176,6 +177,8 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             </p>
           )}
         </section>
+
+        <OrderMessages ctx={ctx} order={o} />
 
         <section className="rounded-lg border bg-card p-4 text-sm">
           <h2 className="mb-2 font-medium">Customer information</h2>

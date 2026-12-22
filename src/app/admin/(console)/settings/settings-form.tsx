@@ -15,6 +15,7 @@ export const area =
 
 /** Lets a control that changes without typing (an uploaded picture) tell the form about it. */
 const Touch = createContext<() => void>(() => {});
+export const useTouch = () => useContext(Touch);
 
 const snapshot = (form: HTMLFormElement) =>
   JSON.stringify([...new FormData(form).entries()].filter(([k, v]) => k !== "versions" && typeof v === "string"));
@@ -190,7 +191,7 @@ export function ImageField({
   fallback?: string;
   wide?: boolean;
 }) {
-  const touch = useContext(Touch);
+  const touch = useTouch();
   const [url, setUrl] = useState(value ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

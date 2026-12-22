@@ -53,7 +53,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/settings">, "sea
         {active === "fraud" ? <FraudPanel {...props} /> : null}
         {active === "couriers" ? <CouriersPanel {...props} /> : null}
         {active === "seo" ? <SeoPanel {...props} /> : null}
-        {active === "notifications" ? <NotificationsPanel /> : null}
+        {active === "notifications" ? <NotificationsPanel {...props} /> : null}
         {active === "security" ? <SecurityPanel {...props} /> : null}
         {active === "performance" ? <PerformancePanel {...props} /> : null}
         {active === "backup" ? <BackupPanel {...props} /> : null}
