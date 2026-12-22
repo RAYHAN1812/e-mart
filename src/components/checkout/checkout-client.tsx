@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { buyNowStore, cartStore, clearBuyNow, clearCart, setBuyNowQuantity, setQuantity } from "@/lib/stores/cart";
 import type { DeliveryFees } from "./address-fields";
 import type { CheckoutPrefill } from "@/lib/account/prefill";
-import { CheckoutForm } from "./checkout-form";
+import { CheckoutForm, ReceivedNotice } from "./checkout-form";
 
 const subscribeNoop = () => () => {};
 
@@ -24,6 +24,7 @@ export function CheckoutClient({
   prefill?: CheckoutPrefill | null;
 }) {
   const buyNow = useSearchParams().get("now") === "1";
+  const [received, setReceived] = useState("");
   const cartLines = cartStore.use();
   const nowLines = buyNowStore.use();
   const lines = buyNow ? nowLines : cartLines;
@@ -32,6 +33,7 @@ export function CheckoutClient({
     () => true,
     () => false,
   );
+  if (received) return <ReceivedNotice message={received} />;
   if (!hydrated) return <div className="h-96 animate-pulse rounded-lg bg-secondary" />;
   if (!lines.length)
     return (
@@ -50,6 +52,10 @@ export function CheckoutClient({
       prefill={prefill ?? undefined}
       source={buyNow ? "buy_now" : "checkout"}
       onPlaced={buyNow ? clearBuyNow : clearCart}
+      onReceived={(m) => {
+        setReceived(m);
+        (buyNow ? clearBuyNow : clearCart)();
+      }}
       onQuantity={buyNow ? setBuyNowQuantity : setQuantity}
       onRemove={buyNow ? clearBuyNow : (id) => setQuantity(id, 0)}
     />

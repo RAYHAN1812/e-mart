@@ -25,12 +25,23 @@ const methodLabel: Record<string, string> = {
   sslcommerz: "কার্ড / ব্যাংক (SSLCommerz)",
 };
 
+/** What a shopper sees when the order was received but is waiting for our team. Never any detail about why. */
+export function ReceivedNotice({ message }: { message: string }) {
+  return (
+    <div role="status" className="rounded-lg border bg-card p-6 text-center font-sans">
+      <p className="text-lg font-bold">ধন্যবাদ!</p>
+      <p className="mt-2 text-muted-foreground">{message}</p>
+    </div>
+  );
+}
+
 export function CheckoutForm({
   items,
   methods,
   source = "checkout",
   fees,
   onPlaced,
+  onReceived,
   onQuantity,
   onRemove,
   prefill,
@@ -42,6 +53,8 @@ export function CheckoutForm({
   source?: string;
   fees?: DeliveryFees;
   onPlaced?: () => void;
+  /** Called instead of showing the notice here, when the page that owns the cart wants to show it itself. */
+  onReceived?: (message: string) => void;
   onQuantity?: (variantId: string, quantity: number) => void;
   onRemove?: (variantId: string) => void;
   /** Saved details of a signed-in customer; the shopper can still change every field. */
@@ -68,6 +81,8 @@ export function CheckoutForm({
   const [quote, setQuote] = useState<Quote | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
+  /** Set when the order was received but is waiting for a check by our team. Shown as plain text, no details. */
+  const [received, setReceived] = useState("");
   const [placing, startPlacing] = useTransition();
   const [quoting, startQuoting] = useTransition();
   const itemsKey = JSON.stringify(items);
@@ -238,6 +253,13 @@ export function CheckoutForm({
         router.push(`/order/${encodeURIComponent(res.number)}?t=${res.token}`);
         return;
       }
+      if (res.pending) {
+        resetSessionId(`sm.checkout.${source}`);
+        resetSessionId(`sm.draft.${source}`);
+        if (onReceived) onReceived(res.error);
+        else setReceived(res.error);
+        return;
+      }
       if (res.quote) setQuote(res.quote);
       if (res.field) setErrors((x) => ({ ...x, [res.field!]: res.error }));
       setFormError(res.error);
@@ -264,6 +286,8 @@ export function CheckoutForm({
       />
     </div>
   );
+
+  if (received) return <ReceivedNotice message={received} />;
 
   return (
     <form

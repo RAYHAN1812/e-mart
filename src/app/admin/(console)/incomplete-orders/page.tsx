@@ -52,7 +52,14 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
   const ctx = await requirePermission("orders.read");
   const canWrite = can(ctx, "orders.write");
   const sp = await searchParams;
-  const status = typeof sp.status === "string" && sp.status in draftStatus ? sp.status : "open";
+  const db = await createSupabaseServerClient();
+  // Held checkouts need a decision, so they come first whenever any are waiting.
+  const { count: heldCount } = await db
+    .from("checkout_drafts")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "held");
+  const status =
+    typeof sp.status === "string" && sp.status in draftStatus ? sp.status : (heldCount ?? 0) > 0 ? "held" : "open";
   const q =
     typeof sp.q === "string"
       ? sp.q
@@ -61,7 +68,6 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
           .replace(/[%,()]/g, "")
       : "";
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
-  const db = await createSupabaseServerClient();
   let query = db
     .from("checkout_drafts")
     .select("id, customer_name, phone, district, area, address_line, items, subtotal, source, status, updated_at", {
@@ -143,7 +149,11 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
                     </a>
                   ) : null}
                   <div className="mt-2">
-                    <RowActions id={r.id} canWrite={canWrite} converted={r.status === "recovered"} />
+                    <RowActions
+                      id={r.id}
+                      canWrite={canWrite}
+                      converted={r.status === "recovered" || r.status === "approved"}
+                    />
                   </div>
                 </td>
                 <td className="max-w-64 px-4 py-2 text-muted-foreground">

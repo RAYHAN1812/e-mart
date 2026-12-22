@@ -1,4 +1,6 @@
 import { RiskCheck } from "./risk-check";
+import { VerificationSummary } from "@/components/admin/verification-summary";
+import type { Verification } from "@/lib/checkout/verification";
 import { PhoneHistoryCard } from "@/components/admin/phone-history-card";
 import { getPhoneHistory } from "@/lib/admin/phone-history";
 import { displayOrderNumber } from "@/lib/order-number";
@@ -120,6 +122,14 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
         .order("position")
     : { data: [], error: null };
   if (variantRowsError) throw new Error("Couldn't load the product variants for this order.");
+  // Result of the automatic checkout check, when there was one. Absent before the migration is applied.
+  const { data: verificationRow } = await (
+    await createSupabaseServerClient()
+  )
+    .from("order_verifications")
+    .select("verification")
+    .eq("order_id", o.id)
+    .maybeSingle<{ verification: Verification }>();
   const customer = o.customer as {
     id: string;
     full_name: string;
@@ -238,6 +248,11 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
           <section className="rounded-lg border bg-card p-4">
             <h2 className="mb-2 text-sm font-medium">Delivery risk</h2>
             <RiskCheck phone={o.phone} />
+          </section>
+
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-2 text-sm font-medium">Checkout verification</h2>
+            <VerificationSummary v={verificationRow?.verification ?? null} />
           </section>
         </div>
 

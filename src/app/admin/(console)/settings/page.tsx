@@ -14,6 +14,8 @@ import { fontClasses, optionalFonts } from "@/app/fonts";
 import { parseTypography, TYPOGRAPHY_KEY } from "@/lib/typography/catalog";
 import { TypographyForm } from "./typography-form";
 import { UiSettingsForm } from "./ui-forms";
+import { VerificationForm } from "./verification-form";
+import { parseVerificationSettings } from "@/lib/checkout/verification-settings";
 import { BrandForm, NotificationsForm, PaymentsForm, ZonesForm } from "./forms";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -108,6 +110,12 @@ async function Content() {
           maxCod={rules.max_cod_total}
           readOnly={readOnly}
         />
+      </Card>
+      <Card
+        title="Checkout verification"
+        hint="Looks up the customer's delivery history when they order. Failing customers are saved as incomplete orders for you to review."
+      >
+        <VerificationForm value={parseVerificationSettings(get("checkout.verification", {}))} readOnly={readOnly} />
       </Card>
       <Card title="Couriers" hint="Courier booking arrives in the delivery integration phase.">
         <ul className="space-y-1 text-sm">

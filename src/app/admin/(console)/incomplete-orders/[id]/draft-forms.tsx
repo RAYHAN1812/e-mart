@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import type { AddressValue } from "@/components/checkout/address-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { convertDraft, updateDraft, type DraftActionState } from "../actions";
+import { approveHeld, convertDraft, recheckHeld, rejectHeld, updateDraft, type DraftActionState } from "../actions";
 
 function Result({ state }: { state: DraftActionState }) {
   if (state.error)
@@ -118,5 +118,31 @@ export function DraftStatusForm({ id, status, staffNote }: { id: string; status:
       </div>
       <Result state={state} />
     </form>
+  );
+}
+
+/** Approve, reject or recheck a checkout that was held by the delivery-history rules. */
+export function HeldActions({ id }: { id: string }) {
+  const [state, setState] = useState<DraftActionState>({});
+  const [pending, start] = useTransition();
+  const run = (fn: (id: string) => Promise<DraftActionState>) => start(async () => setState(await fn(id)));
+  return (
+    <div className="mt-4 space-y-2 border-t pt-3">
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={pending} onClick={() => run(approveHeld)}>
+          Approve and create order
+        </Button>
+        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(recheckHeld)}>
+          Recheck history
+        </Button>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(rejectHeld)}>
+          Reject
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Approving creates a normal order at today&apos;s prices and does not book a courier.
+      </p>
+      <Result state={state} />
+    </div>
   );
 }
