@@ -60,6 +60,34 @@ describe("checkout verification schema", () => {
     expect(rows.map((r) => r.action)).toEqual(["UPDATE"]);
   });
 
+  it("does not audit a shopper's draft being re-saved while typing, but audits status changes and deletions", async () => {
+    const key = crypto.randomUUID();
+    await c.query(
+      `insert into public.checkout_drafts (session_key, status, phone) values ($1, 'open', '01711111111')`,
+      [key],
+    );
+    for (const phone of ["01711111112", "01711111113", "01711111114"]) {
+      await c.query(`update public.checkout_drafts set phone = $2, customer_name = 'Typing' where session_key = $1`, [
+        key,
+        phone,
+      ]);
+    }
+    const count = async () =>
+      Number(
+        (
+          await c.query(
+            `select count(*) from public.audit_logs where table_name = 'checkout_drafts' and (new_data ->> 'session_key' = $1 or old_data ->> 'session_key' = $1)`,
+            [key],
+          )
+        ).rows[0].count,
+      );
+    expect(await count()).toBe(0);
+    await c.query(`update public.checkout_drafts set status = 'dismissed' where session_key = $1`, [key]);
+    expect(await count()).toBe(1);
+    await c.query(`delete from public.checkout_drafts where session_key = $1`, [key]);
+    expect(await count()).toBe(2);
+  });
+
   it("lets only staff who can act on orders read a stored verification (support agents and shoppers cannot)", async () => {
     const orders = await createUser(c, "om@example.com", "order_manager");
     const support = await createUser(c, "sa@example.com", "support_agent");

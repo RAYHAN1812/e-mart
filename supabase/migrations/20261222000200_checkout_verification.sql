@@ -20,8 +20,13 @@ alter table public.checkout_drafts
 create unique index if not exists checkout_drafts_checkout_key_idx
   on public.checkout_drafts (checkout_key) where checkout_key is not null;
 
+-- Audit only what staff decide: status changes (held, approved, rejected, dismissed) and deletions. Shoppers' drafts are
+-- re-saved every time they pause typing, and auditing each save would flood the log with copies of their personal details.
 drop trigger if exists checkout_drafts_audit on public.checkout_drafts;
-create trigger checkout_drafts_audit after update or delete on public.checkout_drafts
+drop trigger if exists checkout_drafts_audit_delete on public.checkout_drafts;
+create trigger checkout_drafts_audit after update on public.checkout_drafts
+  for each row when (old.status is distinct from new.status) execute function public.audit_row();
+create trigger checkout_drafts_audit_delete after delete on public.checkout_drafts
   for each row execute function public.audit_row();
 
 -- 2. The verification result kept with each normal order. A separate staff-only table, so it can never be returned
