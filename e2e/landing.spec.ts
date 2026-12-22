@@ -196,6 +196,7 @@ test("campaign prices and expiry dates: visitors pay the price shown", async ({ 
   await form.locator("#co-name").fill("E2E Landing");
   await form.locator("#co-phone").fill("01712345678");
   await form.locator("#co-address").fill("House 1, Road 2, Dhanmondi, Dhaka");
+  await expect(form.locator("[aria-busy]")).toHaveAttribute("aria-busy", "false");
   await form.locator("button[type=submit]").click();
   await v.guest.waitForURL(/\/order\//, { timeout: 20_000 });
   const [order] = await query(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { quoteAction } from "@/app/(store)/checkout/actions";
 import type { Quote } from "@/lib/checkout/types";
 
@@ -16,22 +16,27 @@ export function useQuote(items: string, district = "", area = "") {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [failed, setFailed] = useState(0);
   const [round, setRound] = useState(0);
-  const [quoting, start] = useTransition();
+  // Not a transition: React ends those together, so the total would count as unknown until the typed details were saved too.
+  const question = JSON.stringify([items, district, area, round]);
+  const [answered, setAnswered] = useState("");
+  const quoting = items !== "[]" && answered !== question;
 
   useEffect(() => {
     const parsed = JSON.parse(items) as { variant_id: string; quantity: number; landing?: string }[];
     if (!parsed.length) return;
     let alive = true; // ignore an older answer that arrives after a newer one
-    start(async () => {
-      const q = await quoteAction(parsed, district, area).catch(() => null);
-      if (!alive) return;
-      if (q) setQuote(q);
-      setFailed((n) => (q ? 0 : n + 1));
-    });
+    quoteAction(parsed, district, area)
+      .catch(() => null)
+      .then((q) => {
+        if (!alive) return;
+        if (q) setQuote(q);
+        setFailed((n) => (q ? 0 : n + 1));
+        setAnswered(question);
+      });
     return () => {
       alive = false;
     };
-  }, [items, district, area, round]);
+  }, [items, district, area, question]);
 
   useEffect(() => {
     if (!failed || failed > TRIES) return;

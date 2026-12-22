@@ -166,6 +166,11 @@
 [data-paused] .announcement-track {
   animation-play-state: paused;
 }
+/* The Tab key reached the phone number: back to the start, where ticker-pause.tsx brings it into view. Not for a tap or
+   a click: the number would jump away from under the finger. */
+.announcement-track:has(:focus-visible) {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .announcement-track {
     animation: none;

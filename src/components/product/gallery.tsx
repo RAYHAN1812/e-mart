@@ -1,8 +1,8 @@
 "use client";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { Dialog } from "radix-ui";
 import { ChevronLeft, ChevronRight, Pause, Play, X, ZoomIn } from "lucide-react";
+import { Modal } from "@/components/store/modal";
 import { cn } from "@/lib/utils";
 import { bnNum } from "@/lib/bn";
 
@@ -156,23 +156,25 @@ export function ProductGallery({
             >
               <ZoomIn className="size-5" />
             </button>
-            <Dialog.Root open={open} onOpenChange={setOpen}>
-              <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-50 bg-black/85" />
-                <Dialog.Content className="fixed inset-0 z-50 grid place-items-center p-4" aria-describedby={undefined}>
-                  <Dialog.Title className="sr-only">{current.alt}</Dialog.Title>
-                  <div className="relative h-full max-h-[90dvh] w-full max-w-4xl touch-pinch-zoom overflow-auto">
-                    <Image src={current.url} alt={current.alt} fill sizes="100vw" className="object-contain" />
-                  </div>
-                  <Dialog.Close
-                    className="absolute top-4 right-4 grid size-11 place-items-center rounded-full bg-white text-foreground"
-                    aria-label="Close"
-                  >
-                    <X className="size-5" />
-                  </Dialog.Close>
-                </Dialog.Content>
-              </Dialog.Portal>
-            </Dialog.Root>
+            <Modal
+              open={open}
+              onClose={() => setOpen(false)}
+              label={current.alt}
+              backdropClassName="bg-black/85"
+              className="inset-0 grid place-items-center p-4"
+            >
+              <div className="relative h-full max-h-[90dvh] w-full max-w-4xl touch-pinch-zoom overflow-auto">
+                <Image src={current.url} alt={current.alt} fill sizes="100vw" className="object-contain" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="absolute top-4 right-4 grid size-11 place-items-center rounded-full bg-white text-foreground"
+                aria-label="Close"
+              >
+                <X className="size-5" />
+              </button>
+            </Modal>
           </>
         ) : (
           <div className="aspect-video overflow-hidden rounded-xl bg-black">

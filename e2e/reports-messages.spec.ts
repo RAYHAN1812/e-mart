@@ -62,6 +62,7 @@ test("the order list is only for staff with both rights, and every download is w
   isMobile,
 }) => {
   test.skip(isMobile, "The same on every screen size");
+  const number = await placeTestOrder("01990888203");
   await staffSignIn(page, support);
   expect((await page.request.get("/admin/export/orders")).status()).toBe(403);
   expect((await page.request.get("/admin/export/reports?what=days")).status()).toBe(403);
@@ -84,7 +85,7 @@ test("the order list is only for staff with both rights, and every download is w
   const file = await page.request.get("/admin/export/orders");
   expect(file.status()).toBe(200);
   expect(file.headers()["cache-control"]).toContain("no-store");
-  expect((await file.text()).split(/\r?\n/).length).toBeGreaterThan(3);
+  expect(await file.text()).toContain(number);
   expect(await logged()).toBe(before + 1);
 });
 

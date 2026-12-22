@@ -15,6 +15,7 @@ import { getBrand } from "@/lib/brand/get-brand";
 import { descendantIds, getCategories, getDeliveryZones, getTrending, listProducts } from "@/lib/catalog/queries";
 import { bannerRatio } from "@/lib/content/banner-ratio";
 import { getBanners, getHomeSections, getTestimonials, type HomeSection } from "@/lib/content/queries";
+import { OpenAt } from "@/components/store/open-at";
 import { Pagination } from "@/components/store/pagination";
 import { ProductGrid } from "@/components/store/product-grid";
 import { sortOptions } from "@/lib/catalog/filters";
@@ -162,10 +163,11 @@ async function AllProducts({ title, page }: { title: string; page: number }) {
   if (!items.length) return null;
   return (
     <section id="all-products" className="rounded-lg border bg-card p-3 sm:p-5">
+      <OpenAt id="all-products" />
       <SectionHeading title={title} />
       <ProductGrid products={items} />
       <div className="mt-5">
-        <Pagination page={page} total={total} perPage={ALL_PER_PAGE} basePath="/" params={{}} />
+        <Pagination page={page} total={total} perPage={ALL_PER_PAGE} basePath="/" anchor="all-products" />
       </div>
     </section>
   );
@@ -286,8 +288,8 @@ async function Trust({ title, config }: { title: string | null; config: Record<s
     },
     {
       icon: RotateCcw,
-      title: text(config, "item3_title", "Easy returns"),
-      text: text(config, "item3_text", "Return eligible items as set out in our return policy"),
+      title: text(config, "item3_title", "Returns and exchange"),
+      text: text(config, "item3_text", "Damaged or wrong item? We take it back. See our return policy"),
     },
     {
       icon: ShieldCheck,

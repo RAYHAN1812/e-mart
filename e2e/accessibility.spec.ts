@@ -75,8 +75,13 @@ test("everything the Tab key reaches stays in sight, forwards and backwards", as
       const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       return e === document.body || (at && (e.contains(at) || at.contains(e))) ? null : e.outerHTML.slice(0, 120);
     });
-  // Start at the first product: the header itself always stays on the screen.
-  await page.locator("article a").first().focus();
+  // Start at the first product: the header itself always stays on the screen. Products that are still arriving lose it.
+  const first = page.locator("article a").first();
+  await expect(async () => {
+    await first.focus();
+    await page.waitForTimeout(400);
+    await expect(first).toBeFocused({ timeout: 100 });
+  }).toPass();
   for (const key of ["Tab", "Shift+Tab"])
     for (let i = 0; i < 22; i++) {
       await page.keyboard.press(key);
@@ -99,6 +104,53 @@ test("the checkout takes the shopper to the first field that is wrong and says w
   await expect(page.locator("#co-address")).toHaveAccessibleDescription("আপনার সম্পূর্ণ ঠিকানা লিখুন");
 });
 
+test("the menu, the filters and the enlarged photo hold the focus, close with Escape and give it back", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "The menu and the filters are for small screens");
+  for (const [url, opener, dialog] of [
+    ["/", "Open menu", "Menu"],
+    ["/products", /^Filters/, "Filters"],
+    ["/product/sample-steel-water-bottle", "View full size", /water bottle/],
+  ] as const) {
+    await page.goto(url);
+    const button = page.getByRole("button", { name: opener });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const panel = page.getByRole("dialog", { name: dialog });
+    await expect(panel).toBeFocused();
+    // Only the panel is left for a screen reader, and for the Tab key in both directions.
+    await expect(page.getByRole("main")).toHaveCount(0);
+    for (const key of ["Shift+Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab"]) {
+      await page.keyboard.press(key);
+      expect(await panel.evaluate((e) => e.contains(document.activeElement) && e !== document.activeElement)).toBe(
+        true,
+      );
+    }
+    // The page behind it stays where it is.
+    await page.mouse.move(380, 60);
+    await page.mouse.wheel(0, 900);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expect(page.getByRole("main")).toHaveCount(1);
+    await page.mouse.wheel(0, 900);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  }
+  // A tap beside the menu closes it, and so does a link in it.
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open menu" }).tap();
+  await page.touchscreen.tap(400, 400);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open menu" }).tap();
+  await page.getByRole("dialog").getByRole("link", { name: "Track order" }).tap();
+  await expect(page).toHaveURL(/\/track-order$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("moving parts can be stopped", async ({ page }) => {
   await page.goto("/");
   const track = page.locator(".announcement-track");
@@ -109,4 +161,13 @@ test("moving parts can be stopped", async ({ page }) => {
   await page.getByRole("button", { name: "Start the moving announcement" }).click();
   await page.mouse.move(400, 700);
   await expect(track).toHaveCSS("animation-play-state", "running");
+  // The phone number moves along in it. Wherever it is, the Tab key brings it into view, and the bar goes on afterwards.
+  await page.waitForTimeout(2_000);
+  const call = track.getByRole("link").first();
+  await page.keyboard.press("Shift+Tab");
+  await expect(call).toBeFocused();
+  await expect(call).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Tab");
+  await expect(track).not.toHaveCSS("animation-name", "none");
+  expect(await track.evaluate((e) => e.parentElement!.scrollLeft)).toBe(0);
 });

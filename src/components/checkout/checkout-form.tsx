@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { isBdPhone, quoteErrorText } from "@/lib/checkout/messages";
 import { formatBDT } from "@/lib/money";
 import { readAttribution, resetSessionId, sessionId } from "@/lib/stores/attribution";
+import { cn } from "@/lib/utils";
 import { AddressFields, simpleValues, type DeliveryFees, type AddressValue } from "./address-fields";
 import { OrderSummary } from "./order-summary";
 import { useQuote } from "./use-quote";
@@ -36,6 +37,12 @@ export function ReceivedNotice({ message }: { message: string }) {
     </div>
   );
 }
+
+const policy = (href: string, label: string) => (
+  <a href={href} target="_blank" className="underline underline-offset-2 hover:text-foreground">
+    {label}
+  </a>
+);
 
 export function CheckoutForm({
   items,
@@ -82,6 +89,8 @@ export function CheckoutForm({
   const [payment] = useState(enabled[0] ?? "cod");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
+  /** The order button was pressed before the total was known. */
+  const [early, setEarly] = useState(false);
   /** Set when the order was received but is waiting for a check by our team. Shown as plain text, no details. */
   const [received, setReceived] = useState("");
   const [placing, startPlacing] = useTransition();
@@ -90,6 +99,17 @@ export function CheckoutForm({
   const { setQuote, quoting } = latest;
   // An amount worked out for another district must not stand on the order button.
   const quote = latest.failed ? null : latest.quote;
+  const inSync =
+    !!quote && quote.lines.every((l) => items.find((i) => i.variant_id === l.variant_id)?.quantity === l.quantity);
+  const calculating = !latest.failed && !quote?.errors.length && (!quote?.zone || quoting || !inSync);
+  /** Why the order can't be placed right now, or null when the total stands. */
+  const notYet = quote?.errors[0]
+    ? (quoteErrorText[quote.errors[0].code] ?? "এই পণ্যগুলো এখন অর্ডার করা যাচ্ছে না।")
+    : latest.failed
+      ? offlineText
+      : calculating
+        ? "মোট দাম হিসাব হচ্ছে, একটু অপেক্ষা করুন।"
+        : null;
   const draftKey = useRef<string | null>(null);
   const checkoutKey = useRef<string | null>(null);
   /** An invisible field people never fill; simple bots do. */
@@ -215,18 +235,8 @@ export function CheckoutForm({
       document.getElementById(`co-${Object.keys(e)[0]}`)?.focus();
       return;
     }
-    const inSync =
-      !!quote && quote.lines.every((l) => items.find((i) => i.variant_id === l.variant_id)?.quantity === l.quantity);
-    if (!quote || quoting || !inSync || quote.errors.length || !quote.zone) {
-      setFormError(
-        quote?.errors[0]
-          ? (quoteErrorText[quote.errors[0].code] ?? "")
-          : latest.failed
-            ? offlineText
-            : "মোট দাম হিসাব হচ্ছে, একটু অপেক্ষা করুন।",
-      );
-      return;
-    }
+    setEarly(!!notYet);
+    if (notYet || !quote) return;
     startPlacing(async () => {
       // A lost connection must not throw the typed details away. The same checkout key is sent again on a retry, so an
       // order that did reach the server is returned, never placed twice.
@@ -369,12 +379,18 @@ export function CheckoutForm({
 
         {summaryPosition === "inline" ? summary : null}
 
-        {formError ? (
+        {early || formError ? (
           <p
             role="alert"
-            className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
+            className={cn(
+              "rounded-md border p-3 text-sm",
+              early && (calculating || !notYet)
+                ? "border-primary/40 bg-primary/5 font-medium"
+                : "border-destructive/40 bg-destructive/5 text-destructive",
+            )}
           >
-            {formError}
+            {/* Never placed by itself once the total is there: the shopper sees the amount first. */}
+            {early ? (notYet ?? `মোট ${formatBDT(quote?.total ?? 0)}। অর্ডার নিশ্চিত করতে আবার চাপুন।`) : formError}
           </p>
         ) : null}
 
@@ -388,6 +404,11 @@ export function CheckoutForm({
           {placing ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {placing ? "অর্ডার হচ্ছে…" : `${submitLabel}${quote?.zone ? ` (${formatBDT(quote.total)})` : ""}`}
         </Button>
+        {/* These open beside the form, so nothing typed is lost. */}
+        <p className="text-center text-xs leading-relaxed text-muted-foreground">
+          অর্ডার করলে আপনি আমাদের {policy("/terms", "শর্তাবলী")} ও {policy("/return-refund-policy", "রিটার্ন পলিসি")} মেনে
+          নিচ্ছেন। আপনার তথ্য কীভাবে ব্যবহার হয়: {policy("/privacy-policy", "গোপনীয়তা নীতি")}।
+        </p>
       </div>
       {summaryPosition === "side" ? <aside className="lg:sticky lg:top-24 lg:self-start">{summary}</aside> : null}
     </form>
