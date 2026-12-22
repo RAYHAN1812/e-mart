@@ -54,7 +54,11 @@ const px = (page: Page, sel: string) =>
     .first()
     .evaluate((e) => getComputedStyle(e).fontSize);
 const columns = (page: Page) =>
-  page.locator("ul.pgl").evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
+  page
+    .locator("ul.pgl")
+    // The list arrives hidden and is then swapped in; a hidden grid has no real columns to count.
+    .filter({ visible: true })
+    .evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
 
 test("a saved grid look reaches /products only, on phone and desktop, and resets", async ({ page, isMobile }) => {
   test.skip(isMobile, "Runs once and checks both sizes itself");
