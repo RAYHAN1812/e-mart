@@ -6,6 +6,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { landingConfigSchema, type LandingConfig } from "@/lib/landing/config";
 import { stripRichText } from "@/lib/landing/rich-text";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { fetchRemoteImage } from "@/lib/remote-image";
 import { checkImage } from "@/lib/uploads";
 import { landingProductSchema, packageSku } from "@/lib/landing/product-input";
 import { saveProduct } from "../products/actions";
@@ -15,6 +16,8 @@ export type LandingSaveState = { ok?: string; error?: string; id?: string; slug?
 const faqItemSchema = z.object({
   q: z.string().trim().min(1).max(300),
   a: z.string().trim().min(1).max(1500),
+  /** A switched-off question stays saved but is not shown to visitors. */
+  enabled: z.boolean().optional().default(true),
 });
 
 const landingSaveSchema = z.object({
@@ -59,7 +62,7 @@ const landingSaveSchema = z.object({
   config: landingConfigSchema,
 });
 
-export type LandingSaveInput = z.infer<typeof landingSaveSchema>;
+export type LandingSaveInput = z.input<typeof landingSaveSchema>;
 
 export async function saveLandingPageConfig(input: LandingSaveInput): Promise<LandingSaveState> {
   const ctx = await requirePermission("marketing.write");
@@ -86,6 +89,37 @@ export async function saveLandingPageConfig(input: LandingSaveInput): Promise<La
     const dt = new Date(`${v.offer_ends_at}:00+06:00`);
     if (Number.isNaN(dt.getTime())) return { error: "The countdown end time is not valid." };
     offerEndsIso = dt.toISOString();
+  }
+
+  // A pasted https image link becomes one of the shop's own stored images, so it can be shown under the site's
+  // security rules. Links that already point at the shop's storage are kept as they are.
+  const own = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
+  const toStored = async (value: string): Promise<{ path: string } | { error: string }> => {
+    if (!/^https:\/\//i.test(value) || (own && value.startsWith(own))) return { path: value };
+    const r = await importLandingImageUrl(value);
+    return r.path ? { path: r.path } : { error: `Image link not saved (${value.slice(0, 60)}): ${r.error}` };
+  };
+  if (v.hero_image_path) {
+    const r = await toStored(v.hero_image_path);
+    if ("error" in r) return { error: r.error };
+    v.hero_image_path = r.path;
+  }
+  for (const img of v.config.showcase.images) {
+    const r = await toStored(img.path);
+    if ("error" in r) return { error: r.error };
+    img.path = r.path;
+  }
+
+  for (const b of v.config.banners.items) {
+    const r = await toStored(b.image_path);
+    if ("error" in r) return { error: r.error };
+    b.image_path = r.path;
+  }
+  for (const sec of v.config.layout.sections) {
+    if (!sec.image_path) continue;
+    const r = await toStored(sec.image_path);
+    if ("error" in r) return { error: r.error };
+    sec.image_path = r.path;
   }
 
   const row = {
@@ -144,6 +178,24 @@ export async function uploadLandingImage(form: FormData): Promise<{ path?: strin
   if (error) {
     return { error: "Upload failed. File storage may not be set up yet; you can paste an image URL instead." };
   }
+  return { path };
+}
+
+/**
+ * Brings an image from a public https link into the shop's own storage, so it displays under the site's security
+ * rules and keeps working if the other site changes. The server downloads and checks the bytes itself.
+ */
+export async function importLandingImageUrl(url: string): Promise<{ path?: string; error?: string }> {
+  await requirePermission("marketing.write");
+  if (typeof url !== "string" || url.length > 500) return { error: "That link is too long." };
+  const img = await fetchRemoteImage(url);
+  if ("error" in img) return { error: img.error };
+  const path = `landing-pages/${crypto.randomUUID()}.${img.ext}`;
+  const db = await createSupabaseServerClient();
+  const { error } = await db.storage
+    .from("site-media")
+    .upload(path, img.file, { contentType: img.type, cacheControl: "31536000" });
+  if (error) return { error: "Upload failed. File storage may not be set up yet." };
   return { path };
 }
 

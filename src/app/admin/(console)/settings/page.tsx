@@ -18,6 +18,8 @@ import { UiSettingsForm } from "./ui-forms";
 import { VerificationForm } from "./verification-form";
 import { parseVerificationSettings } from "@/lib/checkout/verification-settings";
 import { BrandForm, NotificationsForm, PaymentsForm, ZonesForm } from "./forms";
+import { TrackingForm } from "./tracking-form";
+import { resolveTrackingConfig } from "@/lib/tracking/config";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -139,6 +141,19 @@ async function Content() {
       <Card title="Staff notifications" hint="Separate several addresses with commas.">
         <NotificationsForm
           value={get("notifications.staff", { new_order_emails: [], low_stock_emails: [], daily_report_emails: [] })}
+          readOnly={readOnly}
+        />
+      </Card>
+      <Card
+        title="Google Tag Manager and shopping events"
+        hint="Connects the storefront to your Google Tag Manager container."
+      >
+        <TrackingForm
+          value={resolveTrackingConfig(get("tracking.config", {}), process.env.NEXT_PUBLIC_GTM_ID)}
+          saved={{
+            gtmEnabled: get<{ gtmEnabled?: boolean }>("tracking.config", {}).gtmEnabled === true,
+            gtmId: String(get<{ gtmId?: string }>("tracking.config", {}).gtmId ?? ""),
+          }}
           readOnly={readOnly}
         />
       </Card>
