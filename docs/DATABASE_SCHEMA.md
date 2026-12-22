@@ -24,21 +24,22 @@ Supabase Postgres with SQL migrations in `supabase/migrations`. All money is int
 
 Later updates (`202612` + day):
 
-| File                                | Contents                                                                              | On the live shop (22 Dec 2026) |
-| ----------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------ |
-| `10…0100_product_delivery_options`  | Delivery charges and free-delivery offers per product                                 | Yes                            |
-| `11…0100`, `11…0200`                | Editable homepage; `rate_limits` and `hit_rate_limit()`                               | Yes                            |
-| `17…0100` to `17…0300`              | `analytics_events`; video studio; package choice                                      | Yes                            |
-| `18…0100` to `18…0300`              | Webhook repeats, quicker rules, courier sync and error fields                         | Yes                            |
-| `19…0100`, `19…0200`                | Text styles and `device_order_locks`; landing page builder                            | Yes                            |
-| `20…0100` to `20…0300`              | Order numbers from 10001, product numbers from 101; deleting drafts; dashboard totals | Yes                            |
-| `22…0100` to `22…0400`              | Status and delivery lines; checkout verification; tag settings; landing prices        | Yes                            |
-| `23…0100_incomplete_order_comments` | Comments on unfinished orders; history answers readable only with `orders.write`      | **No** (PR 28)                 |
-| `23…0200_store_status_guard`        | Only a Super Admin can pause ordering                                                 | **No** (PR 30)                 |
-| `24…0100_landing_publishing`        | Landing drafts, versions, publish and roll back, campaign dates                       | **No** (PR 31), needed first   |
-| `24…0200_close_unused_rights`       | Takes away database rights nothing uses                                               | **No** (PR 32)                 |
-| `24…0300_quicker_access_rules`      | Staff rights are worked out once per question instead of once per row                 | **No** (PR 33)                 |
-| `24…0400_problem_log`               | `problem_log` and `note_problem()`                                                    | **No** (PR 33)                 |
+| File                                | Contents                                                                                                      | On the live shop (22 Dec 2026) |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `10…0100_product_delivery_options`  | Delivery charges and free-delivery offers per product                                                         | Yes                            |
+| `11…0100`, `11…0200`                | Editable homepage; `rate_limits` and `hit_rate_limit()`                                                       | Yes                            |
+| `17…0100` to `17…0300`              | `analytics_events`; video studio; package choice                                                              | Yes                            |
+| `18…0100` to `18…0300`              | Webhook repeats, quicker rules, courier sync and error fields                                                 | Yes                            |
+| `19…0100`, `19…0200`                | Text styles and `device_order_locks`; landing page builder                                                    | Yes                            |
+| `20…0100` to `20…0300`              | Order numbers from 10001, product numbers from 101; deleting drafts; dashboard totals                         | Yes                            |
+| `22…0100` to `22…0400`              | Status and delivery lines; checkout verification; tag settings; landing prices                                | Yes                            |
+| `23…0100_incomplete_order_comments` | Comments on unfinished orders; history answers readable only with `orders.write`                              | **No** (PR 28)                 |
+| `23…0200_store_status_guard`        | Only a Super Admin can pause ordering                                                                         | **No** (PR 30)                 |
+| `24…0100_landing_publishing`        | Landing drafts, versions, publish and roll back, campaign dates                                               | **No** (PR 31), needed first   |
+| `24…0200_close_unused_rights`       | Takes away database rights nothing uses                                                                       | **No** (PR 32)                 |
+| `24…0300_quicker_access_rules`      | Staff rights are worked out once per question instead of once per row                                         | **No** (PR 33)                 |
+| `24…0400_problem_log`               | `problem_log` and `note_problem()`                                                                            | **No** (PR 33)                 |
+| `25…0100_reports`                   | One way to count sales and revenue; `report_summary`, `report_products`, `report_couriers`; quicker dashboard | **No** (PR 34)                 |
 
 The live database has no table that lists applied updates; they are run by hand in Supabase's SQL editor. This table is the
 record: change "No" to "Yes" and the date when one has been run.
@@ -56,6 +57,8 @@ record: change "No" to "Yes" and the date when one has been run.
 - **Coupons:** percent (with cap), fixed, free shipping; category scope including subcategories, minimum subtotal, start and end, total and per-customer limits, first-order only. Cancelling an order frees the coupon use.
 - **Reviews** are always saved as pending; `is_verified` is set only when the reviewer has a delivered order with that product. Product rating averages use approved reviews only.
 - **Supplier costs** (`product_variants.cost_price`, `order_items.unit_cost`) can't be selected through the API. The public `compute_quote` strips unit costs; `place_order` uses the internal `quote_internal`. Staff with `products.write` or `reports.read` read costs with `variant_costs(ids)`. Admin updates to variants must not ask for `cost_price` back in `returning`.
+- **Sales and revenue** are counted in one place (`admin_dashboard`, `admin_dashboard_totals`, `report_*`). Sales = orders not cancelled, returned or refunded, with their delivery charge. Revenue = delivered orders minus refunds already paid back. An order belongs to the Bangladesh day it was placed on. Only staff with `reports.read` get amounts.
+- **Messages to customers** (`notifications`): the unique `dedupe_key` allows one message of a kind per order. Staff can read the table but not write to it; the server does that after checking `orders.write`.
 - **Audit log** records the acting user for staff writes to products, variants, categories, orders, coupons, delivery zones, refunds, banners, pages, campaigns, staff and settings.
 
 ## Roles

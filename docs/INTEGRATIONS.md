@@ -57,6 +57,16 @@ Only staff with `orders.write` see it.
 - Put the Meta Pixel inside GTM. `NEXT_PUBLIC_META_PIXEL_ID` works only when GTM is off, so nothing is counted twice.
 - What still has to be checked with a real Google account: [GTM_VERIFICATION.md](GTM_VERIFICATION.md).
 
+## Messages to customers
+
+No sending service is connected, so nothing is sent by itself. On an order, staff open the message that fits its status in
+WhatsApp (`wa.me`) or in their phone's SMS app, with the text ready, and press Send there. Opening it saves a row in
+`notifications`; the database refuses a second one of the same kind, and "It wasn't sent" takes it back. Texts are edited in
+Admin > Settings > Notifications (`src/lib/messages`).
+
+To send automatically later: choose an SMS or email service (it costs money and needs the owner's approval), keep its key in a
+server variable, and send from the same place with the same `dedupe_key`.
+
 ## Testing without the real services
 
 `node scripts/mock-providers.mjs` answers for all three (phone numbers starting 0199 choose the answer). Never point tests at

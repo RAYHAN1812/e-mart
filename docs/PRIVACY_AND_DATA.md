@@ -11,6 +11,7 @@ in agreement. This is a description of the software, not legal advice.
 | Checkout started but not finished (saved while typing)                     | `checkout_drafts`                                 | Follow-up under Incomplete orders | `orders.read`                   | **No automatic removal.** Staff can delete one by one           |
 | Delivery-history answers from Steadfast and FraudChecker                   | `order_verifications`, `checkout_drafts`          | Advice before sending a parcel    | `orders.write`                  | **No automatic removal**                                        |
 | Courier parcels and their status                                           | `shipments`, `shipment_events`                    | Tracking                          | `orders.read`                   | With the order                                                  |
+| Order messages staff sent: phone, text, WhatsApp or SMS, time              | `notifications`                                   | Nobody is told the same twice     | `orders.read`                   | With the order                                                  |
 | Reviews with the reviewer's name                                           | `reviews`                                         | Shown in the shop after approval  | Everyone, once approved         | Until removed                                                   |
 | Newsletter email or phone, date of agreement                               | `newsletter_subscribers`                          | Marketing                         | `marketing.read`                | Until the person leaves the list                                |
 | Staff changes, with the order row before and after                         | `audit_logs`                                      | Who changed what                  | `audit.read`                    | **No automatic removal**                                        |
@@ -27,13 +28,16 @@ views), and the cart, wishlist, recently viewed list and unsent checkout.
 - **Steadfast or Pathao:** name, phone, address and amount to collect, when staff book a parcel. The phone number alone for
   Steadfast's delivery history.
 - **FraudChecker.link:** the phone number alone, when staff open an order or when the check at checkout is on.
+- **WhatsApp or the phone network:** the text of an order message, when a staff member sends one from their own phone. The
+  text is in Admin > Settings > Notifications.
 - **Supabase** (database, Singapore) and **Vercel** (website) keep and carry the data for the shop.
 - **Google Tag Manager and Meta:** only after the visitor accepts, and only product, price and order number.
 
 ## Rules for staff
 
 - Give each person the smallest role that does the job. Support Agents don't see delivery-history answers.
-- Exports contain phone numbers and addresses. Delete the file after use, don't put it on shared links, and never on GitHub.
+- The order list contains phone numbers and addresses. Only staff with both the orders and the reports right can download it,
+  and the audit log shows who did and when. The other downloads on the Reports page hold no personal details. Delete the file after use, don't put it on shared links, and never on GitHub.
 - Remove access the same day somebody leaves (Admin > Staff).
 
 ## When a customer asks
