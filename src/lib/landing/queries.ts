@@ -56,7 +56,8 @@ export async function getLandingPage(slug: string): Promise<LandingPage | null> 
     .select(LANDING_COLUMNS)
     .eq("slug", slug)
     .eq("is_published", true)
-    .maybeSingle();
+    .maybeSingle()
+    .throwOnError();
   return data ? toPage(data as unknown as RawLandingRow) : null;
 }
 
@@ -93,7 +94,8 @@ export async function variantCosts(productId: string): Promise<[string, number][
     .from("product_variants")
     .select("id, cost_price")
     .eq("product_id", productId)
-    .not("cost_price", "is", null);
+    .not("cost_price", "is", null)
+    .throwOnError();
   return ((data ?? []) as { id: string; cost_price: number }[]).map((v) => [v.id, v.cost_price]);
 }
 

@@ -6,6 +6,7 @@ import {
   verifySteadfastSignature,
   verifySteadfastWebhook,
 } from "@/lib/couriers/steadfast";
+import { noteProblem } from "@/lib/monitor";
 
 const MAX_BODY_BYTES = 256 * 1024;
 /** Events whose payload is documented and handled. Everything else is acknowledged and left alone. */
@@ -64,11 +65,8 @@ export async function POST(req: Request) {
     const message = !result.found ? "Unknown consignment" : result.applied ? "Updated" : "Ignored";
     return reply(200, { status: "success", message });
   } catch (err) {
-    // Only the consignment and the error text are logged: never the token, signature or body.
-    console.error("[steadfast webhook] update failed", {
-      consignmentId: parsed.consignmentId,
-      error: err instanceof Error ? err.message : "unknown_error",
-    });
+    // Only a cleaned error text is noted: never the token, signature or body.
+    await noteProblem("webhook", "Steadfast delivery update", err, `consignment ${parsed.consignmentId}`);
     return reply(500, { status: "error", message: "Temporary error" });
   }
 }

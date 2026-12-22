@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { applyCourierUpdate } from "@/lib/couriers/book";
+import { noteProblem } from "@/lib/monitor";
 import { verifyPathaoWebhook } from "@/lib/couriers/pathao";
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -54,11 +55,8 @@ export async function POST(req: Request) {
     });
     return reply(202, "OK");
   } catch (err) {
-    // Only the consignment and error text are logged, never the secret, signature or body.
-    console.error("[pathao webhook] update failed", {
-      consignmentId,
-      error: err instanceof Error ? err.message : "unknown_error",
-    });
+    // Only a cleaned error text is noted: never the token, signature or body.
+    await noteProblem("webhook", "Pathao delivery update", err, `consignment ${consignmentId}`);
     return reply(500, "Temporary error");
   }
 }

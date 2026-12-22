@@ -10,7 +10,7 @@ export async function getTrackingConfig(): Promise<TrackingConfig> {
   cacheTag(TRACKING_TAG);
   const db = createSupabasePublicClient();
   const { data } = db
-    ? await db.from("settings").select("value").eq("key", TRACKING_KEY).maybeSingle()
+    ? await db.from("settings").select("value").eq("key", TRACKING_KEY).maybeSingle().throwOnError()
     : { data: null };
   return resolveTrackingConfig(data?.value, process.env.NEXT_PUBLIC_GTM_ID);
 }

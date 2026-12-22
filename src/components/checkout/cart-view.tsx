@@ -2,12 +2,11 @@
 import { Minus, Plus, Trash2, Truck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
-import { quoteAction } from "@/app/(store)/checkout/actions";
+import { useSyncExternalStore } from "react";
+import { useQuote } from "@/components/checkout/use-quote";
 import { Button } from "@/components/ui/button";
 import { bnNum } from "@/lib/bn";
 import { quoteErrorText } from "@/lib/checkout/messages";
-import type { Quote } from "@/lib/checkout/types";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { cartStore, MAX_QTY, setQuantity } from "@/lib/stores/cart";
@@ -21,22 +20,9 @@ export function CartView({ emptyText = "আপনার কার্ট খা�
     () => true,
     () => false,
   );
-  const [quote, setQuote] = useState<Quote | null>(null);
-  const [pending, start] = useTransition();
-  const key = JSON.stringify(lines.map((l) => [l.variantId, l.quantity]));
-
-  useEffect(() => {
-    const items = (JSON.parse(key) as [string, number][]).map(([variant_id, quantity]) => ({ variant_id, quantity }));
-    if (!items.length) return;
-    let alive = true; // ignore an older answer that arrives after a newer one
-    start(async () => {
-      const q = await quoteAction(items, "", "");
-      if (alive) setQuote(q);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [key]);
+  const { quote, quoting: pending } = useQuote(
+    JSON.stringify(lines.map((l) => ({ variant_id: l.variantId, quantity: l.quantity }))),
+  );
 
   if (!hydrated) return <div className="h-64 animate-pulse rounded-lg bg-secondary" />;
   if (!lines.length)

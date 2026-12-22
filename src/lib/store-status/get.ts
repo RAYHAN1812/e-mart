@@ -10,6 +10,6 @@ export async function getStoreStatus(): Promise<StoreStatus> {
   cacheTag(STORE_STATUS_TAG);
   const db = createSupabasePublicClient();
   if (!db) return parseStoreStatus(null);
-  const { data } = await db.from("settings").select("value").eq("key", STORE_STATUS_KEY).maybeSingle();
+  const { data } = await db.from("settings").select("value").eq("key", STORE_STATUS_KEY).maybeSingle().throwOnError();
   return parseStoreStatus(data?.value);
 }

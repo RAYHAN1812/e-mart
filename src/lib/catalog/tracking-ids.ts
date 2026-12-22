@@ -11,7 +11,12 @@ export async function getTrackingIds(): Promise<Record<string, string>> {
   cacheTag("catalog");
   const db = createSupabasePublicClient();
   if (!db) return {};
-  const { data } = await db.from("products").select("id,public_id").not("public_id", "is", null).limit(1000);
+  const { data } = await db
+    .from("products")
+    .select("id,public_id")
+    .not("public_id", "is", null)
+    .limit(1000)
+    .throwOnError();
   return Object.fromEntries((data ?? []).map((r) => [r.id as string, String(r.public_id)]));
 }
 

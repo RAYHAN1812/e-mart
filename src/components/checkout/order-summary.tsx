@@ -19,6 +19,7 @@ export function OrderSummary({
   quote,
   items,
   pending,
+  failed,
   onQuantity,
   onRemove,
   deliveryTime = defaultUiSettings.texts.deliveryTime,
@@ -29,12 +30,21 @@ export function OrderSummary({
   /** What the shopper has chosen right now. Lines show this at once; the server's answer follows. */
   items?: { variant_id: string; quantity: number; landing?: string }[];
   pending?: boolean;
+  /** The total couldn't be loaded; it is being asked for again. */
+  failed?: boolean;
   /** When given, each line gets − / + buttons; the totals are re-quoted by the server. */
   onQuantity?: (variantId: string, quantity: number) => void;
   /** When given, each line gets a delete button. */
   onRemove?: (variantId: string) => void;
 }) {
-  if (!quote) return <div className="h-40 animate-pulse rounded-lg bg-secondary" aria-busy="true" />;
+  if (!quote)
+    return (
+      <div className="grid h-40 animate-pulse place-items-center rounded-lg bg-secondary p-4" aria-busy="true">
+        <p role="status" className="text-center text-sm">
+          {failed ? "মোট দাম আনা যাচ্ছে না। আবার চেষ্টা করা হচ্ছে…" : null}
+        </p>
+      </div>
+    );
   const hasZone = !!quote.zone;
   // Show a changed quantity and its price at once (display only; the database re-quotes and decides the real total).
   const want = new Map(items?.map((i) => [i.variant_id, i.quantity]));

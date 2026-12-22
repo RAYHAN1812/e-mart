@@ -10,7 +10,7 @@ export async function getTypography(): Promise<Typography> {
   cacheTag(TYPOGRAPHY_CACHE_TAG);
   const db = createSupabasePublicClient();
   if (!db) return DEFAULT_TYPOGRAPHY;
-  const { data } = await db.from("settings").select("value").eq("key", TYPOGRAPHY_KEY).maybeSingle();
+  const { data } = await db.from("settings").select("value").eq("key", TYPOGRAPHY_KEY).maybeSingle().throwOnError();
   return parseTypography(data?.value);
 }
 

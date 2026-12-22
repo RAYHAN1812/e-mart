@@ -3,17 +3,19 @@ import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { takaOf, track, type TrackedItem } from "@/lib/tracking/data-layer";
-import { deliveryFeesAction, placeOrderAction, quoteAction, saveDraftAction } from "@/app/(store)/checkout/actions";
+import { deliveryFeesAction, placeOrderAction, saveDraftAction } from "@/app/(store)/checkout/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isBdPhone, quoteErrorText } from "@/lib/checkout/messages";
-import type { Quote } from "@/lib/checkout/types";
 import { formatBDT } from "@/lib/money";
 import { readAttribution, resetSessionId, sessionId } from "@/lib/stores/attribution";
 import { AddressFields, simpleValues, type DeliveryFees, type AddressValue } from "./address-fields";
 import { OrderSummary } from "./order-summary";
+import { useQuote } from "./use-quote";
 import { useUiText } from "@/components/ui-settings-provider";
+
+const offlineText = "ইন্টারনেট সংযোগে সমস্যা হয়েছে। আপনার তথ্য ঠিক আছে, আবার অর্ডার বাটনে চাপুন।";
 
 type Item = { variant_id: string; quantity: number; landing?: string };
 
@@ -78,14 +80,16 @@ export function CheckoutForm({
   // Keep the fixed order of methodLabel, whatever order the server lists the methods in.
   const enabled = Object.keys(methodLabel).filter((k) => methods[k]);
   const [payment] = useState(enabled[0] ?? "cod");
-  const [quote, setQuote] = useState<Quote | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   /** Set when the order was received but is waiting for a check by our team. Shown as plain text, no details. */
   const [received, setReceived] = useState("");
   const [placing, startPlacing] = useTransition();
-  const [quoting, startQuoting] = useTransition();
   const itemsKey = JSON.stringify(items);
+  const latest = useQuote(itemsKey, address.district, address.area);
+  const { setQuote, quoting } = latest;
+  // An amount worked out for another district must not stand on the order button.
+  const quote = latest.failed ? null : latest.quote;
   const draftKey = useRef<string | null>(null);
   const checkoutKey = useRef<string | null>(null);
   /** An invisible field people never fill; simple bots do. */
@@ -102,28 +106,16 @@ export function CheckoutForm({
     const parsed = JSON.parse(itemsKey) as Item[];
     if (!parsed.length || !fees) return;
     let alive = true;
-    deliveryFeesAction(parsed).then((f) => {
-      if (alive && f) setLiveFees(f);
-    });
+    // Only the amounts beside the two choices; without an answer the shop's usual charges stay there.
+    deliveryFeesAction(parsed)
+      .then((f) => {
+        if (alive && f) setLiveFees(f);
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };
   }, [itemsKey, fees]);
-
-  // The one price and delivery calculation lives in the database; ask it whenever inputs change.
-  useEffect(() => {
-    const parsed = JSON.parse(itemsKey) as Item[];
-    if (!parsed.length) return;
-    let alive = true; // ignore an older answer that arrives after a newer one
-    startQuoting(async () => {
-      const q = await quoteAction(parsed, address.district, address.area);
-      if (!alive) return;
-      setQuote(q);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [itemsKey, address.district, address.area]);
 
   // Tracking: one event each, no personal details. The quote comes from the database, so prices are real.
   const tracked: TrackedItem[] = useMemo(
@@ -226,7 +218,11 @@ export function CheckoutForm({
       !!quote && quote.lines.every((l) => items.find((i) => i.variant_id === l.variant_id)?.quantity === l.quantity);
     if (!quote || quoting || !inSync || quote.errors.length || !quote.zone) {
       setFormError(
-        quote?.errors[0] ? (quoteErrorText[quote.errors[0].code] ?? "") : "মোট দাম হিসাব হচ্ছে, একটু অপেক্ষা করুন।",
+        quote?.errors[0]
+          ? (quoteErrorText[quote.errors[0].code] ?? "")
+          : latest.failed
+            ? offlineText
+            : "মোট দাম হিসাব হচ্ছে, একটু অপেক্ষা করুন।",
       );
       return;
     }
@@ -252,7 +248,7 @@ export function CheckoutForm({
         trap: trap.current?.value || undefined,
       }).catch(() => null);
       if (!res) {
-        setFormError("ইন্টারনেট সংযোগে সমস্যা হয়েছে। আপনার তথ্য ঠিক আছে, আবার অর্ডার বাটনে চাপুন।");
+        setFormError(offlineText);
         return;
       }
       if (res.ok) {
@@ -289,6 +285,7 @@ export function CheckoutForm({
         quote={quote}
         items={items}
         pending={quoting}
+        failed={latest.failed}
         onQuantity={onQuantity}
         onRemove={removeLine}
         deliveryTime={uiText.deliveryTime}

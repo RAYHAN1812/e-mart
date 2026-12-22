@@ -40,7 +40,8 @@ export async function getBanners(placement: "hero" | "promo_strip" | "category" 
     .from("banners")
     .select("id,title,subtitle,image_path,mobile_image_path,link_url,cta_label,starts_at,ends_at")
     .eq("placement", placement)
-    .order("position");
+    .order("position")
+    .throwOnError();
   // Schedule windows are filtered by RLS at query time; the cache lifetime keeps them within minutes.
   return (data ?? []) as Banner[];
 }
@@ -51,7 +52,7 @@ export async function getNavigation(): Promise<NavItem[]> {
   cacheTag(CONTENT_TAG);
   const db = createSupabasePublicClient();
   if (!db) return [];
-  const { data } = await db.from("navigation_items").select("id,label,url,menu").order("position");
+  const { data } = await db.from("navigation_items").select("id,label,url,menu").order("position").throwOnError();
   return (data ?? []) as NavItem[];
 }
 
@@ -62,7 +63,7 @@ export async function getHomeSections(): Promise<HomeSection[] | null> {
   cacheTag(CONTENT_TAG);
   const db = createSupabasePublicClient();
   if (!db) return null;
-  const { data } = await db.from("homepage_sections").select("id,kind,title,config").order("position");
+  const { data } = await db.from("homepage_sections").select("id,kind,title,config").order("position").throwOnError();
   return (data ?? []) as HomeSection[];
 }
 
@@ -76,7 +77,8 @@ export async function getTestimonials(): Promise<Testimonial[]> {
     .from("testimonials")
     .select("id,customer_name,location,body,rating")
     .order("position")
-    .limit(6);
+    .limit(6)
+    .throwOnError();
   return (data ?? []) as Testimonial[];
 }
 
@@ -90,6 +92,7 @@ export async function getPage(slug: string): Promise<Page | null> {
     .from("pages")
     .select("slug,title,body,seo_title,seo_description,updated_at")
     .eq("slug", slug)
-    .maybeSingle();
+    .maybeSingle()
+    .throwOnError();
   return (data as Page) ?? null;
 }

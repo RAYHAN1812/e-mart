@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { noteProblem } from "@/lib/monitor";
 import { allow } from "@/lib/rate-limit";
 import {
   getSteadfastFraudScore,
@@ -94,8 +95,9 @@ type CachedSteadfast = { data: SteadfastFraudScore; checkedAt: string } | { erro
 async function cachedSteadfast(phone: string): Promise<CachedSteadfast> {
   "use cache";
   cacheTag(steadfastTag(phone));
-  const fail = (error: string, providerLimit = false): CachedSteadfast => {
+  const fail = async (error: string, providerLimit = false): Promise<CachedSteadfast> => {
     cacheLife(providerLimit ? { stale: 0, revalidate: 600, expire: 900 } : { stale: 0, revalidate: 30, expire: 60 });
+    await noteProblem("fraud_check", "Steadfast customer lookup", error);
     return { error };
   };
   // Runs only on a cache miss, so it counts real Steadfast lookups: at most 30 an hour for the whole shop.
