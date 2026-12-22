@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import pg from "pg";
+import { ensureStaff, query, staffSignIn } from "./staff";
 
 /** Admin → Landing pages: what staff save stays private until they publish, and visitors pay the price they see. */
 test.skip(!process.env.E2E_AUTH || !process.env.E2E_DB_URL, "Needs the local stack with staff accounts");
@@ -7,23 +7,8 @@ test.describe.configure({ mode: "serial" });
 
 // New each run, because the shop remembers which addresses exist for up to a minute.
 const SLUG = `e2e-landing-${Date.now().toString(36)}`;
-async function query(sql: string, args: unknown[] = []) {
-  const c = new pg.Client({ connectionString: process.env.E2E_DB_URL });
-  await c.connect();
-  try {
-    return (await c.query(sql, args)).rows;
-  } finally {
-    await c.end();
-  }
-}
-async function signIn(page: Page, who = "owner") {
-  await query("delete from public.rate_limits");
-  await page.goto("/admin/login");
-  await page.getByLabel("Email").fill(`${who}@pasara.local`);
-  await page.getByLabel("Password").fill("local-dev-password");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(/\/admin(?!\/login)/);
-}
+const OWNER = "e2e-landing-owner@pasara.local";
+const SUPPORT = "e2e-landing-support@pasara.local";
 const pageId = async () =>
   (await query("select id from public.landing_pages where slug = $1", [SLUG]))[0]?.id as string;
 const bar = (page: Page) => page.locator("form", { has: page.locator("#lp-title") });
@@ -43,13 +28,16 @@ async function retitle(page: Page, text: string) {
 }
 const wipe = () => query("delete from public.landing_pages where slug like $1", ["e2e-landing%"]);
 
-test.beforeAll(wipe);
+test.beforeAll(async () => {
+  await wipe();
+  await ensureStaff({ [OWNER]: "super_admin", [SUPPORT]: "support_agent" });
+});
 test.afterAll(wipe);
 test.setTimeout(60_000);
 test.beforeEach(async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The editor is one shared record; the mobile look is checked in here too");
   page.on("dialog", (d) => void d.accept());
-  await signIn(page);
+  await staffSignIn(page, OWNER);
   page.setDefaultTimeout(8000);
 });
 
@@ -269,7 +257,7 @@ test("a renamed page leaves no copy at the old address and can be taken offline"
 
 test("order staff can't open the editor and support can't read drafts", async ({ browser }) => {
   const page = await (await browser.newContext()).newPage();
-  await signIn(page, "support");
+  await staffSignIn(page, SUPPORT);
   await page.goto("/admin/landing-pages/new");
   await expect(page.locator("#lp-title")).toHaveCount(0);
   await page.context().close();
