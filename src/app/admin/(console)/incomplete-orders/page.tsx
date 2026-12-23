@@ -11,6 +11,7 @@ import { areaLabel, districtLabel } from "@/lib/bd-locations";
 import { bnDateTime, bnNum } from "@/lib/bn";
 import { formatBDT } from "@/lib/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { UNFINISHED_DAYS } from "@/lib/checkout/retention";
 import type { Quote } from "@/lib/checkout/types";
 import { checkoutProgress, draftStatus, riskStatuses } from "./status";
 import { RowActions } from "./row-actions";
@@ -26,7 +27,8 @@ export default function IncompleteOrdersPage({ searchParams }: PageProps<"/admin
         <h1 className="text-xl font-semibold">Incomplete orders</h1>
         <p className="text-sm text-muted-foreground">
           Checkouts held for review, and people who entered details but didn’t press the order button. Call them to
-          complete the order. Nothing here is a confirmed order.
+          complete the order. Nothing here is a confirmed order. Unfinished ones are deleted {UNFINISHED_DAYS} days
+          after their last change.
         </p>
       </div>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>

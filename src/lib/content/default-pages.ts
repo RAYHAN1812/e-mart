@@ -1,3 +1,4 @@
+import { UNFINISHED_DAYS } from "@/lib/checkout/retention";
 import type { Brand } from "@/config/brand";
 import { bnPlace } from "@/lib/bd-locations-bn";
 import { contactLines } from "@/lib/brand/contact-lines";
@@ -165,7 +166,7 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
         { type: "heading", text: "How long we keep it" },
         {
           type: "paragraph",
-          text: "We keep order records for our accounts, for exchanges and for warranty. Other details stay until we delete them, and you can ask us to delete yours at any time.",
+          text: `We keep order records for our accounts, for exchanges and for warranty. An order you started but didn't finish is deleted ${UNFINISHED_DAYS} days after your last change. Other details stay until we delete them, and you can ask us to delete yours at any time.`,
         },
         { type: "heading", text: "Your choices" },
         {

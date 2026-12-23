@@ -5,19 +5,19 @@ is in `src/lib/content/default-pages.ts`. Keep the two in agreement. This is a d
 
 ## What is kept
 
-| Data                                                                       | Table                                             | Why                               | Who can see it                  | Kept until                                                      |
-| -------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------- | ------------------------------- | --------------------------------------------------------------- |
-| Name, phone, address, optional email, products, amounts                    | `orders`, `order_items`, `customers`, `addresses` | Delivery, returns, accounts       | `orders.read`, `customers.read` | Removed by hand; needed for the shop's own books                |
-| Checkout started but not finished (saved while typing)                     | `checkout_drafts`                                 | Follow-up under Incomplete orders | `orders.read`                   | **No automatic removal.** Staff can delete one by one           |
-| Delivery-history answers from Steadfast and FraudChecker                   | `order_verifications`, `checkout_drafts`          | Advice before sending a parcel    | `orders.write`                  | **No automatic removal**                                        |
-| Courier parcels and their status                                           | `shipments`, `shipment_events`                    | Tracking                          | `orders.read`                   | With the order                                                  |
-| Order messages staff sent: phone, text, WhatsApp or SMS, time              | `notifications`                                   | Nobody is told the same twice     | `orders.read`                   | With the order                                                  |
-| Reviews with the reviewer's name                                           | `reviews`                                         | Shown in the shop after approval  | Everyone, once approved         | Until removed                                                   |
-| Newsletter email or phone, date of agreement                               | `newsletter_subscribers`                          | Marketing                         | `marketing.read`                | Until the person leaves the list                                |
-| Staff changes, with the order row before and after                         | `audit_logs`                                      | Who changed what                  | `audit.read`                    | **No automatic removal**                                        |
-| Page views: random visitor and visit number, page, source, device, country | `analytics_events`                                | Live analytics                    | `reports.read`                  | **No automatic removal.** No name, phone, address or IP address |
-| Server problems, cleaned of personal details                               | `problem_log`                                     | Repairs                           | `audit.read`                    | 30 days                                                         |
-| Counters per network, phone, email or browser                              | `rate_limits`, `device_order_locks`               | Stops misuse                      | Nobody in the admin             | 1 day after they end                                            |
+| Data                                                                       | Table                                             | Why                               | Who can see it                  | Kept until                                                                                   |
+| -------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------- |
+| Name, phone, address, optional email, products, amounts                    | `orders`, `order_items`, `customers`, `addresses` | Delivery, returns, accounts       | `orders.read`, `customers.read` | Removed by hand; needed for the shop's own books                                             |
+| Checkout started but not finished (saved while typing)                     | `checkout_drafts`                                 | Follow-up under Incomplete orders | `orders.read`                   | 5 days after the last change, by itself. Submitted ones held for review stay until staff act |
+| Delivery-history answers from Steadfast and FraudChecker                   | `order_verifications`, `checkout_drafts`          | Advice before sending a parcel    | `orders.write`                  | **No automatic removal**                                                                     |
+| Courier parcels and their status                                           | `shipments`, `shipment_events`                    | Tracking                          | `orders.read`                   | With the order                                                                               |
+| Order messages staff sent: phone, text, WhatsApp or SMS, time              | `notifications`                                   | Nobody is told the same twice     | `orders.read`                   | With the order                                                                               |
+| Reviews with the reviewer's name                                           | `reviews`                                         | Shown in the shop after approval  | Everyone, once approved         | Until removed                                                                                |
+| Newsletter email or phone, date of agreement                               | `newsletter_subscribers`                          | Marketing                         | `marketing.read`                | Until the person leaves the list                                                             |
+| Staff changes, with the order row before and after                         | `audit_logs`                                      | Who changed what                  | `audit.read`                    | **No automatic removal**                                                                     |
+| Page views: random visitor and visit number, page, source, device, country | `analytics_events`                                | Live analytics                    | `reports.read`                  | **No automatic removal.** No name, phone, address or IP address                              |
+| Server problems, cleaned of personal details                               | `problem_log`                                     | Repairs                           | `audit.read`                    | 30 days                                                                                      |
+| Counters per network, phone, email or browser                              | `rate_limits`, `device_order_locks`               | Stops misuse                      | Nobody in the admin             | 1 day after they end                                                                         |
 
 In the browser: `sm_dev` (a random number in a cookie for one year, used to spot repeated orders from one browser; the
 database keeps only a scrambled form), the sign-in cookies, `sm_consent` (the cookie choice), `sm_vid` and `sm_sid` (random
@@ -55,11 +55,11 @@ with the number shows orders and parcels; send that.
 
 ## Retention rules: proposal, not active
 
-Nothing below runs today. Deleting on a schedule can't be undone, so it starts only when the owner agrees to the periods.
+Nothing below runs today. Unfinished checkouts already go after 5 days (`UNFINISHED_DAYS`, `/api/cleanup`, once a day); the
+change log then keeps only that one was removed, without the person's details. Deleting on a schedule can't be undone, so it starts only when the owner agrees to the periods.
 
 | Data                     | Suggested period                                |
 | ------------------------ | ----------------------------------------------- |
-| Unfinished checkouts     | 90 days after the last change                   |
 | Page views               | 13 months                                       |
 | Delivery-history answers | 12 months                                       |
 | Audit log                | 24 months                                       |

@@ -12,6 +12,7 @@ Everything else is a server action (a form on a page).
 | `GET /api/products/cards?ids=`                                      | Anyone                                      | Product cards for wishlist, compare and recently viewed                                          |
 | `GET /api/products/compare?ids=`                                    | Anyone                                      | Specifications for the compare page                                                              |
 | `GET /api/products/recommend?viewed=`                               | Anyone                                      | Products from the same categories                                                                |
+| `GET /api/cleanup`                                                  | Vercel, once a day (anyone may call it)     | Deletes unfinished checkouts past their time. Takes no input, says nothing                       |
 | `POST /api/checkout-draft`                                          | The shop's own order forms                  | Saves an unfinished checkout for Incomplete orders. Never returns details. Limited per network   |
 | `POST /api/track`                                                   | The shop's own pages                        | Anonymous page view. Always answers 204. See [PRIVACY_AND_DATA.md](PRIVACY_AND_DATA.md)          |
 | `POST /api/webhooks/steadfast`                                      | Steadfast (Bearer token and signature)      | Parcel status. 401 not genuine, 4xx unusable, 5xx not saved (Steadfast tries again)              |
