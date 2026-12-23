@@ -17,6 +17,7 @@ export function ActionButton({
   fields,
   question,
   yes,
+  no,
   className,
   children,
   ...button
@@ -26,6 +27,7 @@ export function ActionButton({
   fields: Record<string, string>;
   question?: string;
   yes?: string;
+  no?: string;
 } & Omit<ComponentProps<typeof Button>, "action" | "onClick" | "type" | "asChild">) {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -51,7 +53,7 @@ export function ActionButton({
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-2", className)}>
       {question ? (
-        <ConfirmButton {...look} question={question} yes={yes ?? "Yes"} onYes={run}>
+        <ConfirmButton {...look} question={question} yes={yes ?? "Yes"} no={no} onYes={run}>
           {label}
         </ConfirmButton>
       ) : (

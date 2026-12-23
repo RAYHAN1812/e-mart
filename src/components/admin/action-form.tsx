@@ -1,12 +1,11 @@
 "use client";
 import { Loader2 } from "lucide-react";
-import { createContext, useContext, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useState, type ComponentProps, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import { tryAction } from "@/lib/try-action";
 import { cn } from "@/lib/utils";
-import { stillUploading, WAIT_FOR_PICTURE } from "./picture-field";
+import { useSend, type FormState } from "./use-send";
 
-export type FormState = { ok?: string; error?: string };
+export type { FormState } from "./use-send";
 export type FormAction = (state: FormState, form: FormData) => Promise<FormState>;
 
 const Sending = createContext(false);
@@ -27,46 +26,33 @@ export function ActionForm({
   /** Empties the form once it worked, for forms that add something. */
   resetOnSuccess?: boolean;
 }) {
-  const [state, setState] = useState<FormState>({});
-  const [pending, start] = useTransition();
   const [round, setRound] = useState(0);
-  const sent = useRef(false);
-  // The page stays in memory after leaving it: no old message on return.
-  useLayoutEffect(() => () => setState({}), []);
+  const { state, pending, form } = useSend(action, {
+    onOk: () => resetOnSuccess && setRound((n) => n + 1),
+  });
   return (
-    <form
-      key={round}
-      aria-busy={pending}
-      className={cn("space-y-3", className)}
-      // Not `action={…}`: React would then empty the form after every answer, also after an error.
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (sent.current) return;
-        if (stillUploading(e.currentTarget)) return setState({ error: WAIT_FOR_PICTURE });
-        const form = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
-        sent.current = true;
-        setState({});
-        start(async () => {
-          const answer: FormState = await tryAction(action({}, form));
-          sent.current = false;
-          setState(answer);
-          if (answer.ok && resetOnSuccess) setRound((n) => n + 1);
-        });
-      }}
-    >
+    <form key={round} {...form} className={cn("space-y-3", className)}>
       <Sending value={pending}>{typeof children === "function" ? children(pending) : children}</Sending>
-      {state.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {state.error}
-        </p>
-      ) : null}
-      {state.ok ? (
-        <p role="status" className="text-sm text-success">
-          {state.ok}
-        </p>
-      ) : null}
+      <Answer state={state} />
     </form>
   );
+}
+
+/** How it ended. */
+export function Answer({ state, className }: { state: FormState; className?: string }) {
+  if (state.error)
+    return (
+      <p role="alert" className={cn("text-sm text-destructive", className)}>
+        {state.error}
+      </p>
+    );
+  if (state.ok)
+    return (
+      <p role="status" className={cn("text-sm text-success", className)}>
+        {state.ok}
+      </p>
+    );
+  return null;
 }
 
 export const field = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
@@ -77,17 +63,19 @@ export const submitBtn =
 export function SubmitButton({
   children,
   pendingText,
-  className,
+  className = submitBtn,
+  ...button
 }: {
   children: ReactNode;
   pendingText?: string;
+  /** Classes instead of those of the main button. */
   className?: string;
-}) {
+} & Pick<ComponentProps<"button">, "name" | "value">) {
   const inForm = useContext(Sending);
   const { pending } = useFormStatus();
   const busy = inForm || pending;
   return (
-    <button type="submit" disabled={busy} className={cn(submitBtn, className)}>
+    <button {...button} type="submit" disabled={busy} className={cn("disabled:opacity-50", className)}>
       {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
       {busy && pendingText ? pendingText : children}
     </button>

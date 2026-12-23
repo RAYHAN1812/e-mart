@@ -1,7 +1,9 @@
 "use client";
-import { useActionState, useState } from "react";
+import { Answer } from "@/components/admin/action-form";
+import { useSend } from "@/components/admin/use-send";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { saveCoupon, type CouponState } from "./actions";
+import { saveCoupon } from "./actions";
 
 export type CouponRow = {
   id: string;
@@ -26,10 +28,10 @@ const local = (iso: string | null) =>
   iso ? new Date(new Date(iso).getTime() + 6 * 3600_000).toISOString().slice(0, 16) : "";
 
 export function CouponForm({ coupon, categories }: { coupon?: CouponRow; categories: { id: string; name: string }[] }) {
-  const [state, action, pending] = useActionState<CouponState, FormData>(saveCoupon, {});
+  const { state, pending, form } = useSend(saveCoupon);
   const [kind, setKind] = useState(coupon?.kind ?? "percent");
   return (
-    <form action={action} className="grid gap-3 text-sm sm:grid-cols-4">
+    <form {...form} className="grid gap-3 text-sm sm:grid-cols-4">
       <input type="hidden" name="id" value={coupon?.id ?? ""} />
       <label className="grid gap-1">
         Code
@@ -139,15 +141,7 @@ export function CouponForm({ coupon, categories }: { coupon?: CouponRow; categor
         <Button type="submit" size="sm" disabled={pending}>
           {coupon ? "Save coupon" : "Create coupon"}
         </Button>
-        {state.error ? (
-          <span role="alert" className="text-destructive">
-            {state.error}
-          </span>
-        ) : state.ok ? (
-          <span role="status" className="text-success">
-            {state.ok}
-          </span>
-        ) : null}
+        <Answer state={state} />
       </div>
     </form>
   );

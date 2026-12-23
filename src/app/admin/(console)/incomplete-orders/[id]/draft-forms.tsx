@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import type { AddressValue } from "@/components/checkout/address-fields";
+import { Answer } from "@/components/admin/action-form";
+import { useSend } from "@/components/admin/use-send";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,24 +19,16 @@ import {
 } from "../actions";
 
 function Result({ state }: { state: DraftActionState }) {
-  if (state.error)
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {state.error}
-      </p>
-    );
-  if (state.ok)
-    return (
-      <p role="status" className="text-sm text-success">
-        {state.ok}{" "}
-        {state.orderNumber ? (
-          <Link className="underline" href={`/admin/orders/${state.orderNumber}`}>
-            View order
-          </Link>
-        ) : null}
-      </p>
-    );
-  return null;
+  return (
+    <>
+      <Answer state={state} />
+      {state.orderNumber ? (
+        <Link className="text-sm underline" href={`/admin/orders/${state.orderNumber}`}>
+          View order
+        </Link>
+      ) : null}
+    </>
+  );
 }
 
 export function ConvertForm({
@@ -46,13 +40,13 @@ export function ConvertForm({
   initial: { name: string; phone: string; note: string } & AddressValue;
   disabled: boolean;
 }) {
-  const [state, action, pending] = useActionState(convertDraft, {});
+  const { state, pending, form } = useSend(convertDraft);
   const [name, setName] = useState(initial.name);
   const [phone, setPhone] = useState(initial.phone);
   const [note, setNote] = useState(initial.note);
   const [address, setAddress] = useState<AddressValue>(initial);
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="division" value={address.division} />
       <input type="hidden" name="district" value={address.district} />
@@ -96,9 +90,9 @@ export function ConvertForm({
 }
 
 export function DraftStatusForm({ id, status, staffNote }: { id: string; status: string; staffNote: string }) {
-  const [state, action, pending] = useActionState(updateDraft, {});
+  const { state, pending, form } = useSend(updateDraft);
   return (
-    <form action={action} className="space-y-3">
+    <form {...form} className="space-y-3">
       <input type="hidden" name="id" value={id} />
       <div>
         <Label htmlFor="d-staff-note">Staff note</Label>
@@ -188,14 +182,9 @@ export function HeldActions({ id }: { id: string }) {
 }
 
 export function DraftCommentForm({ id }: { id: string }) {
-  const form = useRef<HTMLFormElement>(null);
-  const [state, action, pending] = useActionState(async (prev: DraftActionState, fd: FormData) => {
-    const r = await addDraftComment(prev, fd);
-    if (r.ok) form.current?.reset();
-    return r;
-  }, {});
+  const { state, pending, form } = useSend(addDraftComment, { empty: true });
   return (
-    <form ref={form} action={action} className="space-y-2">
+    <form {...form} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       <Label htmlFor="d-comment">Add a comment</Label>
       <textarea

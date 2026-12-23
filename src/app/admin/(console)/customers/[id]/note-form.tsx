@@ -1,16 +1,13 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
+import { Answer } from "@/components/admin/action-form";
+import { useSend } from "@/components/admin/use-send";
 import { Button } from "@/components/ui/button";
-import { addCustomerNote, type NoteState } from "../actions";
+import { addCustomerNote } from "../actions";
 
 export function CustomerNoteForm({ customerId }: { customerId: string }) {
-  const [state, action, pending] = useActionState<NoteState, FormData>(addCustomerNote, {});
-  const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (state.ok) ref.current?.reset();
-  }, [state]);
+  const { state, pending, form } = useSend(addCustomerNote, { empty: true });
   return (
-    <form ref={ref} action={action} className="grid gap-2 text-sm">
+    <form {...form} className="grid gap-2 text-sm">
       <input type="hidden" name="customerId" value={customerId} />
       <textarea
         name="body"
@@ -34,11 +31,7 @@ export function CustomerNoteForm({ customerId }: { customerId: string }) {
         <Button type="submit" size="sm" variant="outline" disabled={pending}>
           Save
         </Button>
-        {state.error ? (
-          <span role="alert" className="text-destructive">
-            {state.error}
-          </span>
-        ) : null}
+        <Answer state={state} />
       </div>
     </form>
   );

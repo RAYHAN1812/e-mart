@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ActionButton } from "@/components/admin/action-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -121,12 +122,9 @@ async function List() {
                       <Link href={`/admin/landing-pages/${r.id}`}>Edit</Link>
                     </Button>
                     {canWrite ? (
-                      <form action={duplicateLandingPage}>
-                        <input type="hidden" name="id" value={r.id} />
-                        <Button type="submit" variant="ghost" size="sm" className="h-7 text-xs">
-                          Copy
-                        </Button>
-                      </form>
+                      <ActionButton action={duplicateLandingPage} fields={{ id: r.id }} variant="ghost">
+                        Copy
+                      </ActionButton>
                     ) : null}
                   </div>
                 </td>

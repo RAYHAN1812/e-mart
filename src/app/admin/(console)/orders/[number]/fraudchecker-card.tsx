@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { FileWarning, ShieldAlert } from "lucide-react";
 import type { FraudCheckState } from "@/lib/admin/fraudchecker";
 import { calculatedDeliveryRate, type FraudCheckerCourier } from "@/lib/fraudchecker/parse";
+import { NO_ANSWER } from "@/lib/try-action";
 import { checkFraudRisk } from "./risk-load";
 
 const NP = "Not provided";
@@ -52,7 +53,9 @@ const loads = new Map<string, Promise<FraudCheckState>>();
 function load(phone: string): Promise<FraudCheckState> {
   let p = loads.get(phone);
   if (!p) {
-    p = checkFraudRisk(phone).finally(() => loads.delete(phone));
+    p = checkFraudRisk(phone)
+      .catch(() => ({ state: "error" as const, source: "FraudChecker", error: NO_ANSWER }))
+      .finally(() => loads.delete(phone));
     loads.set(phone, p);
   }
   return p;

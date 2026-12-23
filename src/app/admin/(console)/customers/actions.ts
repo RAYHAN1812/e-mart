@@ -29,15 +29,20 @@ export async function addCustomerNote(_: NoteState, form: FormData): Promise<Not
 }
 
 /** Blocked customers can't place new orders; place_order refuses them. */
-export async function setBlocked(form: FormData) {
+export async function setBlocked(_: NoteState, form: FormData): Promise<NoteState> {
   await requirePermission("customers.write");
-  const { customerId, blocked } = z
-    .object({ customerId: z.string().uuid(), blocked: z.enum(["true", "false"]) })
-    .parse(Object.fromEntries(form));
+  const parsed = z
+    .object({ customerId: z.guid(), blocked: z.enum(["true", "false"]) })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: "Reload the page and try again." };
+  const blocked = parsed.data.blocked === "true";
   const db = await createSupabaseServerClient();
-  await db
+  const { data, error } = await db
     .from("customers")
-    .update({ is_blocked: blocked === "true" })
-    .eq("id", customerId);
-  revalidatePath(`/admin/customers/${customerId}`);
+    .update({ is_blocked: blocked })
+    .eq("id", parsed.data.customerId)
+    .select("id");
+  if (error || !data.length) return { error: "The customer couldn't be changed. Try again." };
+  revalidatePath(`/admin/customers/${parsed.data.customerId}`);
+  return { ok: blocked ? "Customer blocked." : "Customer unblocked." };
 }

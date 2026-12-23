@@ -91,8 +91,8 @@ test("owner edits an order, totals follow, history is kept, comments can be edit
   await page.getByLabel("Edit comment").fill("E2E changed comment");
   await page.getByRole("button", { name: "Save comment" }).click();
   await expect(page.getByText("E2E changed comment")).toBeVisible();
-  page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Delete" }).last().click();
+  await page.getByRole("button", { name: "Delete", exact: true }).last().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("E2E changed comment")).toHaveCount(0);
 });
 
@@ -165,6 +165,7 @@ test("a purchase order adds stock when it is received", async ({ page, isMobile 
   await po.getByRole("button", { name: "Create order" }).click();
   await expect(page.getByRole("heading", { name: /^PO-/ })).toBeVisible();
   await page.getByRole("button", { name: "Receive goods" }).click();
+  await page.getByRole("button", { name: "Yes, add to stock" }).click();
   await expect.poll(before).toBe(start + 4);
   await c.end();
 });

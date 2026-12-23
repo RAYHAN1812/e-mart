@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/admin/action-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
@@ -172,18 +172,19 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
 
       {initial.id && canWrite ? (
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-          <form action={duplicateLandingPage}>
-            <input type="hidden" name="id" value={initial.id} />
-            <Button type="submit" variant="outline" size="sm">
-              Duplicate as draft
-            </Button>
-          </form>
-          <form action={deleteLandingPage}>
-            <input type="hidden" name="id" value={initial.id} />
-            <Button type="submit" variant="ghost" size="sm" className="text-destructive">
-              Delete landing page
-            </Button>
-          </form>
+          <ActionButton action={duplicateLandingPage} fields={{ id: initial.id }}>
+            Duplicate as draft
+          </ActionButton>
+          <ActionButton
+            action={deleteLandingPage}
+            fields={{ id: initial.id }}
+            question="Delete this landing page for good? Its link stops working."
+            yes="Delete"
+            variant="ghost"
+            className="text-destructive"
+          >
+            Delete landing page
+          </ActionButton>
         </div>
       ) : null}
     </div>

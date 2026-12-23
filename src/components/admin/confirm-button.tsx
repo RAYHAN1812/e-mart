@@ -26,7 +26,8 @@ export function ConfirmButton({
       role="alertdialog"
       aria-label={question}
       onKeyDown={(e) => e.key === "Escape" && close()}
-      className="flex flex-wrap items-center gap-2 text-sm"
+      // Only the button that does it is red, whatever colour the button before it had.
+      className="flex flex-wrap items-center gap-2 text-sm text-foreground"
     >
       <span>{question}</span>
       <Button

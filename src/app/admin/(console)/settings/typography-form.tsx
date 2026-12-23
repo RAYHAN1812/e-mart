@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { BENGALI_FONTS, ENGLISH_FONTS, FONT_WEIGHTS, type Typography } from "@/lib/typography/catalog";
 import { keepValues } from "@/lib/keep-values";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
+import { tryAction } from "@/lib/try-action";
 import { resetTypography, saveTypography, type TypographyState } from "./typography-actions";
 
 const select = "h-10 w-full rounded-md border bg-background px-3 text-sm";
@@ -23,7 +24,10 @@ export function TypographyForm({
 }) {
   const [bn, setBn] = useState<string>(active.bengali ?? "default");
   const [en, setEn] = useState<string>(active.english ?? "default");
-  const [state, action, pending] = useActionState<TypographyState, FormData>(saveTypography, {});
+  const [state, action, pending] = useActionState<TypographyState, FormData>(
+    (s, f) => tryAction(saveTypography(s, f)),
+    {},
+  );
   useUnsavedWarning(!readOnly && (bn !== (active.bengali ?? "default") || en !== (active.english ?? "default")));
   const [resetting, startReset] = useTransition();
   const [resetMsg, setResetMsg] = useState<TypographyState>({});
@@ -111,7 +115,7 @@ export function TypographyForm({
             disabled={pending || resetting}
             onClick={() =>
               startReset(async () => {
-                const r = await resetTypography(versions);
+                const r = await tryAction(resetTypography(versions));
                 setResetMsg(r);
                 if (r.error) return;
                 setBn("default");

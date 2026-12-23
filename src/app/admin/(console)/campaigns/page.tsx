@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ActionForm, field, submitBtn } from "@/components/admin/action-form";
+import { ActionForm, field, SubmitButton, submitBtn } from "@/components/admin/action-form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
@@ -125,9 +125,7 @@ function CampaignFields({ c }: { c?: Campaign }) {
         Note
         <input name="notes" defaultValue={c?.notes ?? ""} className={field} />
       </label>
-      <button type="submit" className={submitBtn}>
-        {c ? "Save" : "Add"}
-      </button>
+      <SubmitButton>{c ? "Save" : "Add"}</SubmitButton>
     </div>
   );
 }

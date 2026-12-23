@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { tryAction } from "@/lib/try-action";
 import { syncPendingShipments, type SyncState } from "./actions";
 
 export function SyncPendingButton() {
@@ -12,7 +13,7 @@ export function SyncPendingButton() {
         type="button"
         size="sm"
         disabled={pending}
-        onClick={() => start(async () => setState(await syncPendingShipments()))}
+        onClick={() => start(async () => setState(await tryAction(syncPendingShipments())))}
       >
         {pending ? "Syncing…" : "Sync pending orders"}
       </Button>

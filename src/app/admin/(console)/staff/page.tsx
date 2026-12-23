@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ActionButton } from "@/components/admin/action-button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requirePermission } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { updateStaff } from "./actions";
-import { AddStaffForm } from "./add-form";
+import { AddStaffForm, RoleForm } from "./add-form";
 
 export const metadata: Metadata = { title: "Staff" };
 
@@ -69,24 +70,13 @@ async function Content() {
                   </td>
                   <td className="px-4 py-2.5">
                     {editable ? (
-                      <form action={updateStaff} className="flex items-center gap-2">
-                        <input type="hidden" name="userId" value={m.user_id} />
-                        <select
-                          name="role"
-                          defaultValue={m.role_key}
-                          aria-label={`Role for ${m.email}`}
-                          className="h-8 rounded-md border border-input bg-background px-2"
-                        >
-                          {grantable.map((r) => (
-                            <option key={r.key} value={r.key}>
-                              {r.name}
-                            </option>
-                          ))}
-                        </select>
-                        <button type="submit" className="text-primary hover:underline">
-                          Change
-                        </button>
-                      </form>
+                      <RoleForm
+                        key={m.role_key}
+                        userId={m.user_id}
+                        email={m.email}
+                        role={m.role_key}
+                        roles={grantable}
+                      />
                     ) : (
                       m.role_name
                     )}
@@ -94,16 +84,16 @@ async function Content() {
                   <td className="px-4 py-2.5">
                     {m.active ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Removed</Badge>}
                     {editable ? (
-                      <form action={updateStaff} className="ml-3 inline">
-                        <input type="hidden" name="userId" value={m.user_id} />
-                        <input type="hidden" name="active" value={String(!m.active)} />
-                        <button
-                          type="submit"
-                          className={m.active ? "text-destructive hover:underline" : "text-primary hover:underline"}
-                        >
-                          {m.active ? "Remove access" : "Restore access"}
-                        </button>
-                      </form>
+                      <ActionButton
+                        action={updateStaff}
+                        fields={{ userId: m.user_id, active: String(!m.active) }}
+                        question={m.active ? `Remove access for ${m.email}?` : undefined}
+                        yes="Remove access"
+                        variant="ghost"
+                        className={m.active ? "ml-3 text-destructive" : "ml-3 text-primary"}
+                      >
+                        {m.active ? "Remove access" : "Restore access"}
+                      </ActionButton>
                     ) : null}
                   </td>
                 </tr>

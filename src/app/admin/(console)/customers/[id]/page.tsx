@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
 import { StatCard } from "@/components/admin/stat-card";
-import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/admin/action-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
@@ -75,13 +75,15 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
           </p>
         </div>
         {can(ctx, "customers.write") ? (
-          <form action={setBlocked}>
-            <input type="hidden" name="customerId" value={c.id} />
-            <input type="hidden" name="blocked" value={String(!c.is_blocked)} />
-            <Button type="submit" size="sm" variant={c.is_blocked ? "outline" : "destructive"}>
-              {c.is_blocked ? "Unblock customer" : "Block customer"}
-            </Button>
-          </form>
+          <ActionButton
+            action={setBlocked}
+            fields={{ customerId: c.id, blocked: String(!c.is_blocked) }}
+            question={c.is_blocked ? undefined : "Block this customer? They can't place new orders."}
+            yes="Block"
+            variant={c.is_blocked ? "outline" : "destructive"}
+          >
+            {c.is_blocked ? "Unblock customer" : "Block customer"}
+          </ActionButton>
         ) : null}
       </div>
       {c.is_blocked ? (

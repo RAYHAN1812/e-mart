@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ActionForm, field, submitBtn } from "@/components/admin/action-form";
+import { ActionForm, field, SubmitButton } from "@/components/admin/action-form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
@@ -124,9 +124,7 @@ async function Studio() {
               Caption
               <textarea name="caption" rows={3} maxLength={2000} className={`${field} h-auto py-2`} />
             </label>
-            <button type="submit" className={submitBtn}>
-              Create
-            </button>
+            <SubmitButton>Create</SubmitButton>
           </div>
         </ActionForm>
       ) : null}
@@ -171,29 +169,27 @@ async function Studio() {
                   className={`${field} h-auto py-2`}
                 />
               </label>
-              <button type="submit" className={ghost}>
-                Save and send to review
-              </button>
+              <SubmitButton className={ghost}>Save and send to review</SubmitButton>
             </ActionForm>
           ) : null}
           {canWrite && r.status === "ready_for_review" ? (
             <ActionForm action={reviewVideoProject}>
               <input type="hidden" name="id" value={r.id} />
-              <button name="intent" value="approve" className={submitBtn}>
+              <SubmitButton name="intent" value="approve">
                 Approve this video
-              </button>
+              </SubmitButton>
             </ActionForm>
           ) : null}
           {canWrite && r.status === "approved" ? (
             <div className="space-y-2">
               <ActionForm action={reviewVideoProject} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="id" value={r.id} />
-                <button name="intent" value="publish" className={submitBtn}>
+                <SubmitButton name="intent" value="publish">
                   Publish to Facebook now
-                </button>
-                <button name="intent" value="unapprove" className={ghost}>
+                </SubmitButton>
+                <SubmitButton name="intent" value="unapprove" className={ghost}>
                   Remove approval
-                </button>
+                </SubmitButton>
               </ActionForm>
               <ActionForm action={reviewVideoProject} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="id" value={r.id} />
@@ -201,9 +197,9 @@ async function Studio() {
                   Schedule (Bangladesh time)
                   <input type="datetime-local" name="at" required className={field} />
                 </label>
-                <button name="intent" value="schedule" className={ghost}>
+                <SubmitButton name="intent" value="schedule" className={ghost}>
                   Schedule on Facebook
-                </button>
+                </SubmitButton>
               </ActionForm>
             </div>
           ) : null}

@@ -7,6 +7,7 @@ import { keepValues } from "@/lib/keep-values";
 import { mediaUrl, storagePath } from "@/lib/media";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { cn } from "@/lib/utils";
+import { tryAction } from "@/lib/try-action";
 import type { SettingsState } from "./actions";
 
 export const field = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60";
@@ -56,7 +57,7 @@ export function SettingsForm({
       if (form.current) setDirty(snapshot(form.current) !== saved.current);
     }, 0);
   const [, run, pending] = useActionState(async (prev: SettingsState, f: FormData) => {
-    const r = await action(prev, f);
+    const r: SettingsState = await tryAction(action(prev, f));
     if (r.ok) {
       saved.current = values(f);
       touch();

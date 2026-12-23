@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ActionForm, field, submitBtn } from "@/components/admin/action-form";
+import { ActionForm, field, SubmitButton } from "@/components/admin/action-form";
 import { CourierManagement } from "@/components/admin/courier-management";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -79,9 +79,7 @@ function SupplierFields({ s }: { s?: Supplier }) {
       ) : (
         <span />
       )}
-      <button type="submit" className={submitBtn}>
-        {s ? "Save" : "Add"}
-      </button>
+      <SubmitButton>{s ? "Save" : "Add"}</SubmitButton>
     </div>
   );
 }
@@ -198,9 +196,7 @@ async function SuppliersContent({ searchParams }: Pick<PageProps<"/admin/supplie
                   Note
                   <input name="notes" className={field} />
                 </label>
-                <button type="submit" className={submitBtn}>
-                  Create order
-                </button>
+                <SubmitButton>Create order</SubmitButton>
               </ActionForm>
             </div>
           ) : null}
