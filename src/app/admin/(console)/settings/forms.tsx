@@ -6,7 +6,6 @@ import {
   savePaymentSettings,
   saveSeoSettings,
   saveStoreStatus,
-  saveThemeSettings,
   saveZones,
 } from "./actions";
 import { Area, F, Group, ImageField, SettingsForm, Switch } from "./settings-form";
@@ -77,30 +76,6 @@ export function GeneralForm({ brand, versions, readOnly }: BrandProps) {
         <F label="YouTube" name="youtube" type="url" defaultValue={brand.social.youtube ?? ""} />
         <F label="TikTok" name="tiktok" type="url" defaultValue={brand.social.tiktok ?? ""} />
       </Group>
-    </SettingsForm>
-  );
-}
-
-export function ThemeForm({ brand, versions, readOnly }: BrandProps) {
-  return (
-    <SettingsForm action={saveThemeSettings} versions={versions} label="Save theme" readOnly={readOnly}>
-      <div className="flex flex-wrap gap-4 sm:col-span-2">
-        {(["primary", "accent", "surface", "sale"] as const).map((k) => (
-          <label key={k} className="flex items-center gap-2 text-sm">
-            <input type="color" name={k} defaultValue={brand.colors[k]} className="h-9 w-12 rounded border" />
-            {{ primary: "Main colour", accent: "Highlight", surface: "Background tint", sale: "Sale price" }[k]}
-          </label>
-        ))}
-      </div>
-      <Area label="Footer text (under the logo)" name="about" defaultValue={brand.about} maxLength={300} />
-      <F
-        label="Categories to leave out of the footer"
-        name="footerHiddenCategories"
-        defaultValue={brand.footerHiddenCategories.join(", ")}
-        placeholder="health-personal-care"
-        hint="The part of the web address after /c/, separated by commas."
-        wide
-      />
     </SettingsForm>
   );
 }

@@ -303,6 +303,82 @@ test("hero and sections: own texts, sizes, colours, buttons and pictures, and wh
   await publish(page);
 });
 
+test("theme and section design: every colour, shape, space and column count reaches visitors", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto(`/admin/landing-pages/${await pageId()}`);
+  await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
+  const theme = {
+    "lp-bg-color": "#fff7e6",
+    "lp-card-color": "#e6f7ff",
+    "lp-text-color": "#102030",
+    "lp-accent-color": "#5a1e8c",
+    "lp-cta-color": "#003366",
+    "lp-cta-text-color": "#ffff99",
+    "lp-muted-color": "#403030",
+  };
+  for (const [id, hex] of Object.entries(theme)) await page.locator(`#${id}`).fill(hex);
+  for (const [label, value] of [
+    ["Corners", "large"],
+    ["Shadows", "strong"],
+    ["Page width", "narrow"],
+    ["Button shape", "pill"],
+    ["Button when pointed at", "none"],
+    ["Space between sections", "relaxed"],
+  ] as const)
+    await page
+      .getByLabel(new RegExp(`^${label}`))
+      .first()
+      .selectOption(value);
+  const box = page.locator("#edit-features");
+  await box.getByRole("button", { name: /^Edit / }).click();
+  await box.getByLabel("Own background colour").first().check();
+  await box.locator("#features-bg").fill("#ddeeff");
+  await box.getByLabel(/^Space above and below/).selectOption("large");
+  await box.getByLabel(/^Text position/).selectOption("right");
+  for (const [label, n] of [
+    ["phone", "2"],
+    ["tablet", "3"],
+    ["computer", "5"],
+  ])
+    await box.getByLabel(new RegExp(`^Per row, ${label}`)).selectOption(n!);
+  // The preview follows before anything is saved.
+  await expect(preview(page).locator(".lp-root")).toHaveCSS("background-color", "rgb(255, 247, 230)");
+  await publish(page);
+  await page.reload();
+  await expect(page.locator("#lp-cta-color")).toHaveValue("#003366");
+
+  const v = await visit(page);
+  const g = v.guest;
+  const root = g.locator(".lp-root");
+  await expect(root).toHaveCSS("background-color", "rgb(255, 247, 230)");
+  await expect(root).toHaveCSS("color", "rgb(16, 32, 48)");
+  const card = root.locator(".lp-card").first();
+  await expect(card).toHaveCSS("border-radius", "28px");
+  await expect(card).toHaveCSS("box-shadow", /14px 40px/);
+  const cta = root.locator(".lp-btn").last();
+  await expect(cta).toHaveCSS("border-radius", "999px");
+  await expect(cta).toHaveCSS("background-color", "rgb(0, 51, 102)");
+  await expect(cta).toHaveCSS("color", "rgb(255, 255, 153)");
+  const features = g.locator("[data-sec=features]");
+  await expect(features.locator("[data-bg]").first()).toHaveCSS("background-color", "rgb(221, 238, 255)");
+  await expect(features.locator(".lp-text").first()).toHaveCSS("text-align", "right");
+  for (const [width, count] of [
+    [390, 2],
+    [768, 3],
+    [1366, 5],
+  ] as const) {
+    await g.setViewportSize({ width, height: 900 });
+    const columns = () =>
+      features
+        .locator(".lp-grid")
+        .first()
+        .evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
+    await expect.poll(columns).toBe(count);
+    expect(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+  await v.close();
+});
+
 test("campaign prices and expiry dates: visitors pay the price shown", async ({ page }) => {
   const id = await pageId();
   const [variant] = await query(

@@ -1,5 +1,9 @@
 "use server";
 import { revalidatePath, updateTag } from "next/cache";
+import { lookSignature } from "@/lib/look-signature";
+import type { LiveResult } from "@/lib/when-live";
+import { getBrand } from "@/lib/brand/get-brand";
+import { contrastRatio } from "@/lib/brand/theme";
 import { requirePermission } from "@/lib/auth/session";
 import { saveSettings } from "@/lib/settings/write";
 import {
@@ -10,8 +14,9 @@ import {
   TYPOGRAPHY_KEY,
 } from "@/lib/typography/catalog";
 
-export type TypographyState = { ok?: string; error?: string };
+export type TypographyState = LiveResult;
 
+const count = (o: unknown) => Object.keys((o ?? {}) as object).length;
 const val = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 /** Saves the chosen fonts. Only ids from the built-in list are accepted; "default" keeps the current site fonts. */
@@ -24,12 +29,30 @@ export async function saveTypography(_: TypographyState, f: FormData): Promise<T
     (en !== "default" && !ENGLISH_FONTS.some((x) => x.id === en))
   )
     return { error: "Pick fonts from the list." };
-  const value = parseTypography({ bengali: bn, english: en });
+  let styles: unknown;
+  try {
+    styles = JSON.parse(val(f, "styles") || "{}");
+  } catch {
+    return { error: "These settings could not be read. Reload the page and try again." };
+  }
+  const value = parseTypography({ bengali: bn, english: en, styles });
+  if (
+    JSON.stringify(Object.values(value.styles ?? {}).map(count)) !==
+    JSON.stringify(
+      Object.values(styles as object)
+        .map(count)
+        .filter(Boolean),
+    )
+  )
+    return { error: "One of the text sizes or spacings is outside its limits." };
+  const { panel } = (await getBrand()).colors;
+  if (Object.values(value.styles ?? {}).some((l) => l.color && contrastRatio(l.color, panel) < 3))
+    return { error: "One of the text colours is too close to the background. Pick a darker one." };
   const error = await saveSettings(f.get("versions"), { [TYPOGRAPHY_KEY]: { value, isPublic: true } });
   if (error) return { error };
   updateTag(TYPOGRAPHY_CACHE_TAG);
   revalidatePath("/", "layout");
-  return { ok: "Saved. The whole website uses these fonts now." };
+  return { ok: "Saved. The whole website uses these fonts now.", look: await lookSignature() };
 }
 
 /** Puts the original fonts back. */
@@ -39,5 +62,5 @@ export async function resetTypography(versions: string): Promise<TypographyState
   if (error) return { error };
   updateTag(TYPOGRAPHY_CACHE_TAG);
   revalidatePath("/", "layout");
-  return { ok: "Back to the original fonts." };
+  return { ok: "Back to the original fonts.", look: await lookSignature() };
 }

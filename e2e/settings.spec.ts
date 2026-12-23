@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { defaultUiSettings } from "../src/lib/ui-settings/schema";
 import { ensureStaff, newPhone, placeTestOrder, query, staffSignIn } from "./staff";
 
@@ -123,14 +123,17 @@ test("leaving with unsaved changes asks first", async ({ page }) => {
 test("appearance: theme and announcement bar reach the shop without changing each other", async ({ page }) => {
   await signIn(page);
   await open(page, "appearance");
-  const theme = formWith(page, "footerHiddenCategories");
+  const theme = formWith(page, "primaryForeground");
+  const footer = formWith(page, "footerHiddenCategories");
   await theme.locator('[name="primary"]').fill("#ffff00");
-  await theme.getByRole("button", { name: "Save theme" }).click();
+  await theme.getByRole("button", { name: "Save colours" }).click();
   await expect(theme.getByRole("alert")).toContainText("too light");
   await theme.locator('[name="primary"]').fill("#123456");
-  await theme.locator('[name="about"]').fill("Settings test footer");
-  await theme.getByRole("button", { name: "Save theme" }).click();
-  await expect(theme.getByRole("status")).toBeVisible();
+  await theme.getByRole("button", { name: "Save colours" }).click();
+  await expect(theme.getByRole("status")).toHaveText("Colours saved. The website shows them now.");
+  await footer.locator('[name="about"]').fill("Settings test footer");
+  await footer.getByRole("button", { name: "Save footer" }).click();
+  await expect(footer.getByRole("status")).toHaveText("Footer saved. The website shows it now.");
 
   const look = formWith(page, "ticker_text");
   await look.locator('[name="ticker_text"]').fill("Settings test bar");
@@ -340,6 +343,266 @@ test("appearance: fonts and website texts reach the shop only when they are save
   await guest.context().close();
 });
 
+const rgbOf = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+/** The form answers to typing: what is typed before that is lost when the page wakes up. */
+const awake = (page: Page) =>
+  page.waitForFunction(() => {
+    const boxes = [...document.querySelectorAll("form input[name=versions]")];
+    return boxes.length > 0 && boxes.every((e) => Object.keys(e).some((k) => k.startsWith("__reactProps")));
+  });
+const noSideways = (p: Page) =>
+  expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+test("appearance: colours, header and footer reach visitors on every screen size", async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  await signIn(page);
+  await open(page, "appearance");
+  await awake(page);
+  const press = async (form: Locator, name: string) => {
+    await form.getByRole("button", { name, exact: true }).click();
+    await expect(form.getByRole("status")).toContainText("The website shows");
+  };
+  const colours = formWith(page, "primaryForeground");
+  const header = formWith(page, "logoDesktop");
+  const footer = formWith(page, "quickHeading");
+  const shop = await (await browser.newContext()).newPage();
+  const css = (l: Locator, prop: string) => l.evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop);
+
+  // Every colour of the shop.
+  const chosen = {
+    primary: "#224488",
+    primaryForeground: "#fffff0",
+    accent: "#ffcc00",
+    accentForeground: "#111111",
+    surface: "#f0f4ff",
+    panel: "#fffdf8",
+    ink: "#101020",
+    muted: "#404050",
+    border: "#99aacc",
+    sale: "#aa1111",
+  };
+  for (const [k, v] of Object.entries(chosen)) await colours.locator(`[name="${k}"]`).fill(v);
+  await expect(colours.getByText("Menu bar and footer", { exact: true })).toHaveCSS(
+    "background-color",
+    rgbOf(chosen.primary),
+  );
+  // Nothing reaches visitors before it is saved.
+  await shop.goto("/products");
+  await expect(shop.locator("footer")).not.toHaveCSS("background-color", rgbOf(chosen.primary));
+  await press(colours, "Save colours");
+  await page.reload();
+  await awake(page);
+  for (const [k, v] of Object.entries(chosen)) await expect(colours.locator(`[name="${k}"]`)).toHaveValue(v);
+  await shop.reload();
+  await expect(shop.locator("footer")).toHaveCSS("background-color", rgbOf(chosen.primary));
+  await expect(shop.locator(".theme-store").first()).toHaveCSS("background-color", rgbOf(chosen.surface));
+  await expect(shop.locator("main h1")).toHaveCSS("color", rgbOf(chosen.ink));
+
+  // The header.
+  for (const [k, v] of Object.entries({ bg: "#1a1a2e", color: "#ffffff", navBg: "#ffe08a", navColor: "#1a1a1a" })) {
+    await header.locator(`[name="${k}_default"]`).uncheck();
+    await header.locator(`[name="${k}"]`).fill(v);
+  }
+  await header.locator('[name="logoDesktop"]').fill("150");
+  await header.locator('[name="logoMobile"]').fill("80");
+  await header.locator('[name="heightDesktop"]').fill("120");
+  await header.locator('[name="heightMobile"]').fill("90");
+  await header.locator('[name="layout"]').selectOption("center");
+  await header.locator('[name="navAlign"]').selectOption("right");
+  await header.getByRole("button", { name: "Add a link" }).click();
+  const added = await header.getByRole("textbox", { name: /^Text of link/ }).count();
+  await header.getByLabel(`Text of link ${added}`).fill("E2E offers");
+  await header.getByLabel(`Address of link ${added}`).fill("javascript:alert(1)");
+  await header.getByRole("button", { name: "Save header" }).click();
+  await expect(header.getByRole("alert")).toContainText("start each link with");
+  await header.getByLabel(`Address of link ${added}`).fill("/offers");
+  await press(header, "Save header");
+  await page.reload();
+  await awake(page);
+  await expect(header.locator('[name="heightDesktop"]')).toHaveValue("120");
+  await expect(header.getByLabel(`Text of link ${added}`)).toHaveValue("E2E offers");
+
+  const bar = shop.locator(".site-header-row");
+  for (const path of ["/", "/products", "/product/sample-table-lamp"]) {
+    for (const [width, height, zoom] of [
+      [390, 90, "0.8"],
+      [768, 120, "1.5"],
+      [1366, 120, "1.5"],
+    ] as const) {
+      await shop.setViewportSize({ width, height: 900 });
+      await shop.goto(path);
+      await expect(bar.locator("..")).toHaveCSS("background-color", rgbOf("#1a1a2e"));
+      expect((await bar.boundingBox())!.height).toBeGreaterThanOrEqual(height);
+      expect(await css(shop.locator(".site-logo"), "zoom")).toBe(zoom);
+      const logo = (await shop.locator(".site-logo").boundingBox())!;
+      const cart = (await bar.getByRole("link", { name: /cart/i }).first().boundingBox())!;
+      expect(logo.x + logo.width).toBeLessThanOrEqual(cart.x);
+      await noSideways(shop);
+    }
+  }
+  const nav = shop.getByRole("navigation", { name: "Main" });
+  await expect(nav).toHaveCSS("background-color", rgbOf("#ffe08a"));
+  await expect(nav.getByRole("link", { name: "E2E offers" })).toHaveCSS("color", rgbOf("#1a1a1a"));
+  // Still at the top after scrolling, and the phone menu opens and closes with the new link in it.
+  await shop.mouse.wheel(0, 600);
+  await expect.poll(async () => (await bar.locator("..").boundingBox())!.y).toBeLessThanOrEqual(1);
+  await shop.setViewportSize({ width: 390, height: 800 });
+  await shop.getByRole("button", { name: /menu/i }).first().click();
+  const drawer = shop.getByRole("dialog");
+  await expect(drawer.getByRole("link", { name: "E2E offers" })).toBeVisible();
+  await shop.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+
+  // The footer: a blank text shows nothing, an emptied column goes with its heading.
+  await footer.locator('[name="bg_default"]').uncheck();
+  await footer.locator('[name="bg"]').fill("#202020");
+  await footer.locator('[name="color_default"]').uncheck();
+  await footer.locator('[name="color"]').fill("#fafafa");
+  await footer.locator('[name="about"]').fill("");
+  await footer.locator('[name="quickHeading"]').fill("");
+  await footer.locator('[name="priceNote"]').fill("");
+  await footer.locator('[name="copyright"]').fill("© {year} E2E shop");
+  const help = footer.getByRole("group", { name: "Links under the second heading" });
+  while (await help.getByRole("button", { name: /^Remove/ }).count())
+    await help.getByRole("button", { name: "Remove link 1", exact: true }).click();
+  await footer.locator('[name="social"]').uncheck();
+  await press(footer, "Save footer");
+  const foot = shop.locator("footer");
+  for (const width of [390, 768, 1366]) {
+    await shop.setViewportSize({ width, height: 900 });
+    await shop.goto("/products");
+    await expect(foot).toHaveCSS("background-color", rgbOf("#202020"));
+    await expect(foot.getByText(`© ${new Date().getFullYear()} E2E shop`)).toHaveCSS("color", /oklab\(0\.985/);
+    await noSideways(shop);
+  }
+  for (const gone of ["Quick Links", "Help", "All prices in Bangladeshi taka (৳)", "Settings test footer"])
+    await expect(foot.getByText(gone, { exact: true })).toHaveCount(0);
+  await expect(foot.getByRole("link", { name: "Track Order" })).toBeVisible();
+  for (const h of await foot.locator("h2").all()) expect((await h.innerText()).trim()).not.toBe("");
+
+  // Hiding, then the defaults again.
+  await header.locator('[name="shown"]').uncheck();
+  await header.locator('[name="bottomMenu"]').uncheck();
+  await press(header, "Save header");
+  await footer.locator('[name="shown"]').uncheck();
+  await press(footer, "Save footer");
+  await shop.reload();
+  await expect(bar).toHaveCount(0);
+  await expect(foot).toHaveCount(0);
+  for (const [form, save] of [
+    [header, "Save header"],
+    [footer, "Save footer"],
+    [colours, "Save colours"],
+  ] as const) {
+    await form.getByRole("button", { name: "Use the default settings" }).click();
+    await press(form, save);
+  }
+  await shop.reload();
+  await expect(bar).toBeVisible();
+  await expect(foot).toHaveCSS("background-color", rgbOf("#0b4a37"));
+  await expect(foot.getByText("Quick Links")).toBeVisible();
+  await shop.context().close();
+});
+
+test("appearance: button size and shape, and the look of each kind of text", async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  await signIn(page);
+  await open(page, "appearance");
+  await awake(page);
+  const look = formWith(page, "ticker_text");
+  const shop = await (await browser.newContext()).newPage();
+  const main = shop.locator("main");
+  const order = main.getByRole("button", { name: "অর্ডার করুন", exact: true }).first();
+  const wanted = { size_desktop: "20", size_mobile: "18", height: "60", padX: "30", radius: "4" };
+  await look.locator('[name="shape_default"]').uncheck();
+  for (const [k, v] of Object.entries(wanted)) await look.locator(`[name="shape_${k}"]`).fill(v);
+  await look.locator('[name="shape_weight"]').selectOption("800");
+  await look.getByRole("button", { name: "Save buttons and top bar" }).click();
+  await expect(look.getByRole("status")).toContainText("shows the new settings now");
+  await page.reload();
+  await awake(page);
+  await expect(look.locator('[name="shape_height"]')).toHaveValue("60");
+  for (const [width, size] of [
+    [390, "18px"],
+    [768, "20px"],
+    [1366, "20px"],
+  ] as const) {
+    await shop.setViewportSize({ width, height: 900 });
+    await shop.goto("/product/sample-table-lamp");
+    for (const b of [order, main.getByRole("button", { name: "কার্টে যোগ করুন" }).first()]) {
+      await expect(b).toHaveCSS("font-size", size);
+      await expect(b).toHaveCSS("font-weight", "800");
+      await expect(b).toHaveCSS("border-radius", "4px");
+      await expect(b).toHaveCSS("padding-left", "30px");
+      expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(60);
+    }
+    await noSideways(shop);
+  }
+  const price = main.locator(".t-amount .t-price").first();
+  const before = await price.innerText();
+  await order.click();
+  await expect(shop.locator("#co-name")).toBeVisible();
+  await expect(shop).toHaveURL(/sample-table-lamp/);
+  await look.locator('[name="shape_default"]').check();
+  await look.getByRole("button", { name: "Save buttons and top bar" }).click();
+  await expect(look.getByRole("status")).toBeVisible();
+
+  // Each kind of text.
+  const fonts = formWith(page, "bengali");
+  const role = (name: string) => fonts.locator("details", { has: page.locator("summary", { hasText: name }) });
+  const set = async (name: string, values: Record<string, string>, picks: Record<string, string> = {}) => {
+    const box = role(name);
+    await box.locator("summary").click();
+    for (const [k, v] of Object.entries(picks)) await box.getByLabel(new RegExp(`^${k}`)).selectOption(v);
+    for (const [k, v] of Object.entries(values)) await box.getByLabel(k, { exact: false }).fill(v);
+  };
+  await set(
+    "Page titles",
+    { "Size on computers": "44", "Size on phones": "26", "Line height": "130", "Letter spacing": "5" },
+    { Weight: "700", Alignment: "center", Font: "poppins" },
+  );
+  await set("Body text", { "Size on computers": "18", "Size on phones": "15" });
+  await set("Product titles", { "Size on computers": "30", "Size on phones": "21" }, { Weight: "600" });
+  await set("Prices", { "Size on computers": "40", "Size on phones": "28" }, { Weight: "500" });
+  await role("Prices").getByRole("checkbox", { name: "Original" }).uncheck();
+  await role("Prices").getByLabel("Prices colour").fill("#7a0033");
+  await expect(role("Prices").getByText("৳1,290").first()).toHaveCSS("font-size", "40px");
+  await role("Page titles").getByLabel("Size on phones").fill("99");
+  await fonts.getByRole("button", { name: "Save fonts" }).click();
+  await expect(fonts.getByRole("status")).toHaveCount(0);
+  await role("Page titles").getByLabel("Size on phones").fill("26");
+  await fonts.getByRole("button", { name: "Save fonts" }).click();
+  await expect(fonts.getByRole("status")).toContainText("uses these fonts now");
+  await page.reload();
+  await awake(page);
+  await role("Page titles").locator("summary").click();
+  await expect(role("Page titles").getByLabel("Size on computers")).toHaveValue("44");
+  for (const [width, title, name, amount] of [
+    [390, "26px", "21px", "28px"],
+    [1366, "44px", "30px", "40px"],
+  ] as const) {
+    await shop.setViewportSize({ width, height: 900 });
+    await shop.goto("/products");
+    const h1 = shop.locator("main h1");
+    await expect(h1).toHaveCSS("font-size", title);
+    await expect(h1).toHaveCSS("font-weight", "700");
+    await expect(h1).toHaveCSS("text-align", "center");
+    await expect(h1).toHaveCSS("font-family", /Poppins/i);
+    await noSideways(shop);
+    await shop.goto("/product/sample-table-lamp");
+    await expect(shop.locator("main h1")).toHaveCSS("font-size", name);
+    await expect(price).toHaveCSS("font-size", amount);
+    await expect(price).toHaveCSS("color", rgbOf("#7a0033"));
+    await expect(price).toHaveText(before);
+    await noSideways(shop);
+  }
+  await fonts.getByRole("button", { name: "Reset to original" }).click();
+  await expect(fonts.getByRole("status")).toContainText("Back to the original fonts");
+  await shop.reload();
+  await expect(price).not.toHaveCSS("color", rgbOf("#7a0033"));
+  await shop.context().close();
+});
+
 test("checkout: delivery charges and messages are used by the real checkout", async ({ page }) => {
   test.setTimeout(90_000);
   await signIn(page);
@@ -451,6 +714,7 @@ test("checkout: delivery areas can be renamed, made free and switched off, and t
 test("checkout: a message left empty is not shown, and no standard text takes its place", async ({ page }) => {
   await signIn(page);
   await open(page, "checkout");
+  await awake(page);
   const messages = formWith(page, "thanksHeading");
   const names = ["thanksHeading", "confirmMessage", "statusLine", "estimatedDelivery"];
   for (const name of names) await messages.locator(`[name="${name}"]`).fill("");

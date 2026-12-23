@@ -6,6 +6,9 @@ export type { GridLook, UiSettings };
 export const UI_SETTINGS_KEY = "storefront.ui";
 export const UI_CACHE_TAG = "settings:ui";
 
+/** Footer texts are drawn slightly see-through, so their colour needs more contrast than the usual 4.5. */
+export const FOOTER_CONTRAST = 6;
+
 export const BUTTON_KEYS = ["order", "cart", "whatsapp", "messenger", "call"] as const;
 export type ButtonKey = (typeof BUTTON_KEYS)[number];
 
@@ -60,9 +63,67 @@ export const defaultGridLook: GridLook = {
   card: { bg: null, border: null, borderWidth: 1, radius: 8, shadow: "soft", transition: 200, padding: 12 },
 };
 
+/** Starting values for the size and shape of the product page buttons: what the shop uses while none is chosen. */
+export const defaultButtonShape: NonNullable<UiSettings["buttons"]["shape"]> = {
+  sizeDesktop: 16,
+  sizeMobile: 14,
+  weight: 600,
+  radius: 16,
+  height: 48,
+  padX: 20,
+};
+
 export const defaultUiSettings: UiSettings = {
   grid: null,
+  header: {
+    bg: null,
+    color: null,
+    navBg: null,
+    navColor: null,
+    logoDesktop: 100,
+    logoMobile: 100,
+    heightDesktop: 0,
+    heightMobile: 0,
+    layout: "left",
+    navAlign: "left",
+    sticky: true,
+    hidden: false,
+    search: true,
+    nav: true,
+    categories: true,
+    links: null,
+    bottomMenu: true,
+  },
+  footer: {
+    bg: null,
+    color: null,
+    hidden: false,
+    quickHeading: "Quick Links",
+    quickLinks: [
+      { label: "Home", url: "/" },
+      { label: "Products", url: "/products" },
+      { label: "Cart", url: "/cart" },
+      { label: "Track Order", url: "/track-order" },
+      { label: "Terms & Conditions", url: "/terms" },
+    ],
+    helpHeading: "Help",
+    helpLinks: [
+      { label: "Contact us", url: "/contact" },
+      { label: "Delivery", url: "/shipping-policy" },
+      { label: "Returns and refunds", url: "/return-refund-policy" },
+      { label: "Privacy", url: "/privacy-policy" },
+      { label: "Questions and answers", url: "/faq" },
+    ],
+    categoriesHeading: "Categories",
+    categories: true,
+    contactHeading: "Contact",
+    contact: true,
+    social: true,
+    priceNote: "All prices in Bangladeshi taka (৳)",
+    copyright: "",
+  },
   buttons: {
+    shape: null,
     order: null,
     cart: null,
     whatsapp: null,
@@ -101,6 +162,21 @@ export const defaultUiSettings: UiSettings = {
 /** Replaces {name} placeholders with the given values; unknown placeholders stay as written. */
 export function fillTemplate(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+}
+
+/** Inline style for the size and shape of a product page button. The class "pbtn" picks the phone or computer size. */
+export function buttonShape(shape: UiSettings["buttons"]["shape"] | undefined) {
+  if (!shape) return undefined;
+  return {
+    "--pb-m": `${shape.sizeMobile}px`,
+    "--pb-d": `${shape.sizeDesktop}px`,
+    fontSize: "var(--pb-fs)",
+    fontWeight: shape.weight,
+    borderRadius: `${shape.radius}px`,
+    minHeight: `${shape.height}px`,
+    height: "auto",
+    paddingInline: `${shape.padX}px`,
+  } as React.CSSProperties;
 }
 
 /** Inline style for a button whose colours the owner set; empty when the built-in look is kept. */

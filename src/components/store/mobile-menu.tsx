@@ -5,7 +5,16 @@ import { Menu, X } from "lucide-react";
 import type { Category } from "@/lib/catalog/types";
 import { Modal } from "./modal";
 
-export function MobileMenu({ categories, brandName }: { categories: Category[]; brandName: string }) {
+export function MobileMenu({
+  categories,
+  brandName,
+  links = [],
+}: {
+  categories: Category[];
+  brandName: string;
+  /** The shop's own menu links, above the categories. */
+  links?: { label: string; url: string }[];
+}) {
   const [open, setOpen] = useState(false);
   const roots = categories.filter((c) => !c.parent_id);
   return (
@@ -13,7 +22,7 @@ export function MobileMenu({ categories, brandName }: { categories: Category[]; 
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="grid size-10 place-items-center rounded-full hover:bg-secondary lg:hidden"
+        className="grid size-10 place-items-center rounded-full hover:bg-current/10 lg:hidden"
         aria-label="Open menu"
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -38,6 +47,16 @@ export function MobileMenu({ categories, brandName }: { categories: Category[]; 
           </button>
         </div>
         <nav className="flex-1 overflow-y-auto overscroll-contain px-2 py-3" aria-label="Categories">
+          {links.map((l, i) => (
+            <Link
+              key={i}
+              href={l.url}
+              onClick={() => setOpen(false)}
+              className="block rounded-md px-3 py-2 font-medium hover:bg-secondary"
+            >
+              {l.label}
+            </Link>
+          ))}
           {roots.map((root) => (
             <div key={root.id} className="py-1">
               <Link

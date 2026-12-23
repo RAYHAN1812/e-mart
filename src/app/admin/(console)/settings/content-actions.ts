@@ -1,5 +1,7 @@
 "use server";
 import { revalidatePath, updateTag } from "next/cache";
+import { lookSignature } from "@/lib/look-signature";
+import type { LiveResult } from "@/lib/when-live";
 import { requirePermission } from "@/lib/auth/session";
 import { parseContentDoc } from "@/lib/content/schema";
 import { CONTENT_CACHE_TAG, CONTENT_DRAFT_KEY, CONTENT_KEY } from "@/lib/content/slots";
@@ -7,7 +9,7 @@ import { parseVersions } from "@/lib/settings/versions";
 import { saveSettings, STALE_TEXT } from "@/lib/settings/write";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export type ContentState = { ok?: string; error?: string };
+export type ContentState = LiveResult;
 
 /** Saves the editor's changes as a draft: visitors don't see it until it is published. */
 export async function saveContentDraft(raw: string, versions: string): Promise<ContentState> {
@@ -32,7 +34,7 @@ export async function publishContent(raw: string, versions: string): Promise<Con
   if (error) return { error };
   updateTag(CONTENT_CACHE_TAG);
   revalidatePath("/admin/settings");
-  return { ok: "Published. The website shows these texts now." };
+  return { ok: "Published. The website shows these texts now.", look: await lookSignature() };
 }
 
 /** Throws the draft away so the editor starts from what is live again. */

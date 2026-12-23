@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { SiteText } from "@/components/site-text";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { HomeButton } from "@/components/store/home-button";
 import { Countdown } from "@/components/store/countdown";
@@ -30,7 +31,7 @@ export default function FlashSalePage({ searchParams }: PageProps<"/flash-sale">
         <HomeButton />
       </div>
       <div className="mt-3 mb-6 flex flex-wrap items-center gap-4">
-        <h1 className="font-display text-2xl font-bold sm:text-3xl">Flash sale</h1>
+        <SiteText slot="flash.heading" as="h1" className="font-display text-2xl font-bold sm:text-3xl" />
         <Suspense fallback={null}>
           <Ends />
         </Suspense>

@@ -1,4 +1,4 @@
-import { SiteText } from "@/components/site-text";
+import { SiteText, siteTextValue } from "@/components/site-text";
 import { getTrackingIds } from "@/lib/catalog/tracking-ids";
 import { styleCss } from "@/lib/catalog/text-style";
 import type { Metadata } from "next";
@@ -271,7 +271,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                 <h1
                   lang={langOf(product.text_style.name?.text || product.name)}
                   className={cn(
-                    "min-w-0 flex-[1_1_14rem] font-sans tracking-normal text-wrap",
+                    "t-title t-name min-w-0 flex-[1_1_14rem] font-sans tracking-normal text-wrap",
                     product.text_style.name?.bold === undefined ? "font-bold" : "",
                     !product.text_style.name?.bg && "bg-transparent",
                     product.text_style.name?.size ? "" : "text-2xl leading-[1.4] sm:text-3xl lg:text-[32px]",
@@ -303,7 +303,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
 
       {together.length && product.variants[0] ? (
         <Reveal as="section" className="mt-6 rounded-lg border bg-card p-4 sm:p-5">
-          <SectionHeading title="Frequently bought together" />
+          <SectionHeading title={(await siteTextValue("product.together")) ?? ""} slot="product.together" />
           <BoughtTogether
             items={[
               ...[
@@ -327,7 +327,8 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
       {related.length ? (
         <Reveal as="section" className="mt-6 rounded-lg border bg-card p-4 sm:p-5">
           <SectionHeading
-            title="You may also like"
+            title={(await siteTextValue("product.related")) ?? ""}
+            slot="product.related"
             href={`/c/${product.category.slug}`}
             linkLabel={`More in ${product.category.name}`}
           />

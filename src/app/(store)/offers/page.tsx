@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SiteText } from "@/components/site-text";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { HomeButton } from "@/components/store/home-button";
 import { ProductListing } from "@/components/store/product-listing";
@@ -16,7 +17,7 @@ export default function OffersPage({ searchParams }: PageProps<"/offers">) {
         <Breadcrumbs items={[{ name: "Today's offers", href: "/offers" }]} />
         <HomeButton />
       </div>
-      <h1 className="mt-3 mb-2 font-display text-2xl font-bold sm:text-3xl">Today’s offers</h1>
+      <SiteText slot="offers.heading" as="h1" className="mt-3 mb-2 font-display text-2xl font-bold sm:text-3xl" />
       <p className="mb-6 text-sm text-muted-foreground">Every product on sale. Prices and stock update in real time.</p>
       <ProductListing base={{ onSale: true }} defaultSort="discount" searchParams={searchParams} basePath="/offers" />
     </div>

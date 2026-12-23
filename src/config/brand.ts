@@ -37,6 +37,11 @@ export const brandSchema = z.object({
     surface: hex,
     ink: hex,
     sale: hex,
+    /** Quieter text: hints, notes, dates. */
+    muted: hex,
+    border: hex,
+    /** Cards, the header and other white panels. */
+    panel: hex,
   }),
   fonts: z.object({
     display: z.enum(fontKeys),
@@ -92,6 +97,9 @@ export const defaultBrand: Brand = {
     ink: "#14201B",
     // Deep garnet for discount text and sale badges, readable on white.
     sale: "#9E2A2B",
+    muted: "#5B625D",
+    border: "#E7E5DD",
+    panel: "#FFFFFF",
   },
   fonts: { display: "anek-bangla", body: "hind-siliguri", bangla: "hind-siliguri" },
   contact: {

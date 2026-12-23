@@ -37,7 +37,7 @@ export function Price({
     >
       <span
         className={cn(
-          "tracking-tight",
+          "t-price tracking-tight",
           textStyle?.bold === undefined ? "font-bold" : "",
           textStyle?.color ? "" : "text-foreground",
           textStyle?.size

@@ -112,7 +112,10 @@ export function ProductCard({
       </div>
       <div className="flex flex-1 flex-col gap-1 pt-2.5">
         <div className={css ? "pc-head" : "contents"}>
-          <h3 className={cn("line-clamp-2 min-h-[2.5em]", css ? "pc-name" : "text-sm leading-snug")} style={css?.title}>
+          <h3
+            className={cn("t-title line-clamp-2 min-h-[2.5em]", css ? "pc-name" : "text-sm leading-snug")}
+            style={css?.title}
+          >
             <Link
               href={`/product/${product.slug}`}
               lang={langOf(product.name)}

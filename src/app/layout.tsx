@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { getBrand } from "@/lib/brand/get-brand";
 import { brandCssVariables } from "@/lib/brand/theme";
+import { lookSignature } from "@/lib/look-signature";
 import { getTypography, typographyFontIds, typographyStyle } from "@/lib/typography/get";
 import { fontClasses, fontVariables } from "./fonts";
 import "./globals.css";
@@ -30,10 +31,11 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const [brand, typography] = await Promise.all([getBrand(), getTypography()]);
+  const [brand, typography, look] = await Promise.all([getBrand(), getTypography(), lookSignature()]);
   return (
     <html
       lang="en"
+      data-look={look}
       className={`${fontVariables} ${fontClasses(typographyFontIds(typography))}`.trim()}
       style={{ ...brandCssVariables(brand), ...typographyStyle(typography) } as React.CSSProperties}
       suppressHydrationWarning

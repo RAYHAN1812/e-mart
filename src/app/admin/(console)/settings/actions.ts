@@ -1,10 +1,10 @@
 "use server";
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
-import { brandSchema, type Brand } from "@/config/brand";
+import { brandSchema, defaultBrand, type Brand } from "@/config/brand";
 import { requirePermission } from "@/lib/auth/session";
 import { BRAND_CACHE_TAG, mergeBrand } from "@/lib/brand/get-brand";
-import { contrastRatio } from "@/lib/brand/theme";
+import { colourProblem } from "@/lib/brand/theme";
 import { CATALOG_TAG, CONTENT_TAG } from "@/lib/catalog/queries";
 import { CONTENT_CACHE_TAG } from "@/lib/content/slots";
 import { integrationStatus } from "@/lib/integrations";
@@ -14,12 +14,14 @@ import { removeLeftOvers, removeUnusedPictures, uploadsIn } from "@/lib/stored-m
 import { saveSettings, STALE_TEXT } from "@/lib/settings/write";
 import { parseVersions } from "@/lib/settings/versions";
 import { STORE_STATUS_KEY, STORE_STATUS_TAG, storeStatusSchema } from "@/lib/store-status/status";
+import { lookSignature } from "@/lib/look-signature";
+import type { LiveResult } from "@/lib/when-live";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { TRACKING_TAG } from "@/lib/tracking/config";
 import { TYPOGRAPHY_CACHE_TAG } from "@/lib/typography/catalog";
 import { UI_CACHE_TAG } from "@/lib/ui-settings/defaults";
 
-export type SettingsState = { ok?: string; error?: string };
+export type SettingsState = LiveResult;
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const url = (v: string) => v || null;
 const PAGE = "/admin/settings";
@@ -51,7 +53,7 @@ async function saveBrand(f: FormData, change: (b: Brand) => Brand, ok: string): 
   ]);
   updateTag(BRAND_CACHE_TAG);
   revalidatePath(PAGE);
-  return { ok };
+  return { ok, look: await lookSignature() };
 }
 
 export async function saveGeneralSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
@@ -87,27 +89,12 @@ export async function saveGeneralSettings(_: SettingsState, f: FormData): Promis
 }
 
 export async function saveThemeSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
-  const colors = { primary: s(f, "primary"), accent: s(f, "accent"), surface: s(f, "surface"), sale: s(f, "sale") };
-  const hex = /^#[0-9a-f]{6}$/i;
-  if (!Object.values(colors).every((c) => hex.test(c))) return { error: "Pick each colour from the colour box." };
-  if (contrastRatio(colors.primary, "#FFFFFF") < 4.5)
-    return { error: "The main colour is too light for white text. Choose a darker shade." };
-  if (contrastRatio(colors.sale, "#FFFFFF") < 4.5)
-    return { error: "The sale colour is too light for white text. Choose a darker shade." };
-  return saveBrand(
-    f,
-    (b) => ({
-      ...b,
-      about: s(f, "about").slice(0, 300),
-      footerHiddenCategories: s(f, "footerHiddenCategories")
-        .split(",")
-        .map((x) => x.trim().toLowerCase())
-        .filter(Boolean)
-        .slice(0, 50),
-      colors: { ...b.colors, ...colors },
-    }),
-    "Theme, header and footer saved.",
-  );
+  const colors = Object.fromEntries(Object.keys(defaultBrand.colors).map((k) => [k, s(f, k)])) as Brand["colors"];
+  if (!Object.values(colors).every((c) => /^#[0-9a-f]{6}$/i.test(c)))
+    return { error: "Pick each colour from the colour box." };
+  const unreadable = colourProblem(colors);
+  if (unreadable) return { error: unreadable };
+  return saveBrand(f, (b) => ({ ...b, colors }), "Colours saved. The website shows them now.");
 }
 
 export async function saveSeoSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
