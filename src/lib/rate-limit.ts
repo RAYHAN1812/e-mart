@@ -2,6 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env.server";
+import { LIMITS, type LimitName } from "@/lib/limits";
 
 const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1", "unknown", ""]);
 
@@ -47,5 +48,8 @@ export async function allow(
     return !failClosed;
   }
 }
+
+/** `allow` with the numbers from src/lib/limits.ts. */
+export const within = (name: LimitName, key: string) => allow(name, key, LIMITS[name].max, LIMITS[name].seconds);
 
 export const tooMany = "Too many attempts. Please wait a few minutes and try again.";

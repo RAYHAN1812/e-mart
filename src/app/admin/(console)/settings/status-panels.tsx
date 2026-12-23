@@ -1,0 +1,326 @@
+import { can } from "@/lib/auth/permissions";
+import { pathaoConfigured, pathaoMissing } from "@/lib/couriers/pathao";
+import { steadfastDiagnostics } from "@/lib/couriers/steadfast";
+import { LIMITS } from "@/lib/limits";
+import { versionsOf } from "@/lib/settings/versions";
+import { parseStoreStatus, STORE_STATUS_KEY } from "@/lib/store-status/status";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { StoreStatusForm } from "./forms";
+import { Badge, Card, dhaka, Facts, More, valueOf, type PanelProps } from "./panel-parts";
+import { QuickAction } from "./quick-action";
+
+const yes = (ok: boolean, good: string, bad: string) => <Badge tone={ok ? "good" : "bad"}>{ok ? good : bad}</Badge>;
+
+export async function CouriersPanel({ ctx }: PanelProps) {
+  const db = await createSupabaseServerClient();
+  const latest = async (courier: "steadfast" | "pathao") => {
+    if (!can(ctx, "orders.read")) return null;
+    const [booked, synced, event, failed] = await Promise.all([
+      db
+        .from("shipments")
+        .select("booked_at")
+        .eq("courier", courier)
+        .not("consignment_id", "is", null)
+        .order("booked_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      db
+        .from("shipments")
+        .select("last_synced_at")
+        .eq("courier", courier)
+        .not("last_synced_at", "is", null)
+        .order("last_synced_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      db
+        .from("shipment_events")
+        .select("occurred_at, shipments!inner(courier)")
+        .eq("shipments.courier", courier)
+        .order("occurred_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      db
+        .from("shipments")
+        .select("booking_error, updated_at")
+        .eq("courier", courier)
+        .not("booking_error", "is", null)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    return {
+      booked: booked.data?.booked_at as string | undefined,
+      synced: synced.data?.last_synced_at as string | undefined,
+      event: event.data?.occurred_at as string | undefined,
+      failed: failed.data as { booking_error: string; updated_at: string } | null,
+    };
+  };
+  const [sf, pt] = await Promise.all([latest("steadfast"), latest("pathao")]);
+  const d = steadfastDiagnostics();
+  const problems = [...new Set([...d.apiKeyIssues, ...d.secretKeyIssues])].map((x) => x.replaceAll("_", " "));
+  if (d.keysIdentical) problems.push("the API key and secret key are the same");
+  const activity = (a: typeof sf): [string, React.ReactNode][] =>
+    a
+      ? [
+          ["Last successful booking", dhaka(a.booked)],
+          ["Last status check that worked", dhaka(a.synced)],
+          ["Last delivery update", dhaka(a.event)],
+          [
+            "Last booking problem",
+            a.failed ? `${dhaka(a.failed.updated_at)}: ${a.failed.booking_error}` : "None recorded",
+          ],
+        ]
+      : [];
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">
+        Courier keys live on the server and can&apos;t be seen or changed here. This page only reports what is set up;
+        opening it never contacts a courier.
+      </p>
+      <Card title="Steadfast">
+        <Facts
+          items={[
+            ["API keys", yes(d.apiKeySet && d.secretKeySet, "Added", "Missing")],
+            [
+              "Key format",
+              problems.length ? (
+                <Badge tone="bad">{problems.join(", ")}</Badge>
+              ) : (
+                <Badge tone="good">Looks right</Badge>
+              ),
+            ],
+            ["Server address", d.customBaseUrl ? "Custom" : "Official Steadfast address"],
+            ["Delivery update token (webhook)", yes(d.webhookTokenSet, "Added", "Missing")],
+            ...activity(sf),
+          ]}
+        />
+      </Card>
+      <Card title="Pathao">
+        <Facts
+          items={[
+            ["API credentials", yes(pathaoConfigured(), "Added", `Missing: ${pathaoMissing().join(", ")}`)],
+            ["Server", process.env.PATHAO_SANDBOX === "true" ? "Test server (sandbox)" : "Live server"],
+            ["Delivery update secret (webhook)", yes(!!process.env.PATHAO_WEBHOOK_SECRET?.trim(), "Added", "Missing")],
+            ...activity(pt),
+          ]}
+        />
+      </Card>
+      <Card title="RedX">
+        <p className="text-sm text-muted-foreground">
+          Not built. Orders can&apos;t be booked with RedX from this admin.
+        </p>
+      </Card>
+      <p>
+        <More href="/admin/suppliers?tab=couriers">Test a connection and manage couriers</More>
+      </p>
+    </>
+  );
+}
+
+export function NotificationsPanel() {
+  const off = <Badge tone="neutral">Not available yet</Badge>;
+  return (
+    <>
+      <Card
+        title="Messages the shop sends"
+        hint="Shown honestly: a switch appears here only once the message can really be sent."
+      >
+        <Facts
+          items={[
+            [
+              "Order confirmation on the thank-you page",
+              <Badge key="a" tone="good">
+                Working
+              </Badge>,
+            ],
+            [
+              "Live order status on the tracking page",
+              <Badge key="b" tone="good">
+                Working
+              </Badge>,
+            ],
+            ["SMS or email to customers", off],
+            ["New order, low stock and daily report emails to staff", off],
+          ]}
+        />
+        <p className="mt-3 text-sm text-muted-foreground">
+          SMS and email need an account with a sending service, which usually costs money. Nothing is sent, and nothing
+          is charged, until you choose one.
+        </p>
+      </Card>
+      <Card title="Where to look meanwhile">
+        <ul className="space-y-2">
+          <li>
+            <More href="/admin/orders">New orders</More>
+          </li>
+          <li>
+            <More href="/admin/incomplete-orders">Incomplete orders</More>
+          </li>
+          <li>
+            <More href="/admin/inventory">Low stock</More>
+          </li>
+        </ul>
+      </Card>
+    </>
+  );
+}
+
+const window_ = (s: number) => (s >= 3600 ? `${s / 3600} hour${s > 3600 ? "s" : ""}` : `${s / 60} minutes`);
+
+export async function SecurityPanel({ ctx }: PanelProps) {
+  const db = await createSupabaseServerClient();
+  const audit = can(ctx, "audit.read")
+    ? await db
+        .from("audit_logs")
+        .select("id, action, record_id, new_data, old_data, created_at")
+        .in("table_name", ["settings", "staff_members", "role_permissions"])
+        .order("created_at", { ascending: false })
+        .limit(10)
+    : null;
+  const what = { INSERT: "added", UPDATE: "changed", DELETE: "deleted" } as Record<string, string>;
+  return (
+    <>
+      <Card title="Staff and roles">
+        <Facts
+          items={[
+            ["Signed in as", ctx.email ?? "Unknown"],
+            ["Your role", ctx.role.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase())],
+          ]}
+        />
+        {can(ctx, "staff.manage") ? (
+          <p className="mt-3">
+            <More href="/admin/staff">Manage staff and roles</More>
+          </p>
+        ) : null}
+      </Card>
+      <Card
+        title="Your session"
+        hint="Use this if you signed in on a shared computer or lost a phone. This browser stays signed in."
+      >
+        <QuickAction
+          kind="signOut"
+          label="Sign out my other devices"
+          question="Sign out every other browser and phone that uses your account?"
+        />
+      </Card>
+      <Card
+        title="Limits against misuse"
+        hint="Fixed limits in force now. Network limits are high because many mobile customers share one address."
+      >
+        <Facts items={Object.values(LIMITS).map((l) => [l.label, `${l.max} in ${window_(l.seconds)}`])} />
+      </Card>
+      {audit ? (
+        <Card title="Recent changes to settings and staff">
+          {audit.data?.length ? (
+            <Facts
+              items={audit.data.map((r) => {
+                const row = (r.new_data ?? r.old_data) as { key?: string } | null;
+                return [`${dhaka(r.created_at)} (#${r.id})`, `${row?.key ?? "Staff access"} ${what[r.action] ?? ""}`];
+              })}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {audit.error ? "Couldn't load the log." : "No changes yet."}
+            </p>
+          )}
+          <p className="mt-3">
+            <More href="/admin/audit">Open the full audit log</More>
+          </p>
+        </Card>
+      ) : null}
+    </>
+  );
+}
+
+/** Times one small read. Kept out of any cache so the number is from this visit. */
+async function health() {
+  const db = await createSupabaseServerClient();
+  const start = performance.now();
+  const { error } = await db.from("settings").select("key").limit(1);
+  const ms = Math.round(performance.now() - start);
+  const storage = await db.storage.from("site-media").list("", { limit: 1 });
+  return { db: !error, ms, storage: !storage.error };
+}
+
+export async function PerformancePanel({ readOnly }: PanelProps) {
+  const h = await health();
+  return (
+    <>
+      <Card title="System health" hint="Checked just now, when you opened this page.">
+        <Facts
+          items={[
+            [
+              "Database",
+              h.db ? (
+                <Badge tone="good">{`Working, answered in ${h.ms} ms`}</Badge>
+              ) : (
+                <Badge tone="bad">Not answering</Badge>
+              ),
+            ],
+            ["Picture storage", yes(h.storage, "Working", "Not answering")],
+          ]}
+        />
+      </Card>
+      <Card
+        title="Saved page copies"
+        hint="Storefront pages are kept ready so they open fast. Changes made in this admin refresh them at once."
+      >
+        {readOnly ? null : <QuickAction kind="refresh" label="Refresh the storefront now" />}
+        <p className="mt-3 text-xs text-muted-foreground">
+          Only needed if something was changed directly in the database. The first visit to each page is a little slower
+          afterwards.
+        </p>
+      </Card>
+      <Card title="Pictures">
+        <Facts
+          items={[
+            ["Formats sent to visitors", "AVIF or WebP, resized for each screen"],
+            ["Largest upload", "5 MB"],
+          ]}
+        />
+      </Card>
+      <Card title="Error monitoring">
+        <p className="text-sm">
+          Server errors are kept in the Vercel project under Logs. No separate alert service is connected, so nobody is
+          messaged when an error happens.
+        </p>
+      </Card>
+    </>
+  );
+}
+
+export function BackupPanel({ rows, readOnly, ctx }: PanelProps) {
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
+  return (
+    <>
+      <Card
+        title="Pause new orders"
+        hint="For stock counts, holidays or repairs. Only a Super Admin can change this, and it is recorded in the audit log."
+      >
+        <StoreStatusForm
+          value={parseStoreStatus(valueOf(rows, STORE_STATUS_KEY, null))}
+          versions={versionsOf(rows, STORE_STATUS_KEY)}
+          readOnly={readOnly || ctx.role !== "super_admin"}
+        />
+      </Card>
+      <Card title="Backups">
+        <p className="text-sm">
+          The database is backed up by Supabase, not by this admin, so the last backup time can&apos;t be read here. See
+          it in the Supabase dashboard under Database, then Backups. Uploaded pictures are not part of database backups.
+        </p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Restoring replaces live data, so it is never offered as a button here.
+        </p>
+      </Card>
+      <Card title="Running version">
+        <Facts
+          items={[
+            ["Version", sha ?? "Local copy"],
+            ["Branch", process.env.VERCEL_GIT_COMMIT_REF ?? "Local copy"],
+            ["Environment", process.env.VERCEL_ENV ?? "This computer"],
+          ]}
+        />
+      </Card>
+    </>
+  );
+}

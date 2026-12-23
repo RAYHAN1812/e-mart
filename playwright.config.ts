@@ -15,8 +15,15 @@ export default defineConfig({
     launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    { name: "desktop", testIgnore: "settings.spec.ts", use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile", testIgnore: "settings.spec.ts", use: { ...devices["Pixel 7"] } },
+    // Changes settings the whole shop uses, so it runs alone after the others. By itself: --project=settings --no-deps
+    {
+      name: "settings",
+      testMatch: "settings.spec.ts",
+      dependencies: ["desktop", "mobile"],
+      use: { ...devices["Desktop Chrome"] },
+    },
   ],
   webServer: [
     { command: "node scripts/mock-providers.mjs", port: 4010, reuseExistingServer: !process.env.CI },

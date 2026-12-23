@@ -143,14 +143,22 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-export function GridForm({ saved, readOnly }: { saved: GridLook | null; readOnly: boolean }) {
+export function GridForm({
+  saved,
+  versions,
+  readOnly,
+}: {
+  saved: GridLook | null;
+  versions: string;
+  readOnly: boolean;
+}) {
   const [look, setLook] = useState<GridLook>(() => editable(saved));
   const [mode, setMode] = useState<GridMode>("desktop");
   // What is live now, to know whether anything here is still unsaved.
   const [live, setLive] = useState(() => JSON.stringify(editable(saved)));
   const [state, action, pending] = useActionState(async (prev: SettingsState, f: FormData) => {
     const resetting = f.get("intent") === "reset";
-    const r = resetting ? await resetGridSettings() : await saveGridSettings(prev, f);
+    const r = resetting ? await resetGridSettings(prev, f) : await saveGridSettings(prev, f);
     if (r.ok) {
       if (resetting) setLook(defaultGridLook);
       setLive(resetting ? JSON.stringify(defaultGridLook) : String(f.get("look")));
@@ -167,6 +175,7 @@ export function GridForm({ saved, readOnly }: { saved: GridLook | null; readOnly
     <GridCtx value={{ look, set, readOnly }}>
       <div className="space-y-4">
         <form onSubmit={keepValues(action)} className="space-y-3">
+          <input type="hidden" name="versions" value={versions} />
           <input type="hidden" name="look" value={JSON.stringify(look)} />
           <Group title="Grid layout">
             <Pick

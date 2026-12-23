@@ -64,7 +64,7 @@ test("a saved grid look reaches /products only, on phone and desktop, and resets
   test.skip(isMobile, "Runs once and checks both sizes itself");
   test.setTimeout(120_000);
   await signIn(page);
-  await page.goto("/admin/settings");
+  await page.goto("/admin/settings?tab=appearance");
   const form = page.locator("form", { has: page.getByText("Grid layout") });
   await form.getByLabel("Desktop columns").selectOption("5");
   await form.getByLabel("Mobile columns").selectOption("2");
@@ -130,7 +130,7 @@ test("a saved grid look reaches /products only, on phone and desktop, and resets
   }
 
   await page.setViewportSize({ width: 1366, height: 900 });
-  await page.goto("/admin/settings");
+  await page.goto("/admin/settings?tab=appearance");
   await form.getByRole("button", { name: "Reset to default look" }).click();
   await expect(form.getByText("Reset to the built-in look.")).toBeVisible();
   await expect(form.getByLabel("Desktop columns")).toHaveValue("4");

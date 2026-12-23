@@ -1,0 +1,312 @@
+import { expect, test, type Page } from "@playwright/test";
+import { ensureStaff, query, staffSignIn } from "./staff";
+
+/** Admin → Settings, one test per section: change, save, reload, and check that the shop really behaves differently. */
+test.skip(!process.env.E2E_AUTH || !process.env.E2E_DB_URL, "Needs the local stack with staff accounts");
+test.describe.configure({ mode: "serial" });
+
+const staff = {
+  owner: "e2e-settings-owner@pasara.local",
+  admin: "e2e-settings-admin@pasara.local",
+  support: "e2e-settings-support@pasara.local",
+};
+const signIn = (page: Page, who: keyof typeof staff = "owner") => staffSignIn(page, staff[who]);
+const open = (page: Page, tab: string) => page.goto(`/admin/settings?tab=${tab}`);
+const formWith = (page: Page, name: string) => page.locator("form", { has: page.locator(`[name="${name}"]`) });
+const setting = async (key: string) =>
+  (await query("select value from public.settings where key = $1", [key]))[0]?.value;
+
+let before: { key: string; value: unknown; is_public: boolean }[] = [];
+let zones: { id: string; base_fee: string }[] = [];
+test.beforeAll(async () => {
+  await ensureStaff({
+    [staff.owner]: "super_admin",
+    [staff.admin]: "administrator",
+    [staff.support]: "support_agent",
+  });
+  before = await query("select key, value, is_public from public.settings");
+  zones = await query("select id, base_fee from public.delivery_zones");
+});
+test.afterAll(async ({ browser }) => {
+  if (!before.length) return;
+  await query("delete from public.settings where not (key = any($1))", [before.map((r) => r.key)]);
+  for (const r of before)
+    await query("update public.settings set value = $2::jsonb where key = $1 and value is distinct from $2::jsonb", [
+      r.key,
+      JSON.stringify(r.value),
+    ]);
+  for (const z of zones)
+    await query("update public.delivery_zones set base_fee = $2 where id = $1 and base_fee <> $2", [z.id, z.base_fee]);
+  // The shop keeps copies of these settings; refresh them so later tests see the restored ones.
+  const page = await (await browser.newContext()).newPage();
+  await signIn(page);
+  await open(page, "performance");
+  await page.getByRole("button", { name: "Refresh the storefront now" }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+  await page.context().close();
+});
+test("general: details and logo pictures save, survive a reload and show in the shop", async ({ page }) => {
+  await signIn(page);
+  await open(page, "general");
+  const form = formWith(page, "legalName");
+  const save = form.getByRole("button", { name: "Save store details" });
+  await form.locator('[name="phone"]').fill("+8801700000001");
+  await expect(form.getByText("You have unsaved changes.")).toBeVisible();
+  await form.getByRole("button", { name: "Undo changes" }).click();
+  await expect(form.locator('[name="phone"]')).not.toHaveValue("+8801700000001");
+  await expect(form.getByText("You have unsaved changes.")).toHaveCount(0);
+
+  await form.locator('[name="phone"]').fill("+8801700000001");
+  await form.locator('[name="hours"]').fill("Settings test hours");
+  await form.getByLabel("Upload browser tab icon").setInputFiles("public/icon.png");
+  await expect(form.locator('[name="iconUrl"]')).toHaveValue(/site-media\/banners\/.+\.png$/);
+  await save.click();
+  await expect(form.getByRole("status")).toHaveText("Store details saved.");
+  await page.reload();
+  await expect(form.locator('[name="phone"]')).toHaveValue("+8801700000001");
+  await page.goto("/");
+  await expect(page.locator("footer").getByText("Settings test hours")).toBeVisible();
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /site-media\/banners/);
+
+  // Refused by the server as well, not only by the browser's own check.
+  await open(page, "general");
+  await form.evaluate((f: HTMLFormElement) => (f.noValidate = true));
+  await form.locator('[name="email"]').fill("not-an-email");
+  await save.click();
+  await expect(form.getByRole("alert")).toContainText("email");
+  expect((await setting("brand")).contact.email).not.toBe("not-an-email");
+  // The other sections of the same row were not touched.
+  expect((await setting("brand")).contact.hours).toBe("Settings test hours");
+});
+
+test("a second person's change is not overwritten", async ({ page, browser }) => {
+  await signIn(page);
+  await open(page, "general");
+  const other = await (await browser.newContext()).newPage();
+  await signIn(other, "admin");
+  await open(other, "general");
+  const theirs = formWith(other, "legalName");
+  await theirs.locator('[name="tagline"]').fill("Saved by the second person");
+  await theirs.getByRole("button", { name: "Save store details" }).click();
+  await expect(theirs.getByRole("status")).toBeVisible();
+
+  const mine = formWith(page, "legalName");
+  await mine.locator('[name="tagline"]').fill("Saved by the first person");
+  await mine.getByRole("button", { name: "Save store details" }).click();
+  await expect(mine.getByRole("alert")).toContainText("Someone changed these settings");
+  expect((await setting("brand")).tagline).toBe("Saved by the second person");
+  await other.context().close();
+});
+
+test("leaving with unsaved changes asks first", async ({ page }) => {
+  await signIn(page);
+  await open(page, "general");
+  await formWith(page, "legalName").locator('[name="tagline"]').fill("Not saved");
+  const nav = page.getByRole("navigation", { name: "Settings sections" });
+  page.once("dialog", (d) => d.dismiss());
+  await nav.getByRole("link", { name: "Performance" }).click();
+  await expect(page).toHaveURL(/tab=general/);
+  await expect(formWith(page, "legalName").locator('[name="tagline"]')).toHaveValue("Not saved");
+  page.once("dialog", (d) => d.accept());
+  await nav.getByRole("link", { name: "Performance" }).click();
+  await expect(page).toHaveURL(/tab=performance/);
+});
+
+test("appearance: theme and announcement bar reach the shop without changing each other", async ({ page }) => {
+  await signIn(page);
+  await open(page, "appearance");
+  const theme = formWith(page, "footerHiddenCategories");
+  await theme.locator('[name="primary"]').fill("#ffff00");
+  await theme.getByRole("button", { name: "Save theme" }).click();
+  await expect(theme.getByRole("alert")).toContainText("too light");
+  await theme.locator('[name="primary"]').fill("#123456");
+  await theme.locator('[name="about"]').fill("Settings test footer");
+  await theme.getByRole("button", { name: "Save theme" }).click();
+  await expect(theme.getByRole("status")).toBeVisible();
+
+  const look = formWith(page, "ticker_text");
+  await look.locator('[name="ticker_text"]').fill("Settings test bar");
+  await look.getByRole("button", { name: "Save buttons and top bar" }).click();
+  await expect(look.getByRole("status")).toBeVisible();
+  expect((await setting("brand")).colors.primary).toBe("#123456");
+  await page.goto("/");
+  await expect(page.getByText("Settings test bar").first()).toBeAttached();
+  await expect(page.getByText("Settings test footer")).toBeVisible();
+});
+
+test("checkout: delivery charges and messages are used by the real checkout", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  await open(page, "checkout");
+  page.on("dialog", (d) => d.accept());
+  const charges = formWith(page, "zone");
+  const fee = charges.getByLabel(/^Charge for/).first();
+  await fee.fill("-5");
+  await charges.getByRole("button", { name: "Save delivery charges" }).click();
+  await expect(charges.getByRole("alert")).toContainText("Check the delivery charges");
+  expect(await query("select id, base_fee from public.delivery_zones")).toEqual(zones);
+  const all = await charges.getByLabel(/^Charge for/).count();
+  for (let i = 0; i < all; i++)
+    await charges
+      .getByLabel(/^Charge for/)
+      .nth(i)
+      .fill("77");
+  await charges.getByRole("button", { name: "Save delivery charges" }).click();
+  await expect(charges.getByRole("status")).toHaveText("Delivery charges saved.");
+  await page.reload();
+  await expect(fee).toHaveValue("77");
+
+  const messages = formWith(page, "thanksHeading");
+  await messages.getByLabel("Show the delivery time").check();
+  await messages.locator('[name="deliveryTime"]').fill("Settings test {min}-{max}");
+  await messages.getByRole("button", { name: "Save messages" }).click();
+  await expect(messages.getByRole("status")).toBeVisible();
+  expect((await setting("storefront.ui")).ticker.text).toBe("Settings test bar");
+
+  await page.goto("/product/sample-silicone-phone-case");
+  await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
+  await page.goto("/checkout");
+  await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
+  await expect(page.getByText(/৭৭|77/).first()).toBeVisible();
+  await expect(page.getByText(/Settings test \d/).first()).toBeVisible();
+});
+
+test("checkout: payment limits are validated and saved together", async ({ page }) => {
+  await signIn(page);
+  await open(page, "checkout");
+  const form = formWith(page, "max_cod");
+  await form.evaluate((f: HTMLFormElement) => (f.noValidate = true));
+  await form.locator('[name="vat"]').fill("99");
+  await form.getByRole("button", { name: "Save checkout settings" }).click();
+  await expect(form.getByRole("alert")).toContainText("VAT");
+  await form.locator('[name="vat"]').fill("0");
+  await form.locator('[name="max_cod"]').fill("40000");
+  await form.getByRole("button", { name: "Save checkout settings" }).click();
+  await expect(form.getByRole("status")).toBeVisible();
+  const rules = await setting("checkout.rules");
+  expect(rules.max_cod_total).toBe(4_000_000);
+  expect(rules).toHaveProperty("allow_guest_checkout");
+  await form.locator('[name="cod"]').uncheck();
+  page.once("dialog", (d) => d.dismiss());
+  await form.getByRole("button", { name: "Save checkout settings" }).click();
+  expect((await setting("checkout.payment_methods")).cod).toBe(true);
+});
+
+test("seo: title, share picture and Tag Manager are in the page the visitor gets", async ({ page }) => {
+  await signIn(page);
+  await open(page, "seo");
+  const seo = formWith(page, "defaultTitle");
+  await seo.locator('[name="defaultTitle"]').fill("Settings test title");
+  await seo.getByLabel("Upload default share picture").setInputFiles("public/samples/kettle.jpg");
+  await expect(seo.locator('[name="ogImageUrl"]')).toHaveValue(/site-media/);
+  await seo.getByRole("button", { name: "Save search settings" }).click();
+  await expect(seo.getByRole("status")).toBeVisible();
+  const gtm = formWith(page, "gtmId");
+  await gtm.locator('[name="gtmEnabled"]').check();
+  await gtm.locator('[name="gtmId"]').fill("<script>");
+  await gtm.getByRole("button", { name: "Save tracking settings" }).click();
+  await expect(gtm.getByRole("alert")).toContainText("GTM-");
+  const visitor = await page.context().browser()!.newContext();
+  const shop = await visitor.newPage();
+  await shop.goto("/");
+  await expect(shop).toHaveTitle("Settings test title");
+  await expect(shop.locator('meta[property="og:image"]')).toHaveAttribute("content", /site-media/);
+  await visitor.close();
+});
+
+test("status sections open, and never show a secret", async ({ page }) => {
+  await signIn(page);
+  for (const [tab, text] of [
+    ["couriers", "Delivery update token (webhook)"],
+    ["notifications", "Not available yet"],
+    ["security", "Limits against misuse"],
+    ["performance", "System health"],
+    ["fraud", "Last 30 days"],
+    ["backup", "Running version"],
+  ]) {
+    await open(page, tab);
+    await expect(page.getByText(text).first()).toBeVisible();
+    const html = await page.content();
+    for (const k of ["STEADFAST_API_KEY", "STEADFAST_SECRET_KEY", "FRAUDCHECKER_API_KEY", "SUPABASE_SECRET_KEY"])
+      if (process.env[k]) expect(html).not.toContain(process.env[k]);
+    expect(html).not.toMatch(/mock-(api|secret)-?key/i);
+  }
+  await open(page, "performance");
+  await page.getByRole("button", { name: "Refresh the storefront now" }).click();
+  await expect(page.getByText("The next visit to each page loads fresh data.")).toBeVisible();
+});
+
+test("backup: pausing stops new orders and reopening allows them; only a Super Admin can do it", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await signIn(page, "admin");
+  await open(page, "backup");
+  await expect(page.getByRole("switch", { name: /Pause new orders/ })).toBeDisabled();
+
+  // The shopper is already on a filled-in checkout page when orders are paused.
+  const shop = await (await browser.newContext()).newPage();
+  await shop.goto("/product/sample-silicone-phone-case");
+  await shop.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
+  await shop.goto("/checkout");
+  await shop.locator("#co-name").fill("Pause Tester");
+  await shop.locator("#co-phone").fill("01799000123");
+  await shop.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
+  await shop.locator("#co-address").fill("House 10, Road 5, Dhanmondi");
+  await expect(shop.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
+
+  const orders = async () =>
+    Number((await query("select count(*) from public.orders where customer_name = 'Pause Tester'"))[0].count);
+  const earlier = await orders();
+  const boss = await (await browser.newContext()).newPage();
+  await signIn(boss);
+  boss.on("dialog", (d) => d.accept());
+  await open(boss, "backup");
+  const form = formWith(boss, "ordersPaused");
+  await form.getByRole("switch").check();
+  await form.locator('[name="message"]').fill("Settings test pause");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("status")).toHaveText("New orders are paused now.");
+
+  await shop.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
+  await expect(shop.getByText("Settings test pause").first()).toBeVisible();
+  expect(await orders()).toBe(earlier);
+  await boss.goto("/");
+  await expect(boss.getByText("Settings test pause")).toBeVisible();
+
+  await open(boss, "backup");
+  await form.getByRole("switch").uncheck();
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("status")).toHaveText("The shop is taking orders.");
+  await shop.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
+  await expect.poll(orders, { timeout: 20_000 }).toBe(earlier + 1);
+  await shop.context().close();
+  await boss.context().close();
+});
+
+test("staff without the settings permission can't open it", async ({ page }) => {
+  await signIn(page, "support");
+  await open(page, "backup");
+  await expect(page.getByText(/have access/).first()).toBeVisible();
+});
+
+test("phone: every section fits a small screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  test.setTimeout(90_000);
+  await signIn(page);
+  await open(page, "general");
+  const links = page.getByRole("navigation", { name: "Settings sections" }).getByRole("link");
+  await expect(links).toHaveCount(10);
+  const hrefs = await links.evaluateAll((a) => a.map((x) => x.getAttribute("href")!));
+  for (const href of hrefs) {
+    await page.goto(href);
+    await expect(page.locator("main h2:visible, h2:visible").first()).toBeVisible();
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect([href, over]).toEqual([href, 0]);
+    // The chosen section is scrolled into view in the row at the top.
+    await expect(page.locator('nav[aria-label="Settings sections"] [aria-current="page"]:visible')).toBeInViewport({
+      ratio: 0.9,
+    });
+  }
+});

@@ -12,7 +12,15 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: brand.seo.defaultTitle, template: brand.seo.titleTemplate },
     description: brand.seo.defaultDescription,
     applicationName: brand.name,
-    openGraph: { siteName: brand.name, type: "website", locale: "en_US" },
+    // Set here, not as app/icon.png: a file in app/ would always win over the icon chosen in Settings.
+    icons: { icon: brand.logo.iconUrl ?? "/icon.png", apple: brand.logo.iconUrl ?? "/apple-icon.png" },
+    openGraph: {
+      siteName: brand.name,
+      type: "website",
+      locale: "en_US",
+      ...(brand.seo.ogImageUrl ? { images: [brand.seo.ogImageUrl] } : {}),
+    },
+    ...(brand.seo.ogImageUrl ? { twitter: { card: "summary_large_image", images: [brand.seo.ogImageUrl] } } : {}),
   };
 }
 

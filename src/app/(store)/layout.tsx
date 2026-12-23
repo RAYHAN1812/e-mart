@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { MobileTabBar } from "@/components/store/mobile-tab-bar";
+import { OrdersPausedNotice } from "@/components/store/orders-paused-notice";
 import { SiteFooter } from "@/components/store/site-footer";
 import { SiteHeader } from "@/components/store/site-header";
 import { Toaster } from "@/components/store/toaster";
@@ -17,6 +18,9 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       >
         Skip to content
       </a>
+      <Suspense fallback={null}>
+        <OrdersPausedNotice />
+      </Suspense>
       <SiteHeader />
       <main id="main" className="flex-1">
         <UiTextBoundary>{children}</UiTextBoundary>
