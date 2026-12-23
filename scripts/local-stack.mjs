@@ -5,7 +5,7 @@
 import { createHmac } from "node:crypto";
 import { spawn } from "node:child_process";
 import http from "node:http";
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import pg from "pg";
 
@@ -156,111 +156,140 @@ async function auth(req, res) {
   return send(res, 404, { msg: `Not available in the local stack: ${path}` });
 }
 
-// Minimal stand-in for Supabase Storage, so photo uploads work on this computer.
-// Files go to .local-storage/<bucket>/<path>. Uploads need a signed-in staff member with the
-// same permission the real storage policies ask for; reads are public, like the real public buckets.
+// Minimal stand-in for Supabase Storage, so photo uploads work on this computer. Files go to
+// .local-storage/<bucket>/<path>. As in the real one, every file has a row in storage.objects, and the storage rules of
+// the database updates decide who may store, see or remove it. Reads are public, like the real public buckets.
 const storageRoot = resolve(process.env.LOCAL_STORAGE_DIR ?? ".local-storage");
-const bucketPermission = { "product-media": "products.write", "site-media": "content.write" };
+const publicBuckets = ["product-media", "site-media"];
 const imageTypes = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", avif: "image/avif" };
-const safePath = (p) => /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.(jpg|jpeg|png|webp|avif)$/.test(p) && !p.includes("..");
+const typeOf = (path) => imageTypes[path.split(".").pop()];
+const safePath = (p) => /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.(jpg|jpeg|png|webp|avif)$/.test(p);
+const problem = (res, status, code, message) => send(res, status, { statusCode: String(status), error: code, message });
 
-/** The server's own key may use every bucket; a signed-in person needs the permission the real storage rules ask for. */
-async function mayUseBucket(claims, permission) {
-  if (claims?.role === "service_role") return true;
-  if (!claims?.sub) return false;
+/** Runs `work` as the person or key behind the request, so the storage rules apply. Undone when it throws. */
+async function asCaller(claims, work) {
   const c = await adminDb.connect();
   try {
     await c.query("begin");
-    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
-    return (await c.query("select public.has_permission($1) as ok", [permission])).rows[0]?.ok === true;
-  } finally {
+    await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims ?? { role: "anon" })]);
+    await c.query(`set local role ${["authenticated", "service_role"].includes(claims?.role) ? claims.role : "anon"}`);
+    const out = await work((sql, args) => c.query(sql, args).then((r) => r.rows));
+    await c.query("commit");
+    return out;
+  } catch (e) {
     await c.query("rollback");
+    throw e;
+  } finally {
     c.release();
   }
 }
 
+async function readBytes(req, url) {
+  const request = new Request(url, { method: req.method, headers: req.headers, body: req, duplex: "half" });
+  if (!String(req.headers["content-type"] ?? "").startsWith("multipart/form-data"))
+    return { bytes: Buffer.from(await request.arrayBuffer()), type: req.headers["content-type"] };
+  const file = [...(await request.formData()).values()].find((v) => typeof v === "object" && "arrayBuffer" in v);
+  return { bytes: file ? Buffer.from(await file.arrayBuffer()) : null, type: file?.type };
+}
+
 async function storage(req, res) {
   const url = new URL(req.url, "http://local");
-  const pub = url.pathname.match(/^\/storage\/v1\/object\/public\/([a-z-]+)\/(.+)$/);
-  if (pub && (req.method === "GET" || req.method === "HEAD")) {
-    const [, bucket, path] = pub;
-    if (!bucketPermission[bucket] || !safePath(path)) return send(res, 404, { message: "Not found" });
-    try {
-      const data = await readFile(join(storageRoot, bucket, path));
-      res.writeHead(200, {
-        "content-type": imageTypes[path.split(".").pop()],
-        "cache-control": "public, max-age=31536000, immutable",
-        "x-content-type-options": "nosniff",
-      });
-      return res.end(req.method === "HEAD" ? undefined : data);
-    } catch {
-      return send(res, 404, { message: "Not found" });
-    }
-  }
+  const [, kind, bucket, path = ""] =
+    url.pathname.match(/^\/storage\/v1\/object(?:\/(public|list|info))?\/([a-z]+-[a-z]+)(?:\/(.+))?$/) ?? [];
   const claims = verify(String(req.headers.authorization ?? "").replace(/^Bearer /i, ""));
-  const listing = url.pathname.match(/^\/storage\/v1\/object\/list\/([a-z-]+)$/);
-  const file = url.pathname.match(/^\/storage\/v1\/object\/([a-z-]+)\/(.+)$/);
-  const bucket = (listing ?? file)?.[1];
-  if (url.pathname === "/storage/v1/bucket" && req.method === "GET") {
-    if (claims?.role !== "service_role") return send(res, 403, { message: "Not allowed" });
+  const read = () => readFile(join(storageRoot, bucket, path)).catch(() => null);
+  if (url.pathname === "/storage/v1/bucket" && req.method === "GET")
     return send(
       res,
       200,
-      Object.keys(bucketPermission).map((id) => ({ id, name: id, public: true })),
+      await asCaller(claims, (q) => q("select * from storage.buckets where id = any ($1)", [publicBuckets])),
     );
+  if (!bucket || !publicBuckets.includes(bucket)) return problem(res, 404, "Bucket not found", "Bucket not found");
+  if (path && !safePath(path)) return problem(res, 400, "InvalidKey", "Invalid key");
+
+  if (kind === "public" && (req.method === "GET" || req.method === "HEAD")) {
+    const data = await read();
+    if (!data) return problem(res, 400, "not_found", "Object not found");
+    res.writeHead(200, {
+      "content-type": typeOf(path),
+      "cache-control": "public, max-age=31536000, immutable",
+      "x-content-type-options": "nosniff",
+    });
+    return res.end(req.method === "HEAD" ? undefined : data);
   }
-  if (!bucket || !bucketPermission[bucket]) return send(res, 404, { message: "Not available in the local stack" });
-  if (!(await mayUseBucket(claims, bucketPermission[bucket]))) return send(res, 403, { message: "Not allowed" });
-  if (listing && req.method === "POST") {
+  if (kind === "list" && req.method === "POST") {
     const { prefix = "", limit = 100, offset = 0 } = await readJson(req);
-    const folder = join(storageRoot, bucket, prefix);
-    if (!folder.startsWith(join(storageRoot, bucket))) return send(res, 400, { message: "Bad path" });
-    const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
-    const page = entries.sort((a, b) => (a.name < b.name ? -1 : 1)).slice(offset, offset + limit);
-    return send(
-      res,
-      200,
-      await Promise.all(
-        page.map(async (e) => {
-          if (e.isDirectory()) return { name: e.name, id: null, updated_at: null, metadata: null };
-          const { size, mtime } = await stat(join(folder, e.name));
-          const metadata = { size, mimetype: imageTypes[e.name.split(".").pop()], cacheControl: "max-age=31536000" };
-          return { name: e.name, id: `${bucket}/${prefix}/${e.name}`, updated_at: mtime.toISOString(), metadata };
-        }),
-      ),
+    const start = prefix ? `${prefix.replace(/\/+$/, "")}/` : "";
+    const rows = await asCaller(claims, (q) =>
+      q("select * from storage.objects where bucket_id = $1 and starts_with(name, $2) order by name", [bucket, start]),
     );
+    const entries = new Map();
+    for (const r of rows) {
+      const [name, ...deeper] = r.name.slice(start.length).split("/");
+      entries.set(name, deeper.length ? { name, id: null, metadata: null } : { ...r, name });
+    }
+    return send(res, 200, [...entries.values()].slice(offset, offset + limit));
   }
-  const path = file?.[2] ?? "";
-  if (!safePath(path)) return send(res, 400, { message: "Unsupported file name" });
+  if (req.method === "DELETE") {
+    const { prefixes = [] } = path ? { prefixes: [path] } : await readJson(req);
+    const gone = await asCaller(claims, (q) =>
+      q("delete from storage.objects where bucket_id = $1 and name = any ($2) returning *", [bucket, prefixes]),
+    );
+    for (const { name } of gone) if (safePath(name)) await rm(join(storageRoot, bucket, name), { force: true });
+    return send(res, 200, gone);
+  }
+  if (!path) return problem(res, 404, "not_found", "Not found");
   if (req.method === "GET") {
-    const data = await readFile(join(storageRoot, bucket, path)).catch(() => null);
-    if (!data) return send(res, 404, { message: "Not found" });
-    res.writeHead(200, { "content-type": imageTypes[path.split(".").pop()] });
+    const [row] = await asCaller(claims, (q) =>
+      q("select * from storage.objects where bucket_id = $1 and name = $2", [bucket, path]),
+    );
+    const data = row && (await read());
+    if (!data) return problem(res, 404, "NoSuchKey", "Object not found");
+    if (kind === "info") return send(res, 200, { ...row, bucket_id: bucket, size: data.length });
+    res.writeHead(200, { "content-type": typeOf(path) });
     return res.end(data);
   }
-  if (req.method !== "POST" && req.method !== "PUT") return send(res, 405, { message: "Not available" });
-  const request = new Request(url, { method: req.method, headers: req.headers, body: req, duplex: "half" });
-  let bytes;
-  if (String(req.headers["content-type"] ?? "").startsWith("multipart/form-data")) {
-    const form = await request.formData();
-    const file = [...form.values()].find((v) => typeof v === "object" && "arrayBuffer" in v);
-    bytes = file ? Buffer.from(await file.arrayBuffer()) : null;
-  } else {
-    bytes = Buffer.from(await request.arrayBuffer());
-  }
-  if (!bytes?.length || bytes.length > 5 * 1024 * 1024)
-    return send(res, 400, { message: "Images must be 5 MB or smaller" });
-  const target = join(storageRoot, bucket, path);
-  if (!target.startsWith(storageRoot)) return send(res, 400, { message: "Bad path" });
-  await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, bytes);
+  if (req.method !== "POST" && req.method !== "PUT") return problem(res, 405, "not_allowed", "Not available");
+
+  const { bytes, type } = await readBytes(req, url);
+  const [rules] = (await adminDb.query("select * from storage.buckets where id = $1", [bucket])).rows;
+  if (!rules) return problem(res, 404, "Bucket not found", "Bucket not found");
+  if (!bytes?.length || bytes.length > Number(rules.file_size_limit))
+    return problem(res, 413, "Payload too large", "The object exceeded the maximum allowed size");
+  if (!rules.allowed_mime_types.includes(type))
+    return problem(res, 415, "invalid_mime_type", `mime type ${type} is not supported`);
+  const again = req.method === "PUT" || req.headers["x-upsert"] === "true";
+  await asCaller(claims, async (q) => {
+    await q(
+      `insert into storage.objects (bucket_id, name, metadata) values ($1, $2, $3)
+       ${again ? "on conflict (bucket_id, name) do update set metadata = excluded.metadata, updated_at = now()" : ""}`,
+      [bucket, path, { size: bytes.length, mimetype: type, cacheControl: "max-age=31536000" }],
+    );
+    const target = join(storageRoot, bucket, path);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, bytes);
+  });
   return send(res, 200, { Key: `${bucket}/${path}`, Id: path });
+}
+
+/** The answers the real storage gives when the database says no. */
+function storageFailed(res, e) {
+  if (e.code === "42501") return problem(res, 403, "Unauthorized", "new row violates row-level security policy");
+  if (e.code === "23505") return problem(res, 409, "Duplicate", "The resource already exists");
+  if (e.code === "42P01" || e.code === "3F000")
+    return problem(
+      res,
+      503,
+      "storage_missing",
+      "This local database is older than picture storage: run pnpm local:reset",
+    );
+  return problem(res, 500, "Internal", String(e));
 }
 
 http
   .createServer((req, res) => {
     if (req.url.startsWith("/storage/v1")) {
-      storage(req, res).catch((e) => send(res, 500, { message: String(e) }));
+      storage(req, res).catch((e) => storageFailed(res, e));
       return;
     }
     if (req.url.startsWith("/auth/v1")) {

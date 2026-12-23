@@ -118,7 +118,12 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
     );
   const trail = categoryTrail(categories, product.category.id);
   const images = product.images
-    .map((i) => ({ url: mediaUrl(i.storage_path)!, alt: i.alt || product.name }))
+    .map((i) => ({
+      url: mediaUrl(i.storage_path)!,
+      alt: i.alt || product.name,
+      caption: i.caption,
+      description: i.description,
+    }))
     .filter((i) => i.url);
   const groups = [...new Set(product.specs.map((s) => s.group_name))];
   const prices = product.variants.map((v) => product.flash.find((f) => f.variant_id === v.id)?.sale_price ?? v.price);

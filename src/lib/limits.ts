@@ -22,6 +22,7 @@ export const LIMITS = {
   "api-ip": { max: 200, seconds: 10, label: "Search and product list requests from one network" },
   review: { max: 5, seconds: 3600, label: "Reviews from one account" },
   "newsletter-ip": { max: 30, seconds: 3600, label: "Newsletter sign-ups from one network" },
+  media: { max: 600, seconds: 3600, label: "Pictures added by one staff member" },
   verification_recheck: { max: 10, seconds: 3600, label: "History rechecks by one staff member" },
 } as const;
 export type LimitName = keyof typeof LIMITS;

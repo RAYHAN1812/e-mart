@@ -1,7 +1,7 @@
 import { lookup, type LookupAddress } from "node:dns";
 import { get, type RequestOptions } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
-import { checkImage, MAX_IMAGE_BYTES, tooBig } from "./uploads";
+import { checkImage, MAX_IMAGE_BYTES, tooBig, type CheckedImage } from "./uploads";
 
 const range = (family: "ipv4" | "ipv6", ...nets: [string, number][]) => {
   const list = new BlockList();
@@ -100,7 +100,7 @@ function assertPublic(u: URL) {
  */
 export async function fetchRemoteImage(
   raw: string,
-): Promise<{ file: File; type: string; ext: string } | { error: string }> {
+): Promise<CheckedImage | { error: string }> {
   try {
     let url = new URL(raw.trim());
     for (let hop = 0; hop <= REDIRECTS; hop++) {

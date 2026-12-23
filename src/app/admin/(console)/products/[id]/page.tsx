@@ -11,22 +11,22 @@ import { requirePermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Edit product" };
 
-export default function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
+export default function EditProductPage({ params, searchParams }: PageProps<"/admin/products/[id]">) {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <Link href="/admin/products" className="text-sm text-primary hover:underline">
         Products
       </Link>
       <Suspense fallback={<Skeleton className="h-[70vh]" />}>
-        <Editor params={params} />
+        <Editor params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Editor({ params }: Pick<PageProps<"/admin/products/[id]">, "params">) {
+async function Editor({ params, searchParams }: PageProps<"/admin/products/[id]">) {
   const ctx = await requirePermission("products.read");
-  const { id } = await params;
+  const [{ id }, { created }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [product, categories, brands] = await Promise.all([
     getProductForEdit(id),
@@ -53,6 +53,7 @@ async function Editor({ params }: Pick<PageProps<"/admin/products/[id]">, "param
       {can(ctx, "products.write") ? (
         <ProductEditor
           product={product}
+          created={created !== undefined}
           categories={categories}
           brands={brands}
           canSetStock={can(ctx, "inventory.write")}

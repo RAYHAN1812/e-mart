@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronRight,
   EyeOff,
-  ImagePlus,
   Layers,
   Package,
   Plus,
@@ -13,10 +12,9 @@ import {
   Trash2,
   Truck,
 } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { saveProduct, uploadProductImage, type ProductInput } from "@/app/admin/(console)/products/actions";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { saveProduct, type ProductInput } from "@/app/admin/(console)/products/actions";
 import { Button } from "@/components/ui/button";
 import type { EditableProduct, Option } from "@/lib/admin/catalog";
 import { detectPricingMode, parseTakaToPaisa, productSchema, type PricingMode } from "@/lib/admin/product-validation";
@@ -32,10 +30,11 @@ import {
   type TextStyle,
   type TextStyles,
 } from "@/lib/catalog/text-style";
-import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
-import { sendPhoto } from "@/lib/photo-upload";
+import { tryAction } from "@/lib/try-action";
+import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { cn } from "@/lib/utils";
+import { pictureInput, picturesOf, ProductPictures } from "./product-pictures";
 
 type VariantDraft = {
   id?: string;
@@ -131,13 +130,71 @@ function formatSkuBase(slug: string, fallback: string): string {
   return base || "ITEM";
 }
 
+const modeOf = (product: EditableProduct | null): PricingMode =>
+  product ? detectPricingMode(product.package_select, product.variants) : "single";
+
+const chargesDelivery = (product: EditableProduct | null) =>
+  !(
+    product &&
+    product.delivery_fee_inside === 0 &&
+    product.delivery_fee_outside === 0 &&
+    (product.extra_delivery_fee ?? 0) === 0
+  );
+
+const textsOf = (product: EditableProduct | null) => ({
+  name: product?.name ?? "",
+  slug: product?.slug ?? "",
+  slugTouched: !!product,
+  category_id: product?.category_id ?? "",
+  brand_id: product?.brand_id ?? "",
+  short_description: product?.short_description ?? "",
+  description: product?.description ?? "",
+  status: product?.status ?? "draft",
+  is_featured: product?.is_featured ?? false,
+  text_style: (product?.text_style ?? {}) as TextStyles,
+  status_line: product?.status_line ?? "",
+  estimated_delivery_line: product?.estimated_delivery_line ?? "",
+  warranty: product?.warranty ?? "",
+  delivery_note: product?.delivery_note ?? "",
+  extra_delivery_fee: takaStr(product?.extra_delivery_fee ?? 0),
+  delivery_fee_inside: takaStr(product?.delivery_fee_inside),
+  delivery_fee_outside: takaStr(product?.delivery_fee_outside),
+  free_delivery_min_qty: product?.free_delivery_min_qty ? String(product.free_delivery_min_qty) : "",
+  seo_title: product?.seo_title ?? "",
+  seo_description: product?.seo_description ?? "",
+});
+
+const variantsOf = (product: EditableProduct | null): VariantDraft[] =>
+  (product?.variants.length ? product.variants : [null]).map((v) => ({
+    id: v?.id,
+    sku: v?.sku ?? "",
+    title: v?.title ?? "Default",
+    options: v ? optionsStr(v.options) : "",
+    qty: v?.options._qty ?? "",
+    note: v?.options._note ?? "",
+    badge: v?.options._badge ?? "",
+    free: v?.options._free_delivery === "1",
+    price: takaStr(v?.price),
+    compare: takaStr(v?.compare_at_price),
+    cost: takaStr(v?.cost_price),
+    is_default: v?.is_default ?? true,
+    threshold: String(v?.low_stock_threshold ?? 5),
+    track: v?.track_inventory ?? true,
+    on_hand: v?.on_hand,
+    reserved: v?.reserved,
+    initial: "",
+  }));
+
 export function ProductEditor({
-  product,
+  product: loaded,
+  created = false,
   categories,
   brands,
   canSetStock,
 }: {
   product: EditableProduct | null;
+  /** The product was made a moment ago, on the page for new products. */
+  created?: boolean;
   categories: Option[];
   brands: Option[];
   canSetStock: boolean;
@@ -145,80 +202,61 @@ export function ProductEditor({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(created);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedWarning(dirty && !pending);
+  useEffect(() => {
+    // The address without "created", so a refresh doesn't say it again.
+    if (created) window.history.replaceState(null, "", window.location.pathname);
+  }, [created]);
 
-  const initialMode: PricingMode = product ? detectPricingMode(product.package_select, product.variants) : "single";
-  const initialFreeDelivery =
-    product != null &&
-    product.delivery_fee_inside === 0 &&
-    product.delivery_fee_outside === 0 &&
-    (product.extra_delivery_fee ?? 0) === 0;
-
-  const [pricingMode, setPricingMode] = useState<PricingMode>(initialMode);
-  const [deliveryEnabled, setDeliveryEnabled] = useState(!initialFreeDelivery);
+  /** What is stored, as far as this page knows: the start of the form, and what "Undo changes" goes back to. */
+  const [product, setProduct] = useState(loaded);
+  const [pricingMode, setPricingMode] = useState(() => modeOf(loaded));
+  const [deliveryEnabled, setDeliveryEnabled] = useState(() => chargesDelivery(loaded));
   const [openStyleKeys, setOpenStyleKeys] = useState<Record<string, boolean>>({ name: true });
+  const [p, setP] = useState(() => textsOf(loaded));
+  const [variants, showVariants] = useState(() => variantsOf(loaded));
+  const [pictures, showPictures] = useState(() => picturesOf(loaded));
+  const [picturesChanged, setPicturesChanged] = useState(false);
+  const [picturesBusy, setPicturesBusy] = useState(false);
+  const uploaded = useRef<string[]>([]);
+  const [specs, showSpecs] = useState(loaded?.specs ?? []);
 
-  const [p, setP] = useState(() => ({
-    name: product?.name ?? "",
-    slug: product?.slug ?? "",
-    slugTouched: !!product,
-    category_id: product?.category_id ?? "",
-    brand_id: product?.brand_id ?? "",
-    short_description: product?.short_description ?? "",
-    description: product?.description ?? "",
-    status: product?.status ?? "draft",
-    is_featured: product?.is_featured ?? false,
-    text_style: (product?.text_style ?? {}) as TextStyles,
-    status_line: product?.status_line ?? "",
-    estimated_delivery_line: product?.estimated_delivery_line ?? "",
-    warranty: product?.warranty ?? "",
-    delivery_note: product?.delivery_note ?? "",
-    extra_delivery_fee: takaStr(product?.extra_delivery_fee ?? 0),
-    delivery_fee_inside: takaStr(product?.delivery_fee_inside),
-    delivery_fee_outside: takaStr(product?.delivery_fee_outside),
-    free_delivery_min_qty: product?.free_delivery_min_qty ? String(product.free_delivery_min_qty) : "",
-    seo_title: product?.seo_title ?? "",
-    seo_description: product?.seo_description ?? "",
-  }));
-
-  const [variants, setVariants] = useState<VariantDraft[]>(() =>
-    (product?.variants.length ? product.variants : [null]).map((v) => ({
-      id: v?.id,
-      sku: v?.sku ?? "",
-      title: v?.title ?? "Default",
-      options: v ? optionsStr(v.options) : "",
-      qty: v?.options._qty ?? "",
-      note: v?.options._note ?? "",
-      badge: v?.options._badge ?? "",
-      free: v?.options._free_delivery === "1",
-      price: takaStr(v?.price),
-      compare: takaStr(v?.compare_at_price),
-      cost: takaStr(v?.cost_price),
-      is_default: v?.is_default ?? true,
-      threshold: String(v?.low_stock_threshold ?? 5),
-      track: v?.track_inventory ?? true,
-      on_hand: v?.on_hand,
-      reserved: v?.reserved,
-      initial: "",
-    })),
-  );
-
-  const [images, setImages] = useState(product?.images ?? []);
-  const [specs, setSpecs] = useState(product?.specs ?? []);
-  const [newImage, setNewImage] = useState("");
-  const [uploading, setUploading] = useState(false);
+  const show = (from: EditableProduct | null) => {
+    setProduct(from);
+    setPricingMode(modeOf(from));
+    setDeliveryEnabled(chargesDelivery(from));
+    setP(textsOf(from));
+    showVariants(variantsOf(from));
+    showPictures(picturesOf(from));
+    showSpecs(from?.specs ?? []);
+    setPicturesChanged(false);
+    setDirty(false);
+    setError(null);
+  };
+  const touch = () => {
+    setSaved(false);
+    setError(null);
+    setDirty(true);
+  };
+  const setVariants: typeof showVariants = (next) => {
+    touch();
+    showVariants(next);
+  };
+  const setSpecs: typeof showSpecs = (next) => {
+    touch();
+    showSpecs(next);
+  };
 
   const isPackageMode = pricingMode === "package" || pricingMode === "quantity";
 
   const set = <K extends keyof typeof p>(k: K, v: (typeof p)[K]) => {
-    setSaved(false);
-    setError(null);
+    touch();
     setP((s) => ({ ...s, [k]: v, ...(k === "name" && !s.slugTouched ? { slug: slugify(String(v)) } : {}) }));
   };
 
   const setVariant = (i: number, patch: Partial<VariantDraft>) => {
-    setSaved(false);
-    setError(null);
     setVariants((vs) =>
       vs.map((v, j) => (j === i ? { ...v, ...patch } : patch.is_default ? { ...v, is_default: false } : v)),
     );
@@ -232,8 +270,7 @@ export function ProductEditor({
   };
 
   const switchMode = (nextMode: PricingMode) => {
-    setSaved(false);
-    setError(null);
+    touch();
     setPricingMode(nextMode);
     if (nextMode === "quantity") {
       setVariants((vs) =>
@@ -254,8 +291,6 @@ export function ProductEditor({
   };
 
   const addQuantityPresets = () => {
-    setSaved(false);
-    setError(null);
     const first = variants[0];
     const baseSku = formatSkuBase(p.slug, p.name);
     const basePrice = parseTakaToPaisa(first?.price ?? "");
@@ -283,8 +318,6 @@ export function ProductEditor({
   };
 
   const addVariantOrPackage = () => {
-    setSaved(false);
-    setError(null);
     setVariants((vs) => {
       const first = vs[0];
       const taken = new Set(vs.map((v) => v.sku.toLowerCase()));
@@ -324,8 +357,7 @@ export function ProductEditor({
   };
 
   const toggleDeliveryEnabled = (enabled: boolean) => {
-    setSaved(false);
-    setError(null);
+    touch();
     setDeliveryEnabled(enabled);
     if (!enabled) {
       setP((s) => ({
@@ -346,6 +378,7 @@ export function ProductEditor({
   const submit = () => {
     setError(null);
     setSaved(false);
+    if (picturesBusy) return setError("Wait a moment: the pictures are still being added.");
 
     // Parse & strictly validate all money fields before building ProductInput
     const parsedVariants: ProductInput["variants"] = [];
@@ -446,7 +479,9 @@ export function ProductEditor({
       seo_title: p.seo_title,
       seo_description: p.seo_description,
       variants: parsedVariants,
-      images,
+      images: picturesChanged || !product ? pictures.map(pictureInput) : undefined,
+      removed_images: product?.images.map((i) => i.id).filter((id) => !pictures.some((x) => x.id === id)),
+      unused_files: uploaded.current.filter((path) => !pictures.some((x) => x.storage_path === path)),
       specs: specs.filter((s) => s.label.trim() && s.value.trim()),
     };
 
@@ -456,20 +491,17 @@ export function ProductEditor({
     }
 
     start(async () => {
-      const res = await saveProduct(check.data);
-      if (res.error) return setError(res.error);
+      const res = await tryAction(saveProduct(check.data));
+      if (res.error || !("savedId" in res)) return setError(res.error ?? "The product couldn't be saved.");
+      uploaded.current = [];
+      setDirty(false);
+      if (!product) return router.replace(`/admin/products/${res.savedId}?created=1`);
+      // From here on the form shows what is stored, so new packages and pictures have their ids for the next save.
+      if (res.product) show(res.product);
+      else window.location.reload();
       setSaved(true);
-      if (!product && res.savedId) router.replace(`/admin/products/${res.savedId}`);
-      else router.refresh();
+      router.refresh();
     });
-  };
-
-  const upload = async (file: File) => {
-    setUploading(true);
-    const res = await sendPhoto(file, uploadProductImage);
-    setUploading(false);
-    if (res.error) setError(res.error);
-    else if (res.path) setImages((im) => [...im, { storage_path: res.path!, alt: "" }]);
   };
 
   const modeCards: { id: PricingMode; title: string; desc: string; icon: React.ReactNode }[] = [
@@ -566,98 +598,18 @@ export function ProductEditor({
         {/* 2. Product Images */}
         <Section
           title="Images"
-          hint="First image is the main cover. When multiple images exist, the gallery slides automatically on mobile and desktop. JPG, PNG, WebP or AVIF, up to 5 MB."
+          hint="The first picture is the main one. In the shop the gallery slides by itself. JPG, PNG, WebP or AVIF; large photos are made smaller before they are sent."
         >
-          {images.length ? (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {images.map((im, i) => (
-                <li key={`${im.storage_path}-${i}`} className="space-y-1.5">
-                  <div className="relative aspect-square overflow-hidden rounded-md border bg-secondary">
-                    {mediaUrl(im.storage_path) ? (
-                      <Image
-                        src={mediaUrl(im.storage_path)!}
-                        alt=""
-                        fill
-                        sizes="160px"
-                        className="object-cover"
-                        unoptimized={im.storage_path.startsWith("http")}
-                      />
-                    ) : null}
-                    {i === 0 ? (
-                      <span className="absolute top-1.5 left-1.5 rounded bg-card px-1.5 py-0.5 text-xs font-medium shadow-xs">
-                        Main
-                      </span>
-                    ) : null}
-                  </div>
-                  <input
-                    className={cn(field, "h-8 text-xs")}
-                    placeholder="Alt text (describe image)"
-                    value={im.alt}
-                    onChange={(e) => setImages((l) => l.map((x, j) => (j === i ? { ...x, alt: e.target.value } : x)))}
-                    aria-label={`Alt text for image ${i + 1}`}
-                  />
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      className="rounded border p-1 hover:bg-secondary disabled:opacity-30"
-                      disabled={i === 0}
-                      onClick={() => setImages((l) => move(l, i, -1))}
-                      aria-label="Move earlier"
-                    >
-                      <ArrowUp className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      className="rounded border p-1 hover:bg-secondary disabled:opacity-30"
-                      disabled={i === images.length - 1}
-                      onClick={() => setImages((l) => move(l, i, 1))}
-                      aria-label="Move later"
-                    >
-                      <ArrowDown className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      className="ml-auto rounded border p-1 text-destructive hover:bg-destructive/5"
-                      onClick={() => setImages((l) => l.filter((_, j) => j !== i))}
-                      aria-label="Remove image"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm hover:bg-secondary">
-              <ImagePlus className="size-4" aria-hidden="true" /> {uploading ? "Uploading…" : "Upload image"}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/avif"
-                className="sr-only"
-                onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
-              />
-            </label>
-            <span className="text-xs text-muted-foreground">or</span>
-            <input
-              className={cn(field, "w-64")}
-              placeholder="Paste an image path or URL"
-              value={newImage}
-              onChange={(e) => setNewImage(e.target.value)}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!newImage.trim()}
-              onClick={() => {
-                setImages((l) => [...l, { storage_path: newImage.trim(), alt: "" }]);
-                setNewImage("");
-              }}
-            >
-              Add
-            </Button>
-          </div>
+          <ProductPictures
+            pictures={pictures}
+            onChange={(change) => {
+              touch();
+              setPicturesChanged(true);
+              showPictures(change);
+            }}
+            onUploaded={(path) => uploaded.current.push(path)}
+            onBusy={setPicturesBusy}
+          />
         </Section>
 
         {/* 3. Pricing, Packages & Quantity Tiers */}
@@ -1344,15 +1296,20 @@ export function ProductEditor({
                 role="status"
                 className="rounded-md border border-success/40 bg-success/5 p-2.5 text-sm font-medium text-success"
               >
-                Saved successfully.
+                {created && product === loaded ? "The product was created." : "Saved successfully."}
               </p>
             ) : null}
-            <Button type="submit" className="w-full" disabled={pending}>
-              {pending ? "Saving…" : product ? "Save changes" : "Create product"}
+            <Button type="submit" className="w-full" disabled={pending || picturesBusy}>
+              {pending ? "Saving…" : picturesBusy ? "Adding pictures…" : product ? "Save changes" : "Create product"}
             </Button>
-            {product && p.status === "active" ? (
+            {dirty && product && !pending ? (
+              <Button type="button" variant="ghost" size="sm" className="w-full" onClick={() => show(product)}>
+                Undo all changes since the last save
+              </Button>
+            ) : null}
+            {product?.status === "active" ? (
               <a
-                href={`/product/${p.slug}`}
+                href={`/product/${product.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="block text-center text-sm text-primary hover:underline"

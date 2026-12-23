@@ -499,7 +499,8 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
     seo_title: "",
     seo_description: "",
     specs: [],
-    images: p.images.map((path) => ({ storage_path: path, alt: p.name })),
+    images: p.images,
+    unused_files: p.unused_files,
     variants: pkgs.map((x, i) => ({
       sku: packageSku(suffix, i),
       title: x.label,

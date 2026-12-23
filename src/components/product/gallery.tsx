@@ -6,8 +6,18 @@ import { Modal } from "@/components/store/modal";
 import { cn } from "@/lib/utils";
 import { bnNum } from "@/lib/bn";
 
-export type GalleryImage = { url: string; alt: string };
+export type GalleryImage = { url: string; alt: string; caption?: string | null; description?: string | null };
 export type GalleryVideo = { provider: string; url: string; title: string | null };
+
+/** The words the shop wrote with a picture. */
+function Words({ image: { caption, description } }: { image: GalleryImage }) {
+  return (
+    <>
+      {caption ? <p className="font-medium">{caption}</p> : null}
+      {description ? <p className="text-sm whitespace-pre-line opacity-80">{description}</p> : null}
+    </>
+  );
+}
 
 function embedUrl(v: GalleryVideo): string | null {
   if (v.provider === "youtube") {
@@ -163,8 +173,13 @@ export function ProductGallery({
               backdropClassName="bg-black/85"
               className="inset-0 grid place-items-center p-4"
             >
-              <div className="relative h-full max-h-[90dvh] w-full max-w-4xl touch-pinch-zoom overflow-auto">
-                <Image src={current.url} alt={current.alt} fill sizes="100vw" className="object-contain" />
+              <div className="flex h-full max-h-[90dvh] w-full max-w-4xl flex-col gap-3">
+                <div className="relative min-h-0 flex-1 touch-pinch-zoom overflow-auto">
+                  <Image src={current.url} alt={current.alt} fill sizes="100vw" className="object-contain" />
+                </div>
+                <div className="max-h-[30dvh] overflow-y-auto text-center text-white">
+                  <Words image={current} />
+                </div>
               </div>
               <button
                 type="button"
@@ -199,6 +214,16 @@ export function ProductGallery({
             )}
           </div>
         )}
+        {images.some((i) => i.caption || i.description) ? (
+          // All in one place, so the page below doesn't jump when the next picture has fewer words.
+          <div className="mt-3 grid text-center">
+            {images.map((image, i) => (
+              <div key={i} className={cn("col-start-1 row-start-1", i !== index && "invisible")}>
+                <Words image={image} />
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   );

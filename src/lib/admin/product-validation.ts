@@ -3,6 +3,9 @@ import { z } from "zod";
 export const PRICING_MODES = ["single", "package", "quantity"] as const;
 export type PricingMode = (typeof PRICING_MODES)[number];
 
+/** Pictures one product can have. The database has the same limit. */
+export const MAX_PICTURES = 20;
+
 /** Maximum money value in paisa (10,000,000 taka = 1,000,000,000 paisa). */
 export const MAX_PRICE_PAISA = 1_000_000_000;
 /** Maximum delivery charge in paisa (100,000 taka = 10,000,000 paisa). */
@@ -53,6 +56,24 @@ export const variantSchema = z.object({
   initial_stock: z.number().int().min(0).max(1_000_000).optional(),
 });
 
+const dots = z.number().int().positive().max(100_000).nullable().optional();
+export const pictureSchema = z.object({
+  /** Its row in the database. Stays the same when the picture is moved, edited or replaced. */
+  id: z.string().uuid().optional(),
+  storage_path: z.string().trim().min(1).max(500),
+  alt: text(200),
+  caption: text(160).optional(),
+  description: text(600).optional(),
+  width: dots,
+  height: dots,
+});
+export type PictureInput = z.infer<typeof pictureSchema>;
+const twice = "The same picture is in the list twice. Delete one of them.";
+export const picturesSchema = z
+  .array(pictureSchema)
+  .max(MAX_PICTURES, `A product can have up to ${MAX_PICTURES} pictures`)
+  .refine((all) => new Set(all.map((p) => p.storage_path)).size === all.length, twice);
+
 export const productSchema = z
   .object({
     id: z.string().uuid().optional(),
@@ -83,7 +104,12 @@ export const productSchema = z
     seo_title: text(70),
     seo_description: text(170),
     variants: z.array(variantSchema).min(1, "Add at least one variant or package").max(100),
-    images: z.array(z.object({ storage_path: z.string().trim().min(1).max(500), alt: text(200) })).max(20),
+    // Left out when the pictures weren't touched, so saving a price can't change them.
+    images: picturesSchema.optional(),
+    /** Rows of pictures that were deleted. A picture in neither list was added by a colleague in the meantime: it stays. */
+    removed_images: z.array(z.string().uuid()).max(200).optional(),
+    /** Files that were uploaded while editing but aren't used after all. */
+    unused_files: z.array(z.string().max(500)).max(200).optional(),
     specs: z.array(z.object({ group_name: text(60), label: text(80), value: text(300) })).max(100),
   })
   .superRefine((p, ctx) => {
