@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { bnDigits, bnNum } from "@/lib/bn";
+import { textOf, type LandingTexts } from "@/lib/landing/texts";
 
 function parts(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -24,6 +25,7 @@ export function LandingCountdown({
   label = "অফার শেষ হতে বাকি",
   accentColor = "#DC2626",
   textColor = "#FFFFFF",
+  texts,
 }: {
   mode: "fixed" | "evergreen";
   endsAt?: string | null;
@@ -32,6 +34,8 @@ export function LandingCountdown({
   label?: string;
   accentColor?: string;
   textColor?: string;
+  /** The page's own wording of the units. */
+  texts?: LandingTexts;
 }) {
   const [targetMs, setTargetMs] = useState<number | null>(null);
   const [now, setNow] = useState<number | null>(null);
@@ -74,10 +78,10 @@ export function LandingCountdown({
   const { d, h, m, s } = parts(remaining);
   const pad = (n: number) => String(n).padStart(2, "0");
   const units = [
-    ...(d > 0 ? [[bnNum(d), "Days"] as const] : []),
-    [bnDigits(pad(h)), "Hrs"] as const,
-    [bnDigits(pad(m)), "Min"] as const,
-    [bnDigits(pad(s)), "Sec"] as const,
+    ...(d > 0 ? [[bnNum(d), "cd_days"] as const] : []),
+    [bnDigits(pad(h)), "cd_hours"] as const,
+    [bnDigits(pad(m)), "cd_minutes"] as const,
+    [bnDigits(pad(s)), "cd_seconds"] as const,
   ];
 
   return (
@@ -86,7 +90,11 @@ export function LandingCountdown({
       aria-label={`${label} ${d ? `${d} days ` : ""}${h} hours ${m} minutes ${s} seconds`}
       className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-start"
     >
-      {label ? <span className="text-xs font-semibold tracking-wide uppercase opacity-80">{label}</span> : null}
+      {label ? (
+        <span data-lp="countdown" className="text-xs font-semibold tracking-wide uppercase opacity-80">
+          {label}
+        </span>
+      ) : null}
       <div className="flex items-center gap-1.5">
         {units.map(([val, unit], i) => (
           <div key={unit} className="flex items-center gap-1.5">
@@ -100,7 +108,11 @@ export function LandingCountdown({
               style={{ backgroundColor: accentColor, color: textColor }}
             >
               <span className="text-base leading-tight font-bold tabular-nums">{val}</span>
-              <span className="text-[10px] leading-none opacity-85">{unit}</span>
+              {textOf(texts, unit) ? (
+                <span data-lp={unit} className="text-[10px] leading-none opacity-85">
+                  {textOf(texts, unit)}
+                </span>
+              ) : null}
             </div>
           </div>
         ))}

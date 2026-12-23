@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isBdPhone, quoteErrorText } from "@/lib/checkout/messages";
 import type { CheckoutField, LandingCheckout } from "@/lib/landing/config";
+import { LANDING_TEXTS, ownMessage, rawText, textOf, type LandingTexts } from "@/lib/landing/texts";
 import { formatBDT } from "@/lib/money";
 import { readAttribution, resetSessionId, sessionId } from "@/lib/stores/attribution";
 import {
@@ -24,8 +25,6 @@ import { OrderSuccess, type Placed } from "./order-success";
 import { OrderSummary } from "./order-summary";
 import { useQuote } from "./use-quote";
 import { useUiText } from "@/components/ui-settings-provider";
-
-const offlineText = "ইন্টারনেট সংযোগে সমস্যা হয়েছে। আপনার তথ্য ঠিক আছে, আবার অর্ডার বাটনে চাপুন।";
 
 type Item = { variant_id: string; quantity: number; landing?: string; pack?: string };
 
@@ -43,20 +42,54 @@ export const CHECKOUT_HEADING = "mb-4 text-center font-sans text-2xl font-bold";
 const STANDARD_ORDER: CheckoutField[] = ["name", "phone", "address", "area", "note"];
 
 /** What a shopper sees when the order was received but is waiting for our team. Never any detail about why. */
-export function ReceivedNotice({ message }: { message: string }) {
+export function ReceivedNotice({ message, texts }: { message: string; texts?: LandingTexts }) {
+  const heading = textOf(texts, "received_heading");
   return (
     <div role="status" className="rounded-lg border bg-card p-6 text-center font-sans">
-      <p className="text-lg font-bold">ধন্যবাদ!</p>
-      <p className="mt-2 text-muted-foreground">{message}</p>
+      {heading ? (
+        <p data-lp="received_heading" className="text-lg font-bold">
+          {heading}
+        </p>
+      ) : null}
+      <p data-lp="received_message" className="mt-2 whitespace-pre-line text-muted-foreground">
+        {textOf(texts, "received_message", { shop: message })}
+      </p>
     </div>
   );
 }
 
-const policy = (href: string, label: string) => (
-  <a href={href} target="_blank" className="underline underline-offset-2 hover:text-foreground">
-    {label}
-  </a>
-);
+const POLICIES = {
+  terms: ["co_terms_link", "/terms"],
+  returns: ["co_returns_link", "/return-refund-policy"],
+  privacy: ["co_privacy_link", "/privacy-policy"],
+} as const;
+
+/** The terms line, with links in the place of {terms}, {returns} and {privacy}. */
+function TermsLine({ texts }: { texts?: LandingTexts }) {
+  const line = rawText(texts, "co_terms");
+  if (!line) return null;
+  return (
+    <p data-co="terms" data-lp="co_terms" className="text-center text-xs leading-relaxed text-muted-foreground">
+      {line.split(/(\{(?:terms|returns|privacy)\})/).map((part, i) => {
+        const policy = i % 2 ? POLICIES[part.slice(1, -1) as keyof typeof POLICIES] : null;
+        if (!policy) return part;
+        const label = textOf(texts, policy[0]);
+        // These open beside the form, so nothing typed is lost.
+        return label ? (
+          <a
+            key={i}
+            href={policy[1]}
+            target="_blank"
+            data-lp={policy[0]}
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            {label}
+          </a>
+        ) : null;
+      })}
+    </p>
+  );
+}
 
 export function CheckoutForm({
   items,
@@ -75,6 +108,8 @@ export function CheckoutForm({
   started = true,
   design,
   preview,
+  texts,
+  shownName,
 }: {
   items: Item[];
   methods: Record<string, boolean>;
@@ -98,6 +133,9 @@ export function CheckoutForm({
   started?: boolean;
   /** Wording, order and optional fields of a landing page's form. Its colours and sizes are CSS (section-style.ts). */
   design?: LandingCheckout;
+  /** A landing page's own wording of labels and messages, and its own name for the product. */
+  texts?: LandingTexts;
+  shownName?: string;
   /**
    * For staff: the form looks and answers like the real one, with this total, but it saves, counts and orders nothing.
    */
@@ -143,11 +181,11 @@ export function CheckoutForm({
   const calculating = !latest.failed && !quote?.errors.length && (!quote?.zone || quoting || !inSync);
   /** Why the order can't be placed right now, or null when the total stands. */
   const notYet = quote?.errors[0]
-    ? (quoteErrorText[quote.errors[0].code] ?? "এই পণ্যগুলো এখন অর্ডার করা যাচ্ছে না।")
+    ? ownMessage(texts, quoteErrorText[quote.errors[0].code] ?? LANDING_TEXTS.err_other)
     : latest.failed
-      ? offlineText
+      ? textOf(texts, "err_offline")
       : calculating
-        ? "মোট দাম হিসাব হচ্ছে, একটু অপেক্ষা করুন।"
+        ? textOf(texts, "msg_calculating")
         : null;
   const draftKey = useRef<string | null>(null);
   /** An invisible field people never fill; simple bots do. */
@@ -324,13 +362,13 @@ export function CheckoutForm({
 
   const validate = useCallback(() => {
     const e: Record<string, string> = {};
-    if (contact.name.trim().length < 2) e.name = "আপনার নাম লিখুন";
-    if (!isBdPhone(contact.phone)) e.phone = "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)";
-    if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = "সঠিক ইমেইল ঠিকানা দিন";
-    if (address.address.trim().length < 5) e.address = "আপনার সম্পূর্ণ ঠিকানা লিখুন";
-    if (!address.district) e.district = "ডেলিভারি এলাকা নির্বাচন করুন";
+    if (contact.name.trim().length < 2) e.name = textOf(texts, "err_name");
+    if (!isBdPhone(contact.phone)) e.phone = textOf(texts, "err_phone");
+    if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = textOf(texts, "err_email");
+    if (address.address.trim().length < 5) e.address = textOf(texts, "err_address");
+    if (!address.district) e.district = textOf(texts, "err_area");
     return e;
-  }, [contact, address]);
+  }, [contact, address, texts]);
 
   const order = design?.order ?? STANDARD_ORDER;
   const submit = (ev: React.FormEvent) => {
@@ -375,7 +413,7 @@ export function CheckoutForm({
         trap: trap.current?.value || undefined,
       }).catch(() => null);
       if (!res) {
-        setFormError(offlineText);
+        setFormError(textOf(texts, "err_offline"));
         return;
       }
       if (res.ok) {
@@ -395,8 +433,8 @@ export function CheckoutForm({
         return;
       }
       if (res.quote) setQuote(res.quote);
-      if (res.field) setErrors((x) => ({ ...x, [res.field!]: res.error }));
-      setFormError(res.error);
+      if (res.field) setErrors((x) => ({ ...x, [res.field!]: ownMessage(texts, res.error) }));
+      setFormError(ownMessage(texts, res.error));
     });
   };
 
@@ -410,7 +448,11 @@ export function CheckoutForm({
   const summaryTitle = design?.summary_title ?? (landing ? "অর্ডার সারাংশ" : "অর্ডারের সারসংক্ষেপ");
   const summary = (
     <div data-co="box" className="rounded-lg border bg-card p-4">
-      {summaryTitle ? <h2 className="mb-4 font-sans text-xl font-bold">{summaryTitle}</h2> : null}
+      {summaryTitle ? (
+        <h2 data-lp="co_summary_title" className="mb-4 font-sans text-xl font-bold">
+          {summaryTitle}
+        </h2>
+      ) : null}
       <OrderSummary
         quote={quote}
         items={items}
@@ -420,13 +462,19 @@ export function CheckoutForm({
         onRemove={removeLine}
         deliveryTime={uiText.deliveryTime}
         freeText={landing?.freeText}
+        texts={texts}
+        shownName={shownName}
       />
     </div>
   );
 
   /** A label left blank is not shown, but a screen reader still says what the box is for. */
   const label = (field: string, own: string | undefined, standard: string, required = false) => (
-    <Label htmlFor={`${idPrefix}-${field}`} className={cn("text-base font-semibold", own === "" && "sr-only")}>
+    <Label
+      data-lp={`co_label co_label_${field}`}
+      htmlFor={`${idPrefix}-${field}`}
+      className={cn("text-base font-semibold", own === "" && "sr-only")}
+    >
       {own || standard}
       {required ? <span className="text-destructive">*</span> : null}
     </Label>
@@ -456,6 +504,7 @@ export function CheckoutForm({
       fees={fees ? (liveFees ?? fees) : undefined}
       landing={landing}
       texts={design}
+      own={texts}
     />
   );
   const fields: Partial<Record<CheckoutField, ReactNode>> = {
@@ -524,8 +573,8 @@ export function CheckoutForm({
       ) : null,
   };
 
-  if (placed) return <OrderSuccess placed={placed} />;
-  if (received) return <ReceivedNotice message={received} />;
+  if (placed) return <OrderSuccess placed={placed} texts={texts} shownName={shownName} />;
+  if (received) return <ReceivedNotice message={received} texts={texts} />;
 
   /** The summary stands beside the fields on larger screens, and between the fields and the button on phones. */
   const beside = summaryPosition === "inline" && design?.desktop_layout === "side";
@@ -534,7 +583,7 @@ export function CheckoutForm({
   const finish = (
     <>
       {design?.instructions ? (
-        <p data-co="text" className="text-sm leading-relaxed whitespace-pre-line">
+        <p data-co="text" data-lp="co_text" className="text-sm leading-relaxed whitespace-pre-line">
           {design.instructions}
         </p>
       ) : null}
@@ -549,12 +598,13 @@ export function CheckoutForm({
           )}
         >
           {/* Never placed by itself once the total is there: the shopper sees the amount first. */}
-          {early ? (notYet ?? `মোট ${formatBDT(quote?.total ?? 0)}। অর্ডার নিশ্চিত করতে আবার চাপুন।`) : formError}
+          {early ? (notYet ?? textOf(texts, "msg_confirm", { total: formatBDT(quote?.total ?? 0) })) : formError}
         </p>
       ) : null}
 
       <Button
         type="submit"
+        data-lp="co_button"
         variant="accent"
         size="lg"
         className="h-12 w-full text-base font-bold whitespace-normal"
@@ -562,14 +612,10 @@ export function CheckoutForm({
       >
         {placing ? <Loader2 className="animate-spin" aria-hidden /> : null}
         {placing
-          ? "অর্ডার হচ্ছে…"
+          ? textOf(texts, "msg_placing")
           : `${design?.button_text || "অর্ডার নিশ্চিত করুন"}${quote?.zone && design?.button_total !== false ? ` (${formatBDT(quote.total)})` : ""}`}
       </Button>
-      {/* These open beside the form, so nothing typed is lost. */}
-      <p data-co="terms" className="text-center text-xs leading-relaxed text-muted-foreground">
-        অর্ডার করলে আপনি আমাদের {policy("/terms", "শর্তাবলী")} ও {policy("/return-refund-policy", "রিটার্ন পলিসি")} মেনে
-        নিচ্ছেন। আপনার তথ্য কীভাবে ব্যবহার হয়: {policy("/privacy-policy", "গোপনীয়তা নীতি")}।
-      </p>
+      <TermsLine texts={texts} />
     </>
   );
 

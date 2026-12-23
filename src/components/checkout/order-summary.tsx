@@ -4,6 +4,7 @@ import { bnPlace } from "@/lib/bd-locations-bn";
 import { bnNum } from "@/lib/bn";
 import type { Quote } from "@/lib/checkout/types";
 import { mediaUrl } from "@/lib/media";
+import { areaText, rawText, textOf, type LandingTexts } from "@/lib/landing/texts";
 import { formatBDT } from "@/lib/money";
 import { MAX_QTY } from "@/lib/stores/cart";
 import { defaultUiSettings, fillTemplate } from "@/lib/ui-settings/defaults";
@@ -17,7 +18,12 @@ export function OrderSummary({
   onRemove,
   freeText,
   deliveryTime = defaultUiSettings.texts.deliveryTime,
+  texts,
+  shownName,
 }: {
+  /** A landing page's own wording, and its own name for the product. */
+  texts?: LandingTexts;
+  shownName?: string;
   /** Wording of the delivery time line, from admin Settings ({min} and {max} are filled in). */
   deliveryTime?: string;
   quote: Quote | null;
@@ -43,18 +49,28 @@ export function OrderSummary({
         aria-busy="true"
       >
         <p role="status" className="text-center text-sm">
-          {failed ? "মোট দাম আনা যাচ্ছে না। আবার চেষ্টা করা হচ্ছে…" : null}
+          {failed ? textOf(texts, "msg_loading_total") : null}
         </p>
       </div>
     );
   const hasZone = !!quote.zone;
+  const area = !quote.zone ? "" : areaText(texts, quote.zone.code, bnPlace(quote.zone.name));
+  const quantityText = rawText(texts, "sum_quantity");
+  const subtotalText = textOf(texts, "sum_subtotal");
+  const free = freeText ?? textOf(texts, "sum_free");
+  const offer = textOf(texts, "sum_offer");
   // Show a changed quantity and its price at once (display only; the database re-quotes and decides the real total).
   const want = new Map(items?.map((i) => [i.variant_id, i.quantity]));
   const lines = quote.lines
     .filter((l) => !items || want.has(l.variant_id))
     .map((l) => {
       const quantity = want.get(l.variant_id) ?? l.quantity;
-      return { ...l, quantity, line_total: quantity === l.quantity ? l.line_total : l.unit_price * quantity };
+      return {
+        ...l,
+        name: shownName ?? l.name,
+        quantity,
+        line_total: quantity === l.quantity ? l.line_total : l.unit_price * quantity,
+      };
     });
   const stale = lines.some((l) => l.quantity !== quote.lines.find((q) => q.variant_id === l.variant_id)?.quantity);
   const subtotal = stale ? lines.reduce((n, l) => n + l.line_total, 0) : quote.subtotal;
@@ -70,12 +86,18 @@ export function OrderSummary({
                 {src ? <Image src={src} alt="" fill sizes="80px" className="object-cover" /> : null}
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-                <p className="line-clamp-2 font-semibold">{l.name}</p>
+                <p data-lp="co_product" className="line-clamp-2 font-semibold">
+                  {l.name}
+                </p>
                 {l.variant_title && l.variant_title !== "Default" ? (
                   <p className="text-muted-foreground">{l.variant_title}</p>
                 ) : null}
                 <p className="font-bold text-primary tabular-nums">{formatBDT(l.line_total)}</p>
-                {!onQuantity ? <p className="text-muted-foreground">পরিমাণ: {bnNum(l.quantity)}</p> : null}
+                {!onQuantity && quantityText ? (
+                  <p data-lp="sum_quantity" className="text-muted-foreground">
+                    {textOf(texts, "sum_quantity", { quantity: bnNum(l.quantity) })}
+                  </p>
+                ) : null}
               </div>
               {onQuantity || onRemove ? (
                 <div className="flex shrink-0 flex-col items-end justify-between gap-2">
@@ -128,40 +150,50 @@ export function OrderSummary({
         })}
       </ul>
       <dl lang="bn" className="space-y-1.5 border-t pt-3 text-sm">
-        <div className="flex justify-between">
-          <dt>পণ্যের মূল্য</dt>
-          <dd className="tabular-nums">{formatBDT(subtotal)}</dd>
-        </div>
+        {subtotalText ? (
+          <div data-lp="sum_subtotal" className="flex justify-between">
+            <dt>{subtotalText}</dt>
+            <dd className="tabular-nums">{formatBDT(subtotal)}</dd>
+          </div>
+        ) : null}
         {quote.discount > 0 ? (
-          <div className="flex justify-between text-success">
-            <dt>ছাড়{quote.coupon ? ` (${quote.coupon.code})` : ""}</dt>
+          <div data-lp="sum_discount" className="flex justify-between text-success">
+            <dt>
+              {textOf(texts, "sum_discount")}
+              {quote.coupon ? ` (${quote.coupon.code})` : ""}
+            </dt>
             <dd className="tabular-nums">-{formatBDT(quote.discount)}</dd>
           </div>
         ) : null}
         <div className="flex flex-wrap justify-between gap-y-1.5">
-          {hasZone && quote.delivery_fee === 0 && freeText === "" ? null : (
+          {hasZone && quote.delivery_fee === 0 && !free ? null : (
             <>
-              <dt>ডেলিভারি চার্জ{hasZone ? ` (${bnPlace(quote.zone!.name)})` : ""}</dt>
-              <dd className="tabular-nums">
-                {hasZone
-                  ? quote.delivery_fee === 0
-                    ? (freeText ?? "ফ্রি")
-                    : formatBDT(quote.delivery_fee)
-                  : "জেলা নির্বাচন করুন"}
+              <dt data-lp="sum_delivery">{textOf(texts, "sum_delivery", { area })}</dt>
+              <dd
+                data-lp={!hasZone ? "sum_choose_area" : quote.delivery_fee === 0 ? "sum_free" : "sum_delivery"}
+                className="tabular-nums"
+              >
+                {!hasZone
+                  ? textOf(texts, "sum_choose_area")
+                  : quote.delivery_fee === 0
+                    ? free
+                    : formatBDT(quote.delivery_fee)}
               </dd>
             </>
           )}
-          {hasZone && quote.free_delivery_offer && freeText === undefined ? (
-            <dd className="w-full text-xs font-medium text-success">ফ্রি ডেলিভারি অফার প্রযোজ্য</dd>
+          {hasZone && quote.free_delivery_offer && freeText === undefined && offer ? (
+            <dd data-lp="sum_offer" className="w-full text-xs font-medium text-success">
+              {offer}
+            </dd>
           ) : null}
           {hasZone && deliveryTime.trim() ? (
-            <dd className="w-full text-xs text-muted-foreground">
+            <dd data-lp="sum_time" className="w-full text-xs text-muted-foreground">
               {fillTemplate(deliveryTime, { min: bnNum(quote.zone!.min_days), max: bnNum(quote.zone!.max_days) })}
             </dd>
           ) : null}
         </div>
-        <div className="flex justify-between border-t pt-2 text-base font-bold">
-          <dt>সর্বমোট</dt>
+        <div data-lp="sum_total" className="flex justify-between border-t pt-2 text-base font-bold">
+          <dt>{textOf(texts, "sum_total")}</dt>
           <dd className="tabular-nums">{formatBDT(total)}</dd>
         </div>
       </dl>

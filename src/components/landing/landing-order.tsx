@@ -9,10 +9,14 @@ import type { LandingCheckout, LandingDelivery, PricingTier } from "@/lib/landin
 import type { LandingVariant as Variant } from "@/lib/landing/prices";
 import { packVariant } from "@/lib/landing/packs";
 import { bnNum } from "@/lib/bn";
+import { LANDING_TEXTS, rawText, textOf, type LandingTexts } from "@/lib/landing/texts";
 import { formatBDT } from "@/lib/money";
 import { rememberedCheckout } from "@/lib/stores/checkout-memory";
 import { takaOf, track, type TrackedItem } from "@/lib/tracking/data-layer";
 import { cn } from "@/lib/utils";
+
+/** Which label a pack gets that can't be ordered. */
+const stockKey = (v: Variant) => (v.available > 0 ? "pack_low_stock" : "pack_sold_out");
 
 /** True when checkout charges no delivery for this many pieces. */
 const isFree = (v: Variant, qty: number) => v.free_from !== null && qty >= v.free_from;
@@ -40,6 +44,8 @@ export function LandingOrder({
   product,
   design,
   picture = null,
+  texts: own,
+  shownName,
 }: {
   variants: Variant[];
   methods: Record<string, boolean>;
@@ -57,6 +63,10 @@ export function LandingOrder({
   showDeliveryTime?: boolean;
   /** Wording and look of the order form on this page. */
   design?: LandingCheckout;
+  /** The page's own wording of its labels and messages. */
+  texts?: LandingTexts;
+  /** The product's name on this page, when it has its own. Orders still record the real product. */
+  shownName?: string;
   /** The product's picture, for the order summary of the preview. */
   picture?: string | null;
   /** Preview for staff: everything works like on the live page, but nothing is saved, counted or ordered. */
@@ -66,8 +76,8 @@ export function LandingOrder({
   /** The product as ads and analytics know it. */
   product?: { id: string; name: string; category?: string };
 }) {
-  const texts = { freeText: delivery?.custom ? delivery.free_text : undefined, note: delivery?.note };
-  const freeBadge = texts.freeText ?? "ফ্রি ডেলিভারি";
+  const deliveryTexts = { freeText: delivery?.custom ? delivery.free_text : undefined, note: delivery?.note };
+  const freeBadge = deliveryTexts.freeText ?? textOf(own, "free_badge");
   const inStock = variants.filter((v) => v.available > 0);
   const firstInStock = inStock[0] ?? variants[0];
 
@@ -186,8 +196,11 @@ export function LandingOrder({
 
   if (!firstInStock || !inStock.length) {
     return (
-      <p className="rounded-xl border bg-card p-6 text-center font-medium text-foreground">
-        দুঃখিত, পণ্যটি এখন স্টকে নেই।
+      <p
+        data-lp="out_of_stock"
+        className="rounded-xl border bg-card p-6 text-center font-medium whitespace-pre-line text-foreground"
+      >
+        {textOf(own, "out_of_stock")}
       </p>
     );
   }
@@ -228,10 +241,11 @@ export function LandingOrder({
       total: price + charge,
       zone: {
         id: "preview",
-        code: "preview",
+        code: inside ? "dhaka_city" : "outside_dhaka",
         name: (inside ? fees?.insideName : fees?.outsideName) ?? "",
-        min_days: 0,
-        max_days: 0,
+        // Sample days, so staff see the delivery time line.
+        min_days: 1,
+        max_days: 3,
         free_shipping_threshold: null,
       },
       coupon: null,
@@ -240,11 +254,27 @@ export function LandingOrder({
     };
   };
 
+  const packLine = !chosen
+    ? qty > 1
+      ? { key: "chosen_count", text: textOf(own, "chosen_count", { quantity: qty, price: formatBDT(unitPrice) }) }
+      : { key: "chosen_label", text: textOf(own, "chosen_label") }
+    : {
+        key: "chosen_pack",
+        text:
+          qty > 1
+            ? textOf(own, "chosen_pack", { pack: chosen.label, quantity: bnNum(qty) })
+            : rawText(own, "chosen_pack") && chosen.label,
+      };
+  const optionTitle = textOf(own, "option_title");
+
   return (
     <div className="space-y-5">
       {placed ? null : showPaxCards ? (
         <fieldset className="space-y-2.5">
-          <legend className={pricingTitle ? "text-sm font-semibold text-foreground" : "sr-only"}>
+          <legend
+            data-lp="pricing_title"
+            className={pricingTitle ? "text-sm font-semibold text-foreground" : "sr-only"}
+          >
             {pricingTitle || "প্যাকেজ নির্বাচন করুন"}
           </legend>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -270,6 +300,7 @@ export function LandingOrder({
                 >
                   {t.badge ? (
                     <span
+                      data-lp="package_badge"
                       className="absolute -top-2.5 right-3 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs"
                       style={{ backgroundColor: "var(--lp-secondary)" }}
                     >
@@ -283,7 +314,9 @@ export function LandingOrder({
                         {t.label}
                       </p>
                       {t.subtitle ? (
-                        <p className="text-xs whitespace-pre-line text-muted-foreground">{t.subtitle}</p>
+                        <p data-lp="package_text" className="text-xs whitespace-pre-line text-muted-foreground">
+                          {t.subtitle}
+                        </p>
                       ) : null}
                     </div>
                     <span
@@ -303,23 +336,31 @@ export function LandingOrder({
                         {formatBDT(t.total)}
                       </span>
                       {t.compareTotal ? (
-                        <span className="ml-1.5 text-xs text-muted-foreground line-through">
+                        <span data-lp="old_price" className="ml-1.5 text-xs text-muted-foreground line-through">
                           {formatBDT(t.compareTotal)}
                         </span>
                       ) : null}
                     </div>
                     {t.outOfStock ? (
-                      <span className="rounded-full bg-black/10 px-2 py-0.5 text-[11px] font-semibold text-foreground">
-                        {t.variant.available > 0 ? "পর্যাপ্ত স্টক নেই" : "স্টক শেষ"}
-                      </span>
+                      textOf(own, stockKey(t.variant)) ? (
+                        <span
+                          data-lp={stockKey(t.variant)}
+                          className="rounded-full bg-black/10 px-2 py-0.5 text-[11px] font-semibold text-foreground"
+                        >
+                          {textOf(own, stockKey(t.variant))}
+                        </span>
+                      ) : null
                     ) : t.freeDelivery && freeBadge ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                         <Truck className="size-3" aria-hidden />
-                        {freeBadge}
+                        <span data-lp="free_badge">{freeBadge}</span>
                       </span>
-                    ) : t.savings > 0 ? (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                        সাশ্রয় {formatBDT(t.savings)}
+                    ) : t.savings > 0 && textOf(own, "pack_saving") ? (
+                      <span
+                        data-lp="pack_saving"
+                        className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900"
+                      >
+                        {textOf(own, "pack_saving", { amount: formatBDT(t.savings) })}
                       </span>
                     ) : null}
                   </div>
@@ -330,7 +371,12 @@ export function LandingOrder({
         </fieldset>
       ) : variants.length > 1 ? (
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-foreground">অপশন নির্বাচন করুন</legend>
+          <legend
+            data-lp="option_title"
+            className={optionTitle ? "mb-2 text-sm font-medium text-foreground" : "sr-only"}
+          >
+            {optionTitle || LANDING_TEXTS.option_title}
+          </legend>
           <div className="flex flex-wrap gap-2">
             {variants.map((x) => (
               <button
@@ -366,33 +412,37 @@ export function LandingOrder({
         className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 text-foreground"
       >
         <div>
-          <p className="text-xs font-medium text-muted-foreground">
-            {chosen
-              ? `${chosen.label}${qty > 1 ? ` • ${bnNum(qty)} পিস` : ""}`
-              : qty > 1
-                ? `${qty} × ${formatBDT(unitPrice)}`
-                : "নির্বাচিত মূল্য"}
-          </p>
+          {packLine.text ? (
+            <p data-lp={packLine.key} className="text-xs font-medium text-muted-foreground">
+              {packLine.text}
+            </p>
+          ) : null}
           <div className="flex items-baseline gap-2">
             <p data-lp="price" className="lp-price text-2xl font-extrabold">
               {formatBDT(chosen ? chosen.total : unitPrice * qty)}
             </p>
             {chosen ? (
               chosen.compareTotal ? (
-                <p className="text-sm text-muted-foreground line-through">{formatBDT(chosen.compareTotal)}</p>
+                <p data-lp="old_price" className="text-sm text-muted-foreground line-through">
+                  {formatBDT(chosen.compareTotal)}
+                </p>
               ) : null
             ) : activeVariant.compare_at_price && activeVariant.compare_at_price > unitPrice ? (
-              <p className="text-sm text-muted-foreground line-through">
+              <p data-lp="old_price" className="text-sm text-muted-foreground line-through">
                 {formatBDT(activeVariant.compare_at_price * qty)}
               </p>
             ) : null}
           </div>
-          {priceNote?.trim() ? <p className="mt-0.5 text-xs text-muted-foreground">{priceNote.trim()}</p> : null}
+          {priceNote?.trim() ? (
+            <p data-lp="price_note" className="mt-0.5 text-xs text-muted-foreground">
+              {priceNote.trim()}
+            </p>
+          ) : null}
         </div>
         {isFree(activeVariant, qty) && freeBadge ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
             <Truck className="size-3.5" aria-hidden />
-            {freeBadge}
+            <span data-lp="free_badge">{freeBadge}</span>
           </span>
         ) : null}
       </div>
@@ -418,14 +468,17 @@ export function LandingOrder({
             Preview: you can try the form, but no order is placed.
           </p>
         ) : null}
-        <UiTextProvider {...uiText} deliveryTime={showDeliveryTime && !preview ? uiText.deliveryTime : ""}>
+        <UiTextProvider
+          {...uiText}
+          deliveryTime={showDeliveryTime ? textOf(own, "sum_time", { shop: uiText.deliveryTime }) : ""}
+        >
           {placed || !heading ? null : (
-            <h2 data-co="heading" className={CHECKOUT_HEADING}>
+            <h2 data-co="heading" data-lp="co_heading" className={CHECKOUT_HEADING}>
               {heading}
             </h2>
           )}
           {placed || !design?.description ? null : (
-            <p data-co="text" className="mb-4 text-center text-sm whitespace-pre-line">
+            <p data-co="text" data-lp="co_text" className="mb-4 text-center text-sm whitespace-pre-line">
               {design.description}
             </p>
           )}
@@ -439,7 +492,9 @@ export function LandingOrder({
             source={`landing:${slug}`}
             summaryPosition="inline"
             stayOnPage
-            landing={texts}
+            landing={deliveryTexts}
+            texts={own}
+            shownName={shownName || undefined}
             started={started}
             onPlaced={() => setPlaced(true)}
             design={design}

@@ -1,4 +1,5 @@
 import type { ElementStyle, LandingConfig, SectionType } from "./config";
+import { LANDING_TEXTS } from "./texts";
 
 /** The page elements whose typography can be changed. `key` is what the page marks with data-lp. */
 export const TYPO_ELEMENTS = [
@@ -23,10 +24,51 @@ export const TYPO_ELEMENTS = [
   { key: "banner_title", label: "Banner headings" },
   { key: "banner_text", label: "Banner text" },
   { key: "footer", label: "Footer text" },
+  { key: "countdown", label: "Countdown label", noAlign: true },
+  { key: "urgency", label: "Stock and urgency line" },
+  { key: "whatsapp", label: "WhatsApp button", noAlign: true },
+  { key: "pricing_title", label: "Packages heading" },
+  { key: "package_text", label: "Package descriptions" },
+  { key: "package_badge", label: "Package badges", noAlign: true },
+  { key: "old_price", label: "Crossed-out prices", noAlign: true },
+  { key: "price_note", label: "Note under the price" },
+  { key: "bar_name", label: "Product name in the order bar" },
+  { key: "card_name", label: "Related products: names" },
+  { key: "co_heading", label: "Order form: heading" },
+  { key: "co_text", label: "Order form: description and help" },
+  { key: "co_label", label: "Order form: all field labels" },
+  { key: "co_label_name", label: "Order form: name label" },
+  { key: "co_label_phone", label: "Order form: phone label" },
+  { key: "co_label_email", label: "Order form: email label" },
+  { key: "co_label_address", label: "Order form: address label" },
+  { key: "co_label_area", label: "Order form: delivery area label" },
+  { key: "co_label_note", label: "Order form: delivery note label" },
+  { key: "co_placeholder", label: "Order form: hints inside the boxes" },
+  { key: "co_delivery_note", label: "Order form: note under the delivery areas" },
+  { key: "co_summary_title", label: "Order summary: heading" },
+  { key: "co_product", label: "Order summary: product name" },
+  { key: "co_button", label: "Button that places the order", noAlign: true },
 ] as const;
 
 export type TypoKey = (typeof TYPO_ELEMENTS)[number]["key"];
-const KEYS = new Set<string>(TYPO_ELEMENTS.map((e) => e.key));
+const ELEMENT_KEYS = new Set<string>(TYPO_ELEMENTS.map((e) => e.key));
+/** Everything that can have a style, wider ones first: the look of one label wins over the look of all labels. */
+const KEYS = [...ELEMENT_KEYS, ...Object.keys(LANDING_TEXTS)];
+/** The kinds of text whose look the page has always set. Newer ones stand where the order form has rules of its own. */
+const FIRST_KEYS = new Set<string>(
+  TYPO_ELEMENTS.slice(
+    0,
+    TYPO_ELEMENTS.findIndex((e) => e.key === "countdown"),
+  ).map((e) => e.key),
+);
+
+/** Where the page draws a kind of text. The newer ones must win over the design of the order form (section-style.ts). */
+function selectorOf(key: string, scope: string): string {
+  if (FIRST_KEYS.has(key)) return `${scope} [data-lp=${key}]`;
+  if (key === "co_placeholder") return `${scope} .lp-checkout.lp-checkout.lp-checkout :is(input,textarea)::placeholder`;
+  if (key === "card_name") return `${scope} [data-lp=card] .t-title`;
+  return `${scope} ${`[data-lp~=${key}]`.repeat(4)}`;
+}
 
 /** Matches Tailwind's `sm` breakpoint, where the page switches from its mobile to its desktop sizes. */
 const MOBILE = "(max-width: 639.98px)";
@@ -114,8 +156,15 @@ export function landingTypographyCss(
   scope = ".lp-root",
 ): string {
   const out: string[] = [];
-  for (const [key, st] of Object.entries(t ?? {}))
-    if (KEYS.has(key)) out.push(...styleRules(`${scope} [data-lp=${key}]`, st));
+  for (const key of KEYS) {
+    const st = t?.[key];
+    if (!st) continue;
+    const sel = selectorOf(key, scope);
+    out.push(...styleRules(sel, st));
+    // A label is only as wide as its words until it gets a side to stand on.
+    if (key.startsWith("co_label") && (st.mobile.align || st.desktop.align))
+      out.push(`${sel}{display:block;width:100%}`);
+  }
   for (const s of sections) {
     if (!/^[A-Za-z0-9_-]{1,60}$/.test(s.id)) continue;
     for (const [part, st] of Object.entries(s.text_styles))

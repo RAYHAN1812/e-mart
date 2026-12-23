@@ -171,6 +171,8 @@ test("order form: staff change its texts, order and look, and an order still goe
   const v = await visit(page, 390);
   const co = v.guest.locator("#order");
   const top = async (sel: string) => (await co.locator(sel).boundingBox())!.y;
+  // The form arrives a moment after the page.
+  await expect(co.locator("#co-name")).toBeVisible();
   expect(await top("#co-phone")).toBeLessThan(await top("#co-name"));
   expect((await co.locator("#co-name").boundingBox())!.height).toBe(61);
   await expect(co).toContainText("E2E name");
@@ -186,6 +188,111 @@ test("order form: staff change its texts, order and look, and an order still goe
   await expect(co.locator("[data-order-success]")).toBeVisible({ timeout: 20_000 });
   expect(await count()).toBe(before + 1);
   await v.close();
+});
+
+test("labels, notices and messages: own words and look reach the preview, then visitors only after publishing", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await open(page);
+  const card = page.locator("#card-texts");
+  const fold = (title: string) => card.locator(`[data-text-group="${title}"] > summary`).click();
+  const field = (key: string) => card.locator(`#lt-${key}`);
+  const look = async (key: string, colour: string, phone: number, computer: number) => {
+    const row = card.locator(`[data-text=${key}]`);
+    await row.locator("details > summary").click();
+    await row
+      .getByRole("textbox", { name: /Text colour/ })
+      .last()
+      .fill(colour);
+    await row.getByLabel(/ mobile size$/).fill(String(phone));
+    await row.getByLabel(/ desktop size$/).fill(String(computer));
+  };
+  await fold("Delivery areas and order summary");
+  await field("sum_total").fill("E2E to pay");
+  await look("sum_total", "#123456", 19, 31);
+  await field("sum_subtotal").fill("");
+  await field("sum_delivery").fill("E2E courier ({area})");
+  await field("area_outside").fill("E2E far away");
+  await fold("Under the order button");
+  await field("co_terms").fill("E2E rules: {terms}.");
+  await field("co_terms_link").fill("E2E terms");
+  await fold("Messages while ordering");
+  await field("err_phone").fill("E2E wrong number");
+  // A message the customer needs goes back to the standard wording, where staff see it.
+  await field("err_name").fill("");
+  await field("err_name").blur();
+  await expect(field("err_name")).toHaveValue("আপনার নাম লিখুন");
+  await fold("Order bar, WhatsApp and footer");
+  await field("footer_copy").fill("E2E rights {brand}");
+  await field("footer_privacy").fill("");
+  await fold("After an order");
+  await field("thanks_heading").fill("E2E thank you");
+  await field("thanks_number").fill("E2E no. {number}");
+  await field("thanks_status").fill("");
+  // One label of the form gets its own look, on top of the look of all labels.
+  await page.locator("[data-typo=co_label] > summary").click();
+  await page.getByLabel("Order form: all field labels mobile size").fill("21");
+  await page.locator("[data-typo=co_label_phone] > summary").click();
+  await page.getByLabel("Order form: phone label mobile size").fill("13");
+
+  const total = (at: ReturnType<typeof preview> | Page) => at.locator(".lp-checkout [data-lp=sum_total]");
+  await expect(total(preview(page))).toContainText("E2E to pay");
+  await expect(total(preview(page))).toHaveCSS("color", "rgb(18, 52, 86)");
+
+  await button(page, "Save draft").click();
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await page.reload();
+  await expect(field("sum_total")).toHaveValue("E2E to pay");
+  await expect(field("sum_subtotal")).toHaveValue("");
+  // Visitors still have the standard words.
+  let v = await visit(page, 390);
+  await expect(total(v.guest)).toContainText("সর্বমোট");
+  await v.close();
+
+  const [before] = await query("select to_jsonb(p) - 'updated_at' p from products p where slug = 'sample-table-lamp'");
+  await publish(page);
+  v = await visit(page, 390);
+  const co = v.guest.locator("#order");
+  await expect(total(v.guest)).toContainText("E2E to pay");
+  await expect(total(v.guest)).toHaveCSS("color", "rgb(18, 52, 86)");
+  await expect(total(v.guest)).toHaveCSS("font-size", "19px");
+  await expect(co.locator("label[for=co-name]")).toHaveCSS("font-size", "21px");
+  await expect(co.locator("label[for=co-phone]")).toHaveCSS("font-size", "13px");
+  await expect(co.locator("[data-lp=sum_subtotal]")).toHaveCount(0);
+  await expect(co).toContainText("E2E courier (E2E far away)");
+  await expect(co.locator("[data-co=terms]")).toHaveText("E2E rules: E2E terms.");
+  await expect(co.locator("[data-co=terms] a")).toHaveAttribute("href", "/terms");
+  await expect(v.guest.locator("[data-lp=footer]")).toContainText("E2E rights");
+  await expect(v.guest.locator("[data-lp=footer]")).not.toContainText("Privacy");
+  expect(await noSideways(v.guest)).toBeLessThanOrEqual(0);
+  await v.guest.setViewportSize({ width: 1366, height: 900 });
+  await expect(total(v.guest)).toHaveCSS("font-size", "31px");
+  await v.guest.setViewportSize({ width: 390, height: 844 });
+
+  await co.locator("#co-name").fill("E2E Words");
+  await co.locator("#co-phone").fill("123");
+  await co.locator("#co-address").fill("House 5, Road 6, Dhanmondi, Dhaka");
+  await expect(co.locator("[aria-busy]")).toHaveAttribute("aria-busy", "false");
+  await co.locator("button[type=submit]").click();
+  await expect(co).toContainText("E2E wrong number");
+  await co.locator("#co-phone").fill("01712345697");
+  await co.locator("button[type=submit]").click();
+  const done = co.locator("[data-order-success]");
+  await expect(done).toBeVisible({ timeout: 20_000 });
+  await expect(done).toContainText("E2E thank you");
+  await expect(done).toContainText(/E2E no\. \S+/);
+  await expect(done).toContainText("E2E to pay");
+  await expect(done.locator("[data-lp=thanks_status]")).toHaveCount(0);
+  await v.close();
+  // The product itself was never touched.
+  const [after] = await query("select to_jsonb(p) - 'updated_at' p from products p where slug = 'sample-table-lamp'");
+  expect(after).toEqual(before);
+
+  await open(page);
+  await fold("Delivery areas and order summary");
+  await card.getByRole("button", { name: "Standard wording: Total" }).click();
+  await expect(field("sum_total")).toHaveValue("সর্বমোট");
 });
 
 test("a page whose product is a draft opens for staff only", async ({ page }) => {

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { LandingCountdown } from "@/components/landing/evergreen-countdown";
 import type { LandingBanner } from "@/lib/landing/config";
 import { bannerCountdown } from "@/lib/landing/layout";
+import type { LandingTexts } from "@/lib/landing/texts";
 import { mediaUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
@@ -14,12 +15,14 @@ export function LandingBannerCard({
   slug,
   now,
   early = false,
+  texts,
 }: {
   banner: LandingBanner;
   slug: string;
   now: number;
   /** The first picture on the page loads straight away; all others wait until they are near the screen. */
   early?: boolean;
+  texts?: LandingTexts;
 }) {
   const src = mediaUrl(b.image_path, "site-media");
   const phoneSrc = mediaUrl(b.mobile_image_path, "site-media");
@@ -123,6 +126,7 @@ export function LandingBannerCard({
             endsAt={cd.endsAtIso}
             storageKey={`${slug}.${b.id}`}
             label={cd.label}
+            texts={texts}
             accentColor="var(--lp-cta)"
             textColor="var(--lp-cta-ink)"
           />
