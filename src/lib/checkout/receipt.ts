@@ -105,7 +105,7 @@ export async function getReceipt(
       purchase: shouldTrackPurchase(o, currentTimeMs())
         ? {
             transactionId: o.number,
-            value: takaOf(o.grand_total),
+            value: takaOf(o.subtotal),
             shipping: takaOf(o.delivery_fee),
             items: o.order_items.map((i, n) => ({
               item_id: (i.product_id && trackIds[i.product_id]) || i.product_id || `${o.number}-${n + 1}`,

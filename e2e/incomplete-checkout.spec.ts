@@ -167,7 +167,7 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
     source: "store",
     ecommerce: {
       currency: "BDT",
-      value: o.total / 100,
+      value: o.subtotal / 100,
       transaction_id: o.number,
       shipping: o.fee / 100,
       items: [
