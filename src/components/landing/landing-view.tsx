@@ -12,11 +12,19 @@ import { ProductCard, toCardData } from "@/components/store/product-card";
 import { Rating } from "@/components/store/rating";
 import { bnDate, langOf } from "@/lib/bn";
 import type { ProductCardRow, Review } from "@/lib/catalog/types";
-import { buildVideoEmbedUrl, whatsappUrl, type LandingBanner, type LandingConfig } from "@/lib/landing/config";
-import type { LayoutSection } from "@/lib/landing/config";
+import {
+  buildVideoEmbedUrl,
+  readableTextColor,
+  whatsappUrl,
+  type LandingBanner,
+  type LandingConfig,
+  type LayoutSection,
+  type SectionStyle,
+} from "@/lib/landing/config";
 import { bannersAt, campaignOpen, resolveLayout, sectionLive } from "@/lib/landing/layout";
 import { hasBackground, landingStyleCss, landingVars, SPACING_CLASS, WIDTH_CLASS } from "@/lib/landing/section-style";
-import { landingTypographyCss } from "@/lib/landing/typography";
+import { HERO_ID, landingTypographyCss, styledSections } from "@/lib/landing/typography";
+import { stripRichText } from "@/lib/landing/rich-text";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -48,6 +56,9 @@ const CARD = "lp-card border border-[var(--lp-border)]";
 const cardStyle: CSSProperties = { backgroundColor: "var(--lp-card)", color: "var(--lp-text)" };
 const muted: CSSProperties = { color: "var(--lp-muted)" };
 const cta: CSSProperties = { backgroundColor: "var(--lp-cta)", color: "var(--lp-cta-ink)" };
+/** A button with its own colour gets the text colour that is easiest to read on it. */
+const buttonStyle = (st: SectionStyle): CSSProperties =>
+  st.button_bg ? { backgroundColor: st.button_bg, color: readableTextColor(st.button_bg) } : cta;
 const H2 = "lp-text text-center font-display text-2xl font-bold sm:text-3xl";
 const external = (url: string) =>
   url.startsWith("https://") ? { target: "_blank", rel: "noopener noreferrer" } : undefined;
@@ -134,22 +145,50 @@ export function LandingView({
       </div>
     ) : null;
 
-  const heading = (key: string, text: ReactNode) => (
-    <h2 data-lp={key} className={H2}>
-      {text}
-    </h2>
-  );
-  const orderButton = (label: string, href = "#order") => (
-    <a
-      href={href}
-      {...external(href)}
-      data-lp="cta"
-      className="lp-btn inline-flex h-11 items-center gap-2 rounded-xl px-7 text-sm font-bold shadow-xs sm:text-base"
-      style={cta}
-    >
-      {label}
-    </a>
-  );
+  /** Heading, subtitle and description of a section. A blank one leaves nothing behind. */
+  const head = (key: string, title: ReactNode, s: LayoutSection) =>
+    title || s.subtitle || s.body_html ? (
+      <div className="lp-text space-y-2 text-center">
+        {title ? (
+          <h2 data-lp={key} data-part="title" className={H2}>
+            {title}
+          </h2>
+        ) : null}
+        {s.subtitle ? (
+          <p data-lp="custom_body" data-part="subtitle" className="lp-text text-sm sm:text-base">
+            {s.subtitle}
+          </p>
+        ) : null}
+        {s.body_html ? (
+          <div
+            data-lp="custom_body"
+            data-part="body"
+            className={cn("lp-text text-sm leading-relaxed sm:text-base", s.type === "text" && "text-start")}
+          >
+            <RichTextView html={s.body_html} />
+          </div>
+        ) : null}
+      </div>
+    ) : null;
+  /** The section's own button. Without a text there is none; without a link it goes to the order form. */
+  const foot = (s: LayoutSection) => {
+    if (!s.button_label) return null;
+    const href = s.button_url || "#order";
+    return (
+      <div className="lp-actions flex justify-center pt-1">
+        <a
+          href={href}
+          {...external(href)}
+          data-lp="cta"
+          data-part="button"
+          className="lp-btn inline-flex min-h-11 items-center gap-2 rounded-xl px-7 py-1.5 text-sm font-bold shadow-xs sm:text-base"
+          style={buttonStyle(s.style)}
+        >
+          {s.button_label}
+        </a>
+      </div>
+    );
+  };
 
   const render = (s: LayoutSection): ReactNode => {
     // A section with its own background is its own frame, so it drops the white card.
@@ -160,6 +199,7 @@ export function LandingView({
       case "media":
         return video || heroImg ? (
           <div className="space-y-8 sm:space-y-10">
+            {head("custom_title", s.title, s)}
             {video ? (
               <div className={`overflow-hidden rounded-2xl bg-black shadow-lg ${CARD}`}>
                 <iframe
@@ -186,13 +226,14 @@ export function LandingView({
                 </div>
               </div>
             ) : null}
+            {foot(s)}
           </div>
         ) : null;
 
       case "trust":
         return cfg.trust.enabled && cfg.trust.items.length ? (
           <div className="space-y-4">
-            {s.title ? heading("custom_title", s.title) : null}
+            {head("custom_title", s.title, s)}
             <ul className="lp-grid grid grid-cols-1 gap-3 sm:grid-cols-3">
               {cfg.trust.items.map((item, i) => (
                 <li
@@ -207,9 +248,11 @@ export function LandingView({
                     <LandingIcon name={item.icon} className="size-5" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold">{item.title}</p>
+                    <p data-part="item" className="text-sm font-bold">
+                      {item.title}
+                    </p>
                     {item.subtitle ? (
-                      <p className="text-xs" style={muted}>
+                      <p data-part="item_text" className="text-xs" style={muted}>
                         {item.subtitle}
                       </p>
                     ) : null}
@@ -217,13 +260,14 @@ export function LandingView({
                 </li>
               ))}
             </ul>
+            {foot(s)}
           </div>
         ) : null;
 
       case "features":
         return cfg.features.items.length ? (
           <div className={cn("space-y-5", frame, !plain && "p-5 sm:p-8")} style={frameStyle}>
-            {heading("features_title", <RichTextView html={cfg.features.title_html} fallback="কেন এই পণ্যটি নিবেন?" />)}
+            {head("features_title", cfg.features.title_html && <RichTextView html={cfg.features.title_html} />, s)}
             <ul className="lp-grid grid gap-3.5 sm:grid-cols-2">
               {cfg.features.items.map((f) => (
                 <li
@@ -244,11 +288,11 @@ export function LandingView({
                     </span>
                   )}
                   <div className="min-w-0 space-y-0.5">
-                    <p data-lp="features_item" className="text-sm font-semibold sm:text-base">
+                    <p data-lp="features_item" data-part="item" className="text-sm font-semibold sm:text-base">
                       {f.title}
                     </p>
                     {f.description ? (
-                      <p className="text-xs leading-relaxed sm:text-sm" style={muted}>
+                      <p data-part="item_text" className="text-xs leading-relaxed sm:text-sm" style={muted}>
                         {f.description}
                       </p>
                     ) : null}
@@ -256,28 +300,27 @@ export function LandingView({
                 </li>
               ))}
             </ul>
-            <div className="lp-actions flex justify-center pt-1">{orderButton(data.cta_label)}</div>
+            {foot(s)}
           </div>
         ) : null;
 
       case "showcase":
         return showcase.length ? (
           <div className="space-y-4">
-            {heading(
-              "showcase_title",
-              <RichTextView html={cfg.showcase.title_html} fallback="পণ্যের ছবি ও বিস্তারিত দেখুন" />,
-            )}
+            {head("showcase_title", cfg.showcase.title_html && <RichTextView html={cfg.showcase.title_html} />, s)}
             <ShowcaseGallery images={showcase} cardBg={theme.card_bg_color} />
+            {foot(s)}
           </div>
         ) : null;
 
       case "description":
         return description ? (
           <div className={cn("space-y-3", frame, !plain && "p-5 sm:p-6")} style={frameStyle}>
-            {s.title ? heading("custom_title", s.title) : null}
+            {head("custom_title", s.title, s)}
             <div data-lp="description" className="lp-text text-sm leading-relaxed whitespace-pre-line sm:text-base">
               {description}
             </div>
+            {foot(s)}
           </div>
         ) : null;
 
@@ -303,7 +346,7 @@ export function LandingView({
             : [];
         return list.length ? (
           <div className="space-y-4">
-            {heading("reviews_title", s.title || "What customers say")}
+            {head("reviews_title", s.title, s)}
             <ul className="lp-grid grid gap-3 sm:grid-cols-2">
               {list.map((r) => (
                 <li key={r.id} className={`rounded-xl p-4 text-sm shadow-xs ${CARD}`} style={cardStyle}>
@@ -315,18 +358,23 @@ export function LandingView({
                       </span>
                     ) : null}
                   </div>
-                  {r.text ? <p className="mt-2 whitespace-pre-line">{r.text}</p> : null}
+                  {r.text ? (
+                    <p data-part="item_text" className="mt-2 whitespace-pre-line">
+                      {r.text}
+                    </p>
+                  ) : null}
                   <div className="mt-3 flex items-center gap-2">
                     {r.photo ? (
                       <Image src={r.photo} alt="" width={32} height={32} className="size-8 rounded-full object-cover" />
                     ) : null}
-                    <p className="text-xs" style={muted}>
+                    <p data-part="item" className="text-xs" style={muted}>
                       {r.by}
                     </p>
                   </div>
                 </li>
               ))}
             </ul>
+            {foot(s)}
           </div>
         ) : null;
       }
@@ -337,14 +385,29 @@ export function LandingView({
             className="lp-card rounded-2xl border-2 p-4 shadow-lg sm:p-7"
             style={{ ...cardStyle, borderColor: theme.accent_color }}
           >
-            <div className="lp-text mb-5 text-center">
-              <h2 data-lp="order_title" className="font-display text-2xl font-extrabold sm:text-3xl">
-                {s.title || "Fill in the form below to order"}
-              </h2>
-              <p className="mt-1 text-sm" style={muted}>
-                {s.subtitle || "We’ll call you to confirm the order. Pay Cash on Delivery."}
-              </p>
-            </div>
+            {s.title || s.subtitle || s.body_html ? (
+              <div className="lp-text mb-5 space-y-1 text-center">
+                {s.title ? (
+                  <h2
+                    data-lp="order_title"
+                    data-part="title"
+                    className="font-display text-2xl font-extrabold sm:text-3xl"
+                  >
+                    {s.title}
+                  </h2>
+                ) : null}
+                {s.subtitle ? (
+                  <p data-part="subtitle" className="text-sm" style={muted}>
+                    {s.subtitle}
+                  </p>
+                ) : null}
+                {s.body_html ? (
+                  <div data-part="body" className="text-sm leading-relaxed">
+                    <RichTextView html={s.body_html} />
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             {order}
           </div>
         );
@@ -353,19 +416,20 @@ export function LandingView({
         const faqs = data.faqs.filter((f) => f.enabled !== false && f.q && f.a);
         return faqs.length ? (
           <div className="space-y-3">
-            {heading("faq_title", s.title || "Frequently asked questions")}
+            {head("faq_title", s.title, s)}
             <div className="space-y-2">
               {faqs.map((f, i) => (
                 <details key={i} className={`rounded-xl p-4 shadow-xs ${CARD}`} style={cardStyle}>
-                  <summary data-lp="faq_item" className="cursor-pointer font-semibold">
+                  <summary data-lp="faq_item" data-part="item" className="cursor-pointer font-semibold">
                     {f.q}
                   </summary>
-                  <p className="mt-2 text-sm leading-relaxed whitespace-pre-line" style={muted}>
+                  <p data-part="item_text" className="mt-2 text-sm leading-relaxed whitespace-pre-line" style={muted}>
                     {f.a}
                   </p>
                 </details>
               ))}
             </div>
+            {foot(s)}
           </div>
         ) : null;
       }
@@ -374,12 +438,7 @@ export function LandingView({
         const list = blocks[s.id] ?? [];
         return list.length ? (
           <div className="space-y-4">
-            {s.title ? heading("custom_title", s.title) : null}
-            {s.subtitle ? (
-              <p data-lp="custom_body" className="lp-text text-center text-sm sm:text-base">
-                {s.subtitle}
-              </p>
-            ) : null}
+            {head("custom_title", s.title, s)}
             <ul className="lp-grid grid grid-cols-2 gap-2 text-foreground sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
               {list.map((p) => (
                 <li key={p.id}>
@@ -387,23 +446,16 @@ export function LandingView({
                 </li>
               ))}
             </ul>
+            {foot(s)}
           </div>
         ) : null;
       }
 
       case "text": {
-        const button = s.button_label && s.button_url;
-        return s.title || s.body_html || button ? (
+        return s.title || s.subtitle || s.body_html || s.button_label ? (
           <div className={cn("space-y-3", frame, !plain && "p-5 sm:p-8")} style={frameStyle}>
-            {s.title ? heading("custom_title", s.title) : null}
-            {s.body_html ? (
-              <div data-lp="custom_body" className="lp-text text-sm leading-relaxed sm:text-base">
-                <RichTextView html={s.body_html} fallback="" />
-              </div>
-            ) : null}
-            {button ? (
-              <div className="lp-actions flex justify-center pt-1">{orderButton(s.button_label, s.button_url)}</div>
-            ) : null}
+            {head("custom_title", s.title, s)}
+            {foot(s)}
           </div>
         ) : null;
       }
@@ -421,12 +473,23 @@ export function LandingView({
             className={`h-auto w-full rounded-2xl shadow-sm ${CARD}`}
           />
         );
-        return s.button_url ? (
-          <a href={s.button_url} {...external(s.button_url)} aria-label={s.image_alt || "Open link"}>
-            {img}
-          </a>
-        ) : (
-          img
+        return (
+          <div className="space-y-4">
+            {head("custom_title", s.title, s)}
+            {s.button_url ? (
+              <a
+                href={s.button_url}
+                {...external(s.button_url)}
+                aria-label={s.image_alt || "Open link"}
+                className="block"
+              >
+                {img}
+              </a>
+            ) : (
+              img
+            )}
+            {foot(s)}
+          </div>
         );
       }
       default:
@@ -434,7 +497,11 @@ export function LandingView({
     }
   };
 
-  const typoCss = landingTypographyCss(cfg.typography);
+  const hero = cfg.hero;
+  const heroSection = { id: HERO_ID, type: "hero" as const, style: hero.style };
+  const heroMuted = hero.style.text_color ?? theme.muted_color;
+  const heroHref = hero.button_url || "#order";
+  const typoCss = landingTypographyCss(cfg.typography, styledSections(cfg, shown));
 
   return (
     <div
@@ -442,8 +509,8 @@ export function LandingView({
       className={cn("lp-root flex min-h-dvh flex-col overflow-x-clip", fontClassName)}
       style={{ ...landingVars(theme), backgroundColor: theme.bg_color, color: theme.text_color } as CSSProperties}
     >
-      <style>{`${landingStyleCss(theme, shown)}\n${typoCss}`}</style>
-      {cfg.header.topper_message ? (
+      <style>{`${landingStyleCss(theme, [heroSection, ...shown])}\n${typoCss}`}</style>
+      {cfg.header.show_topper && cfg.header.topper_message ? (
         <div
           data-lp="topper"
           className="px-4 py-2 text-center text-xs font-semibold sm:text-sm"
@@ -489,96 +556,117 @@ export function LandingView({
       >
         {bannerRow(topBanners, "top")}
 
-        <section className={cn("mx-auto w-full space-y-5 px-4 text-center", WIDTH_CLASS[theme.width])}>
-          {cfg.hero.badge_text ? (
-            <div className="flex justify-center">
-              <span
-                data-lp="badge"
-                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold tracking-wide shadow-xs sm:text-sm"
-                style={{
-                  backgroundColor: `${theme.secondary_color ?? theme.accent_color}1A`,
-                  color: "var(--lp-secondary)",
-                }}
-              >
-                <Flame className="size-3.5" aria-hidden />
-                {cfg.hero.badge_text}
-              </span>
-            </div>
-          ) : null}
-
-          <h1 data-lp="headline" className="font-display text-3xl leading-tight font-extrabold sm:text-4xl lg:text-5xl">
-            <RichTextView html={cfg.hero.title_html} fallback={data.headline} />
-          </h1>
-
-          {cfg.hero.subtitle_html || data.subheadline ? (
-            <div
-              data-lp="subheadline"
-              className="mx-auto max-w-3xl text-base leading-relaxed sm:text-lg"
-              style={{ color: theme.muted_color }}
-            >
-              <RichTextView html={cfg.hero.subtitle_html} fallback={data.subheadline} />
-            </div>
-          ) : null}
-
-          {product.rating_count > 0 ? (
-            <div className="flex items-center justify-center gap-2 text-sm">
-              <Rating value={product.rating_avg} count={product.rating_count} className="text-sm" />
-              <span style={muted}>Customer reviews</span>
-            </div>
-          ) : null}
-
-          {offerText || countdownOn ? (
-            <div
-              className="lp-card mx-auto flex max-w-2xl flex-col items-center gap-3 rounded-2xl border p-4 shadow-xs"
-              style={{ backgroundColor: theme.card_bg_color, borderColor: `${theme.accent_color}33` }}
-            >
-              {offerText ? (
-                <p data-lp="offer" className="text-sm font-bold sm:text-base" style={{ color: theme.accent_color }}>
-                  {offerText}
-                </p>
+        {hero.enabled ? (
+          <SectionBox section={heroSection} theme={theme}>
+            <div className="lp-text space-y-5 text-center">
+              {cfg.hero.badge_text ? (
+                <div className="lp-actions flex justify-center">
+                  <span
+                    data-lp="badge"
+                    className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold tracking-wide shadow-xs sm:text-sm"
+                    style={{
+                      backgroundColor: `${theme.secondary_color ?? theme.accent_color}1A`,
+                      color: "var(--lp-secondary)",
+                    }}
+                  >
+                    <Flame className="size-3.5" aria-hidden />
+                    {cfg.hero.badge_text}
+                  </span>
+                </div>
               ) : null}
-              {countdownOn ? (
-                <LandingCountdown
-                  mode={cfg.countdown.mode}
-                  endsAt={countdownEnd}
-                  evergreenHours={cfg.countdown.evergreen_hours}
-                  storageKey={data.slug}
-                  label={cfg.countdown.label || "অফার শেষ হতে বাকি"}
-                  accentColor={theme.cta_bg_color}
-                  textColor={theme.cta_text_color}
-                />
+
+              <h1
+                data-lp="headline"
+                className="font-display text-3xl leading-tight font-extrabold sm:text-4xl lg:text-5xl"
+              >
+                <RichTextView html={cfg.hero.title_html} fallback={data.headline} />
+              </h1>
+
+              {cfg.hero.subtitle_html || data.subheadline ? (
+                <div
+                  data-lp="subheadline"
+                  className="mx-auto max-w-3xl text-base leading-relaxed sm:text-lg"
+                  style={{ color: heroMuted }}
+                >
+                  <RichTextView html={cfg.hero.subtitle_html} fallback={data.subheadline} />
+                </div>
+              ) : null}
+
+              {hero.description_html ? (
+                <div data-part="body" className="mx-auto max-w-3xl text-sm leading-relaxed sm:text-base">
+                  <RichTextView html={hero.description_html} />
+                </div>
+              ) : null}
+
+              {product.rating_count > 0 ? (
+                <div className="flex items-center justify-center gap-2 text-sm">
+                  <Rating value={product.rating_avg} count={product.rating_count} className="text-sm" />
+                  <span style={muted}>Customer reviews</span>
+                </div>
+              ) : null}
+
+              {offerText || countdownOn ? (
+                <div
+                  className="lp-card mx-auto flex max-w-2xl flex-col items-center gap-3 rounded-2xl border p-4 shadow-xs"
+                  style={{ backgroundColor: theme.card_bg_color, borderColor: `${theme.accent_color}33` }}
+                >
+                  {offerText ? (
+                    <p data-lp="offer" className="text-sm font-bold sm:text-base" style={{ color: theme.accent_color }}>
+                      {offerText}
+                    </p>
+                  ) : null}
+                  {countdownOn ? (
+                    <LandingCountdown
+                      mode={cfg.countdown.mode}
+                      endsAt={countdownEnd}
+                      evergreenHours={cfg.countdown.evergreen_hours}
+                      storageKey={data.slug}
+                      label={cfg.countdown.label}
+                      accentColor={theme.cta_bg_color}
+                      textColor={theme.cta_text_color}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+
+              {cfg.sections.show_stock_urgency && cfg.sections.urgency_text ? (
+                <p className="text-xs font-semibold text-amber-700 sm:text-sm">{cfg.sections.urgency_text}</p>
+              ) : null}
+
+              {hero.show_button || (waHref && hero.whatsapp_label) ? (
+                <div className="lp-actions flex flex-wrap items-center justify-center gap-3 pt-1">
+                  {hero.show_button ? (
+                    <a
+                      href={heroHref}
+                      {...external(heroHref)}
+                      data-lp="cta"
+                      data-part="button"
+                      className="lp-btn inline-flex min-h-12 items-center gap-2 rounded-xl px-8 py-1.5 text-base font-bold shadow-md sm:min-h-13 sm:px-10 sm:text-lg"
+                      style={buttonStyle(hero.style)}
+                    >
+                      <ShoppingBag className="size-5" aria-hidden />
+                      <span>{data.cta_label}</span>
+                      {heroHref === "#order" ? <ArrowDown className="size-4" aria-hidden /> : null}
+                    </a>
+                  ) : null}
+                  {waHref && hero.whatsapp_label ? (
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="lp-btn inline-flex h-12 items-center gap-2 rounded-xl bg-[#15803D] px-6 text-base font-bold text-white shadow-md sm:h-13"
+                    >
+                      <MessageCircle className="size-5" aria-hidden />
+                      <span>{hero.whatsapp_label}</span>
+                    </a>
+                  ) : null}
+                </div>
               ) : null}
             </div>
-          ) : null}
-
-          {cfg.sections.show_stock_urgency && cfg.sections.urgency_text ? (
-            <p className="text-xs font-semibold text-amber-700 sm:text-sm">{cfg.sections.urgency_text}</p>
-          ) : null}
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <a
-              href="#order"
-              data-lp="cta"
-              className="lp-btn inline-flex h-12 items-center gap-2 rounded-xl px-8 text-base font-bold shadow-md sm:h-13 sm:px-10 sm:text-lg"
-              style={cta}
-            >
-              <ShoppingBag className="size-5" aria-hidden />
-              <span>{data.cta_label}</span>
-              <ArrowDown className="size-4" aria-hidden />
-            </a>
-            {waHref ? (
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="lp-btn inline-flex h-12 items-center gap-2 rounded-xl bg-[#15803D] px-6 text-base font-bold text-white shadow-md sm:h-13"
-              >
-                <MessageCircle className="size-5" aria-hidden />
-                <span>{cfg.hero.whatsapp_label || "WhatsApp Order"}</span>
-              </a>
-            ) : null}
-          </div>
-        </section>
+          </SectionBox>
+        ) : (
+          <h1 className="sr-only">{stripRichText(hero.title_html) || data.headline}</h1>
+        )}
 
         {bannerRow(midBanners, "after_hero")}
 

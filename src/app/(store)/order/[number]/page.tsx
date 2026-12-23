@@ -110,7 +110,12 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
     );
   const trackIds = Object.fromEntries((tids ?? []).map((r) => [r.id as string, String(r.public_id ?? r.id)]));
   const ui = (await getUiSettings()).texts;
-  const days = { min: bnNum(o.delivery_min_days), max: bnNum(o.delivery_max_days) };
+  const statusText = [
+    fillTemplate(ui.statusLine, { status: statusBn[o.status] ?? o.status }),
+    fillTemplate(ui.estimatedDelivery, { min: bnNum(o.delivery_min_days), max: bnNum(o.delivery_max_days) }),
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div lang="bn" className="space-y-6">
@@ -126,7 +131,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
           items={o.order_items.map((i, n) => ({
             item_id: (i.product_id && trackIds[i.product_id]) || i.product_id || `${o.number}-${n + 1}`,
             item_name: i.product_name,
-            item_variant: i.variant_title || undefined,
+            item_variant: i.variant_title || "Default",
             price: takaOf(Math.round(i.line_total / Math.max(i.quantity, 1))),
             quantity: i.quantity,
           }))}
@@ -134,14 +139,16 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
       ) : null}
       <div className="rounded-lg border bg-card p-6 text-center">
         <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
-        <h1 className="mt-3 font-sans text-2xl font-bold">{ui.thanksHeading}</h1>
-        <p className="mt-2 text-muted-foreground">
-          {fillTemplate(ui.confirmMessage, { number: displayOrderNumber(o.number), phone: bnDigits(o.phone) })}
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {fillTemplate(ui.statusLine, { status: statusBn[o.status] ?? o.status })}{" "}
-          {fillTemplate(ui.estimatedDelivery, days)}
-        </p>
+        {/* Each text is the owner's; a blank one shows nothing. The page keeps a heading for screen readers. */}
+        <h1 className={ui.thanksHeading ? "mt-3 font-sans text-2xl font-bold" : "sr-only"}>
+          {ui.thanksHeading || `অর্ডার ${displayOrderNumber(o.number)}`}
+        </h1>
+        {ui.confirmMessage ? (
+          <p className="mt-2 text-muted-foreground">
+            {fillTemplate(ui.confirmMessage, { number: displayOrderNumber(o.number), phone: bnDigits(o.phone) })}
+          </p>
+        ) : null}
+        {statusText ? <p className="mt-1 text-sm text-muted-foreground">{statusText}</p> : null}
       </div>
 
       <section className="rounded-lg border bg-card p-5">

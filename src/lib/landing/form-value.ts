@@ -1,4 +1,5 @@
 import { normalizeLandingConfig, type LandingConfig } from "./config";
+import { fillStandardTexts } from "./layout";
 
 /** What the landing page editor works on. */
 export type LandingFormValue = {
@@ -42,11 +43,14 @@ const toLocalInput = (iso: string | null) =>
   iso ? new Date(Date.parse(iso) + 6 * 3600_000).toISOString().slice(0, 16) : "";
 
 export function rowToForm(row: StoredPage): LandingFormValue {
-  const config = normalizeLandingConfig(row.config, {
-    benefits: Array.isArray(row.benefits) ? (row.benefits as string[]) : [],
-    offer_ends_at: row.offer_ends_at,
-    show_reviews: row.show_reviews,
-  });
+  const config = fillStandardTexts(
+    normalizeLandingConfig(row.config, {
+      benefits: Array.isArray(row.benefits) ? (row.benefits as string[]) : [],
+      offer_ends_at: row.offer_ends_at,
+      show_reviews: row.show_reviews,
+    }),
+    row.cta_label,
+  );
   return {
     id: row.id,
     product_id: row.product_id,

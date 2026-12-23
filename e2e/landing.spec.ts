@@ -179,6 +179,129 @@ test("sections can be added, designed, duplicated, moved by dragging and removed
   expect(await place()).toBeLessThan(before);
 });
 
+test("hero and sections: own texts, sizes, colours, buttons and pictures, and what is removed stays away", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const asked: string[] = [];
+  page.on("dialog", (d) => asked.push(d.message()));
+  await page.goto(`/admin/landing-pages/${await pageId()}`);
+  await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
+
+  // Hero: formatted subtitle and description, each with its own size on a phone and on a computer.
+  const size = async (label: string, mobile: string, desktop: string) => {
+    const box = page.locator("details[data-text-style]", { has: page.getByLabel(`${label} mobile size`) }).first();
+    await box.evaluate((d: HTMLDetailsElement) => (d.open = true));
+    await box.getByLabel(`${label} mobile size`).fill(mobile);
+    await box.getByLabel(`${label} desktop size`).fill(desktop);
+    return box;
+  };
+  await page.locator("#lp-hero-sub").fill("E2E subtitle");
+  await page.locator("#lp-hero-sub").press("ControlOrMeta+a");
+  for (const name of ["Bold", "Italic", "Underline"])
+    await page
+      .getByRole("group", { name: "Hero subtitle", exact: true })
+      .getByRole("button", { name, exact: true })
+      .click();
+  await size("Hero subtitle", "17", "27");
+  await page.locator("#lp-hero-desc").fill("E2E hero description");
+  const desc = await size("Hero description", "13", "19");
+  await desc.locator("input[type=color], [id$=-color]").first().fill("#aa3300");
+  await page.locator("#lp-cta-url").fill("/products");
+  await page.getByLabel("Own colour for the hero button").first().check();
+
+  // Two sections, each with its own heading size.
+  const row = (type: string) => page.locator(`#edit-${type}`);
+  for (const [type, px] of [
+    ["order", "31"],
+    ["features", "23"],
+  ] as const) {
+    await row(type)
+      .getByRole("button", { name: /^Edit / })
+      .click();
+    const box = row(type).locator("details[data-text-style]").first();
+    await box.evaluate((d: HTMLDetailsElement) => (d.open = true));
+    await box.getByLabel(/ mobile size$/).fill(px);
+    await box.getByLabel(/ desktop size$/).fill(px);
+  }
+  const order = row("order");
+  await order.getByRole("textbox", { name: /heading$/ }).fill("E2E order heading");
+  await order.getByRole("textbox", { name: /subtitle$/ }).fill("E2E order subtitle");
+  await order.getByLabel("Background picture file").setInputFiles(await picture(page, "teal"));
+  await expect(order.getByRole("img", { name: /Background picture/ })).toBeVisible({ timeout: 15_000 });
+  await page.locator("#lp-feat-title").fill("E2E why");
+  await page
+    .getByRole("button", { name: /^Add Feature/i })
+    .first()
+    .click();
+  await page
+    .getByPlaceholder(/^Feature title/)
+    .last()
+    .fill("E2E strong");
+  await publish(page);
+
+  let v = await visit(page);
+  const g = v.guest;
+  const hero = g.locator("[data-sec=hero]");
+  for (const look of ["strong", "em", ".underline"])
+    await expect(hero.locator(look, { hasText: "E2E subtitle" })).toBeVisible();
+  await expect(hero.locator("[data-lp=subheadline]")).toHaveCSS("font-size", "27px");
+  await expect(hero.locator("[data-part=body]")).toHaveCSS("font-size", "19px");
+  await expect(hero.locator("[data-part=body]")).toHaveCSS("color", "rgb(170, 51, 0)");
+  await expect(hero.locator('[data-part=button][href="/products"]')).toBeVisible();
+  await expect(g.getByRole("heading", { name: "E2E order heading" })).toHaveCSS("font-size", "31px");
+  await expect(g.locator("[data-sec=features] [data-part=title]")).toHaveCSS("font-size", "23px");
+  await expect(g.locator("[data-sec=order] [data-part=subtitle]")).toHaveText("E2E order subtitle");
+  await expect(g.locator("[data-sec=order]")).toHaveAttribute("data-section", "order");
+  await g.setViewportSize({ width: 390, height: 844 });
+  await expect(hero.locator("[data-lp=subheadline]")).toHaveCSS("font-size", "17px");
+  await expect(hero.locator("[data-part=body]")).toHaveCSS("font-size", "13px");
+  await v.close();
+
+  // Delete buttons sit on top of the text, ask first, and what they delete stays away after a refresh.
+  await page.getByRole("button", { name: "Delete hero subtitle" }).click();
+  await page.getByRole("button", { name: "Delete hero description" }).click();
+  expect(asked.filter((m) => /Delete this text/.test(m))).toHaveLength(2);
+  await order.getByRole("textbox", { name: /heading$/ }).fill("");
+  await order.getByRole("textbox", { name: /subtitle$/ }).fill("");
+  await page.getByLabel("Show the order button in the hero").uncheck();
+  // The Save of a section saves the draft, and says so where the person is.
+  await page
+    .getByRole("button", { name: /^Save .*Order/ })
+    .first()
+    .click();
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await page.reload();
+  await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
+  await expect(page.locator("#lp-hero-sub")).toBeEmpty();
+  await expect(page.locator("#lp-hero-desc")).toBeEmpty();
+  await button(page, "Publish").click();
+  await expect(page.getByText("Draft not published")).toBeHidden();
+  v = await visit(page);
+  const later = v.guest.locator("[data-sec=hero]");
+  await expect(later.getByRole("heading", { level: 1 })).toBeVisible();
+  for (const gone of ["[data-lp=subheadline]", "[data-part=body]", "[data-part=button]"])
+    await expect(later.locator(gone)).toHaveCount(0);
+  for (const gone of ["title", "subtitle"])
+    await expect(v.guest.locator(`[data-sec=order] [data-part=${gone}]`)).toHaveCount(0);
+  await v.close();
+
+  // Turned off on its own card, a section leaves the page; turned on again it is back.
+  const features = page.locator("#card-features").getByRole("checkbox", { name: /^Show .* on the page$/ });
+  await features.uncheck();
+  await expect(preview(page).locator("[data-section=features]")).toHaveCount(0);
+  await features.check();
+  await expect(preview(page).locator("[data-section=features]")).toHaveCount(1);
+  await page.getByRole("checkbox", { name: "Show Hero on the page" }).uncheck();
+  await publish(page);
+  v = await visit(page);
+  await expect(v.guest.locator("[data-sec=hero]")).toHaveCount(0);
+  await expect(v.guest.locator("h1")).toHaveCount(1);
+  await v.close();
+  await page.getByRole("checkbox", { name: "Show Hero on the page" }).check();
+  await publish(page);
+});
+
 test("campaign prices and expiry dates: visitors pay the price shown", async ({ page }) => {
   const id = await pageId();
   const [variant] = await query(

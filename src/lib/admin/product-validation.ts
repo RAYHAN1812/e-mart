@@ -129,7 +129,7 @@ export const productSchema = z
       if (v.compare_at_price !== null && v.compare_at_price <= v.price) {
         ctx.addIssue({
           code: "custom",
-          message: `${label}: the compare-at ("was") price must be higher than the selling price`,
+          message: `${label}: the regular price must be higher than the selling price`,
           path: ["variants", i, "compare_at_price"],
         });
       }

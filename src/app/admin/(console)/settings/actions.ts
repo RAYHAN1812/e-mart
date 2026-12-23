@@ -99,7 +99,6 @@ export async function saveThemeSettings(_: SettingsState, f: FormData): Promise<
     (b) => ({
       ...b,
       about: s(f, "about").slice(0, 300),
-      announcement: s(f, "announcement").slice(0, 400),
       footerHiddenCategories: s(f, "footerHiddenCategories")
         .split(",")
         .map((x) => x.trim().toLowerCase())

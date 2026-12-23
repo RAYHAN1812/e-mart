@@ -36,13 +36,23 @@ export const SECTION_LABELS: Record<SectionType, string> = {
   products: "Product block",
 };
 
-/** A new, empty section. */
+/** The wording a built-in section starts with. Staff can change or remove all of it. */
+const STANDARD_TEXT: Partial<Record<SectionType, { title: string; subtitle?: string }>> = {
+  reviews: { title: "What customers say" },
+  faq: { title: "Frequently asked questions" },
+  order: {
+    title: "Fill in the form below to order",
+    subtitle: "We’ll call you to confirm the order. Pay Cash on Delivery.",
+  },
+};
+
+/** A new section: built-in ones start with their standard wording, custom ones are empty. */
 export const blankSection = (type: SectionType, id: string, enabled = true): LayoutSection => ({
   id,
   type,
   enabled,
-  title: "",
-  subtitle: "",
+  title: STANDARD_TEXT[type]?.title ?? "",
+  subtitle: STANDARD_TEXT[type]?.subtitle ?? "",
   style: { ...DEFAULT_SECTION_STYLE },
   starts_at: "",
   ends_at: "",
@@ -56,6 +66,7 @@ export const blankSection = (type: SectionType, id: string, enabled = true): Lay
   image_h: null,
   button_label: "",
   button_url: "",
+  text_styles: {},
 });
 
 /** The standard order, used until the page's own order is saved. */
@@ -93,6 +104,42 @@ export function resolveLayout(cfg: LandingConfig): LayoutSection[] {
     out.splice(faq === -1 ? out.length : faq, 0, order);
   }
   return out;
+}
+
+const COUNTDOWN_LABEL = "অফার শেষ হতে বাকি";
+
+/**
+ * Before a blank text meant "not shown", some blanks were drawn with a standard wording. This writes that wording into
+ * such a page once, so it looks the same as before and staff can now see, change and remove every one of these texts.
+ */
+export function fillStandardTexts(cfg: LandingConfig, ctaLabel: string): LandingConfig {
+  if (cfg.blank_hides) return cfg;
+  return {
+    ...cfg,
+    blank_hides: true,
+    hero: { ...cfg.hero, whatsapp_label: cfg.hero.whatsapp_label || "WhatsApp Order" },
+    countdown: { ...cfg.countdown, label: cfg.countdown.label || COUNTDOWN_LABEL },
+    features: { ...cfg.features, title_html: cfg.features.title_html || "কেন এই পণ্যটি নিবেন?" },
+    showcase: { ...cfg.showcase, title_html: cfg.showcase.title_html || "পণ্যের ছবি ও বিস্তারিত দেখুন" },
+    pricing: { ...cfg.pricing, section_title: cfg.pricing.section_title || "প্যাকেজ নির্বাচন করুন" },
+    banners: {
+      items: cfg.banners.items.map((b) => ({
+        ...b,
+        countdown_label: b.countdown_label || (b.countdown_enabled ? COUNTDOWN_LABEL : ""),
+      })),
+    },
+    layout: {
+      sections: resolveLayout(cfg).map((s) => ({
+        ...s,
+        title: s.title || STANDARD_TEXT[s.type]?.title || "",
+        subtitle: s.subtitle || STANDARD_TEXT[s.type]?.subtitle || "",
+        // A button without a link was not shown before.
+        ...(s.button_url ? {} : { button_label: "" }),
+        // The features section always had an order button; its text now belongs to the section.
+        ...(s.type === "features" ? { button_label: ctaLabel, button_url: "#order" } : {}),
+      })),
+    },
+  };
 }
 
 /** True when the section should appear: switched on, and for built-ins the older switch is on too. */

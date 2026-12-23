@@ -12,7 +12,9 @@ export function SectionCard({
   subtitle,
   children,
   action,
+  id,
 }: {
+  id?: string;
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   subtitle?: string;
@@ -20,7 +22,7 @@ export function SectionCard({
   action?: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border bg-card shadow-xs">
+    <section id={id} className="scroll-mt-32 rounded-xl border bg-card shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-secondary/25 px-4 py-3">
         <div className="flex items-center gap-2.5">
           <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">

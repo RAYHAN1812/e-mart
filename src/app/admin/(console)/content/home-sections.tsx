@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PictureField } from "@/components/admin/picture-field";
 import { Button } from "@/components/ui/button";
 import type { BannerDraft, SectionDraft } from "@/lib/content/home-draft";
+import { ownText, withText } from "@/lib/content/home-texts";
 import { mediaUrl } from "@/lib/media";
 import { reordered, useReorder } from "@/lib/use-reorder";
 import { cn } from "@/lib/utils";
@@ -166,42 +167,57 @@ function SectionFields({
 }) {
   const c = s.config;
   const kind = KINDS[s.kind];
+  const keys = TEXTS[s.kind]?.map((t) => t.key) ?? [];
+  const setText = (key: string, value?: string) => set({ config: withText(c, keys, key, value) });
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <p className="text-xs text-muted-foreground sm:col-span-2">{kind.about}</p>
       {s.kind === "hero" ? null : (
         <Field label={s.kind === "banner" ? "Headline" : "Title"} className={cn(!TEXTS[s.kind] || "sm:col-span-2")}>
           <input
-            value={s.title ?? ""}
-            onChange={(e) => set({ title: e.target.value })}
+            value={s.title ?? (c.no_title ? "" : (kind.title ?? ""))}
+            onChange={(e) =>
+              set({
+                title: e.target.value,
+                config: { ...c, no_title: kind.title ? !e.target.value.trim() : undefined },
+              })
+            }
             maxLength={80}
-            placeholder={kind.title}
+            placeholder={kind.title ? "Empty: no title is shown" : undefined}
             className={field}
           />
         </Field>
       )}
-      {TEXTS[s.kind]?.map((t) => (
-        <Field key={t.key} label={t.label}>
-          {t.max > 80 ? (
-            <textarea
-              value={str(c[t.key])}
-              onChange={(e) => setConfig({ [t.key]: e.target.value })}
-              rows={2}
-              maxLength={t.max}
-              placeholder="Empty: the built-in text"
-              className={cn(field, "h-auto py-2")}
-            />
-          ) : (
-            <input
-              value={str(c[t.key])}
-              onChange={(e) => setConfig({ [t.key]: e.target.value })}
-              maxLength={t.max}
-              placeholder="Empty: the built-in text"
-              className={field}
-            />
-          )}
-        </Field>
-      ))}
+      {TEXTS[s.kind]?.map((t) => {
+        const own = ownText(c, t.key);
+        const props = {
+          value: own ?? "",
+          onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setText(t.key, e.target.value),
+          maxLength: t.max,
+          placeholder: own === undefined ? "Standard text is shown" : "Empty: not shown",
+        };
+        return (
+          <div key={t.key} className="space-y-1">
+            <Field label={t.label}>
+              {t.max > 80 ? (
+                <textarea {...props} rows={2} className={cn(field, "h-auto py-2")} />
+              ) : (
+                <input {...props} className={field} />
+              )}
+            </Field>
+            {own ? null : (
+              <button
+                type="button"
+                className="text-xs text-primary underline underline-offset-2"
+                aria-label={`${own === undefined ? "Remove" : "Use the standard text for"} ${t.label}`}
+                onClick={() => setText(t.key, own === undefined ? "" : undefined)}
+              >
+                {own === undefined ? "Remove this text" : "Use the standard text"}
+              </button>
+            )}
+          </div>
+        );
+      })}
       {s.kind === "product_list" ? (
         <>
           <Field label="Category">

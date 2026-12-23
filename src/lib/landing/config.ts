@@ -203,6 +203,9 @@ export const elementStyleSchema = z.object({
 });
 export type ElementStyle = z.infer<typeof elementStyleSchema>;
 
+/** Own text style per part of one section, by part name (see TEXT_PARTS in typography.ts). */
+const textStylesSchema = z.record(z.string().regex(/^[a-z_]{2,30}$/), elementStyleSchema).default({});
+
 /** Sections the page can show. The order form and the hero cannot be removed. */
 export const BUILTIN_SECTIONS = ["media", "trust", "features", "showcase", "description", "reviews", "faq"] as const;
 /** Sections staff add themselves, as many as they like. */
@@ -230,6 +233,8 @@ export const sectionStyleSchema = z.object({
   cols_mobile: columns(2),
   cols_tablet: columns(4),
   cols_desktop: columns(6),
+  /** Colour of the section's own button. Empty follows the page's order button. */
+  button_bg: optionalHex,
 });
 export type SectionStyle = z.infer<typeof sectionStyleSchema>;
 export const DEFAULT_SECTION_STYLE: SectionStyle = {
@@ -245,6 +250,7 @@ export const DEFAULT_SECTION_STYLE: SectionStyle = {
   cols_mobile: null,
   cols_tablet: null,
   cols_desktop: null,
+  button_bg: null,
 };
 
 /** Where a product block takes its products from. Every source is real shop data. */
@@ -257,9 +263,9 @@ export const layoutSectionSchema = z.object({
   id: z.string().min(1).max(60),
   type: z.enum(SECTION_TYPES),
   enabled: z.boolean().default(true),
-  /** Heading. On a built-in section it replaces the standard heading. */
+  /** Heading. Blank shows none. Features and showcase have their own rich text heading instead. */
   title: z.string().trim().max(160).optional().default(""),
-  /** Line under the heading of the order form and product blocks. */
+  /** Line under the heading. */
   subtitle: z.string().trim().max(240).optional().default(""),
   style: sectionStyleSchema.default(DEFAULT_SECTION_STYLE),
   /** Dhaka time. Outside this window the section is hidden. Ignored for the order form. */
@@ -268,6 +274,7 @@ export const layoutSectionSchema = z.object({
   product_source: z.enum(PRODUCT_SOURCES).default("featured"),
   product_limit: z.coerce.number().int().min(1).max(12).default(4),
   product_ids: z.array(z.string().uuid()).max(12).default([]),
+  /** Description under the heading; the text itself in a custom text section. */
   body_html: z
     .string()
     .max(4000)
@@ -281,6 +288,7 @@ export const layoutSectionSchema = z.object({
   image_h: imageSize,
   button_label: z.string().trim().max(60).optional().default(""),
   button_url: safeLink.optional().default(""),
+  text_styles: textStylesSchema,
 });
 export type LayoutSection = z.infer<typeof layoutSectionSchema>;
 
@@ -402,9 +410,23 @@ export const DEFAULT_SEO: z.infer<typeof seoSchema> = {
   canonical: "self",
 };
 
+const HERO_EXTRAS = {
+  description_html: "",
+  show_button: true,
+  button_url: "#order",
+  style: DEFAULT_SECTION_STYLE,
+  text_styles: {},
+};
+
 export const landingConfigSchema = z.object({
+  /**
+   * true: a blank text is not shown. Pages saved before this rule showed a standard wording for some blanks;
+   * `fillStandardTexts` writes that wording out once, so nothing disappears by itself and all of it can be removed.
+   */
+  blank_hides: z.boolean().default(false),
   header: z
     .object({
+      show_topper: z.boolean().default(true),
       topper_message: z.string().trim().max(220).optional().default(""),
       topper_bg: hexColor.optional().default("#006B43"),
       topper_text: hexColor.optional().default("#FFFFFF"),
@@ -413,6 +435,7 @@ export const landingConfigSchema = z.object({
       call_phone: z.string().trim().max(30).optional().default(""),
     })
     .default({
+      show_topper: true,
       topper_message: "",
       topper_bg: "#006B43",
       topper_text: "#FFFFFF",
@@ -422,6 +445,7 @@ export const landingConfigSchema = z.object({
     }),
   hero: z
     .object({
+      enabled: z.boolean().default(true),
       badge_text: z.string().trim().max(80).optional().default(""),
       title_html: z
         .string()
@@ -435,15 +459,28 @@ export const landingConfigSchema = z.object({
         .optional()
         .default("")
         .transform((v) => sanitizeRichText(v, 3000)),
+      description_html: z
+        .string()
+        .max(4000)
+        .optional()
+        .default("")
+        .transform((v) => sanitizeRichText(v, 4000)),
+      /** The order button in the hero. Its text is the page's `cta_label`, which the order form uses too. */
+      show_button: z.boolean().default(true),
+      button_url: safeLink.optional().default("#order"),
+      style: sectionStyleSchema.default(DEFAULT_SECTION_STYLE),
+      text_styles: textStylesSchema,
       whatsapp_phone: z.string().trim().max(30).optional().default(""),
       whatsapp_label: z.string().trim().max(50).optional().default("WhatsApp Order"),
       video_autoplay_muted: z.boolean().default(true),
       video_loop: z.boolean().default(true),
     })
     .default({
+      enabled: true,
       badge_text: "",
       title_html: "",
       subtitle_html: "",
+      ...HERO_EXTRAS,
       whatsapp_phone: "",
       whatsapp_label: "WhatsApp Order",
       video_autoplay_muted: true,
@@ -586,7 +623,9 @@ export const DEFAULT_TRUST_ITEMS: TrustItem[] = [
 
 export function defaultLandingConfig(): LandingConfig {
   return {
+    blank_hides: false,
     header: {
+      show_topper: true,
       topper_message: "",
       topper_bg: "#006B43",
       topper_text: "#FFFFFF",
@@ -595,9 +634,11 @@ export function defaultLandingConfig(): LandingConfig {
       call_phone: "",
     },
     hero: {
+      enabled: true,
       badge_text: "",
       title_html: "",
       subtitle_html: "",
+      ...HERO_EXTRAS,
       whatsapp_phone: "",
       whatsapp_label: "WhatsApp Order",
       video_autoplay_muted: true,
@@ -691,6 +732,7 @@ export function normalizeLandingConfig(
   }
   const obj = raw as Record<string, unknown>;
   const merged = {
+    blank_hides: obj.blank_hides === true,
     header: { ...base.header, ...(isObj(obj.header) ? obj.header : {}) },
     hero: { ...base.hero, ...(isObj(obj.hero) ? obj.hero : {}) },
     countdown: {
@@ -744,7 +786,7 @@ export function normalizeLandingConfig(
   const parsed = landingConfigSchema.safeParse(merged);
   if (!parsed.success) return base;
   const out = parsed.data;
-  if (!out.trust.items.length) out.trust.items = DEFAULT_TRUST_ITEMS;
+  if (!out.blank_hides && !out.trust.items.length) out.trust.items = DEFAULT_TRUST_ITEMS;
   if (!out.features.items.length && legacy?.benefits?.length && !isObj(obj.features)) {
     out.features.items = legacy.benefits.map((b, i) => ({
       id: `feat-${i + 1}`,

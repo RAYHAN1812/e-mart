@@ -122,7 +122,7 @@ export function LandingBannerCard({
             mode="fixed"
             endsAt={cd.endsAtIso}
             storageKey={`${slug}.${b.id}`}
-            label={cd.label || "অফার শেষ হতে বাকি"}
+            label={cd.label}
             accentColor="var(--lp-cta)"
             textColor="var(--lp-cta-ink)"
           />

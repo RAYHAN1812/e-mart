@@ -92,7 +92,9 @@ export function RichTextEditor({
     if (disabled) return;
     ref.current?.focus();
     try {
-      document.execCommand("styleWithCSS", false, "true");
+      // Bold, italic and underline must come as <b>, <i> and <u>: as inline styles the clean-up would drop them.
+      const asTag = cmd === "bold" || cmd === "italic" || cmd === "underline";
+      document.execCommand("styleWithCSS", false, asTag ? "false" : "true");
       document.execCommand(cmd, false, val);
     } catch {
       try {

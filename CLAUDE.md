@@ -75,5 +75,7 @@ and a 1366px viewport.
 - In an access rule write `(select public.has_permission('…'))`, never the bare call: it runs once per query instead of per row.
 - Report server problems with `noteProblem()` (src/lib/monitor.ts). Never pass it a phone, name, address or key.
 - The home page is saved whole; keep it free of `searchParams`, cookies and the time. Link to its later product pages with `Pagination anchor`.
+- A text field staff left empty shows nothing: never fall back to standard wording. Old records get it written out once
+  (`fillStandardTexts` for landing pages, `blank_hides` for home page sections).
 - The information pages must agree with each other and with docs/PRIVACY_AND_DATA.md (src/lib/content/default-pages.test.ts).
 - `next build` needs a reachable database.

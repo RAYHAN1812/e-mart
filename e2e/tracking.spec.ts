@@ -10,9 +10,9 @@ type Ecom = {
   transaction_id?: string;
   shipping?: number;
   tax?: number;
-  items: { item_id: string; item_name: string; price: number; quantity: number }[];
+  items: { item_id: string; item_name: string; item_variant?: string; price: number; quantity: number }[];
 };
-type Entry = { event?: string; ecommerce?: Ecom | null };
+type Entry = { event?: string; source?: string; ecommerce?: Ecom | null };
 const events = (page: Page) =>
   page.evaluate(() =>
     ((window as unknown as { dataLayer?: Entry[] }).dataLayer ?? []).filter((e) => e.event && e.ecommerce),
@@ -51,10 +51,11 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
   await db.connect();
   const { rows } = await db.query(
-    "select number, grand_total::int as total, delivery_fee::int as fee from orders where phone = $1",
+    `select o.number, o.grand_total::int as total, o.delivery_fee::int as fee, i.product_name as name, i.quantity,
+       i.unit_price::int as price, p.public_id::text as item
+     from orders o join order_items i on i.order_id = o.id join products p on p.id = i.product_id where o.phone = $1`,
     [phone],
   );
-  await db.end();
   expect(bought[0].ecommerce).toMatchObject({
     transaction_id: rows[0].number,
     currency: "BDT",
@@ -62,6 +63,20 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
     shipping: rows[0].fee / 100,
     tax: 0,
   });
+  // The whole entry, as Google Tag Manager reads it.
+  expect(bought[0]).toMatchObject({ event: "purchase", source: "store" });
+  expect(Object.keys(bought[0].ecommerce!).sort()).toEqual(
+    ["currency", "items", "shipping", "tax", "transaction_id", "value"].sort(),
+  );
+  expect(bought[0].ecommerce!.items).toEqual([
+    {
+      item_id: rows[0].item,
+      item_name: rows[0].name,
+      item_variant: expect.stringMatching(/./),
+      price: rows[0].price / 100,
+      quantity: rows[0].quantity,
+    },
+  ]);
   const all = await page.evaluate(() => JSON.stringify((window as unknown as { dataLayer: unknown[] }).dataLayer));
   for (const secret of [phone, "Tracking Person", "Secret House"]) expect(all).not.toContain(secret);
 
@@ -70,6 +85,26 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   await expect(page.getByRole("heading", { name: /আপনার অর্ডার গ্রহণ করা হয়েছে/ })).toBeVisible();
   await page.waitForTimeout(800);
   expect((await events(page)).filter((e) => e.event === "purchase")).toHaveLength(0);
+
+  // On another device nothing is remembered, so the order itself decides: a sale that failed is never reported.
+  const link = page.url();
+  const elsewhere = async () => {
+    const other = await (await page.context().browser()!.newContext()).newPage();
+    await other.goto(link);
+    await expect(other.getByText(rows[0].number).first()).toBeVisible();
+    await other.waitForTimeout(500);
+    const sales = (await events(other)).filter((e) => e.event === "purchase").length;
+    await other.context().close();
+    return sales;
+  };
+  for (const change of [
+    "status = 'cancelled'",
+    "status = 'pending', payment_method = 'bkash', payment_status = 'failed'",
+  ]) {
+    await db.query(`update orders set ${change} where phone = $1`, [phone]);
+    expect(await elsewhere()).toBe(0);
+  }
+  await db.end();
 });
 
 // Tag Assistant opens the shop in a window and talks to it through window.opener.

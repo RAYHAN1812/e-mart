@@ -29,7 +29,7 @@ export function CartView({ emptyText = "আপনার কার্ট খা�
   if (!lines.length)
     return (
       <div key="empty" className="rounded-lg border bg-card p-10 text-center">
-        <p className="text-lg font-medium">{emptyText}</p>
+        {emptyText ? <p className="text-lg font-medium">{emptyText}</p> : null}
         <p className="mt-1 text-sm text-muted-foreground">কার্টে যোগ করা পণ্য এখানে দেখা যাবে।</p>
         <Button asChild className="mt-5">
           <Link href="/products">কেনাকাটা শুরু করুন</Link>

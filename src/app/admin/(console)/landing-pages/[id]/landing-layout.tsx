@@ -1,7 +1,6 @@
 "use client";
 import { ChevronDown, ChevronUp, Copy, GripVertical, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
-import { RichTextEditor } from "@/components/landing/rich-text-editor";
 import { PictureField } from "@/components/admin/picture-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,19 +23,22 @@ import {
 import { cn } from "@/lib/utils";
 import { fieldCls, makeId } from "./form-bits";
 import type { PreviewProduct } from "./live-preview";
-import { ProductBlockFields, SectionLook } from "./section-options";
+import { PanelActions } from "./panel-actions";
+import { ProductBlockFields, SectionLook, SectionTexts } from "./section-options";
 import { SECTION_TEMPLATES } from "./section-templates";
 
 type Builtin = (typeof BUILTIN_SECTIONS)[number];
 const isBuiltin = (t: SectionType): t is Builtin => (BUILTIN_SECTIONS as readonly string[]).includes(t);
 const MAX = 24;
-/** Built-in sections whose heading is edited here. Features and showcase have their own rich text headings. */
-const HEADING: Partial<Record<SectionType, string>> = {
-  trust: "Heading (optional)",
-  description: "Heading (optional)",
-  reviews: "What customers say",
-  faq: "Frequently asked questions",
-  order: "Fill in the form below to order",
+/** Sections whose content (pictures, items, questions) has its own part of the editor. */
+const CARD: Partial<Record<SectionType, string>> = {
+  media: "picture and video",
+  trust: "badges",
+  features: "heading and features",
+  showcase: "heading and pictures",
+  description: "description text",
+  reviews: "reviews",
+  faq: "questions",
 };
 
 /**
@@ -48,16 +50,20 @@ export function LandingLayoutEditor({
   onChange,
   canWrite,
   products,
+  open,
+  onOpen,
 }: {
   config: LandingConfig;
   onChange: (next: { sections: LayoutSection[]; show: Partial<LandingConfig["sections"]> }) => void;
   canWrite: boolean;
   products: PreviewProduct[];
+  /** Ids of the sections opened for editing. */
+  open: ReadonlySet<string>;
+  onOpen: (id: string, on: boolean) => void;
 }) {
   const list = resolveLayout(config);
   const [now] = useState(currentTimeMs);
   const [adding, setAdding] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const items = useRef<HTMLOListElement>(null);
 
@@ -79,7 +85,10 @@ export function LandingLayoutEditor({
   const remove = (i: number) => {
     const s = list[i]!;
     const filled = s.title || s.body_html || s.image_path || s.product_ids.length;
-    if (isCustomSection(s.type) && filled && !window.confirm("Delete this section and its content?")) return;
+    const question = isCustomSection(s.type)
+      ? "Delete this section and its content?"
+      : `Delete “${SECTION_LABELS[s.type]}” from the page? You can add it again below.`;
+    if ((filled || !isCustomSection(s.type)) && !window.confirm(question)) return;
     commit(
       list.filter((_, k) => k !== i),
       isBuiltin(s.type) ? { [SHOW_FLAG[s.type]]: false } : {},
@@ -100,6 +109,7 @@ export function LandingLayoutEditor({
     const s = ready ? ready.make() : blankSection(type, isBuiltin(type) ? type : makeId(type));
     commit([...list, s], isBuiltin(s.type) ? { [SHOW_FLAG[s.type]]: true } : {});
     setAdding("");
+    onOpen(s.id, true);
   };
 
   // Dragging works with a mouse, pen or finger. The arrow buttons do the same for the keyboard.
@@ -131,10 +141,11 @@ export function LandingLayoutEditor({
           const label = SECTION_LABELS[s.type];
           // Several sections can be of one kind, so their buttons are told apart by the heading.
           const named = s.title ? `${label} “${s.title}”` : label;
-          const heading = HEADING[s.type];
+          const isOpen = open.has(s.id);
           return (
             <li
               key={s.id}
+              id={`edit-${s.id}`}
               data-section={s.type}
               className={cn(
                 "space-y-3 rounded-lg border bg-secondary/10 p-3",
@@ -150,7 +161,7 @@ export function LandingLayoutEditor({
                   onPointerDown={(e) => {
                     e.currentTarget.setPointerCapture(e.pointerId);
                     setDragging(s.id);
-                    setOpen(null);
+                    onOpen(s.id, false);
                   }}
                   onPointerMove={onDrag}
                   onPointerUp={() => setDragging(null)}
@@ -183,11 +194,11 @@ export function LandingLayoutEditor({
                   variant="outline"
                   size="sm"
                   className="h-8"
-                  aria-expanded={open === s.id}
-                  aria-label={`Design of ${named}`}
-                  onClick={() => setOpen(open === s.id ? null : s.id)}
+                  aria-expanded={isOpen}
+                  aria-label={`${isOpen ? "Close" : "Edit"} ${named}`}
+                  onClick={() => onOpen(s.id, !isOpen)}
                 >
-                  <SlidersHorizontal className="mr-1 size-3.5" aria-hidden /> Design
+                  <SlidersHorizontal className="mr-1 size-3.5" aria-hidden /> {isOpen ? "Close" : "Edit"}
                 </Button>
                 {(
                   [
@@ -235,106 +246,59 @@ export function LandingLayoutEditor({
                   </Button>
                 )}
               </div>
-              {heading ? (
-                <Input
-                  value={s.title}
-                  placeholder={heading}
-                  maxLength={160}
-                  disabled={!canWrite}
-                  aria-label={`${label} heading`}
-                  onChange={(e) => patch(i, { title: e.target.value })}
-                />
-              ) : null}
-              {s.type === "text" || s.type === "products" ? (
-                <Input
-                  value={s.title}
-                  placeholder="Heading (optional)"
-                  maxLength={160}
-                  disabled={!canWrite}
-                  aria-label={s.type === "text" ? "Custom section heading" : "Product block heading"}
-                  onChange={(e) => patch(i, { title: e.target.value })}
-                />
-              ) : null}
-              {s.type === "order" || s.type === "products" ? (
-                <Input
-                  value={s.subtitle}
-                  placeholder={
-                    s.type === "order"
-                      ? "We’ll call you to confirm the order. Pay Cash on Delivery."
-                      : "Line under the heading (optional)"
-                  }
-                  maxLength={240}
-                  disabled={!canWrite}
-                  aria-label={`${label} line`}
-                  onChange={(e) => patch(i, { subtitle: e.target.value })}
-                />
-              ) : null}
-              {s.type === "products" ? (
-                <ProductBlockFields section={s} canWrite={canWrite} products={products} onChange={(p) => patch(i, p)} />
-              ) : null}
-              {s.type === "text" ? (
-                <div className="space-y-2">
-                  <RichTextEditor
-                    id={`sec-${s.id}-body`}
-                    label="Section text"
-                    value={s.body_html}
-                    onChange={(html) => patch(i, { body_html: html })}
-                    placeholder="Text for this section"
-                    disabled={!canWrite}
+              {isOpen ? (
+                <div className="space-y-4 border-t pt-3">
+                  <PanelActions name={named} preview={`[data-sec="${s.id}"]`} />
+                  <SectionTexts section={s} canWrite={canWrite} onChange={(p) => patch(i, p)} />
+                  {CARD[s.type] ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto px-0"
+                      onClick={() =>
+                        document
+                          .getElementById(`card-${s.type}`)
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                      }
+                    >
+                      Go to the {CARD[s.type]}
+                    </Button>
+                  ) : null}
+                  {s.type === "products" ? (
+                    <ProductBlockFields
+                      section={s}
+                      canWrite={canWrite}
+                      products={products}
+                      onChange={(p) => patch(i, p)}
+                    />
+                  ) : null}
+                  {s.type === "image" ? (
+                    <div className="space-y-2">
+                      <PictureField
+                        area="landing"
+                        label="Section picture"
+                        value={s.image_path}
+                        disabled={!canWrite}
+                        testId={`section-upload-${s.id}`}
+                        onChange={(p) => patch(i, { image_path: p.path, image_w: p.width, image_h: p.height })}
+                      />
+                      <Input
+                        value={s.image_alt}
+                        placeholder="Picture description (for screen readers)"
+                        aria-label="Picture description"
+                        disabled={!canWrite}
+                        onChange={(e) => patch(i, { image_alt: e.target.value })}
+                      />
+                    </div>
+                  ) : null}
+                  <SectionLook
+                    section={s}
+                    canWrite={canWrite}
+                    pageBg={config.theme.bg_color}
+                    onChange={(p) => patch(i, p)}
                   />
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <Input
-                      value={s.button_label}
-                      placeholder="Button text (optional)"
-                      aria-label="Section button text"
-                      disabled={!canWrite}
-                      onChange={(e) => patch(i, { button_label: e.target.value })}
-                    />
-                    <Input
-                      value={s.button_url}
-                      placeholder="#order, /products or https://…"
-                      aria-label="Section button link"
-                      disabled={!canWrite}
-                      onChange={(e) => patch(i, { button_url: e.target.value })}
-                    />
-                  </div>
                 </div>
-              ) : null}
-              {s.type === "image" ? (
-                <div className="space-y-2">
-                  <PictureField
-                    area="landing"
-                    label="Section picture"
-                    value={s.image_path}
-                    disabled={!canWrite}
-                    testId={`section-upload-${s.id}`}
-                    onChange={(p) => patch(i, { image_path: p.path, image_w: p.width, image_h: p.height })}
-                  />
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <Input
-                      value={s.image_alt}
-                      placeholder="Picture description (for screen readers)"
-                      aria-label="Picture description"
-                      disabled={!canWrite}
-                      onChange={(e) => patch(i, { image_alt: e.target.value })}
-                    />
-                    <Input
-                      value={s.button_url}
-                      placeholder="Link when tapped (optional)"
-                      aria-label="Picture link"
-                      disabled={!canWrite}
-                      onChange={(e) => patch(i, { button_url: e.target.value })}
-                    />
-                  </div>
-                </div>
-              ) : null}
-              {open === s.id ? (
-                <SectionLook
-                  section={s}
-                  canWrite={canWrite}
-                  pageBg={config.theme.bg_color}
-                  onChange={(p) => patch(i, p)}
-                />
               ) : null}
             </li>
           );

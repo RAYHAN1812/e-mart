@@ -411,7 +411,7 @@ export function ProductEditor({
       }
       const compare = parseTakaToPaisa(v.compare);
       if (compare !== null && (Number.isNaN(compare) || compare <= 0)) {
-        return setError(`${label}: compare-at price must be a valid positive number (or leave blank).`);
+        return setError(`${label}: the regular price must be a valid positive number (or leave it blank).`);
       }
       const cost = parseTakaToPaisa(v.cost);
       if (cost !== null && (Number.isNaN(cost) || cost < 0)) {
@@ -828,7 +828,7 @@ export function ProductEditor({
                       />
                     </Labeled>
                     <Labeled
-                      label="Compare-at price (৳)"
+                      label="Regular price (৳, shown crossed out)"
                       hint={compareInvalid ? "Must be higher than price" : "Strikethrough old price"}
                       className="sm:col-span-3"
                     >

@@ -92,13 +92,6 @@ export function ThemeForm({ brand, versions, readOnly }: BrandProps) {
           </label>
         ))}
       </div>
-      <Area
-        label="Default top bar text"
-        name="announcement"
-        defaultValue={brand.announcement}
-        maxLength={400}
-        hint="Used when the announcement bar below has no text of its own. Leave blank for a welcome line."
-      />
       <Area label="Footer text (under the logo)" name="about" defaultValue={brand.about} maxLength={300} />
       <F
         label="Categories to leave out of the footer"

@@ -36,7 +36,11 @@ const safeId = (id: string) => /^[A-Za-z0-9_-]{1,60}$/.test(id);
  * CSS for the theme's shapes and each section's columns and alignment. Only fixed keywords, checked ids and whole
  * numbers reach this string, so it is safe to place in a style tag. Settings left on automatic emit nothing.
  */
-export function landingStyleCss(t: LandingTheme, sections: LayoutSection[], scope = ".lp-root"): string {
+export function landingStyleCss(
+  t: LandingTheme,
+  sections: Pick<LayoutSection, "id" | "style">[],
+  scope = ".lp-root",
+): string {
   const out: string[] = [
     `${scope} .lp-btn{transition:transform .15s,filter .15s,opacity .15s}`,
     `${scope} .lp-price{color:var(--lp-price,var(--sale))}`,

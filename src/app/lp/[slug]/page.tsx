@@ -144,7 +144,7 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
         reviews={reviews}
         blocks={blocks}
         headlinePrice={headlinePrice}
-        fontClassName={fontClasses(landingFontIds(cfg.typography))}
+        fontClassName={fontClasses(landingFontIds(cfg))}
         order={
           <LandingOrder
             variants={variants}

@@ -15,6 +15,7 @@ import { RecommendedRail } from "@/components/store/recommended-rail";
 import { SectionHeading } from "@/components/store/section-heading";
 import { getBrand } from "@/lib/brand/get-brand";
 import { descendantIds, getCategories, getDeliveryZones, getTrending, listProducts } from "@/lib/catalog/queries";
+import { ownText } from "@/lib/content/home-texts";
 import { isShopLink } from "@/lib/content/links";
 import {
   getBanners,
@@ -35,11 +36,8 @@ import { publicEnv } from "@/lib/env";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
-/** A text the admin set for this section, or the built-in wording when it's empty. */
-const text = (config: Record<string, unknown>, key: string, fallback: string) => {
-  const v = config[key];
-  return typeof v === "string" && v.trim() ? v.trim() : fallback;
-};
+/** The owner's text; blank once they emptied it (see home-texts.ts); the standard text while they never touched it. */
+const text = (config: Record<string, unknown>, key: string, fallback: string) => ownText(config, key) ?? fallback;
 
 const defaultLayout: HomeSection[] = [
   "hero",
@@ -300,7 +298,7 @@ async function Collections({ title }: { title: string }) {
   ].filter((t) => t.r.items.length >= 2);
   if (!tiles.length) return null;
   return (
-    <section aria-label={title} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <section aria-label={title || "Offer collections"} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {tiles.map((t) => (
         <div key={t.href} className="flex flex-col rounded-lg border bg-card p-4">
           <h2 className="mb-3 text-lg font-bold">{t.title}</h2>
@@ -363,12 +361,13 @@ async function Trust({ title, config }: { title: string | null; config: Record<s
     {
       icon: Truck,
       title: text(config, "item1_title", "Delivery across Bangladesh"),
-      text:
-        typeof config.item1_text === "string" && config.item1_text.trim()
-          ? config.item1_text.trim()
-          : fastest
-            ? `${fastest.name}: ${fastest.min_days} to ${fastest.max_days} days${threshold ? `. Free delivery over ${formatBDT(threshold)}` : ""}`
-            : "Delivery to all 64 districts",
+      text: text(
+        config,
+        "item1_text",
+        fastest
+          ? `${fastest.name}: ${fastest.min_days} to ${fastest.max_days} days${threshold ? `. Free delivery over ${formatBDT(threshold)}` : ""}`
+          : "Delivery to all 64 districts",
+      ),
     },
     {
       icon: Banknote,
@@ -385,16 +384,20 @@ async function Trust({ title, config }: { title: string | null; config: Record<s
       title: text(config, "item4_title", "Secure checkout"),
       text: text(config, "item4_text", "Payments are verified with the provider before an order is confirmed"),
     },
-  ];
+  ].filter((i) => i.title || i.text);
+  const heading = title ?? `Why ${brand.name}`;
+  if (!items.length && !heading) return null;
   return (
-    <section aria-labelledby="why-us">
-      <h2 id="why-us" data-reveal="" className="mb-4 font-display text-xl leading-tight font-bold sm:text-2xl">
-        {title ?? `Why ${brand.name}`}
-      </h2>
+    <section aria-label={heading || "About ordering here"}>
+      {heading ? (
+        <h2 data-reveal="" className="mb-4 font-display text-xl leading-tight font-bold sm:text-2xl">
+          {heading}
+        </h2>
+      ) : null}
       <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         {items.map(({ icon: Icon, title, text }, i) => (
           <li
-            key={title}
+            key={i}
             data-reveal=""
             style={{ "--i": i } as React.CSSProperties}
             className="flex gap-4 rounded-lg border bg-surface p-4"
@@ -403,8 +406,8 @@ async function Trust({ title, config }: { title: string | null; config: Record<s
               <Icon className="size-5" aria-hidden="true" />
             </span>
             <div>
-              <h3 className="font-medium">{title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+              {title ? <h3 className="font-medium">{title}</h3> : null}
+              {text ? <p className="mt-1 text-sm text-muted-foreground">{text}</p> : null}
             </div>
           </li>
         ))}
@@ -413,19 +416,18 @@ async function Trust({ title, config }: { title: string | null; config: Record<s
   );
 }
 
-async function Newsletter({ title, config }: { title: string | null; config: Record<string, unknown> }) {
+async function Newsletter({ title, config }: { title: string; config: Record<string, unknown> }) {
   const brand = await getBrand();
+  const words = text(
+    config,
+    "text",
+    `${brand.name} flash sales, new products and special coupons for subscribers. One or two emails a week.`,
+  );
   return (
     <section className="relative isolate grid gap-6 overflow-hidden rounded-lg bg-primary p-6 text-primary-foreground sm:p-10 lg:grid-cols-2 lg:items-center">
       <div data-reveal="">
-        <h2 className="font-display text-2xl font-bold sm:text-3xl">{title ?? "Hear about offers first"}</h2>
-        <p className="mt-2 text-primary-foreground/80">
-          {text(
-            config,
-            "text",
-            `${brand.name} flash sales, new products and special coupons for subscribers. One or two emails a week.`,
-          )}
-        </p>
+        {title ? <h2 className="font-display text-2xl font-bold sm:text-3xl">{title}</h2> : null}
+        {words ? <p className="mt-2 text-primary-foreground/80">{words}</p> : null}
       </div>
       <div data-reveal="" style={{ "--i": 2 } as React.CSSProperties}>
         <NewsletterForm />
@@ -435,7 +437,7 @@ async function Newsletter({ title, config }: { title: string | null; config: Rec
 }
 
 /** Shown only when the shop has social pages set in the admin. */
-async function Social({ title, config }: { title: string | null; config: Record<string, unknown> }) {
+async function Social({ title, config }: { title: string; config: Record<string, unknown> }) {
   const brand = await getBrand();
   const links = (
     [
@@ -446,15 +448,20 @@ async function Social({ title, config }: { title: string | null; config: Record<
     ] as const
   ).filter(([, url]) => url);
   if (!links.length) return null;
+  const words = text(config, "text", `For new products, offers and live sale news, follow ${brand.name}`);
   return (
-    <section aria-labelledby="social" className="rounded-lg border bg-card p-6 text-center sm:p-8">
-      <h2 id="social" data-reveal="" className="font-display text-2xl font-bold sm:text-3xl">
-        {title ?? "Stay with us"}
-      </h2>
-      <p data-reveal="" className="mt-2 text-muted-foreground">
-        {text(config, "text", `For new products, offers and live sale news, follow ${brand.name}`)}
-      </p>
-      <ul className="mt-6 flex flex-wrap justify-center gap-3">
+    <section aria-label={title || "Social pages"} className="rounded-lg border bg-card p-6 text-center sm:p-8">
+      {title ? (
+        <h2 data-reveal="" className="font-display text-2xl font-bold sm:text-3xl">
+          {title}
+        </h2>
+      ) : null}
+      {words ? (
+        <p data-reveal="" className="mt-2 text-muted-foreground">
+          {words}
+        </p>
+      ) : null}
+      <ul className={cn("flex flex-wrap justify-center gap-3", (title || words) && "mt-6")}>
         {links.map(([label, url]) => (
           <li key={label} data-reveal="">
             <a
@@ -485,7 +492,7 @@ function renderSection(s: HomeSection, page: number, hero?: Banner[]) {
 }
 
 function sectionBody(s: HomeSection, page: number, hero?: Banner[]) {
-  const t = (fallback: string) => s.title ?? fallback;
+  const t = (fallback: string) => s.title ?? (s.config.no_title ? "" : fallback);
   switch (s.kind) {
     case "hero":
       return <Hero key={s.id} banners={hero} />;
@@ -512,13 +519,13 @@ function sectionBody(s: HomeSection, page: number, hero?: Banner[]) {
     case "testimonials":
       return <Testimonials key={s.id} title={t("What customers say")} />;
     case "trust":
-      return <Trust key={s.id} title={s.title} config={s.config} />;
+      return <Trust key={s.id} title={s.config.no_title ? "" : s.title} config={s.config} />;
     case "newsletter":
-      return <Newsletter key={s.id} title={s.title} config={s.config} />;
+      return <Newsletter key={s.id} title={t("Hear about offers first")} config={s.config} />;
     case "all_products":
       return <AllProducts key={s.id} title={t("All products")} page={page} />;
     case "social":
-      return <Social key={s.id} title={s.title} config={s.config} />;
+      return <Social key={s.id} title={t("Stay with us")} config={s.config} />;
     case "product_list":
       return <ProductList key={s.id} title={t("Products")} config={s.config} />;
     default:

@@ -1,7 +1,7 @@
 /**
  * Editable website text "slots". Each slot is one visible piece of text with a built-in default.
- * The admin editor stores only what the owner changed (text, hide, and a few style choices); a blank value
- * keeps the default. Nothing here can reach prices, totals, delivery fees, stock or other business logic.
+ * The admin editor stores only what the owner changed (text, hide, and a few style choices). Emptying a text
+ * in the editor hides it. Nothing here can reach prices, totals, delivery fees, stock or other business logic.
  */
 export const CONTENT_KEY = "site.content";
 export const CONTENT_DRAFT_KEY = "site.content.draft";
