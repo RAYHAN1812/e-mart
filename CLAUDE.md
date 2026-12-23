@@ -65,6 +65,8 @@ and a 1366px viewport.
 - Rate limits: numbers in src/lib/limits.ts (shown in Settings), applied by `within()`/`allow()` in src/lib/rate-limit.ts, backed by `public.hit_rate_limit` (service role only). Used for sign-in, sign-up, password reset, orders, tracking, quotes, drafts, reviews, newsletter. Per-IP limits skip loopback/unknown IPs.
 - `track_order`, `compute_quote` and `setting` can't be called by anon/authenticated; the server calls them with the service key.
 - Uploads are checked by their bytes (src/lib/uploads.ts). Redirect targets go through `safeLocalPath`.
+- Staff pictures go through `uploadPicture()` in the browser and `storePicture()` on the server, which names the file after its
+  content. Delete files only with `removeUnusedPictures()`, after the change was saved.
 - The local gateway (scripts/local-stack.mjs) also serves /storage/v1 from .local-storage/ so uploads work on a PC.
 
 ## Failed reads and access rules (2026-12-23)

@@ -9,6 +9,7 @@ import { CATALOG_TAG, CONTENT_TAG } from "@/lib/catalog/queries";
 import { CONTENT_CACHE_TAG } from "@/lib/content/slots";
 import { integrationStatus } from "@/lib/integrations";
 import { siteImage } from "@/lib/settings/image-url";
+import { removeLeftOvers } from "@/lib/stored-media";
 import { saveSettings, STALE_TEXT } from "@/lib/settings/write";
 import { parseVersions } from "@/lib/settings/versions";
 import { STORE_STATUS_KEY, STORE_STATUS_TAG, storeStatusSchema } from "@/lib/store-status/status";
@@ -242,6 +243,15 @@ export async function refreshStorefront(): Promise<SettingsState> {
 }
 
 /** Signs this staff member out everywhere except the browser they are using now. */
+export async function deleteUnusedPictures(): Promise<SettingsState> {
+  const { userId } = await requirePermission("settings.write");
+  const done = await removeLeftOvers(userId);
+  revalidatePath(PAGE);
+  return done
+    ? { ok: `Deleted: ${done}.` }
+    : { error: "Not every picture could be deleted. The list shows what is left; try again in a minute." };
+}
+
 export async function signOutOtherDevices(): Promise<SettingsState> {
   await requirePermission("settings.read");
   const db = await createSupabaseServerClient();

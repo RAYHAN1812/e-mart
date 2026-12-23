@@ -40,6 +40,7 @@ Later updates (`202612` + day):
 | `24…0300_quicker_access_rules`      | Staff rights are worked out once per question instead of once per row                                         | **No** (PR 33)                 |
 | `24…0400_problem_log`               | `problem_log` and `note_problem()`                                                                            | **No** (PR 33)                 |
 | `25…0100_reports`                   | One way to count sales and revenue; `report_summary`, `report_products`, `report_couriers`; quicker dashboard | **No** (PR 34)                 |
+| `26…0100_product_pictures`          | Captions and descriptions of product pictures; picture rows that stay; used and unused files; storage rules   | **No** (PR 36)                 |
 
 The live database has no table that lists applied updates; they are run by hand in Supabase's SQL editor. This table is the
 record: change "No" to "Yes" and the date when one has been run.
@@ -55,6 +56,7 @@ record: change "No" to "Yes" and the date when one has been run.
 - **Order numbers** are plain numbers that count up from 10001 (`order_number_seq`). A refused order can leave a gap. Orders from before 20 December 2026 keep their old `PREFIX-YYMMDD-NNNNN` number.
 - **Product numbers** (`products.public_id`, used for tracking) run from 101 to 999, so the shop can create 899 products in total before the rule has to be widened.
 - **Coupons:** percent (with cap), fixed, free shipping; category scope including subcategories, minimum subtotal, start and end, total and per-customer limits, first-order only. Cancelling an order frees the coupon use.
+- **Pictures:** `media_refs()` lists every place that can name a stored picture, past orders and old landing page versions included. A file is deleted only when `media_in_use()` says nothing names it. A new column that holds a picture goes into that list; a test fails until it does.
 - **Reviews** are always saved as pending; `is_verified` is set only when the reviewer has a delivered order with that product. Product rating averages use approved reviews only.
 - **Supplier costs** (`product_variants.cost_price`, `order_items.unit_cost`) can't be selected through the API. The public `compute_quote` strips unit costs; `place_order` uses the internal `quote_internal`. Staff with `products.write` or `reports.read` read costs with `variant_costs(ids)`. Admin updates to variants must not ask for `cost_price` back in `returning`.
 - **Sales and revenue** are counted in one place (`admin_dashboard`, `admin_dashboard_totals`, `report_*`). Sales = orders not cancelled, returned or refunded, with their delivery charge. Revenue = delivered orders minus refunds already paid back. An order belongs to the Bangladesh day it was placed on. Only staff with `reports.read` get amounts.

@@ -1,4 +1,5 @@
 import "server-only";
+import { countOf } from "@/lib/bn";
 import { MEDIA_AREAS, isStoredPath, type MediaArea } from "@/lib/media-areas";
 import { noteProblem } from "@/lib/monitor";
 import { fetchRemoteImage } from "@/lib/remote-image";
@@ -59,4 +60,35 @@ export async function removeUnusedPictures(area: MediaArea, paths: (string | nul
   } catch (e) {
     await noteProblem("media", `remove ${MEDIA_AREAS[area].folder}`, e);
   }
+}
+
+export type LeftOver = { bucket: string; path: string; bytes: number };
+/** Table name the clean-ups carry in the audit log. */
+export const MEDIA_LOG = "unused_pictures";
+
+/** Stored pictures that nothing in the shop uses and that are older than a day, 500 at most. Null without an answer. */
+export async function leftOverPictures(): Promise<LeftOver[] | null> {
+  const { data, error } = await createSupabaseAdminClient().rpc("unused_media");
+  if (error) await noteProblem("media", "list unused pictures", error);
+  return error ? null : (data as LeftOver[]);
+}
+
+/** Deletes them, after asking the database once more what is unused, and notes who did it. Null when it didn't work. */
+export async function removeLeftOvers(userId: string): Promise<string | null> {
+  const list = await leftOverPictures();
+  if (!list) return null;
+  const db = createSupabaseAdminClient();
+  let gone = 0;
+  for (const bucket of new Set(list.map((f) => f.bucket))) {
+    const paths = list.filter((f) => f.bucket === bucket).map((f) => f.path);
+    const { data, error } = await db.storage.from(bucket).remove(paths);
+    if (error) await noteProblem("media", "remove unused pictures", error);
+    gone += data?.length ?? 0;
+  }
+  const done = countOf(gone, "picture");
+  if (gone)
+    await db
+      .from("audit_logs")
+      .insert({ actor_id: userId, action: "DELETE", table_name: MEDIA_LOG, old_data: { name: done } });
+  return gone === list.length ? done : null;
 }

@@ -235,30 +235,6 @@ describe("a tampered order", () => {
 });
 
 describe("pictures", () => {
-  beforeAll(async () => {
-    // Just enough of Supabase Storage for its rules to run.
-    await c.query(`
-      create schema storage;
-      create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-      create table storage.objects (id bigint generated always as identity, bucket_id text, name text);
-      create function storage.foldername(name text) returns text[] language sql immutable as $$ select string_to_array(name, '/') $$;
-      alter table storage.objects enable row level security;
-      grant usage on schema storage to anon, authenticated;
-      grant all on storage.objects to anon, authenticated;
-    `);
-    for (const file of [
-      "20261209000700_storage",
-      "20261211000100_homepage_editable",
-      "20261219000200_landing_page_builder",
-      "20261224000200_close_unused_rights",
-    ]) {
-      const sql = readFileSync(`supabase/migrations/${file}.sql`, "utf8");
-      // Only the storage part of the homepage file: the rest inserts rows that exist by now.
-      await c.query(
-        file.includes("homepage") ? (sql.match(/do \$.*?storage\.buckets[\s\S]*?end \$.*?;/)?.[0] ?? "") : sql,
-      );
-    }
-  });
   const put = (who: Actor, bucket: string, name: string) =>
     run(who, "insert into storage.objects (bucket_id, name) values ($1, $2)", [bucket, name]).then(
       () => "stored",

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ensureStaff, query, staffSignIn } from "./staff";
+import { ensureStaff, picture, query, staffSignIn } from "./staff";
 
 /** Admin → Landing pages: what staff save stays private until they publish, and visitors pay the price they see. */
 test.skip(!process.env.E2E_AUTH || !process.env.E2E_DB_URL, "Needs the local stack with staff accounts");
@@ -31,18 +31,6 @@ async function publish(page: Page) {
   await button(page, "Publish").click();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
   await expect(page.getByText("Draft not published")).toBeHidden();
-}
-/** A picture in one colour, made in the browser. */
-async function picture(page: Page, colour: string) {
-  const base64 = await page.evaluate((fill) => {
-    const canvas = document.createElement("canvas");
-    [canvas.width, canvas.height] = [600, 600];
-    const pen = canvas.getContext("2d")!;
-    pen.fillStyle = fill;
-    pen.fillRect(0, 0, 600, 600);
-    return canvas.toDataURL("image/png").split(",")[1]!;
-  }, colour);
-  return { name: `${colour}.png`, mimeType: "image/png", buffer: Buffer.from(base64, "base64") };
 }
 const wipe = () => query("delete from public.landing_pages where slug like $1", ["e2e-landing%"]);
 /** The shop remembers a product once it has read it, so its stock and delivery offer are set before the first test. */

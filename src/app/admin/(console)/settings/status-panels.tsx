@@ -10,6 +10,9 @@ import { trackingUrl } from "@/lib/messages/server";
 import { MESSAGES_KEY, parseMessages } from "@/lib/messages/templates";
 import { versionsOf } from "@/lib/settings/versions";
 import { parseStoreStatus, STORE_STATUS_KEY } from "@/lib/store-status/status";
+import { countOf } from "@/lib/bn";
+import { mediaUrl } from "@/lib/media";
+import { leftOverPictures, type LeftOver } from "@/lib/stored-media";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_IMAGE_BYTES } from "@/lib/uploads";
 import { CustomerMessagesForm } from "./customer-messages-form";
@@ -345,6 +348,7 @@ const PROBLEM_KIND: Record<string, string> = {
   courier: "Courier",
   fraud_check: "Delivery check",
   webhook: "Courier update",
+  media: "Pictures",
 };
 
 type Problem = {
@@ -409,8 +413,41 @@ function ProblemsCard({ list }: { list: Problem[] | null }) {
   );
 }
 
+/** Files left behind by pictures that were uploaded and never saved, or replaced before deleting files worked. */
+function UnusedPictures({ list }: { list: LeftOver[] }) {
+  const size = (list.reduce((sum, f) => sum + f.bytes, 0) / 1024 / 1024).toFixed(1);
+  const many = countOf(list.length, "picture");
+  return (
+    <div className="mt-3 space-y-3 border-t pt-3">
+      <p className="text-sm">
+        {many} in the storage ({size} MB) {list.length === 1 ? "is" : "are"} not used anywhere in the shop.
+      </p>
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-primary">Look at them first</summary>
+        <ul className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
+          {list.map((f) => (
+            <li key={f.path} className="aspect-square overflow-hidden rounded border bg-white">
+              {/* eslint-disable-next-line @next/next/no-img-element -- the stored file itself, seen once by staff */}
+              <img src={mediaUrl(f.path, f.bucket) ?? ""} alt="" loading="lazy" className="size-full object-contain" />
+            </li>
+          ))}
+        </ul>
+      </details>
+      <QuickAction
+        kind="cleanPictures"
+        label={`Delete ${list.length === 1 ? "it" : `these ${many}`}`}
+        question={`Delete ${many} for good? If an advert or another website shows one of them by its address, it disappears there too.`}
+      />
+    </div>
+  );
+}
+
 export async function PerformancePanel({ readOnly, ctx }: PanelProps) {
-  const [h, list] = await Promise.all([health(), can(ctx, "audit.read") ? problems() : null]);
+  const [h, list, unused] = await Promise.all([
+    health(),
+    can(ctx, "audit.read") ? problems() : null,
+    readOnly ? null : leftOverPictures(),
+  ]);
   return (
     <>
       <Card title="System health" hint="Checked just now, when you opened this page.">
@@ -443,8 +480,10 @@ export async function PerformancePanel({ readOnly, ctx }: PanelProps) {
           items={[
             ["Formats sent to visitors", "AVIF or WebP, resized for each screen"],
             ["Largest upload", `${MAX_IMAGE_BYTES / 1024 / 1024} MB, larger photos are made smaller before sending`],
+            ...(unused?.length === 0 ? [["Unused files", "None"] as [string, string]] : []),
           ]}
         />
+        {unused?.length ? <UnusedPictures list={unused} /> : null}
       </Card>
       {can(ctx, "audit.read") ? <ProblemsCard list={list} /> : null}
     </>

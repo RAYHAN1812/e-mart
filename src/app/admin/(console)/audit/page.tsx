@@ -6,6 +6,7 @@ import { EXPORT_LOG } from "@/lib/admin/export-log";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { SIGN_IN_LOG } from "@/lib/auth/sign-in-log";
+import { MEDIA_LOG } from "@/lib/stored-media";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,7 @@ const tableLabel: Record<string, string> = {
   reviews: "Review",
   [SIGN_IN_LOG]: "Staff sign-in",
   [EXPORT_LOG]: "Order list",
+  [MEDIA_LOG]: "Unused pictures",
 };
 const actionLabel = { INSERT: "created", UPDATE: "changed", DELETE: "deleted" } as const;
 const hidden = new Set(["updated_at", "created_at", "search_vector", "cost_price", "tracking_token"]);

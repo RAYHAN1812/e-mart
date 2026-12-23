@@ -98,9 +98,7 @@ function assertPublic(u: URL) {
  * also after a redirect, may only go to a public address; at most 3 redirects, 4 MB, 8 seconds each. The bytes are
  * checked as a real image by checkImage before anything is saved.
  */
-export async function fetchRemoteImage(
-  raw: string,
-): Promise<CheckedImage | { error: string }> {
+export async function fetchRemoteImage(raw: string): Promise<CheckedImage | { error: string }> {
   try {
     let url = new URL(raw.trim());
     for (let hop = 0; hop <= REDIRECTS; hop++) {

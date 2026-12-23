@@ -11,7 +11,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { EditableProduct } from "@/lib/admin/catalog";
 import { MAX_PICTURES, type PictureInput } from "@/lib/admin/product-validation";
@@ -53,6 +53,8 @@ type Job = {
   target?: string;
   /** Open the editor when it has arrived. */
   thenEdit?: boolean;
+  /** The chosen file, to look at while it is on its way. */
+  preview?: string;
   step: UploadStep | null;
   error?: string;
 };
@@ -94,6 +96,7 @@ export function ProductPictures({
   const list = useRef(pictures);
   const queue = useRef(Promise.resolve());
   const leaving = useRef<AbortController | null>(null);
+  const chooser = useRef<HTMLInputElement>(null);
   /** The files as they were chosen, so editing starts from the best quality and needs no download. */
   const originals = useRef(new Map<string, File>());
   const reorder = useReorder((from, to) => {
@@ -120,9 +123,22 @@ export function ProductPictures({
     };
   }, []);
 
+  // The page stays in memory after leaving it: no old message and no open editor on return.
+  useLayoutEffect(
+    () => () => {
+      setMessage(null);
+      setEditing(null);
+    },
+    [],
+  );
+
   const patchJob = (key: string, change: Partial<Job>) =>
     setJobs((all) => all.map((j) => (j.key === key ? { ...j, ...change } : j)));
 
+  const drop = useCallback((job: Job) => {
+    if (job.preview) URL.revokeObjectURL(job.preview);
+    setJobs((all) => all.filter((j) => j.key !== job.key));
+  }, []);
   const run = useCallback(
     async (job: Job) => {
       const r = await uploadPicture(
@@ -131,9 +147,8 @@ export function ProductPictures({
         (step) => patchJob(job.key, { step }),
         leaving.current?.signal,
       );
-      if (leaving.current?.signal.aborted) return;
       if ("error" in r) return patchJob(job.key, { step: null, error: r.error });
-      setJobs((all) => all.filter((j) => j.key !== job.key));
+      drop(job);
       onUploaded(r.path);
       if (job.from instanceof File) originals.current.set(r.path, job.from);
       const file: File_ = { storage_path: r.path, width: r.width, height: r.height };
@@ -153,12 +168,15 @@ export function ProductPictures({
         setMessage({ text: "Picture added. Save the product to show it in the shop." });
       }
     },
-    [onChange, onUploaded],
+    [onChange, onUploaded, drop],
   );
 
   /** One after the other, so the pictures keep the order they were chosen in. */
   const send = (more: Omit<Job, "key" | "step">[]) => {
-    const fresh = more.map((j): Job => ({ ...j, key: crypto.randomUUID(), step: null }));
+    const fresh = more.map((j): Job => {
+      const preview = j.from instanceof File ? URL.createObjectURL(j.from) : undefined;
+      return { ...j, key: crypto.randomUUID(), step: null, preview };
+    });
     setMessage(null);
     setJobs((all) => [...all, ...fresh]);
     for (const job of fresh) queue.current = queue.current.then(() => run(job));
@@ -174,11 +192,20 @@ export function ProductPictures({
         bad: true,
       });
   };
+  const take = (input: HTMLInputElement) => {
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    if (files.length) add(files);
+  };
+  useEffect(() => {
+    // Pictures that were chosen while the page was still starting up.
+    if (chooser.current) take(chooser.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, at the start
+  }, []);
   const retry = (job: Job) => {
     patchJob(job.key, { error: undefined, step: null });
     queue.current = queue.current.then(() => run(job));
   };
-  const drop = (key: string) => setJobs((all) => all.filter((j) => j.key !== key));
   const edit = (p: Picture) => {
     // A picture that still lives on another site has to come to the shop's storage before it can be changed.
     if (p.storage_path.startsWith("http"))
@@ -206,7 +233,7 @@ export function ProductPictures({
       }}
     >
       {pictures.length || fresh.length ? (
-        <ol className="grid gap-3 sm:grid-cols-2" aria-label="Product pictures">
+        <ol className="grid items-start gap-3 sm:grid-cols-2" aria-label="Product pictures">
           {pictures.map((p, i) => (
             <PictureCard
               key={p.key}
@@ -241,6 +268,11 @@ export function ProductPictures({
           ))}
           {fresh.map((j) => (
             <li key={j.key} className="flex gap-3 rounded-md border border-dashed p-3 text-sm">
+              <div
+                aria-hidden="true"
+                className="aspect-square w-24 shrink-0 self-start rounded-md border bg-white bg-contain bg-center bg-no-repeat"
+                style={j.preview ? { backgroundImage: `url(${j.preview})` } : undefined}
+              />
               <JobState job={j} onRetry={retry} onDrop={drop} />
             </li>
           ))}
@@ -257,15 +289,12 @@ export function ProductPictures({
           <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md bg-primary px-4 font-medium text-primary-foreground focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:bg-primary/90">
             <ImagePlus className="size-4" aria-hidden="true" /> Add pictures
             <input
+              ref={chooser}
               type="file"
               multiple
               accept={PICTURE_FILES}
               className="sr-only"
-              onChange={(e) => {
-                const files = [...(e.target.files ?? [])];
-                e.target.value = "";
-                if (files.length) add(files);
-              }}
+              onChange={(e) => take(e.target)}
             />
           </label>
           <span className="text-muted-foreground">
@@ -323,7 +352,7 @@ export function ProductPictures({
   );
 }
 
-function JobState({ job, onRetry, onDrop }: { job: Job; onRetry: (j: Job) => void; onDrop: (key: string) => void }) {
+function JobState({ job, onRetry, onDrop }: { job: Job; onRetry: (j: Job) => void; onDrop: (j: Job) => void }) {
   return job.error ? (
     <div role="alert" className="min-w-0 flex-1 space-y-2">
       <p className="truncate font-medium">{job.name}</p>
@@ -332,7 +361,7 @@ function JobState({ job, onRetry, onDrop }: { job: Job; onRetry: (j: Job) => voi
         <Button type="button" size="sm" variant="outline" onClick={() => onRetry(job)}>
           Try again
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => onDrop(job.key)}>
+        <Button type="button" size="sm" variant="ghost" onClick={() => onDrop(job)}>
           Dismiss
         </Button>
       </div>
@@ -384,7 +413,7 @@ function PictureCard({
   onUndo: () => void;
   onDelete: () => void;
   onRetry: (j: Job) => void;
-  onDrop: (key: string) => void;
+  onDrop: (j: Job) => void;
 }) {
   const [asking, setAsking] = useState(false);
   const n = i + 1;
@@ -396,7 +425,7 @@ function PictureCard({
     <li
       {...reorder.item(i)}
       className={cn(
-        "flex gap-3 rounded-md border bg-card p-3 text-sm",
+        "flex flex-wrap gap-3 rounded-md border bg-card p-3 text-sm",
         drag?.from === i && "shadow-lg",
         drag && drag.to === i && drag.from !== i && "border-primary ring-2 ring-primary",
       )}
@@ -512,46 +541,46 @@ function PictureCard({
             </div>
           </>
         )}
-        <details>
-          <summary className="cursor-pointer text-xs font-medium text-primary">
-            Texts {words ? `(${words} of 3 filled in)` : "(none yet)"}
-          </summary>
-          <div className="mt-2 grid gap-2 text-xs text-muted-foreground">
-            <label className="grid gap-1">
-              Alt text, for screen readers and Google
-              <input
-                value={p.alt}
-                maxLength={200}
-                onChange={(e) => onText({ alt: e.target.value })}
-                placeholder="Empty: the product name is used"
-                aria-label={`Alt text for picture ${n}`}
-                className={cn(box, "h-9 text-foreground")}
-              />
-            </label>
-            <label className="grid gap-1">
-              Caption, shown under the picture
-              <input
-                value={p.caption}
-                maxLength={160}
-                onChange={(e) => onText({ caption: e.target.value })}
-                aria-label={`Caption for picture ${n}`}
-                className={cn(box, "h-9 text-foreground")}
-              />
-            </label>
-            <label className="grid gap-1">
-              Description, shown under the caption
-              <textarea
-                value={p.description}
-                maxLength={600}
-                rows={2}
-                onChange={(e) => onText({ description: e.target.value })}
-                aria-label={`Description for picture ${n}`}
-                className={cn(box, "py-1.5 text-foreground")}
-              />
-            </label>
-          </div>
-        </details>
       </div>
+      <details className="basis-full">
+        <summary className="cursor-pointer text-xs font-medium text-primary">
+          Texts {words ? `(${words} of 3 filled in)` : "(none yet)"}
+        </summary>
+        <div className="mt-2 grid gap-2 text-xs text-muted-foreground">
+          <label className="grid gap-1">
+            Alt text, for screen readers and Google
+            <input
+              value={p.alt}
+              maxLength={200}
+              onChange={(e) => onText({ alt: e.target.value })}
+              placeholder="Empty: the product name is used"
+              aria-label={`Alt text for picture ${n}`}
+              className={cn(box, "h-9 text-foreground")}
+            />
+          </label>
+          <label className="grid gap-1">
+            Caption, shown under the picture
+            <input
+              value={p.caption}
+              maxLength={160}
+              onChange={(e) => onText({ caption: e.target.value })}
+              aria-label={`Caption for picture ${n}`}
+              className={cn(box, "h-9 text-foreground")}
+            />
+          </label>
+          <label className="grid gap-1">
+            Description, shown under the caption
+            <textarea
+              value={p.description}
+              maxLength={600}
+              rows={2}
+              onChange={(e) => onText({ description: e.target.value })}
+              aria-label={`Description for picture ${n}`}
+              className={cn(box, "py-1.5 text-foreground")}
+            />
+          </label>
+        </div>
+      </details>
     </li>
   );
 }

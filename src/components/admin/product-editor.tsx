@@ -13,7 +13,7 @@ import {
   Truck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { saveProduct, type ProductInput } from "@/app/admin/(console)/products/actions";
 import { Button } from "@/components/ui/button";
 import type { EditableProduct, Option } from "@/lib/admin/catalog";
@@ -223,7 +223,7 @@ export function ProductEditor({
   const uploaded = useRef<string[]>([]);
   const [specs, showSpecs] = useState(loaded?.specs ?? []);
 
-  const show = (from: EditableProduct | null) => {
+  const show = useCallback((from: EditableProduct | null) => {
     setProduct(from);
     setPricingMode(modeOf(from));
     setDeliveryEnabled(chargesDelivery(from));
@@ -234,7 +234,27 @@ export function ProductEditor({
     setPicturesChanged(false);
     setDirty(false);
     setError(null);
-  };
+  }, []);
+  // Back on this page, or after a refresh: what is stored now, unless there are changes that aren't saved yet.
+  const [seen, setSeen] = useState(loaded);
+  if (seen !== loaded) {
+    setSeen(loaded);
+    if (!dirty) show(loaded);
+  }
+  /** Goes up when the form starts again for another new product. */
+  const [round, setRound] = useState(0);
+  const finished = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      // The page stays in memory after leaving it. On return an old message or a form that is done would only confuse.
+      setSaved(false);
+      if (!finished.current) return;
+      finished.current = false;
+      show(null);
+      setRound((n) => n + 1);
+    },
+    [show],
+  );
   const touch = () => {
     setSaved(false);
     setError(null);
@@ -495,7 +515,10 @@ export function ProductEditor({
       if (res.error || !("savedId" in res)) return setError(res.error ?? "The product couldn't be saved.");
       uploaded.current = [];
       setDirty(false);
-      if (!product) return router.replace(`/admin/products/${res.savedId}?created=1`);
+      if (!product) {
+        finished.current = true;
+        return router.replace(`/admin/products/${res.savedId}?created=1`);
+      }
       // From here on the form shows what is stored, so new packages and pictures have their ids for the next save.
       if (res.product) show(res.product);
       else window.location.reload();
@@ -601,6 +624,7 @@ export function ProductEditor({
           hint="The first picture is the main one. In the shop the gallery slides by itself. JPG, PNG, WebP or AVIF; large photos are made smaller before they are sent."
         >
           <ProductPictures
+            key={round}
             pictures={pictures}
             onChange={(change) => {
               touch();

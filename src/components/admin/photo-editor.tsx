@@ -186,7 +186,7 @@ function Tools({
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
       <Stage bitmap={bitmap} size={size} edit={edit} onChange={change} help={help} />
-      <div className="flex max-h-[55dvh] shrink-0 flex-col border-t lg:max-h-none lg:w-72 lg:border-t-0 lg:border-l">
+      <div className="flex max-h-[55dvh] shrink-0 flex-col border-t lg:max-h-none lg:w-84 lg:border-t-0 lg:border-l">
         <div className="grid flex-1 content-start gap-4 overflow-y-auto p-4 text-sm">
           <p id={help} className="sr-only">
             Arrow keys move the frame. Shift with an arrow key changes its size.

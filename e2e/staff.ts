@@ -53,3 +53,21 @@ export async function placeTestOrder(phone: string): Promise<string> {
     await c.end();
   }
 }
+
+/** A picture in one colour with a black top left corner, made in the browser. */
+export async function picture(page: Page, colour: string, width = 600, height = 600) {
+  const base64 = await page.evaluate(
+    ([fill, w, h]) => {
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [w, h];
+      const pen = canvas.getContext("2d")!;
+      pen.fillStyle = fill;
+      pen.fillRect(0, 0, w, h);
+      pen.fillStyle = "black";
+      pen.fillRect(0, 0, w / 10, h / 10);
+      return canvas.toDataURL("image/png").split(",")[1]!;
+    },
+    [colour, width, height] as const,
+  );
+  return { name: `${colour}.png`, mimeType: "image/png", buffer: Buffer.from(base64, "base64") };
+}
