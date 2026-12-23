@@ -57,9 +57,28 @@ export function VerificationForm({ value, readOnly }: { value: VerificationSetti
           name="onFraudCheckerUnavailable"
           value={value.onFraudCheckerUnavailable}
         />
+        <label className="grid gap-1 text-sm">
+          Longest wait for the providers (seconds)
+          <input
+            className={field}
+            type="number"
+            name="timeoutSeconds"
+            min={2}
+            max={10}
+            step={1}
+            defaultValue={value.timeoutSeconds}
+            required
+          />
+          <span className="text-xs text-muted-foreground">
+            The customer waits this long at most. After that the &quot;unavailable&quot; rules apply.
+          </span>
+        </label>
+        <p className="self-center text-xs text-muted-foreground">
+          Pathao history: not available. Pathao has no official customer-history service, so there is nothing to switch
+          on.
+        </p>
         <p className="text-xs text-muted-foreground sm:col-span-2">
-          Pathao has no documented customer-history service, so it is not checked. Results are cached for 6 hours per
-          phone number and the shop makes at most 30 lookups an hour per provider.
+          Results are cached for 6 hours per phone number and the shop makes at most 30 lookups an hour per provider.
         </p>
         {!readOnly ? (
           <div className="flex items-center gap-3 sm:col-span-2">

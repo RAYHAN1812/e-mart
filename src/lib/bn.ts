@@ -15,9 +15,18 @@ export function bnDigits(s: string): string {
   return s;
 }
 
+/** The shop runs on Bangladesh time, whatever timezone the server is in (Vercel runs in UTC). */
+const DHAKA = "Asia/Dhaka";
+
 /** e.g. 9 December 2026 */
 export function bnDate(iso: string | Date, opts: Intl.DateTimeFormatOptions = {}): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", ...opts });
+  return new Date(iso).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: DHAKA,
+    ...opts,
+  });
 }
 
 /** e.g. 9 Dec 2026, 16:30 */
@@ -29,6 +38,7 @@ export function bnDateTime(iso: string | Date): string {
     hour: "numeric",
     minute: "2-digit",
     hour12: false,
+    timeZone: DHAKA,
   });
 }
 

@@ -15,6 +15,8 @@ export const verificationSettingsSchema = z.object({
   onSteadfastUnavailable: action.default("allow"),
   fraudCheckerEnabled: z.boolean().default(true),
   onFraudCheckerUnavailable: action.default("allow"),
+  /** How long a checkout waits for the providers. After this they count as unavailable and the rule above applies. */
+  timeoutSeconds: z.number().int().min(2).max(10).default(6),
 });
 export type VerificationSettings = z.infer<typeof verificationSettingsSchema>;
 

@@ -1,11 +1,20 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import type { AddressValue } from "@/components/checkout/address-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { approveHeld, convertDraft, recheckHeld, rejectHeld, updateDraft, type DraftActionState } from "../actions";
+import { formatBDT } from "@/lib/money";
+import {
+  addDraftComment,
+  approveHeld,
+  convertDraft,
+  recheckHeld,
+  rejectHeld,
+  updateDraft,
+  type DraftActionState,
+} from "../actions";
 
 function Result({ state }: { state: DraftActionState }) {
   if (state.error)
@@ -124,25 +133,83 @@ export function DraftStatusForm({ id, status, staffNote }: { id: string; status:
 /** Approve, reject or recheck a checkout that was held by the delivery-history rules. */
 export function HeldActions({ id }: { id: string }) {
   const [state, setState] = useState<DraftActionState>({});
+  const [rejecting, setRejecting] = useState(false);
   const [pending, start] = useTransition();
-  const run = (fn: (id: string) => Promise<DraftActionState>) => start(async () => setState(await fn(id)));
+  const run = (fn: () => Promise<DraftActionState>) =>
+    start(async () => {
+      setRejecting(false);
+      try {
+        setState(await fn());
+      } catch {
+        setState({ error: "The server didn't answer. Refresh the page to see whether it was saved." });
+      }
+    });
   return (
     <div className="mt-4 space-y-2 border-t pt-3">
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={pending} onClick={() => run(approveHeld)}>
-          Approve and create order
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" disabled={pending} onClick={() => run(() => approveHeld(id))}>
+          {pending ? "Working…" : "Approve and create order"}
         </Button>
-        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(recheckHeld)}>
+        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => recheckHeld(id))}>
           Recheck history
         </Button>
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(rejectHeld)}>
-          Reject
-        </Button>
+        {rejecting ? (
+          <span className="flex items-center gap-1.5 text-sm">
+            Reject this order?
+            <Button size="sm" variant="destructive" disabled={pending} onClick={() => run(() => rejectHeld(id))}>
+              Yes, reject
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>
+              No
+            </Button>
+          </span>
+        ) : (
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => setRejecting(true)}>
+            Reject
+          </Button>
+        )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Approving creates a normal order at today&apos;s prices and does not book a courier.
+        Approving creates one normal order from the submitted details. It does not book a courier.
       </p>
       <Result state={state} />
+      {state.newTotal != null ? (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          onClick={() => run(() => approveHeld(id, state.newTotal))}
+        >
+          The customer agreed: create it at {formatBDT(state.newTotal)}
+        </Button>
+      ) : null}
     </div>
+  );
+}
+
+export function DraftCommentForm({ id }: { id: string }) {
+  const form = useRef<HTMLFormElement>(null);
+  const [state, action, pending] = useActionState(async (prev: DraftActionState, fd: FormData) => {
+    const r = await addDraftComment(prev, fd);
+    if (r.ok) form.current?.reset();
+    return r;
+  }, {});
+  return (
+    <form ref={form} action={action} className="space-y-2">
+      <input type="hidden" name="id" value={id} />
+      <Label htmlFor="d-comment">Add a comment</Label>
+      <textarea
+        id="d-comment"
+        name="body"
+        required
+        maxLength={2000}
+        className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+        placeholder="e.g. Called at 4 PM, customer confirmed the address"
+      />
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+        {pending ? "Saving…" : "Add comment"}
+      </Button>
+      <Result state={state} />
+    </form>
   );
 }

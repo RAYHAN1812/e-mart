@@ -17,8 +17,10 @@ export async function saveVerificationSettings(_: VerificationState, f: FormData
     onSteadfastUnavailable: f.get("onSteadfastUnavailable"),
     fraudCheckerEnabled: f.get("fraudCheckerEnabled") === "on",
     onFraudCheckerUnavailable: f.get("onFraudCheckerUnavailable"),
+    timeoutSeconds: Number(f.get("timeoutSeconds")),
   });
-  if (!parsed.success) return { error: "Check the values. The minimum rate must be a number from 0 to 100." };
+  if (!parsed.success)
+    return { error: "Check the values: the minimum rate must be 0 to 100, and the waiting time 2 to 10 seconds." };
   const db = await createSupabaseServerClient();
   const { error } = await db
     .from("settings")

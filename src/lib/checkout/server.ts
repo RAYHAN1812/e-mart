@@ -65,6 +65,37 @@ export async function enabledPaymentMethods() {
   return (await paymentSettings()).methods;
 }
 
+/** The order already created for this checkout attempt, if any. */
+async function orderForCheckout(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  checkoutKey: string,
+): Promise<Extract<PlaceResult, { ok: true }> | null> {
+  const { data } = await admin
+    .from("orders")
+    .select("number, tracking_token, grand_total")
+    .eq("attribution->>checkout_key", checkoutKey)
+    .maybeSingle();
+  return data ? { ok: true, number: data.number, token: data.tracking_token, total: data.grand_total } : null;
+}
+
+/**
+ * What this checkout attempt already led to: its order, or the "we received it" answer if it is held for review.
+ * Lets a shopper whose connection dropped press the button again and get the first answer back.
+ */
+export async function submittedResult(checkoutKey: unknown): Promise<PlaceResult | null> {
+  if (typeof checkoutKey !== "string" || !/^[0-9a-f-]{36}$/i.test(checkoutKey)) return null;
+  const admin = createSupabaseAdminClient();
+  const order = await orderForCheckout(admin, checkoutKey);
+  if (order) return order;
+  const { data } = await admin
+    .from("checkout_drafts")
+    .select("id")
+    .eq("checkout_key", checkoutKey)
+    .in("status", ["held", "rejected"])
+    .maybeSingle();
+  return data ? { ok: false, pending: true, error: PENDING_MESSAGE } : null;
+}
+
 /**
  * Places an order. Prices, delivery and stock are decided by place_order in the database; this only
  * validates input. The same checkout key always returns the same order, so double submits are safe.
@@ -82,19 +113,8 @@ export async function placeOrder(
   const v = parsed.data;
   const admin = createSupabaseAdminClient();
 
-  const existing = await admin
-    .from("orders")
-    .select("number, tracking_token, grand_total")
-    .eq("attribution->>checkout_key", v.checkoutKey)
-    .maybeSingle();
-  if (existing.data) {
-    return {
-      ok: true,
-      number: existing.data.number,
-      token: existing.data.tracking_token,
-      total: existing.data.grand_total,
-    };
-  }
+  const existing = await orderForCheckout(admin, v.checkoutKey);
+  if (existing) return existing;
 
   const { methods, maxCod } = await paymentSettings();
   if (!methods[v.payment]) return { ok: false, error: quoteErrorText.method_unavailable, field: "payment" };
@@ -116,8 +136,16 @@ export async function placeOrder(
       if (quote && !quote.errors?.length) {
         verification = await verifyCustomer(v.phone, rules);
         if (verification.decision === "hold") {
-          await holdCheckout(v, quote, verification);
-          return { ok: false, pending: true, error: PENDING_MESSAGE };
+          // Another submit of this same checkout may have become an order while the providers were answering.
+          const placed = await orderForCheckout(admin, v.checkoutKey);
+          if (placed) return placed;
+          if (await holdCheckout(v, quote, verification)) return { ok: false, pending: true, error: PENDING_MESSAGE };
+          // Nothing was saved, so telling the shopper "received" would lose the sale: place the normal order instead.
+          // The result is kept with the order, so staff still see why it should be checked before dispatch.
+          verification = {
+            ...verification,
+            reasons: [...verification.reasons, "It couldn't be saved for review, so a normal order was placed."],
+          };
         }
       }
     }
@@ -144,13 +172,8 @@ export async function placeOrder(
   if (error) {
     // A parallel submit with the same key won the race: return its order.
     if (error.code === "23505") {
-      const again = await admin
-        .from("orders")
-        .select("number, tracking_token, grand_total")
-        .eq("attribution->>checkout_key", v.checkoutKey)
-        .maybeSingle();
-      if (again.data)
-        return { ok: true, number: again.data.number, token: again.data.tracking_token, total: again.data.grand_total };
+      const again = await orderForCheckout(admin, v.checkoutKey);
+      if (again) return again;
     }
     const quote = (await getQuote(v.items, v.district, v.area, v.coupon)) ?? undefined;
     if (error.message.includes("total_changed")) return { ok: false, error: quoteErrorText.price_changed, quote };
@@ -193,8 +216,13 @@ export async function saveOrderVerification(orderNumber: string, verification: V
 /**
  * Saves a checkout that failed the rules as an incomplete order for staff to review: the whole submission, the
  * quote at that moment and every provider's answer. No order exists until staff approve it.
+ * Returns false when nothing could be saved, so the caller never confirms a submission that was lost.
  */
-async function holdCheckout(v: z.output<typeof checkoutSchema>, quote: Quote, verification: Verification) {
+async function holdCheckout(
+  v: z.output<typeof checkoutSchema>,
+  quote: Quote,
+  verification: Verification,
+): Promise<boolean> {
   const admin = createSupabaseAdminClient();
   const row = {
     source: v.source ?? "checkout",
@@ -219,18 +247,29 @@ async function holdCheckout(v: z.output<typeof checkoutSchema>, quote: Quote, ve
     hold_reason: verification.reasons.join(" ").slice(0, 600),
     held_at: new Date().toISOString(),
   };
-  // The shopper's open draft for this checkout becomes the held record, so there is one entry, not two.
+  const drafts = () => admin.from("checkout_drafts");
+  /** The shopper's open draft for this checkout becomes the held record, so there is one entry, not two. */
+  const upgradeDraft = async () => {
+    if (!v.draftKey) return false;
+    const { data } = await drafts().update(row).eq("session_key", v.draftKey).eq("status", "open").select("id");
+    return !!data?.length;
+  };
+  if (await upgradeDraft()) return true;
+  // Nothing typed was saved yet. Taking the draft's own key makes the late save below find this record and stop.
   if (v.draftKey) {
-    const upgraded = await admin
-      .from("checkout_drafts")
-      .update(row)
-      .eq("session_key", v.draftKey)
-      .eq("status", "open")
-      .select("id");
-    if (upgraded.data?.length) return;
+    const { error } = await drafts().insert({ ...row, session_key: v.draftKey });
+    if (!error) return true;
+    if (await upgradeDraft()) return true;
   }
-  const { error } = await admin.from("checkout_drafts").insert({ ...row, session_key: v.checkoutKey });
-  if (error && error.code !== "23505") console.error("held checkout not saved", error.code);
+  const { error } = await drafts().insert({ ...row, session_key: v.checkoutKey });
+  if (!error) return true;
+  // A parallel submit of the same checkout saved it first: that one record is the right outcome.
+  if (error.code === "23505") {
+    const { data } = await admin.from("checkout_drafts").select("id").eq("checkout_key", v.checkoutKey).maybeSingle();
+    if (data) return true;
+  }
+  console.error("held checkout not saved", error.code);
+  return false;
 }
 
 /**
@@ -265,24 +304,29 @@ export async function saveDraft(raw: DraftInput) {
     const q = await getQuote(v.items);
     subtotal = q?.subtotal ?? 0;
   }
-  await admin.from("checkout_drafts").upsert(
-    {
-      session_key: v.draftKey,
-      source: v.source ?? "checkout",
-      customer_name: v.name || null,
-      phone: v.phone || null,
-      email: v.email || null,
-      division: v.division || null,
-      district: v.district || null,
-      area: v.area || null,
-      address_line: v.address || null,
-      note: v.note || null,
-      items: v.items,
-      subtotal,
-      attribution: v.attribution ?? {},
-    },
-    { onConflict: "session_key" },
-  );
+  const row = {
+    source: v.source ?? "checkout",
+    customer_name: v.name || null,
+    phone: v.phone || null,
+    email: v.email || null,
+    division: v.division || null,
+    district: v.district || null,
+    area: v.area || null,
+    address_line: v.address || null,
+    note: v.note || null,
+    items: v.items,
+    subtotal,
+    attribution: v.attribution ?? {},
+  };
+  // Only ever changes an open draft: the checkout may have been submitted while the total was being worked out.
+  const { data: saved } = await admin
+    .from("checkout_drafts")
+    .update(row)
+    .eq("session_key", v.draftKey)
+    .eq("status", "open")
+    .select("id");
+  // A key that is already taken here belongs to a submitted checkout, which stays as it is.
+  if (!saved?.length) await admin.from("checkout_drafts").insert({ ...row, session_key: v.draftKey });
 }
 
 /** The two delivery charges shown on the order page: Dhaka city, and everywhere else (the default zone). */

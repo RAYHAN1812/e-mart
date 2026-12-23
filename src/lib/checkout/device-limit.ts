@@ -36,18 +36,30 @@ export async function deviceHash(): Promise<string> {
   return hashDevice(id);
 }
 
-/** True when this device already has a live (not cancelled or returned) order in the last 24 hours. */
+/**
+ * True when this device already has a live (not cancelled or returned) order, or a checkout waiting for staff review, in
+ * the last 24 hours. Without the second part a held shopper could send the same order again and again.
+ */
 export async function deviceHasRecentOrder(hash: string): Promise<boolean> {
   try {
     const since = new Date(Date.now() - DEVICE_WINDOW_HOURS * 3600_000).toISOString();
-    const { count, error } = await createSupabaseAdminClient()
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .eq(`attribution->>${DEVICE_KEY}`, hash)
-      .gte("placed_at", since)
-      .not("status", "in", "(cancelled,returned,refunded)");
-    // If the check itself fails, let the customer order rather than lose a real sale.
-    return !error && (count ?? 0) > 0;
+    const admin = createSupabaseAdminClient();
+    const [orders, held] = await Promise.all([
+      admin
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq(`attribution->>${DEVICE_KEY}`, hash)
+        .gte("placed_at", since)
+        .not("status", "in", "(cancelled,returned,refunded)"),
+      admin
+        .from("checkout_drafts")
+        .select("id", { count: "exact", head: true })
+        .eq(`attribution->>${DEVICE_KEY}`, hash)
+        .eq("status", "held")
+        .gte("held_at", since),
+    ]);
+    // If a check itself fails, let the customer order rather than lose a real sale.
+    return (!orders.error && (orders.count ?? 0) > 0) || (!held.error && (held.count ?? 0) > 0);
   } catch {
     return false;
   }

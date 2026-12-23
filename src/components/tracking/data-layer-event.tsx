@@ -8,16 +8,22 @@ export function DataLayerEvent({
   items,
   transactionId,
   value,
+  shipping,
+  tax,
+  coupon,
   persist,
 }: {
   event: TrackEvent;
   items: TrackedItem[];
   transactionId?: string;
   value?: number;
+  shipping?: number;
+  tax?: number;
+  coupon?: string;
   persist?: boolean;
 }) {
   useEffect(() => {
-    track(event, items, { transaction_id: transactionId, value, persist });
+    track(event, items, { transaction_id: transactionId, value, shipping, tax, coupon, persist });
     // The payload is fixed for the page; fire once per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

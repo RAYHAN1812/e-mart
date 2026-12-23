@@ -23,7 +23,7 @@ export default function IncompleteOrdersPage({ searchParams }: PageProps<"/admin
       <div>
         <h1 className="text-xl font-semibold">Incomplete orders</h1>
         <p className="text-sm text-muted-foreground">
-          People who entered details at checkout or on a landing page but didn’t finish ordering. Call them to complete
+          Checkouts held for review, and people who entered details but didn’t finish ordering. Call them to complete
           the order.
         </p>
       </div>
@@ -153,11 +153,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
                     </a>
                   ) : null}
                   <div className="mt-2">
-                    <RowActions
-                      id={r.id}
-                      canWrite={canWrite}
-                      converted={r.status === "recovered" || r.status === "approved"}
-                    />
+                    <RowActions id={r.id} canWrite={canWrite} status={r.status} />
                   </div>
                 </td>
                 <td className="max-w-64 px-4 py-2 text-muted-foreground">

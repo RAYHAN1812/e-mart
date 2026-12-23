@@ -11,6 +11,7 @@ import { getBrand } from "@/lib/brand/get-brand";
 import { bnNum } from "@/lib/bn";
 import { bnPlace } from "@/lib/bd-locations-bn";
 import { bnDigits } from "@/lib/bn";
+import { currentTimeMs } from "@/lib/landing/layout";
 import { shouldTrackPurchase } from "@/lib/tracking/purchase";
 import { DataLayerEvent } from "@/components/tracking/data-layer-event";
 import { formatBDT } from "@/lib/money";
@@ -33,6 +34,9 @@ type Order = {
   subtotal: number;
   discount_total: number;
   delivery_fee: number;
+  tax_total: number;
+  coupon_code: string | null;
+  placed_at: string;
   grand_total: number;
   delivery_min_days: number;
   delivery_max_days: number;
@@ -84,7 +88,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
   const { data: o } = await db
     .from("orders")
     .select(
-      "number, status, payment_method, payment_status, customer_name, phone, district, area, address_line, subtotal, discount_total, delivery_fee, grand_total, delivery_min_days, delivery_max_days, order_items(product_id, product_name, variant_title, quantity, line_total)",
+      "number, status, payment_method, payment_status, customer_name, phone, district, area, address_line, subtotal, discount_total, delivery_fee, tax_total, coupon_code, placed_at, grand_total, delivery_min_days, delivery_max_days, order_items(product_id, product_name, variant_title, quantity, line_total)",
     )
     .eq("number", decodeURIComponent(number))
     .eq("tracking_token", token)
@@ -104,11 +108,14 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
 
   return (
     <div lang="bn" className="space-y-6">
-      {shouldTrackPurchase(o) ? (
+      {shouldTrackPurchase(o, currentTimeMs()) ? (
         <DataLayerEvent
           event="purchase"
           transactionId={o.number}
           value={takaOf(o.grand_total)}
+          shipping={takaOf(o.delivery_fee)}
+          tax={takaOf(o.tax_total)}
+          coupon={o.coupon_code ?? undefined}
           persist
           items={o.order_items.map((i, n) => ({
             item_id: (i.product_id && trackIds[i.product_id]) || i.product_id || `${o.number}-${n + 1}`,

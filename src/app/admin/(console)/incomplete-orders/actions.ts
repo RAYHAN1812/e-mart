@@ -9,8 +9,15 @@ import { steadfastTag } from "@/lib/admin/risk-check";
 import { allow } from "@/lib/rate-limit";
 import { getVerificationSettings, verifyCustomer } from "@/lib/checkout/verify-server";
 import type { Verification } from "@/lib/checkout/verification";
+import { formatBDT } from "@/lib/money";
 
-export type DraftActionState = { ok?: string; error?: string; orderNumber?: string };
+export type DraftActionState = {
+  ok?: string;
+  error?: string;
+  orderNumber?: string;
+  /** Set when the total changed since the customer submitted: approving again with this total accepts it. */
+  newTotal?: number;
+};
 
 const convertSchema = z.object({
   id: z.string().uuid(),
@@ -76,6 +83,8 @@ export async function convertDraft(_: DraftActionState, form: FormData): Promise
       attribution: { ...(draft.attribution ?? {}), recovered_by: ctx.userId },
     },
     null,
+    // Staff have already spoken to the customer, so the automatic check must not hold this order again.
+    { skipVerification: true },
   );
   if (!result.ok) return { error: result.error };
   await db.from("checkout_drafts").update({ status: "recovered", handled_by: ctx.userId }).eq("id", draft.id);
@@ -99,8 +108,14 @@ export async function updateDraft(_: DraftActionState, form: FormData): Promise<
   if (intent === "dismiss") patch.status = "dismissed";
   if (intent === "reopen") patch.status = "open";
   if (staffNote !== undefined) patch.staff_note = staffNote || null;
-  const { error } = await db.from("checkout_drafts").update(patch).eq("id", id);
+  let query = db.from("checkout_drafts").update(patch).eq("id", id);
+  // Only an open entry can be dismissed and only a dismissed one reopened. Checkouts held for review, approved,
+  // rejected or already ordered have their own actions, so a crafted request can't move them back to "open".
+  if (intent === "dismiss") query = query.eq("status", "open");
+  if (intent === "reopen") query = query.eq("status", "dismissed");
+  const { data, error } = await query.select("id");
   if (error) return { error: "Couldn't save." };
+  if (!data?.length) return { error: "It has changed since you opened it. Refresh the page." };
   revalidatePath("/admin/incomplete-orders");
   revalidatePath(`/admin/incomplete-orders/${id}`);
   return { ok: intent === "dismiss" ? "Dismissed." : intent === "reopen" ? "Reopened." : "Note saved." };
@@ -136,6 +151,7 @@ type HeldRow = {
   attribution: Record<string, string>;
   payment_method: string | null;
   coupon_code: string | null;
+  expected_total: number | null;
   verification: Verification | null;
 };
 
@@ -144,21 +160,35 @@ const idOk = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
 /**
  * Approves a held checkout and creates the normal order from exactly what the customer submitted. The claim below
  * changes the status only if it is still "held", so two staff clicking at once cannot both go on; the checkout key
- * also makes the order itself idempotent. If the order can't be created the claim is released.
- * Prices and delivery are recalculated now by the database (a price changed since the submit is the current price).
- * No courier is booked here.
+ * also makes the order itself idempotent. If the order can't be created the claim is released. An approval that was cut
+ * off before it finished (approved, but no order linked after 2 minutes) can be run again and returns the same order.
+ * Prices and delivery are recalculated now by the database. If the total is no longer what the customer agreed to,
+ * nothing is created until staff confirm the new total. No courier is booked here.
  */
-export async function approveHeld(id: string): Promise<DraftActionState> {
+export async function approveHeld(id: string, acceptTotal?: number): Promise<DraftActionState> {
   const ctx = await requirePermission("orders.write");
   if (!idOk(id)) return { error: "Unknown incomplete order." };
   const db = await createSupabaseServerClient();
-  const { data: d } = await db
+  const claim = { status: "approved", handled_by: ctx.userId, reviewed_at: new Date().toISOString() };
+  let { data: d } = await db
     .from("checkout_drafts")
-    .update({ status: "approved", handled_by: ctx.userId, reviewed_at: new Date().toISOString() })
+    .update(claim)
     .eq("id", id)
     .eq("status", "held")
     .select("*")
     .maybeSingle<HeldRow>();
+  if (!d) {
+    const cutOff = new Date(Date.now() - 2 * 60_000).toISOString();
+    ({ data: d } = await db
+      .from("checkout_drafts")
+      .update(claim)
+      .eq("id", id)
+      .eq("status", "approved")
+      .is("order_id", null)
+      .lt("reviewed_at", cutOff)
+      .select("*")
+      .maybeSingle<HeldRow>());
+  }
   if (!d) return { error: "It was already reviewed, or it isn't waiting for review." };
   const release = () =>
     db
@@ -175,6 +205,13 @@ export async function approveHeld(id: string): Promise<DraftActionState> {
   if (!quote || quote.errors.length) {
     await release();
     return { error: "There's a problem with the products or stock now. Check the products." };
+  }
+  if (d.expected_total != null && quote.total !== d.expected_total && quote.total !== acceptTotal) {
+    await release();
+    return {
+      error: `The total is now ${formatBDT(quote.total)}, but the customer submitted ${formatBDT(d.expected_total)}. Agree the new total with the customer first.`,
+      newTotal: quote.total,
+    };
   }
   const result = await placeOrder(
     {
@@ -259,4 +296,23 @@ export async function recheckHeld(id: string): Promise<DraftActionState> {
         ? "Rechecked: it now passes the rules. You can approve it."
         : "Rechecked: it still needs your decision.",
   };
+}
+
+const commentSchema = z.object({
+  id: z.string().uuid(),
+  body: z.string().trim().min(1, "Write a comment first.").max(2000),
+});
+
+/** Adds an internal comment (author and time are kept). Customers never see it. */
+export async function addDraftComment(_: DraftActionState, form: FormData): Promise<DraftActionState> {
+  const ctx = await requirePermission("orders.write");
+  const parsed = commentSchema.safeParse({ id: form.get("id"), body: form.get("body") });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Details are not valid." };
+  const db = await createSupabaseServerClient();
+  const { error } = await db
+    .from("checkout_draft_comments")
+    .insert({ draft_id: parsed.data.id, author_id: ctx.userId, body: parsed.data.body });
+  if (error) return { error: "Couldn't save the comment. Apply the latest database update if this keeps happening." };
+  revalidatePath(`/admin/incomplete-orders/${parsed.data.id}`);
+  return { ok: "Comment added." };
 }

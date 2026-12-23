@@ -18,10 +18,22 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
-  webServer: {
-    command: `pnpm build && pnpm start -p ${port}`,
-    port,
-    reuseExistingServer: !process.env.CI,
-    timeout: 240_000,
-  },
+  webServer: [
+    { command: "node scripts/mock-providers.mjs", port: 4010, reuseExistingServer: !process.env.CI },
+    {
+      command: `pnpm build && pnpm start -p ${port}`,
+      port,
+      reuseExistingServer: !process.env.CI,
+      timeout: 240_000,
+      // Couriers and history services always point at the mock, so a test can never book or look up anything real.
+      env: {
+        STEADFAST_BASE_URL: "http://localhost:4010/steadfast",
+        STEADFAST_API_KEY: "test",
+        STEADFAST_SECRET_KEY: "test",
+        FRAUDCHECKER_BASE_URL: "http://localhost:4010/fraudchecker",
+        FRAUDCHECKER_API_KEY: "test",
+        PATHAO_BASE_URL: "http://localhost:4010/pathao",
+      },
+    },
+  ],
 });

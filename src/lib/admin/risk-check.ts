@@ -85,23 +85,38 @@ export type ExternalRisk =
 
 export const steadfastTag = (phone: string) => `steadfast-fraud:${phone}`;
 
-/** Cached per phone for a few hours so repeat clicks don't spend Steadfast's small lookup quota. Errors aren't cached. */
-async function cachedSteadfast(phone: string): Promise<{ data: SteadfastFraudScore; checkedAt: string }> {
+type CachedSteadfast = { data: SteadfastFraudScore; checkedAt: string } | { error: string };
+
+/**
+ * Cached per phone for 6 hours so repeat orders don't spend Steadfast's small lookup quota. A failure is kept for only 30
+ * to 60 seconds; when Steadfast itself says "too many", that number isn't tried again for 10 to 15 minutes. Errors are returned as values, because an error thrown out of a cache function loses its message.
+ */
+async function cachedSteadfast(phone: string): Promise<CachedSteadfast> {
   "use cache";
-  // Fixed 6 hours, then a fresh lookup on demand: no silent background refresh that would spend quota unseen.
-  cacheLife({ stale: 300, revalidate: 6 * 3600, expire: 6 * 3600 });
   cacheTag(steadfastTag(phone));
+  const fail = (error: string, providerLimit = false): CachedSteadfast => {
+    cacheLife(providerLimit ? { stale: 0, revalidate: 600, expire: 900 } : { stale: 0, revalidate: 30, expire: 60 });
+    return { error };
+  };
   // Runs only on a cache miss, so it counts real Steadfast lookups: at most 30 an hour for the whole shop.
   // Fails closed: if the limit can't be checked, no lookup is made (the quota is small and can't be bought back).
   if (!(await allow("steadfast_fraud", "shop", 30, 3600, true)))
-    throw new SteadfastError(
+    return fail(
       "Steadfast lookups are paused (hourly limit reached or the limit couldn't be verified). Try again later.",
-      429,
     );
-  return { data: await getSteadfastFraudScore(phone), checkedAt: new Date().toISOString() };
+  try {
+    const data = await getSteadfastFraudScore(phone);
+    // Fixed 6 hours, then a fresh lookup on demand: no silent background refresh that would spend quota unseen.
+    cacheLife({ stale: 300, revalidate: 6 * 3600, expire: 6 * 3600 });
+    return { data, checkedAt: new Date().toISOString() };
+  } catch (e) {
+    return e instanceof SteadfastError
+      ? fail(e.message, e.status === 429)
+      : fail("Steadfast couldn't be reached. Try again.");
+  }
 }
 
-const steadfastInflight = new Map<string, Promise<{ data: SteadfastFraudScore; checkedAt: string }>>();
+const steadfastInflight = new Map<string, Promise<CachedSteadfast>>();
 
 /** Steadfast's cross-merchant record for a phone number, server-side only. Pathao has no such API (see the UI note). */
 export async function runExternalSteadfastCheck(rawPhone: string): Promise<ExternalRisk> {
@@ -117,14 +132,8 @@ export async function runExternalSteadfastCheck(rawPhone: string): Promise<Exter
       steadfastInflight.set(phone, pending);
     }
     const r = await pending;
-    return { ok: true, source, ...r };
-  } catch (e) {
-    return {
-      ok: false,
-      source,
-      // Errors from the "use cache" function above keep their name and message but not their class.
-      error:
-        e instanceof Error && e.name === "SteadfastError" ? e.message : "Steadfast couldn't be reached. Try again.",
-    };
+    return "error" in r ? { ok: false, source, error: r.error } : { ok: true, source, ...r };
+  } catch {
+    return { ok: false, source, error: "Steadfast couldn't be reached. Try again." };
   }
 }
