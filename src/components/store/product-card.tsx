@@ -158,18 +158,16 @@ export function ProductCard({
           <p className="text-xs font-medium text-sale">Only {bnNum(product.stock)} left</p>
         ) : null}
         <div className="mt-auto pt-2">
-          {soldOut ? null : (
-            <QuickAdd
-              productId={product.id}
-              variantId={product.variantId}
-              slug={product.slug}
-              name={product.name}
-              hasOptions={(product.variantCount ?? 1) > 1}
-              soldOut={soldOut}
-              style={css?.button}
-              text={look?.button.label}
-            />
-          )}
+          <QuickAdd
+            productId={product.id}
+            variantId={product.variantId}
+            slug={product.slug}
+            name={product.name}
+            hasOptions={(product.variantCount ?? 1) > 1}
+            soldOut={soldOut}
+            style={css?.button}
+            text={look?.button.label}
+          />
         </div>
       </div>
     </article>

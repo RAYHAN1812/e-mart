@@ -393,12 +393,20 @@ test("a category picture and a brand logo: add, show, replace, delete", async ({
 
 test("customer stories: added, changed, hidden and deleted, up to the home page", async ({ page, browser }) => {
   test.setTimeout(60_000);
-  const seen = async (text: string) => {
-    const guest = await visitor(browser);
-    const n = await guest.getByText(text).count();
-    await guest.context().close();
-    return n > 0;
-  };
+  await query("delete from public.testimonials where customer_name = 'E2E Person'");
+  /** What a new visitor gets; opened again for a few seconds, so only a page that stays old fails. */
+  const expectSeen = (text: string, shown: boolean) =>
+    expect
+      .poll(
+        async () => {
+          const guest = await visitor(browser);
+          const n = await guest.getByText(text).count();
+          await guest.context().close();
+          return n > 0;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(shown);
   await staffSignIn(page, MARKETING);
   await open(page);
   const stories = page.locator("section").filter({ hasText: "Add a customer story" });
@@ -410,17 +418,17 @@ test("customer stories: added, changed, hidden and deleted, up to the home page"
   await expect(add.getByLabel("Customer name")).toHaveValue("");
   const row = stories.locator("li").filter({ hasText: "E2E Person" });
   await expect(row).toHaveCount(1);
-  expect(await seen("E2E story, first words")).toBe(true);
+  await expectSeen("E2E story, first words", true);
 
   await row.getByText("Edit", { exact: true }).click();
   await row.getByLabel("What they said").fill("E2E story, other words");
   await row.getByRole("button", { name: "Save story" }).click();
   await expect(row.getByRole("status")).toHaveText("Customer story saved.");
-  expect(await seen("E2E story, other words")).toBe(true);
+  await expectSeen("E2E story, other words", true);
   await row.getByLabel("Show").uncheck();
   await row.getByRole("button", { name: "Save story" }).click();
   await expect(row.getByText("Hidden", { exact: true })).toBeVisible();
-  expect(await seen("E2E story, other words")).toBe(false);
+  await expectSeen("E2E story, other words", false);
 
   await row.getByRole("button", { name: "Delete the story of E2E Person" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();

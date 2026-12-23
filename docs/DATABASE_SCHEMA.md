@@ -42,7 +42,7 @@ Later updates (`202612` + day):
 | `25…0100_reports`                   | One way to count sales and revenue; `report_summary`, `report_products`, `report_couriers`; quicker dashboard              | **No** (PR 34)                 |
 | `26…0100_product_pictures`          | Captions and descriptions of product pictures; picture rows that stay; used and unused files; storage rules                | **No** (PR 36)                 |
 | `26…0200_home_page_drafts`          | Home page draft and earlier versions, `publish_homepage()`; banner alt text, text position and category; two section kinds | **No** (PR 37), needed first   |
-| `29…0100_pack_free_delivery`        | Free delivery per landing page pack; order lines say when a package had it. Run before the deploy                          | No                             |
+| `29…0100_pack_free_delivery`        | Free delivery per landing page pack; order lines say when a package had it. Run before the deploy                          | Yes                            |
 
 The live database has no table that lists applied updates; they are run by hand in Supabase's SQL editor. This table is the
 record: change "No" to "Yes" and the date when one has been run.
