@@ -22,6 +22,7 @@ export function QuickAdd({
   hasOptions,
   soldOut,
   style,
+  text,
 }: {
   productId: string;
   variantId?: string;
@@ -31,8 +32,11 @@ export function QuickAdd({
   soldOut: boolean;
   /** Owner-set button look (Settings → Product Card & Grid). */
   style?: React.CSSProperties;
+  /** Own words of that look, instead of the shop's order button text. */
+  text?: string;
 }) {
-  const { orderLabel } = useUiText();
+  const shop = useUiText();
+  const orderLabel = text || shop.orderLabel;
   const { Form, load } = useInlineCheckout();
   const [open, setOpen] = useState(false);
   if (soldOut) return null;

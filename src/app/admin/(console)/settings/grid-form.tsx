@@ -2,6 +2,7 @@
 import { createContext, useActionState, useContext, useState } from "react";
 import type { Brand } from "@/config/brand";
 import { Button } from "@/components/ui/button";
+import { useUiText } from "@/components/ui-settings-provider";
 import { ProductCard, type ProductCardData } from "@/components/store/product-card";
 import { defaultButton, defaultGridLook, type GridLook } from "@/lib/ui-settings/defaults";
 import { gridListProps, type GridMode } from "@/lib/ui-settings/grid-style";
@@ -67,7 +68,12 @@ function Num({ label, path, min, max }: { label: string; path: Path; min: number
   const valid = (t: string) => t.trim() !== "" && Number.isInteger(Number(t)) && Number(t) >= min && Number(t) <= max;
   return (
     <label className="grid gap-1 text-xs">
-      {label}
+      <span>
+        {label}{" "}
+        <span className="text-muted-foreground">
+          {min} to {max}
+        </span>
+      </span>
       <input
         type="number"
         className={input}
@@ -110,6 +116,23 @@ function Pick({ label, path, options }: { label: string; path: Path; options: { 
   );
 }
 
+function Words({ label, path, max, placeholder }: { label: string; path: Path; max: number; placeholder: string }) {
+  const { look, set, readOnly } = useGrid();
+  return (
+    <label className="col-span-2 grid gap-1 text-xs">
+      {label}
+      <input
+        className={input}
+        maxLength={max}
+        disabled={readOnly}
+        placeholder={placeholder}
+        value={(getAt(look, path) as string | undefined) ?? ""}
+        onChange={(e) => set(path, e.target.value || undefined)}
+      />
+    </label>
+  );
+}
+
 function Weight({ label, path }: { label: string; path: Path }) {
   return <Pick label={label} path={path} options={WEIGHTS.map((w) => ({ v: w, t: String(w) }))} />;
 }
@@ -126,7 +149,7 @@ function Color({ label, path }: { label: string; path: Path }) {
         <input
           type="color"
           aria-label={label}
-          disabled={readOnly || v === null}
+          disabled={readOnly}
           value={v ?? builtIn}
           onChange={(e) => set(path, e.target.value)}
           className="h-9 w-12 rounded border"
@@ -191,6 +214,7 @@ export function GridForm({
     "card.bg": "#FFFFFF",
     "card.border": "#E5E7EB",
   };
+  const { orderLabel } = useUiText();
   const width = mode === "mobile" ? 390 : mode === "tablet" ? 768 : 1100;
   const list = gridListProps(look, mode);
 
@@ -265,6 +289,12 @@ export function GridForm({
             <Color label="Colour" path={["price", "original", "color"]} />
           </Group>
           <Group title="Order button (অর্ডার করুন)">
+            <Words
+              label="Button text (empty: the shop’s order button text)"
+              path={["button", "label"]}
+              max={40}
+              placeholder={orderLabel}
+            />
             <Color label="Background" path={["button", "bg"]} />
             <Color label="Text colour" path={["button", "fg"]} />
             <Num label="Corner radius (px)" path={["button", "radius"]} min={0} max={40} />

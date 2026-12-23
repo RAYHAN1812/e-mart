@@ -53,6 +53,8 @@ export const gridLookSchema = z.object({
     heightMobile: int(32, 64),
     padX: int(4, 40),
     padY: int(0, 20),
+    /** The words on the button of All Products. Empty: the shop's own order button text. */
+    label: z.string().trim().max(40).optional(),
   }),
   card: z.object({
     bg: optColor,
