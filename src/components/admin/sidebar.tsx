@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
@@ -100,12 +100,31 @@ function Nav({ groups, path }: { groups: NavGroup[]; path: string | null }) {
 
 /**
  * Mobile/tablet admin menu. Closes as soon as any link inside it is chosen, so the page opens
- * with the menu out of the way. Desktop uses the fixed sidebar and never renders this.
+ * with the menu out of the way. Escape and a tap outside close it too. Desktop uses the fixed sidebar and never renders this.
  */
 export function MobileNavDrawer({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      ref.current?.querySelector("summary")?.focus();
+    };
+    const press = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", press);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("pointerdown", press);
+    };
+  }, [open]);
   return (
     <details
+      ref={ref}
       className="relative lg:hidden"
       open={open}
       onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}

@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { ProductCard, type ProductCardData } from "@/components/store/product-card";
 import { defaultGridLook, type GridLook } from "@/lib/ui-settings/defaults";
 import { gridListProps, type GridMode } from "@/lib/ui-settings/grid-style";
+import { keepValues } from "@/lib/keep-values";
+import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import type { SettingsState } from "./actions";
 import { resetGridSettings, saveGridSettings } from "./ui-actions";
 
@@ -28,6 +30,14 @@ const SAMPLES = [
 ];
 const WEIGHTS = [400, 500, 600, 700, 800] as const;
 
+/** The saved look with every box filled in: a look from before phone price sizes existed shows the size phones use now. */
+function editable(saved: GridLook | null): GridLook {
+  if (!saved) return defaultGridLook;
+  const fill = (p: GridLook["price"]["sale"]) => ({ ...p, sizeMobile: p.sizeMobile ?? Math.min(32, p.size) });
+  const { regular, sale, original } = saved.price;
+  return { ...saved, price: { regular: fill(regular), sale: fill(sale), original: fill(original) } };
+}
+
 type Path = string[];
 function setIn<T>(obj: T, path: Path, value: unknown): T {
   const [k, ...rest] = path;
@@ -42,6 +52,10 @@ const getAt = (look: GridLook, p: Path) => p.reduce<unknown>((o, k) => (o as Rec
 
 function Num({ label, path, min, max }: { label: string; path: Path; min: number; max: number }) {
   const { look, set, readOnly } = useGrid();
+  const saved = (getAt(look, path) as number | undefined) ?? min;
+  // What is being typed. Limits apply when leaving the box: applied on every key they would turn "18" into "10", then "108".
+  const [text, setText] = useState<string | null>(null);
+  const valid = (t: string) => t.trim() !== "" && Number.isInteger(Number(t)) && Number(t) >= min && Number(t) <= max;
   return (
     <label className="grid gap-1 text-xs">
       {label}
@@ -51,8 +65,16 @@ function Num({ label, path, min, max }: { label: string; path: Path; min: number
         min={min}
         max={max}
         disabled={readOnly}
-        value={Number(getAt(look, path))}
-        onChange={(e) => set(path, Math.min(max, Math.max(min, Math.round(Number(e.target.value) || min))))}
+        value={text ?? saved}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (valid(e.target.value)) set(path, Number(e.target.value));
+        }}
+        onBlur={() => {
+          if (text !== null && text.trim() !== "" && !valid(text))
+            set(path, Math.min(max, Math.max(min, Math.round(Number(text) || min))));
+          setText(null);
+        }}
       />
     </label>
   );
@@ -122,10 +144,21 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 export function GridForm({ saved, readOnly }: { saved: GridLook | null; readOnly: boolean }) {
-  const [look, setLook] = useState<GridLook>(saved ?? defaultGridLook);
+  const [look, setLook] = useState<GridLook>(() => editable(saved));
   const [mode, setMode] = useState<GridMode>("desktop");
-  const [state, action, pending] = useActionState(saveGridSettings, {} as SettingsState);
-  const [resetState, reset, resetting] = useActionState(resetGridSettings, {} as SettingsState);
+  // What is live now, to know whether anything here is still unsaved.
+  const [live, setLive] = useState(() => JSON.stringify(editable(saved)));
+  const [state, action, pending] = useActionState(async (prev: SettingsState, f: FormData) => {
+    const resetting = f.get("intent") === "reset";
+    const r = resetting ? await resetGridSettings() : await saveGridSettings(prev, f);
+    if (r.ok) {
+      if (resetting) setLook(defaultGridLook);
+      setLive(resetting ? JSON.stringify(defaultGridLook) : String(f.get("look")));
+    }
+    return r;
+  }, {} as SettingsState);
+  const dirty = JSON.stringify(look) !== live;
+  useUnsavedWarning(dirty && !readOnly);
   const set = (p: Path, v: unknown) => setLook((l) => setIn(l, p, v));
   const width = mode === "mobile" ? 390 : mode === "tablet" ? 768 : 1100;
   const list = gridListProps(look, mode);
@@ -133,7 +166,7 @@ export function GridForm({ saved, readOnly }: { saved: GridLook | null; readOnly
   return (
     <GridCtx value={{ look, set, readOnly }}>
       <div className="space-y-4">
-        <form action={action} className="space-y-3">
+        <form onSubmit={keepValues(action)} className="space-y-3">
           <input type="hidden" name="look" value={JSON.stringify(look)} />
           <Group title="Grid layout">
             <Pick
@@ -182,17 +215,20 @@ export function GridForm({ saved, readOnly }: { saved: GridLook | null; readOnly
             />
           </Group>
           <Group title="Regular price (no discount)">
-            <Num label="Size (px)" path={["price", "regular", "size"]} min={10} max={40} />
+            <Num label="Desktop and tablet size (px)" path={["price", "regular", "size"]} min={10} max={40} />
+            <Num label="Mobile size (px)" path={["price", "regular", "sizeMobile"]} min={10} max={32} />
             <Weight label="Weight" path={["price", "regular", "weight"]} />
             <Color label="Colour" path={["price", "regular", "color"]} />
           </Group>
           <Group title="Sale price (discounted products)">
-            <Num label="Size (px)" path={["price", "sale", "size"]} min={10} max={40} />
+            <Num label="Desktop and tablet size (px)" path={["price", "sale", "size"]} min={10} max={40} />
+            <Num label="Mobile size (px)" path={["price", "sale", "sizeMobile"]} min={10} max={32} />
             <Weight label="Weight" path={["price", "sale", "weight"]} />
             <Color label="Colour" path={["price", "sale", "color"]} />
           </Group>
           <Group title="Original (previous) price, shown struck through">
-            <Num label="Size (px)" path={["price", "original", "size"]} min={10} max={40} />
+            <Num label="Desktop and tablet size (px)" path={["price", "original", "size"]} min={10} max={40} />
+            <Num label="Mobile size (px)" path={["price", "original", "sizeMobile"]} min={10} max={32} />
             <Weight label="Weight" path={["price", "original", "weight"]} />
             <Color label="Colour" path={["price", "original", "color"]} />
           </Group>
@@ -231,16 +267,21 @@ export function GridForm({ saved, readOnly }: { saved: GridLook | null; readOnly
               <Button type="submit" disabled={pending}>
                 {pending ? "Saving…" : "Save"}
               </Button>
-              <Button type="submit" variant="outline" formAction={reset} formNoValidate disabled={resetting}>
+              <Button type="submit" name="intent" value="reset" variant="outline" formNoValidate disabled={pending}>
                 Reset to default look
               </Button>
-              {state.error || resetState.error ? (
+              {state.error ? (
                 <span role="alert" className="text-sm text-destructive">
-                  {state.error ?? resetState.error}
+                  {state.error}
                 </span>
-              ) : null}
-              {state.ok || resetState.ok ? (
-                <span className="text-sm text-success">{state.ok ?? resetState.ok}</span>
+              ) : dirty ? (
+                <span role="status" className="text-sm text-muted-foreground">
+                  You have unsaved changes.
+                </span>
+              ) : state.ok ? (
+                <span role="status" className="text-sm text-success">
+                  {state.ok}
+                </span>
               ) : null}
             </div>
           ) : (

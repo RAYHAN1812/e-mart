@@ -19,9 +19,15 @@ describe("grid style", () => {
         sale: { size: 24, weight: 800 as const, color: "#cc0000" },
       },
     };
-    expect(cardLook(look, false).price).toMatchObject({ fontSize: "20px", color: "#111111" });
-    expect(cardLook(look, true).price).toMatchObject({ fontSize: "24px", fontWeight: 800, color: "#cc0000" });
+    expect(cardLook(look, false).price).toMatchObject({ fontSize: "var(--pr)", color: "#111111" });
+    expect(cardLook(look, true).price).toMatchObject({ fontSize: "var(--ps)", fontWeight: 800, color: "#cc0000" });
+    // Neither price has its own phone size here, as in looks saved before that setting existed: phones use the same size.
+    expect(gridListProps(look).style).toMatchObject({ "--pr-m": "20px", "--pr-d": "20px", "--ps-m": "24px" });
     expect(cardLook(look, true).original).toMatchObject({ textDecoration: "line-through" });
+  });
+  it("sizes prices separately for phones", () => {
+    const price = { ...defaultGridLook.price, sale: { ...defaultGridLook.price.sale, size: 22, sizeMobile: 15 } };
+    expect(gridListProps({ ...defaultGridLook, price }).style).toMatchObject({ "--ps-m": "15px", "--ps-d": "22px" });
   });
   it("leaves colours alone when they are not set", () => {
     const c = cardLook(defaultGridLook, false);

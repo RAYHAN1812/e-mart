@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BUTTON_KEYS, defaultUiSettings } from "./defaults";
+import { defaultUiSettings } from "./defaults";
 
 export * from "./defaults";
 
@@ -16,7 +16,8 @@ const line = (max: number) => z.string().trim().max(max);
 const int = (min: number, max: number) => z.number().int().min(min).max(max);
 const weight = z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]);
 const optColor = hex.nullable();
-const priceLook = z.object({ size: int(10, 40), weight, color: optColor });
+/** `sizeMobile` was added later: a look saved before it existed uses `size` on phones too, so nothing changes on its own. */
+const priceLook = z.object({ size: int(10, 40), sizeMobile: int(10, 32).optional(), weight, color: optColor });
 
 /**
  * "Product Card & Grid Customization" for the All Products catalog. Display only: nothing here

@@ -49,6 +49,11 @@ describe("ui settings", () => {
     expect(bad({ cols: { desktop: 6, tablet: 3, mobile: 3 } })).toBe(false);
     expect(bad({ card: { ...defaultGridLook.card, bg: "red" } })).toBe(false);
   });
+  it("keeps a look saved before phone price sizes existed", () => {
+    const old = JSON.parse(JSON.stringify(defaultGridLook));
+    for (const k of ["regular", "sale", "original"]) delete old.price[k].sizeMobile;
+    expect(mergeUiSettings({ grid: old }).grid).toEqual(old);
+  });
   it("a saved grid look survives merging other settings", () => {
     const grid = { ...defaultGridLook, cols: { desktop: 6, tablet: 3, mobile: 1 } };
     expect(mergeUiSettings({ ...defaultUiSettings, grid }).grid?.cols).toEqual({ desktop: 6, tablet: 3, mobile: 1 });
