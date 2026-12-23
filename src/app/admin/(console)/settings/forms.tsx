@@ -35,7 +35,6 @@ export function GeneralForm({ brand, versions, readOnly }: BrandProps) {
           name="markUrl"
           label="Logo picture"
           value={brand.logo.markUrl}
-          fallback="/brand/sadid-mart-mark.png"
           hint="The small picture beside the store name. Used when there is no full logo."
         />
         <ImageField
