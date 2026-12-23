@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requirePermission } from "@/lib/auth/session";
 import { areaLabel, districtLabel } from "@/lib/bd-locations";
 import { bnDateTime, bnNum } from "@/lib/bn";
+import { getBrand } from "@/lib/brand/get-brand";
 import { formatBDT } from "@/lib/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { UNFINISHED_DAYS } from "@/lib/checkout/retention";
@@ -61,6 +62,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
   const seeRisk = canViewRisk(ctx);
   const allowed = Object.keys(draftStatus).filter((k) => seeRisk || !riskStatuses.includes(k));
   const sp = await searchParams;
+  const storeName = (await getBrand()).name;
   const db = await createSupabaseServerClient();
   // Held checkouts need a decision, so they come first whenever any are waiting.
   const { count: heldCount } = seeRisk
@@ -160,12 +162,12 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
                   {r.phone &&
                   whatsappLink(
                     r.phone,
-                    `Assalamu alaikum${r.customer_name ? `, ${r.customer_name}` : ""}. You started an order at Sadid Mart. Can we help you complete it?`,
+                    `Assalamu alaikum${r.customer_name ? `, ${r.customer_name}` : ""}. You started an order at ${storeName}. Can we help you complete it?`,
                   ) ? (
                     <a
                       href={whatsappLink(
                         r.phone,
-                        `Assalamu alaikum${r.customer_name ? `, ${r.customer_name}` : ""}. You started an order at Sadid Mart. Can we help you complete it?`,
+                        `Assalamu alaikum${r.customer_name ? `, ${r.customer_name}` : ""}. You started an order at ${storeName}. Can we help you complete it?`,
                       )!}
                       target="_blank"
                       rel="noopener noreferrer"

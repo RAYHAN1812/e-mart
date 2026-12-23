@@ -1,4 +1,5 @@
-import { isHiddenCategory } from "@/config/hidden-categories";
+import { getBrand } from "@/lib/brand/get-brand";
+import { isHiddenCategory } from "@/lib/brand/hidden-categories";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ActionButton } from "@/components/admin/action-button";
@@ -29,6 +30,7 @@ export default function CategoriesPage() {
 async function Content() {
   const ctx = await requirePermission("products.read");
   const write = can(ctx, "products.write");
+  const brand = await getBrand();
   const db = await createSupabaseServerClient();
   const { data: cats } = await db
     .from("categories")
@@ -57,7 +59,7 @@ async function Content() {
         </p>
         <ul className="divide-y border-t">
           {flat
-            .filter((c) => !isHiddenCategory(c.slug))
+            .filter((c) => !isHiddenCategory(brand, c.slug))
             .map((c) => (
               <li key={c.id} className="px-4 py-2.5" style={{ paddingLeft: `${1 + c.depth * 1.5}rem` }}>
                 <div className="flex flex-wrap items-center gap-3 text-sm">

@@ -40,7 +40,11 @@ const KINDS: Record<Kind, { name: string; title?: string; about: string }> = {
     title: "What customers say",
     about: "The stories are further down this page.",
   },
-  trust: { name: "Delivery and payment promises", title: "Why Sadid Mart", about: "Four points about ordering here." },
+  trust: {
+    name: "Delivery and payment promises",
+    title: "Why shop with us",
+    about: "Four points about ordering here.",
+  },
   newsletter: {
     name: "Newsletter sign-up",
     title: "Hear about offers first",
