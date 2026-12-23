@@ -31,7 +31,7 @@ const rows = async (slug: string): Promise<Row[]> =>
 const stored = async (path: string) =>
   (await query("select 1 from storage.objects where bucket_id = 'product-media' and name = $1", [path])).length === 1;
 
-const cards = (page: Page) => page.getByRole("list", { name: "Product pictures" }).getByRole("listitem");
+const cards = (page: Page) => page.getByRole("list", { name: "Pictures" }).getByRole("listitem");
 const save = (page: Page) => page.getByRole("button", { name: "Save changes" });
 async function saved(page: Page) {
   await save(page).click();

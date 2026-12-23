@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import Link from "next/link";
 import { defaultUiSettings, type UiSettings } from "@/lib/ui-settings/schema";
 import { langOf } from "@/lib/bn";
 import { cn } from "@/lib/utils";
@@ -8,26 +10,44 @@ const DEFAULT_TEXT =
 
 /**
  * Headline bar on a brand green band with white text. The text, colours, size, weight, alignment and
- * scrolling come from admin Settings > Homepage announcement; the text falls back to the "Announcement bar"
- * banner in admin Content and then a built-in welcome line. The hotline is the shop phone in admin Settings.
+ * scrolling come from admin Settings > Homepage announcement; without a text there, the lines of the "Announcement
+ * bar" in admin Content follow each other, and without those a built-in welcome line shows. The hotline is the shop
+ * phone in admin Settings.
  */
 export function AnnouncementBar({
-  text,
+  lines,
   phone,
   ticker = defaultUiSettings.ticker,
 }: {
-  text?: string;
+  lines: { text: string; href?: string | null }[];
   phone?: string | null;
   ticker?: UiSettings["ticker"];
 }) {
   if (ticker.hidden) return null;
   const hotline = ticker.showHotline && phone;
+  const shown = lines.length ? lines : [{ text: DEFAULT_TEXT, href: null }];
   /** `copy`: the second run of the text that makes the loop seamless. It can't be reached with the keyboard. */
   const line = (copy = false) => (
     <span
       className={cn("inline-flex items-center gap-2", ticker.scroll ? "mx-10 shrink-0 whitespace-nowrap" : "flex-wrap")}
     >
-      <span lang={langOf(text ?? DEFAULT_TEXT)}>{text ?? DEFAULT_TEXT}</span>
+      {shown.map(({ text, href }, i) => (
+        <Fragment key={i}>
+          {i ? <span aria-hidden="true">•</span> : null}
+          {href ? (
+            <Link
+              href={href}
+              lang={langOf(text)}
+              tabIndex={copy ? -1 : undefined}
+              className="underline-offset-2 hover:underline"
+            >
+              {text}
+            </Link>
+          ) : (
+            <span lang={langOf(text)}>{text}</span>
+          )}
+        </Fragment>
+      ))}
       {hotline ? (
         <a
           href={`tel:${phone}`}

@@ -9,7 +9,8 @@ import { CATALOG_TAG, CONTENT_TAG } from "@/lib/catalog/queries";
 import { CONTENT_CACHE_TAG } from "@/lib/content/slots";
 import { integrationStatus } from "@/lib/integrations";
 import { siteImage } from "@/lib/settings/image-url";
-import { removeLeftOvers } from "@/lib/stored-media";
+import { storagePath } from "@/lib/media";
+import { removeLeftOvers, removeUnusedPictures, uploadsIn } from "@/lib/stored-media";
 import { saveSettings, STALE_TEXT } from "@/lib/settings/write";
 import { parseVersions } from "@/lib/settings/versions";
 import { STORE_STATUS_KEY, STORE_STATUS_TAG, storeStatusSchema } from "@/lib/store-status/status";
@@ -27,11 +28,13 @@ const PAGE = "/admin/settings";
 async function saveBrand(f: FormData, change: (b: Brand) => Brand, ok: string): Promise<SettingsState> {
   await requirePermission("settings.write");
   let problem = "";
+  let before: (string | null)[] = [];
   const error = await saveSettings(f.get("versions"), {
     brand: {
       isPublic: true,
       value: (current: unknown) => {
         const now = mergeBrand((current as Partial<Brand>) ?? null);
+        before = [now.logo.wordmarkUrl, now.logo.markUrl, now.logo.iconUrl, now.seo.ogImageUrl];
         const parsed = brandSchema.safeParse(change(now));
         if (parsed.success) return parsed.data;
         const i = parsed.error.issues[0];
@@ -42,6 +45,10 @@ async function saveBrand(f: FormData, change: (b: Brand) => Brand, ok: string): 
   });
   if (problem) return { error: problem };
   if (error) return { error };
+  await removeUnusedPictures("site", [
+    ...uploadsIn("site", f.getAll("uploaded")),
+    ...before.map((u) => u && storagePath(u, "site-media")),
+  ]);
   updateTag(BRAND_CACHE_TAG);
   revalidatePath(PAGE);
   return { ok };

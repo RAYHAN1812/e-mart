@@ -1,12 +1,12 @@
 "use client";
 import { createContext, useActionState, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { PictureField, stillUploading, WAIT_FOR_PICTURE } from "@/components/admin/picture-field";
+import type { Shape } from "@/components/admin/photo-editor";
 import { Button } from "@/components/ui/button";
 import { keepValues } from "@/lib/keep-values";
-import { mediaUrl } from "@/lib/media";
-import { sendPhoto } from "@/lib/photo-upload";
+import { mediaUrl, storagePath } from "@/lib/media";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { cn } from "@/lib/utils";
-import { uploadSiteImage } from "../content/actions";
 import type { SettingsState } from "./actions";
 
 export const field = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60";
@@ -17,8 +17,11 @@ export const area =
 const Touch = createContext<() => void>(() => {});
 export const useTouch = () => useContext(Touch);
 
-const snapshot = (form: HTMLFormElement) =>
-  JSON.stringify([...new FormData(form).entries()].filter(([k, v]) => k !== "versions" && typeof v === "string"));
+const values = (data: FormData) =>
+  JSON.stringify(
+    [...data.entries()].filter(([k, v]) => !["versions", "uploaded"].includes(k) && typeof v === "string"),
+  );
+const snapshot = (form: HTMLFormElement) => values(new FormData(form));
 
 /**
  * The shell every settings form uses: Save, Undo changes, the result message, a warning before leaving with unsaved
@@ -55,7 +58,7 @@ export function SettingsForm({
   const [, run, pending] = useActionState(async (prev: SettingsState, f: FormData) => {
     const r = await action(prev, f);
     if (r.ok) {
-      saved.current = JSON.stringify([...f.entries()].filter(([k, v]) => k !== "versions" && typeof v === "string"));
+      saved.current = values(f);
       touch();
     }
     setNote(r);
@@ -74,6 +77,10 @@ export function SettingsForm({
         touch();
       }}
       onSubmit={(e) => {
+        if (stillUploading(e.currentTarget)) {
+          setNote({ error: WAIT_FOR_PICTURE });
+          return e.preventDefault();
+        }
         const question = confirm?.(new FormData(e.currentTarget));
         if (question && !window.confirm(question)) return e.preventDefault();
         keepValues(run)(e);
@@ -174,84 +181,47 @@ export function Group({ title, hint, children }: { title: string; hint?: string;
   );
 }
 
-/** Upload, replace or remove one picture. The new picture is used only after the form is saved. */
+/** One picture in a settings form. The new picture is used only after the form is saved. */
 export function ImageField({
   name,
   label,
   hint,
   value,
   fallback,
-  wide = false,
+  shapes,
 }: {
   name: string;
   label: string;
   hint: string;
+  /** The full address, as it is stored in the settings. */
   value: string | null;
   /** What the shop uses while nothing is uploaded. */
   fallback?: string;
-  wide?: boolean;
+  shapes?: Shape[];
 }) {
   const touch = useTouch();
   const [url, setUrl] = useState(value ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  const shown = url || fallback;
-  const set = (v: string) => {
-    setUrl(v);
-    touch();
-  };
+  const [uploaded, setUploaded] = useState<string[]>([]);
   return (
-    <div className="grid content-start gap-2 text-sm">
-      <span>{label}</span>
+    <div className="min-w-0">
       <input type="hidden" name={name} value={url} readOnly />
-      <div
-        className={cn(
-          "flex h-20 items-center justify-center overflow-hidden rounded-md border bg-secondary/40 p-2",
-          wide ? "w-40" : "w-20",
-        )}
-      >
-        {shown ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a small admin preview of any size of picture
-          <img src={shown} alt={`${label} preview`} className="max-h-full max-w-full object-contain" />
-        ) : (
-          <span className="text-xs text-muted-foreground">None</span>
-        )}
-      </div>
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg,image/webp,image/avif"
-        aria-label={`Upload ${label.toLowerCase()}`}
-        className="sr-only"
-        onChange={async (e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (!file) return;
-          setBusy(true);
-          setError("");
-          const r = await sendPhoto(file, uploadSiteImage);
-          setBusy(false);
-          if (r.path) set(mediaUrl(r.path, "site-media") ?? "");
-          else setError(r.error ?? "Upload failed. Try again.");
+      {uploaded.map((path) => (
+        <input key={path} type="hidden" name="uploaded" value={path} readOnly />
+      ))}
+      <PictureField
+        key={value}
+        label={label}
+        hint={hint}
+        area="site"
+        value={storagePath(url, "site-media")}
+        fallback={fallback}
+        shapes={shapes}
+        onUploaded={(path) => setUploaded((all) => (all.includes(path) ? all : [...all, path]))}
+        onChange={(p) => {
+          setUrl(mediaUrl(p.path, "site-media") ?? "");
+          touch();
         }}
       />
-      <div className="flex gap-2">
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? "Uploading…" : url ? "Replace" : "Upload"}
-        </Button>
-        {url ? (
-          <Button type="button" size="sm" variant="ghost" onClick={() => set("")}>
-            Remove
-          </Button>
-        ) : null}
-      </div>
-      <span className="text-xs text-muted-foreground">{hint}</span>
-      {error ? (
-        <span role="alert" className="text-xs text-destructive">
-          {error}
-        </span>
-      ) : null}
     </div>
   );
 }

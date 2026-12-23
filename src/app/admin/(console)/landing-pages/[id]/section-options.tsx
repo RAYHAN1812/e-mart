@@ -1,10 +1,10 @@
 "use client";
+import { PictureField } from "@/components/admin/picture-field";
 import { X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { PRODUCT_SOURCES, type LayoutSection, type ProductSource, type SectionStyle } from "@/lib/landing/config";
 import { contrastRatio } from "@/lib/landing/section-style";
 import { ColorInput, fieldCls } from "./form-bits";
-import { ImageField } from "./image-field";
 import type { PreviewProduct } from "./live-preview";
 
 const SOURCE_LABEL: Record<ProductSource, string> = {
@@ -132,10 +132,11 @@ export function SectionLook({
           This text is hard to read on this background. Pick a darker or lighter colour.
         </p>
       ) : null}
-      <ImageField
+      <PictureField
+        area="landing"
         label="Background picture"
         value={st.bg_image_path}
-        canWrite={canWrite}
+        disabled={!canWrite}
         onChange={(i) => set({ bg_image_path: i.path })}
       />
       {st.bg_image_path ? (

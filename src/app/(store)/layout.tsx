@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { MobileTabBar } from "@/components/store/mobile-tab-bar";
+import { PromoPopup } from "@/components/store/promo-popup";
 import { OrdersPausedNotice } from "@/components/store/orders-paused-notice";
 import { SiteFooter } from "@/components/store/site-footer";
 import { SiteHeader } from "@/components/store/site-header";
@@ -8,6 +9,8 @@ import { AnalyticsTracker } from "@/components/store/analytics-tracker";
 import { Tracking } from "@/components/tracking/tracking-boundary";
 import { AttributionCapture } from "@/components/checkout/attribution-capture";
 import { UiTextBoundary } from "@/components/ui-text-boundary";
+import { getBanners } from "@/lib/content/queries";
+import { slidesOf } from "@/lib/content/slides";
 
 /**
  * What the Tab key, a link or the checkout form jumps to must stop between the header that stays on the screen
@@ -35,6 +38,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       <SiteFooter />
       <MobileTabBar />
       <Toaster />
+      <Popup />
       <Suspense fallback={null}>
         <Tracking />
       </Suspense>
@@ -44,4 +48,9 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
       </Suspense>
     </div>
   );
+}
+
+async function Popup() {
+  const [popup] = await slidesOf((await getBanners("popup")).slice(0, 1));
+  return popup ? <PromoPopup popup={popup} /> : null;
 }

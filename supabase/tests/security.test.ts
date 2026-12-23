@@ -130,6 +130,7 @@ describe("staff functions", () => {
     admin_staff_list: ["select * from public.admin_staff_list()", []],
     complete_refund: ["select public.complete_refund($1, null)", [NOBODY]],
     next_purchase_order_number: ["select public.next_purchase_order_number()", []],
+    publish_homepage: ["select public.publish_homepage(now())", []],
     publish_landing_page: ["select public.publish_landing_page($1, null, null, null)", [NOBODY]],
     receive_purchase_order: ["select public.receive_purchase_order($1)", [NOBODY]],
     report_couriers: ["select * from public.report_couriers()", []],

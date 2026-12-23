@@ -12,6 +12,8 @@ import {
 import { Area, F, Group, ImageField, SettingsForm, Switch } from "./settings-form";
 import { defaultPauseMessage, type StoreStatus } from "@/lib/store-status/status";
 
+const FREE = { label: "Free", value: null };
+
 type BrandProps = { brand: Brand; versions: string; readOnly: boolean };
 
 export function GeneralForm({ brand, versions, readOnly }: BrandProps) {
@@ -27,7 +29,7 @@ export function GeneralForm({ brand, versions, readOnly }: BrandProps) {
           name="wordmarkUrl"
           label="Full logo"
           value={brand.logo.wordmarkUrl}
-          wide
+          shapes={[FREE, { label: "Logo 4:1", value: 4 }]}
           hint="Replaces the picture and store name in the header and footer. Best at 480 x 120 pixels."
         />
         <ImageField
@@ -42,6 +44,7 @@ export function GeneralForm({ brand, versions, readOnly }: BrandProps) {
           label="Browser tab icon"
           value={brand.logo.iconUrl}
           fallback="/icon.png"
+          shapes={[FREE, { label: "Square", value: 1 }]}
           hint="Square, at least 180 x 180 pixels."
         />
       </Group>
@@ -132,7 +135,7 @@ export function SeoForm({ brand, versions, readOnly }: BrandProps) {
         name="ogImageUrl"
         label="Default share picture"
         value={brand.seo.ogImageUrl}
-        wide
+        shapes={[FREE, { label: "Share picture 1.91:1", value: 1200 / 630 }]}
         hint="Shown when a link to the shop is shared on Facebook, Messenger or WhatsApp. Product pages use their own photo. Best at 1200 x 630 pixels."
       />
     </SettingsForm>

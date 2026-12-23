@@ -1,13 +1,14 @@
 "use client";
-import { ChevronDown, ChevronUp, Plus, Trash2, Upload } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { SHAPES } from "@/components/admin/photo-editor";
+import { PictureField } from "@/components/admin/picture-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BANNER_POSITIONS, type LandingBanner } from "@/lib/landing/config";
 import { bannerLive, currentTimeMs } from "@/lib/landing/layout";
 import { mediaUrl } from "@/lib/media";
 import { areaCls, fieldCls, makeId } from "./form-bits";
-import { ImageField, storeImage } from "./image-field";
 import { OptionalColor } from "./section-options";
 
 const POSITION_LABEL: Record<(typeof BANNER_POSITIONS)[number], string> = {
@@ -23,6 +24,8 @@ function status(b: LandingBanner, now: number): { text: string; cls: string } {
   if (!Number.isNaN(start) && now < start) return { text: "Scheduled", cls: "bg-amber-100 text-amber-900" };
   return { text: "Ended", cls: "bg-secondary text-muted-foreground" };
 }
+
+const BANNER_SHAPES = [...SHAPES, { label: "Wide 3:1", value: 3 }];
 
 const BLANK: Omit<LandingBanner, "id"> = {
   enabled: true,
@@ -54,16 +57,12 @@ export function LandingBannersEditor({
   items,
   onChange,
   canWrite,
-  onError,
 }: {
   items: LandingBanner[];
   onChange: (items: LandingBanner[]) => void;
   canWrite: boolean;
-  onError: (message: string | null) => void;
 }) {
   const [now] = useState(currentTimeMs);
-  const [busy, setBusy] = useState(false);
-  const [url, setUrl] = useState("");
   const patch = (i: number, p: Partial<LandingBanner>) => onChange(items.map((b, x) => (x === i ? { ...b, ...p } : b)));
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
@@ -73,66 +72,28 @@ export function LandingBannersEditor({
     onChange(next);
   };
   const add = (p: Partial<LandingBanner>) => onChange([...items, { ...BLANK, id: makeId("ban"), ...p }].slice(0, 10));
-  const addImage = async (from: File | string) => {
-    onError(null);
-    setBusy(true);
-    try {
-      const r = await storeImage(from);
-      if ("error" in r) return onError(r.error);
-      add({ image_path: r.image.path, image_w: r.image.w, image_h: r.image.h });
-      setUrl("");
-    } catch {
-      onError("Couldn't add that picture. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <label
-          className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border bg-background px-3 text-sm ${canWrite && !busy ? "" : "pointer-events-none opacity-50"}`}
-        >
-          <Upload className="size-3.5" /> Upload banner
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/avif"
-            className="sr-only"
-            data-testid="banner-upload"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) void addImage(file);
-            }}
-          />
-        </label>
-        <Input
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="Or paste an https image link"
-          className="min-w-48 flex-1"
-          disabled={!canWrite || busy}
-        />
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => void addImage(url)}
-          disabled={!canWrite || busy || !url.trim()}
-        >
-          <Plus className="mr-1 size-3.5" /> Add link
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => add({ heading: "Special offer", bg_color: "#006B43", text_color: "#FFFFFF" })}
-          disabled={!canWrite || busy || items.length >= 10}
-        >
-          <Plus className="mr-1 size-3.5" /> Text banner
-        </Button>
-      </div>
+      <PictureField
+        area="landing"
+        label="New picture banner"
+        uploadLabel="Upload banner"
+        value=""
+        shapes={BANNER_SHAPES}
+        disabled={!canWrite || items.length >= 10}
+        testId="banner-upload"
+        onChange={(p) => add({ image_path: p.path, image_w: p.width, image_h: p.height })}
+      />
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => add({ heading: "Special offer", bg_color: "#006B43", text_color: "#FFFFFF" })}
+        disabled={!canWrite || items.length >= 10}
+      >
+        <Plus className="mr-1 size-3.5" /> Text banner
+      </Button>
       {items.length === 0 ? (
         <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
           No banners. Add one to show an image at the top, after the hero, or above the order form. Times are Dhaka
@@ -198,18 +159,22 @@ export function LandingBannersEditor({
                 </div>
               </div>
               <div className="grid gap-3 lg:grid-cols-2">
-                <ImageField
+                <PictureField
+                  area="landing"
                   label="Banner picture"
                   value={b.image_path}
-                  canWrite={canWrite}
-                  onChange={(p) => patch(i, { image_path: p.path, image_w: p.w, image_h: p.h })}
+                  shapes={BANNER_SHAPES}
+                  disabled={!canWrite}
+                  onChange={(p) => patch(i, { image_path: p.path, image_w: p.width, image_h: p.height })}
                 />
-                <ImageField
+                <PictureField
+                  area="landing"
                   label="Phone picture"
                   hint="Optional. Shown instead on phones."
                   value={b.mobile_image_path}
-                  canWrite={canWrite}
-                  onChange={(p) => patch(i, { mobile_image_path: p.path, mobile_w: p.w, mobile_h: p.h })}
+                  shapes={BANNER_SHAPES}
+                  disabled={!canWrite}
+                  onChange={(p) => patch(i, { mobile_image_path: p.path, mobile_w: p.width, mobile_h: p.height })}
                 />
               </div>
               {!b.image_path && !b.heading ? (

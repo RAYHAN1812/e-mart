@@ -17,8 +17,7 @@ import { landingBlockProducts } from "@/lib/landing/queries";
 import { stripRichText } from "@/lib/landing/rich-text";
 import { landingPriceCheck } from "@/lib/landing/offer-guard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { fetchRemoteImage } from "@/lib/remote-image";
-import { checkImage } from "@/lib/uploads";
+import { storePicture } from "@/lib/stored-media";
 import { landingProductSchema, packageSku } from "@/lib/landing/product-input";
 import { saveProduct } from "../products/actions";
 import type { PreviewProduct } from "./[id]/live-preview";
@@ -147,8 +146,8 @@ async function pageContent(v: Input): Promise<{ row: Record<string, unknown> } |
   for (const [holder, key] of pictures) {
     const value = String(holder[key] ?? "");
     if (!/^https:\/\//i.test(value) || (own && value.startsWith(`${own}/`))) continue;
-    const r = await importLandingImageUrl(value);
-    if (!r.path) return { error: `Image link not saved (${value.slice(0, 60)}): ${r.error}` };
+    const r = await storePicture("landing", value);
+    if ("error" in r) return { error: `Image link not saved (${value.slice(0, 60)}): ${r.error}` };
     holder[key] = r.path;
   }
 
@@ -367,40 +366,6 @@ export async function previewBlockProducts(
     ? await db.from("products").select("id, category_id").eq("id", productId).maybeSingle()
     : { data: null };
   return landingBlockProducts(p.data, data ? { id: data.id, categoryId: data.category_id } : null);
-}
-
-/** Uploads a banner or showcase image to site-media/landing-pages/ after sniffing real image bytes. */
-export async function uploadLandingImage(form: FormData): Promise<{ path?: string; error?: string }> {
-  await requirePermission("marketing.write");
-  const img = await checkImage(form.get("file"));
-  if ("error" in img) return { error: img.error };
-  const path = `landing-pages/${crypto.randomUUID()}.${img.ext}`;
-  const db = await createSupabaseServerClient();
-  const { error } = await db.storage
-    .from("site-media")
-    .upload(path, img.file, { contentType: img.type, cacheControl: "31536000" });
-  if (error) {
-    return { error: "Upload failed. File storage may not be set up yet; you can paste an image URL instead." };
-  }
-  return { path };
-}
-
-/**
- * Brings an image from a public https link into the shop's own storage, so it displays under the site's security
- * rules and keeps working if the other site changes. The server downloads and checks the bytes itself.
- */
-export async function importLandingImageUrl(url: string): Promise<{ path?: string; error?: string }> {
-  await requirePermission("marketing.write");
-  if (typeof url !== "string" || url.length > 500) return { error: "That link is too long." };
-  const img = await fetchRemoteImage(url);
-  if ("error" in img) return { error: img.error };
-  const path = `landing-pages/${crypto.randomUUID()}.${img.ext}`;
-  const db = await createSupabaseServerClient();
-  const { error } = await db.storage
-    .from("site-media")
-    .upload(path, img.file, { contentType: img.type, cacheControl: "31536000" });
-  if (error) return { error: "Upload failed. File storage may not be set up yet." };
-  return { path };
 }
 
 /** Copies a landing page, with its unpublished changes, to a new offline page with its own link. */
