@@ -372,3 +372,78 @@ test("a category picture and a brand logo: add, show, replace, delete", async ({
   await expect(page.getByRole("status").filter({ hasText: "deleted." })).toBeVisible();
   expect(await stored(made.logo_path)).toBe(false);
 });
+
+test("customer stories: added, changed, hidden and deleted, up to the home page", async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  const seen = async (text: string) => {
+    const guest = await visitor(browser);
+    const n = await guest.getByText(text).count();
+    await guest.context().close();
+    return n > 0;
+  };
+  await staffSignIn(page, MARKETING);
+  await open(page);
+  const stories = page.locator("section").filter({ hasText: "Add a customer story" });
+  const add = stories.locator("form").filter({ has: page.getByRole("button", { name: "Add story" }) });
+  await add.getByLabel("Customer name").fill("E2E Person");
+  await add.getByLabel("What they said").fill("E2E story, first words");
+  await add.getByRole("button", { name: "Add story" }).dblclick();
+  await expect(add.getByRole("status")).toHaveText("Customer story added.");
+  await expect(add.getByLabel("Customer name")).toHaveValue("");
+  const row = stories.locator("li").filter({ hasText: "E2E Person" });
+  await expect(row).toHaveCount(1);
+  expect(await seen("E2E story, first words")).toBe(true);
+
+  await row.getByText("Edit", { exact: true }).click();
+  await row.getByLabel("What they said").fill("E2E story, other words");
+  await row.getByRole("button", { name: "Save story" }).click();
+  await expect(row.getByRole("status")).toHaveText("Customer story saved.");
+  expect(await seen("E2E story, other words")).toBe(true);
+  await row.getByLabel("Show").uncheck();
+  await row.getByRole("button", { name: "Save story" }).click();
+  await expect(row.getByText("Hidden", { exact: true })).toBeVisible();
+  expect(await seen("E2E story, other words")).toBe(false);
+
+  await row.getByRole("button", { name: "Delete the story of E2E Person" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(row).toHaveCount(1);
+  await row.getByRole("button", { name: "Delete the story of E2E Person" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+  expect(await query("select 1 from public.testimonials where customer_name = 'E2E Person'")).toHaveLength(0);
+});
+
+test("information pages: a saved text is what visitors read, and an empty one brings the template back", async ({
+  page,
+  browser,
+}) => {
+  await staffSignIn(page, MARKETING);
+  await page.goto("/admin/content/pages/about");
+  const text = page.getByLabel(/^Content/);
+  const save = async () => {
+    await page.getByRole("button", { name: "Save page" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Page saved." })).toBeVisible();
+  };
+  const before = await text.inputValue();
+  await text.fill("## E2E heading\n\nE2E words about the shop.");
+  await save();
+  const guest = await visitor(browser, "/about");
+  await expect(guest.getByRole("heading", { name: "E2E heading" })).toBeVisible();
+  await expect(guest.getByText("E2E words about the shop.")).toBeVisible();
+  await page.reload();
+  await expect(text).toHaveValue("## E2E heading\n\nE2E words about the shop.");
+  // Without the tick the page stays, with the starting template in place of the text.
+  await page.getByLabel("Published").uncheck();
+  await save();
+  expect((await guest.goto("/about"))!.status()).toBe(200);
+  await expect(guest.getByText("E2E words about the shop.")).toHaveCount(0);
+  await page.getByLabel("Published").check();
+  await save();
+  await guest.reload();
+  await expect(guest.getByText("E2E words about the shop.")).toBeVisible();
+  await text.fill(before);
+  await save();
+  await guest.reload();
+  await expect(guest.getByText("E2E words about the shop.")).toHaveCount(0);
+  await guest.context().close();
+});

@@ -1,11 +1,12 @@
 "use client";
-import { useActionState } from "react";
-import { adjustStock, type AdjustState } from "./actions";
+import { Answer } from "@/components/admin/action-form";
+import { useSend } from "@/components/admin/use-send";
+import { adjustStock } from "./actions";
 
 export function AdjustForm({ variantId }: { variantId: string }) {
-  const [state, action, pending] = useActionState<AdjustState, FormData>(adjustStock, {});
+  const { state, pending, form } = useSend(adjustStock, { empty: true });
   return (
-    <form action={action} className="flex flex-wrap items-center gap-1.5">
+    <form {...form} className="flex flex-wrap items-center gap-1.5">
       <input type="hidden" name="variantId" value={variantId} />
       <input
         name="change"
@@ -33,18 +34,14 @@ export function AdjustForm({ variantId }: { variantId: string }) {
         maxLength={300}
         className="h-8 w-28 rounded-md border border-input bg-background px-2 text-sm"
       />
-      <button type="submit" disabled={pending} className="h-8 rounded-md border px-2.5 text-sm hover:bg-secondary">
+      <button
+        type="submit"
+        disabled={pending}
+        className="h-8 rounded-md border px-2.5 text-sm hover:bg-secondary disabled:opacity-50"
+      >
         Save
       </button>
-      {state.error ? (
-        <span role="alert" className="text-xs text-destructive">
-          {state.error}
-        </span>
-      ) : state.ok ? (
-        <span role="status" className="text-xs text-success">
-          {state.ok}
-        </span>
-      ) : null}
+      <Answer state={state} />
     </form>
   );
 }

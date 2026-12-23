@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ActionForm, field, submitBtn } from "@/components/admin/action-form";
+import { ActionForm, field, SubmitButton, submitBtn } from "@/components/admin/action-form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
@@ -125,9 +125,7 @@ function CampaignFields({ c }: { c?: Campaign }) {
         Note
         <input name="notes" defaultValue={c?.notes ?? ""} className={field} />
       </label>
-      <button type="submit" className={submitBtn}>
-        {c ? "Save" : "Add"}
-      </button>
+      <SubmitButton>{c ? "Save" : "Add"}</SubmitButton>
     </div>
   );
 }
@@ -140,7 +138,7 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
   const db = await createSupabaseServerClient();
   const [{ data: report, error }, { data: list }] = await Promise.all([
     db.rpc("admin_campaign_report", { p_from: from, p_to: to }),
-    db.from("campaigns").select("*").order("created_at", { ascending: false }).returns<Campaign[]>(),
+    db.from("campaigns").select("*").order("created_at", { ascending: false }).returns<Campaign[]>().throwOnError(),
   ]);
   const rows = (report ?? []) as Report[];
   const shown = rows.slice(0, 100);
@@ -154,7 +152,7 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
   return (
     <>
       <section className="space-y-3 rounded-lg border bg-card p-4">
-        <form className="flex flex-wrap items-end gap-2">
+        <form key={from + to} className="flex flex-wrap items-end gap-2">
           <h2 className="mr-auto font-medium">Orders by source</h2>
           <label className={label}>
             From

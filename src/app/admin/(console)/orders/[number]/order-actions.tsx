@@ -1,7 +1,11 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { ActionButton } from "@/components/admin/action-button";
+import { Answer } from "@/components/admin/action-form";
+import { useSend } from "@/components/admin/use-send";
 import { Button } from "@/components/ui/button";
 import { orderStatusLabel, type OrderStatus } from "@/lib/order-status";
+import { showToast } from "@/lib/stores/toast";
 import {
   addOrderNote,
   bookShipment,
@@ -10,24 +14,7 @@ import {
   editOrderComment,
   refreshShipment,
   saveOrderEdit,
-  type ActionState,
 } from "../actions";
-
-function Result({ state }: { state: ActionState }) {
-  if (state.error)
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {state.error}
-      </p>
-    );
-  if (state.ok)
-    return (
-      <p role="status" className="text-sm text-success">
-        {state.ok}
-      </p>
-    );
-  return null;
-}
 
 const verb: Partial<Record<OrderStatus, string>> = {
   confirmed: "Confirm order",
@@ -50,14 +37,14 @@ export function StatusActions({
   number: string;
   next: readonly OrderStatus[];
 }) {
-  const [state, action, pending] = useActionState(changeOrderStatus, {});
   const [cancelling, setCancelling] = useState(false);
+  const { state, pending, form } = useSend(changeOrderStatus, { onOk: () => setCancelling(false) });
   if (next.length === 0)
     return <p className="text-sm text-muted-foreground">This order is closed. No further status changes.</p>;
   const forward = next.filter((s) => s !== "cancelled");
   return (
     <div className="space-y-3">
-      <form action={action} className="flex flex-wrap gap-2">
+      <form {...form} className="flex flex-wrap gap-2">
         <input type="hidden" name="orderId" value={orderId} />
         <input type="hidden" name="number" value={number} />
         {forward.map((s) => (
@@ -72,7 +59,7 @@ export function StatusActions({
         ) : null}
       </form>
       {cancelling ? (
-        <form action={action} className="grid gap-2 rounded-md border border-destructive/30 p-3">
+        <form {...form} className="grid gap-2 rounded-md border border-destructive/30 p-3">
           <input type="hidden" name="orderId" value={orderId} />
           <input type="hidden" name="number" value={number} />
           <input type="hidden" name="to" value="cancelled" />
@@ -100,19 +87,15 @@ export function StatusActions({
           </div>
         </form>
       ) : null}
-      <Result state={state} />
+      <Answer state={state} />
     </div>
   );
 }
 
 export function NoteForm({ orderId, number }: { orderId: string; number: string }) {
-  const [state, action, pending] = useActionState(addOrderNote, {});
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (state.ok) form.current?.reset();
-  }, [state]);
+  const { state, pending, form } = useSend(addOrderNote, { empty: true });
   return (
-    <form ref={form} action={action} className="grid gap-2">
+    <form {...form} className="grid gap-2">
       <input type="hidden" name="orderId" value={orderId} />
       <input type="hidden" name="number" value={number} />
       <label className="sr-only" htmlFor="note-body">
@@ -131,7 +114,7 @@ export function NoteForm({ orderId, number }: { orderId: string; number: string 
         <Button type="submit" size="sm" variant="outline" disabled={pending}>
           Add note
         </Button>
-        <Result state={state} />
+        <Answer state={state} />
       </div>
     </form>
   );
@@ -146,10 +129,13 @@ export function CourierBooking({
   number: string;
   couriers: { id: "steadfast" | "pathao"; name: string; ready: boolean; missing?: string[] }[];
 }) {
-  const [state, action, pending] = useActionState(bookShipment, {});
+  // The booked parcel takes the place of these buttons, so the answer is shown in the corner.
+  const { state, pending, form } = useSend(bookShipment, {
+    onOk: (answer) => showToast({ title: answer.ok! }, 8000),
+  });
   return (
     <div className="space-y-3">
-      <form action={action} className="grid gap-2 sm:grid-cols-2">
+      <form {...form} className="grid gap-2 sm:grid-cols-2">
         <input type="hidden" name="orderId" value={orderId} />
         <input type="hidden" name="number" value={number} />
         {couriers.map((c) => (
@@ -177,21 +163,21 @@ export function CourierBooking({
       <p className="text-xs text-muted-foreground">
         One courier per order. If a booking fails you can retry; a booked parcel can&apos;t be booked again.
       </p>
-      <Result state={state} />
+      <Answer state={state} />
     </div>
   );
 }
 
 export function RefreshShipment({ shipmentId, number }: { shipmentId: string; number: string }) {
-  const [state, action, pending] = useActionState(refreshShipment, {});
+  const { state, pending, form } = useSend(refreshShipment);
   return (
-    <form action={action} className="inline-flex items-center gap-2">
+    <form {...form} className="inline-flex items-center gap-2">
       <input type="hidden" name="shipmentId" value={shipmentId} />
       <input type="hidden" name="number" value={number} />
       <Button type="submit" size="sm" variant="outline" disabled={pending}>
         {pending ? "Checking…" : "Check status"}
       </Button>
-      <Result state={state} />
+      <Answer state={state} />
     </form>
   );
 }
@@ -208,15 +194,7 @@ type EditLine = {
 const toTaka = (paisa: number) => String(paisa / 100);
 const money = (paisa: number) => `৳${(paisa / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
-export function EditOrder({
-  orderId,
-  number,
-  values,
-  lines: initial,
-  deliveryFee,
-  discount,
-  taxAdded,
-}: {
+type EditProps = {
   orderId: string;
   number: string;
   values: { customer_name: string; phone: string; email: string; address_line: string; customer_note: string };
@@ -224,14 +202,27 @@ export function EditOrder({
   deliveryFee: number;
   discount: number;
   taxAdded: number;
-}) {
+};
+
+export function EditOrder(props: EditProps) {
   const [open, setOpen] = useState(false);
+  return (
+    <section className="rounded-lg border bg-card p-4 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-medium">Edit order</h2>
+        <Button type="button" size="sm" variant="outline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? "Close" : "Edit"}
+        </Button>
+      </div>
+      {open ? <EditForm {...props} /> : null}
+    </section>
+  );
+}
+
+/** Its own component, so every opening starts from what the order now is. */
+function EditForm({ orderId, number, values, lines: initial, deliveryFee, discount, taxAdded }: EditProps) {
   const [confirming, setConfirming] = useState(false);
-  const [state, action, pending] = useActionState(async (prev: ActionState, fd: FormData) => {
-    const res = await saveOrderEdit(prev, fd);
-    if (res.ok) setConfirming(false);
-    return res;
-  }, {});
+  const { state, pending, form } = useSend(saveOrderEdit, { onOk: () => setConfirming(false) });
   const [lines, setLines] = useState(() =>
     initial.map((l) => ({ ...l, price: toTaka(l.unit_price), qty: String(l.quantity) })),
   );
@@ -245,163 +236,153 @@ export function EditOrder({
   const setLine = (i: number, patch: Partial<(typeof lines)[number]>) =>
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   return (
-    <section className="rounded-lg border bg-card p-4 text-sm">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-medium">Edit order</h2>
-        <Button type="button" size="sm" variant="outline" onClick={() => setOpen((o) => !o)}>
-          {open ? "Close" : "Edit"}
-        </Button>
-      </div>
-      {open ? (
-        <form action={action} className="mt-3 space-y-3">
-          <input type="hidden" name="orderId" value={orderId} />
-          <input type="hidden" name="number" value={number} />
-          <input
-            type="hidden"
-            name="lines"
-            value={JSON.stringify(
-              lines.map((l) => ({
-                id: l.id,
-                variant_id: l.variant_id,
-                quantity: qtyOf(l.qty),
-                unit_price: paisa(l.price),
-              })),
-            )}
-          />
-          <input type="hidden" name="delivery_fee" value={String(paisa(fee) / 100)} />
-          <label className="block space-y-1">
-            <span className="text-muted-foreground">Customer name</span>
-            <input name="customer_name" className={field} defaultValue={values.customer_name} required />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-muted-foreground">Mobile number</span>
-            <input name="phone" className={field} defaultValue={values.phone} inputMode="numeric" required />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-muted-foreground">Email (optional)</span>
-            <input name="email" type="email" className={field} defaultValue={values.email} />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-muted-foreground">Full address</span>
-            <textarea
-              name="address_line"
-              className="min-h-20 w-full rounded-md border border-input bg-background p-3 text-sm"
-              defaultValue={values.address_line}
-              required
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-muted-foreground">Customer note</span>
-            <textarea
-              name="customer_note"
-              className="min-h-16 w-full rounded-md border border-input bg-background p-3 text-sm"
-              defaultValue={values.customer_note}
-            />
-          </label>
-          <div className="space-y-3 border-t pt-3">
-            <p className="font-medium">Products</p>
-            {lines.map((l, i) => (
-              <div key={l.id} className="space-y-2 rounded-md border p-3">
-                <p className="font-medium">{l.name}</p>
-                {l.variants.length > 1 ? (
-                  <label className="block space-y-1">
-                    <span className="text-muted-foreground">Package / variant</span>
-                    <select
-                      className={field}
-                      value={l.variant_id}
-                      onChange={(e) => setLine(i, { variant_id: e.target.value })}
-                    >
-                      {l.variants.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="block space-y-1">
-                    <span className="text-muted-foreground">Quantity</span>
-                    <input
-                      className={field}
-                      inputMode="numeric"
-                      value={l.qty}
-                      onChange={(e) => setLine(i, { qty: e.target.value })}
-                      aria-label={`Quantity of ${l.name}`}
-                    />
-                  </label>
-                  <label className="block space-y-1">
-                    <span className="text-muted-foreground">Unit price (৳)</span>
-                    <input
-                      className={field}
-                      inputMode="decimal"
-                      value={l.price}
-                      onChange={(e) => setLine(i, { price: e.target.value })}
-                      aria-label={`Unit price of ${l.name}`}
-                    />
-                  </label>
-                </div>
-                <p className="text-right text-muted-foreground">Line total {money(paisa(l.price) * qtyOf(l.qty))}</p>
-              </div>
-            ))}
-            <label className="block space-y-1">
-              <span className="text-muted-foreground">Delivery charge (৳)</span>
-              <input
-                className={field}
-                inputMode="decimal"
-                value={fee}
-                onChange={(e) => setFee(e.target.value)}
-                aria-label="Delivery charge"
-              />
-            </label>
-            <dl className="space-y-1 rounded-md bg-secondary p-3">
-              <div className="flex justify-between">
-                <dt>Subtotal</dt>
-                <dd className="tabular-nums">{money(subtotal)}</dd>
-              </div>
-              {disc > 0 ? (
-                <div className="flex justify-between">
-                  <dt>Discount</dt>
-                  <dd className="tabular-nums">-{money(disc)}</dd>
-                </div>
-              ) : null}
-              <div className="flex justify-between">
-                <dt>Delivery</dt>
-                <dd className="tabular-nums">{money(paisa(fee))}</dd>
-              </div>
-              <div className="flex justify-between border-t pt-1 font-semibold">
-                <dt>New total</dt>
-                <dd className="tabular-nums">{money(total)}</dd>
-              </div>
-            </dl>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            The old values are kept in the order&apos;s comments as edit history. Stock held for the order moves with
-            the quantities while it is before shipping. Use the status buttons above to change the status.
-          </p>
-          <Result state={state} />
-          {confirming ? (
-            <div className="space-y-2 rounded-md border border-warning bg-warning/10 p-3">
-              <p>
-                Save these changes to order {number}? The new total will be {money(total)}.
-              </p>
-              <div className="flex gap-2">
-                <Button type="submit" size="sm" disabled={pending}>
-                  {pending ? "Saving…" : "Confirm and save"}
-                </Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(false)}>
-                  Keep editing
-                </Button>
-              </div>
+    <form {...form} className="mt-3 space-y-3">
+      <input type="hidden" name="orderId" value={orderId} />
+      <input type="hidden" name="number" value={number} />
+      <input
+        type="hidden"
+        name="lines"
+        value={JSON.stringify(
+          lines.map((l) => ({
+            id: l.id,
+            variant_id: l.variant_id,
+            quantity: qtyOf(l.qty),
+            unit_price: paisa(l.price),
+          })),
+        )}
+      />
+      <input type="hidden" name="delivery_fee" value={String(paisa(fee) / 100)} />
+      <label className="block space-y-1">
+        <span className="text-muted-foreground">Customer name</span>
+        <input name="customer_name" className={field} defaultValue={values.customer_name} required />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-muted-foreground">Mobile number</span>
+        <input name="phone" className={field} defaultValue={values.phone} inputMode="numeric" required />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-muted-foreground">Email (optional)</span>
+        <input name="email" type="email" className={field} defaultValue={values.email} />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-muted-foreground">Full address</span>
+        <textarea
+          name="address_line"
+          className="min-h-20 w-full rounded-md border border-input bg-background p-3 text-sm"
+          defaultValue={values.address_line}
+          required
+        />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-muted-foreground">Customer note</span>
+        <textarea
+          name="customer_note"
+          className="min-h-16 w-full rounded-md border border-input bg-background p-3 text-sm"
+          defaultValue={values.customer_note}
+        />
+      </label>
+      <div className="space-y-3 border-t pt-3">
+        <p className="font-medium">Products</p>
+        {lines.map((l, i) => (
+          <div key={l.id} className="space-y-2 rounded-md border p-3">
+            <p className="font-medium">{l.name}</p>
+            {l.variants.length > 1 ? (
+              <label className="block space-y-1">
+                <span className="text-muted-foreground">Package / variant</span>
+                <select
+                  className={field}
+                  value={l.variant_id}
+                  onChange={(e) => setLine(i, { variant_id: e.target.value })}
+                >
+                  {l.variants.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-1">
+                <span className="text-muted-foreground">Quantity</span>
+                <input
+                  className={field}
+                  inputMode="numeric"
+                  value={l.qty}
+                  onChange={(e) => setLine(i, { qty: e.target.value })}
+                  aria-label={`Quantity of ${l.name}`}
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-muted-foreground">Unit price (৳)</span>
+                <input
+                  className={field}
+                  inputMode="decimal"
+                  value={l.price}
+                  onChange={(e) => setLine(i, { price: e.target.value })}
+                  aria-label={`Unit price of ${l.name}`}
+                />
+              </label>
             </div>
-          ) : (
-            <Button type="button" size="sm" onClick={() => setConfirming(true)}>
-              Save changes
+            <p className="text-right text-muted-foreground">Line total {money(paisa(l.price) * qtyOf(l.qty))}</p>
+          </div>
+        ))}
+        <label className="block space-y-1">
+          <span className="text-muted-foreground">Delivery charge (৳)</span>
+          <input
+            className={field}
+            inputMode="decimal"
+            value={fee}
+            onChange={(e) => setFee(e.target.value)}
+            aria-label="Delivery charge"
+          />
+        </label>
+        <dl className="space-y-1 rounded-md bg-secondary p-3">
+          <div className="flex justify-between">
+            <dt>Subtotal</dt>
+            <dd className="tabular-nums">{money(subtotal)}</dd>
+          </div>
+          {disc > 0 ? (
+            <div className="flex justify-between">
+              <dt>Discount</dt>
+              <dd className="tabular-nums">-{money(disc)}</dd>
+            </div>
+          ) : null}
+          <div className="flex justify-between">
+            <dt>Delivery</dt>
+            <dd className="tabular-nums">{money(paisa(fee))}</dd>
+          </div>
+          <div className="flex justify-between border-t pt-1 font-semibold">
+            <dt>New total</dt>
+            <dd className="tabular-nums">{money(total)}</dd>
+          </div>
+        </dl>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        The old values are kept in the order&apos;s comments as edit history. Stock held for the order moves with the
+        quantities while it is before shipping. Use the status buttons above to change the status.
+      </p>
+      <Answer state={state} />
+      {confirming ? (
+        <div className="space-y-2 rounded-md border border-warning bg-warning/10 p-3">
+          <p>
+            Save these changes to order {number}? The new total will be {money(total)}.
+          </p>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={pending}>
+              {pending ? "Saving…" : "Confirm and save"}
             </Button>
-          )}
-        </form>
-      ) : null}
-    </section>
+            <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(false)}>
+              Keep editing
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button type="button" size="sm" onClick={() => setConfirming(true)}>
+          Save changes
+        </Button>
+      )}
+    </form>
   );
 }
 
@@ -417,12 +398,7 @@ export function OrderComments({
   when: Record<string, string>;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const [editState, editAction, editPending] = useActionState(async (prev: ActionState, fd: FormData) => {
-    const res = await editOrderComment(prev, fd);
-    if (res.ok) setEditing(null);
-    return res;
-  }, {});
-  const [delState, delAction] = useActionState(deleteOrderComment, {});
+  const { state: editState, pending: editPending, form } = useSend(editOrderComment, { onOk: () => setEditing(null) });
   return (
     <>
       {comments.length ? (
@@ -430,7 +406,7 @@ export function OrderComments({
           {comments.map((n) => (
             <li key={n.id} className={n.system ? "rounded-md border bg-card p-3" : "rounded-md bg-secondary p-3"}>
               {editing === n.id ? (
-                <form action={editAction} className="grid gap-2">
+                <form {...form} className="grid gap-2">
                   <input type="hidden" name="id" value={n.id} />
                   <input type="hidden" name="number" value={number} />
                   <textarea
@@ -449,43 +425,40 @@ export function OrderComments({
                     <Button type="button" size="sm" variant="outline" onClick={() => setEditing(null)}>
                       Cancel
                     </Button>
-                    <Result state={editState} />
+                    <Answer state={editState} />
                   </div>
                 </form>
               ) : (
                 <>
                   <p className="whitespace-pre-line">{n.body}</p>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                     <span>
                       {n.author} · {when[n.id]}
                     </span>
                     {n.mine && !n.system ? (
                       <>
-                        <button type="button" className="text-primary hover:underline" onClick={() => setEditing(n.id)}>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(n.id)}>
                           Edit
-                        </button>
-                        <form
-                          action={delAction}
-                          onSubmit={(e) => {
-                            if (!window.confirm("Delete this comment?")) e.preventDefault();
-                          }}
+                        </Button>
+                        <ActionButton
+                          action={deleteOrderComment}
+                          fields={{ id: n.id, number }}
+                          question="Delete this comment?"
+                          yes="Delete"
+                          variant="ghost"
+                          className="text-destructive"
                         >
-                          <input type="hidden" name="id" value={n.id} />
-                          <input type="hidden" name="number" value={number} />
-                          <button type="submit" className="text-destructive hover:underline">
-                            Delete
-                          </button>
-                        </form>
+                          Delete
+                        </ActionButton>
                       </>
                     ) : null}
-                  </p>
+                  </div>
                 </>
               )}
             </li>
           ))}
         </ul>
       ) : null}
-      <Result state={delState} />
     </>
   );
 }

@@ -35,11 +35,14 @@ export async function saveBrand(_: FormState, form: FormData): Promise<FormState
   const logo = await chosenPicture("brand", form.get("logo_path"), old?.data?.logo_path ?? null);
   if ("error" in logo) return logo;
   const row = { ...names, logo_path: logo.path, is_active: form.get("is_active") === "on" };
-  const { error } = id ? await db.from("brands").update(row).eq("id", id) : await db.from("brands").insert(row);
+  const { data, error } = id
+    ? await db.from("brands").update(row).eq("id", id).select("id")
+    : await db.from("brands").insert(row).select("id");
   if (error)
     return {
       error: error.code === "23505" ? "Another brand already has this name or link name." : "Couldn't save. Try again.",
     };
+  if (!data.length) return { error: "This brand was deleted meanwhile." };
   await removeUnusedPictures("brand", [...uploadsIn("brand", form.getAll("uploaded")), old?.data?.logo_path]);
   refresh();
   return { ok: id ? "Brand saved." : "Brand added." };

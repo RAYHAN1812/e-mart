@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/admin/action-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
@@ -90,10 +90,11 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
       )
       .eq("status", "active")
       .order("name")
-      .limit(1000),
+      .limit(1000)
+      .throwOnError(),
   ]);
 
-  const products = mapProducts((productRows ?? []) as unknown as ProductQueryRow[]);
+  const products = mapProducts(productRows as unknown as ProductQueryRow[]);
 
   const preselectedProduct = typeof sp.product === "string" ? products.find((p) => p.id === sp.product) : undefined;
 
@@ -118,8 +119,9 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
   if (id !== "new") {
     if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
     const [{ data }, { data: draft }, { data: history }, staff] = await Promise.all([
-      db.from("landing_pages").select("*").eq("id", id).maybeSingle(),
-      db.from("landing_page_drafts").select("data, updated_at").eq("landing_page_id", id).maybeSingle(),
+      db.from("landing_pages").select("*").eq("id", id).maybeSingle().throwOnError(),
+      // Without this an unread draft would look like no draft, and the next save would replace it.
+      db.from("landing_page_drafts").select("data, updated_at").eq("landing_page_id", id).maybeSingle().throwOnError(),
       db
         .from("landing_page_versions")
         .select("id, version, action, restored_from, created_at, created_by, title:data->>title")
@@ -172,18 +174,19 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
 
       {initial.id && canWrite ? (
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-          <form action={duplicateLandingPage}>
-            <input type="hidden" name="id" value={initial.id} />
-            <Button type="submit" variant="outline" size="sm">
-              Duplicate as draft
-            </Button>
-          </form>
-          <form action={deleteLandingPage}>
-            <input type="hidden" name="id" value={initial.id} />
-            <Button type="submit" variant="ghost" size="sm" className="text-destructive">
-              Delete landing page
-            </Button>
-          </form>
+          <ActionButton action={duplicateLandingPage} fields={{ id: initial.id }}>
+            Duplicate as draft
+          </ActionButton>
+          <ActionButton
+            action={deleteLandingPage}
+            fields={{ id: initial.id }}
+            question="Delete this landing page for good? Its link stops working."
+            yes="Delete"
+            variant="ghost"
+            className="text-destructive"
+          >
+            Delete landing page
+          </ActionButton>
         </div>
       ) : null}
     </div>

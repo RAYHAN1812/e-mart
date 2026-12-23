@@ -3,6 +3,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
+import type { FormState } from "@/components/admin/use-send";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const schema = z.object({
@@ -12,15 +13,22 @@ const schema = z.object({
   reply: z.string().trim().max(2000).optional(),
 });
 
-export async function moderateReview(form: FormData) {
+export async function moderateReview(_: FormState, form: FormData): Promise<FormState> {
   await requirePermission("reviews.moderate");
-  const { id, productId, status, reply } = schema.parse(Object.fromEntries(form));
+  const parsed = schema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: "Reload the page and try again." };
+  const { id, productId, status, reply } = parsed.data;
   const db = await createSupabaseServerClient();
-  await db
+  const { data, error } = await db
     .from("reviews")
     .update({ status, reply: reply || null, replied_at: reply ? new Date().toISOString() : null })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
+  if (error || !data.length) return { error: "The review couldn't be saved. Try again." };
   updateTag(`reviews:${productId}`);
   updateTag(CATALOG_TAG);
   revalidatePath("/admin/reviews");
+  return {
+    ok: status === "approved" ? "Saved. The review is shown in the shop." : "Rejected. The review is not shown.",
+  };
 }

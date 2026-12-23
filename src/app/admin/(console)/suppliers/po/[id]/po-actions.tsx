@@ -1,37 +1,34 @@
 "use client";
-import { ActionForm, submitBtn } from "@/components/admin/action-form";
+import { ActionButton } from "@/components/admin/action-button";
 import { cancelPurchaseOrder, receivePurchaseOrder } from "../../actions";
 
 export function PoActions({ id }: { id: string }) {
   return (
     <section className="flex flex-wrap items-start gap-4 rounded-lg border bg-card p-4">
-      <ActionForm action={receivePurchaseOrder}>
-        {(pending) => (
-          <>
-            <input type="hidden" name="id" value={id} />
-            <p className="text-sm text-muted-foreground">
-              Press when the goods arrive. Stock for every product goes up by these quantities.
-            </p>
-            <button type="submit" disabled={pending} className={submitBtn}>
-              Receive goods
-            </button>
-          </>
-        )}
-      </ActionForm>
-      <ActionForm action={cancelPurchaseOrder} className="ml-auto">
-        {(pending) => (
-          <>
-            <input type="hidden" name="id" value={id} />
-            <button
-              type="submit"
-              disabled={pending}
-              className="inline-flex h-9 items-center rounded-md border px-4 text-sm hover:bg-muted"
-            >
-              Cancel order
-            </button>
-          </>
-        )}
-      </ActionForm>
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Press when the goods arrive. Stock for every product goes up by these quantities.
+        </p>
+        <ActionButton
+          action={receivePurchaseOrder}
+          fields={{ id }}
+          question="Have all these goods arrived? The stock goes up now."
+          yes="Yes, add to stock"
+          variant="default"
+        >
+          Receive goods
+        </ActionButton>
+      </div>
+      <ActionButton
+        action={cancelPurchaseOrder}
+        fields={{ id }}
+        question="Cancel this purchase order?"
+        yes="Yes, cancel it"
+        no="Keep it"
+        className="ml-auto"
+      >
+        Cancel order
+      </ActionButton>
     </section>
   );
 }

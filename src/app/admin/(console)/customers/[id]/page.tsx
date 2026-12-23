@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
 import { StatCard } from "@/components/admin/stat-card";
-import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/admin/action-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
@@ -48,7 +48,8 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
       "*, addresses(id, label, address_line, area, district, is_default), notes:customer_notes(id, kind, body, created_at)",
     )
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle()
+    .throwOnError();
   if (!c) notFound();
   const { data: orders } = can(ctx, "orders.read")
     ? await db
@@ -57,6 +58,7 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
         .eq("customer_id", id)
         .order("placed_at", { ascending: false })
         .limit(50)
+        .throwOnError()
     : { data: [] };
   const notes = [...(c.notes as { id: string; kind: string; body: string; created_at: string }[])].sort((a, b) =>
     b.created_at.localeCompare(a.created_at),
@@ -75,13 +77,15 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
           </p>
         </div>
         {can(ctx, "customers.write") ? (
-          <form action={setBlocked}>
-            <input type="hidden" name="customerId" value={c.id} />
-            <input type="hidden" name="blocked" value={String(!c.is_blocked)} />
-            <Button type="submit" size="sm" variant={c.is_blocked ? "outline" : "destructive"}>
-              {c.is_blocked ? "Unblock customer" : "Block customer"}
-            </Button>
-          </form>
+          <ActionButton
+            action={setBlocked}
+            fields={{ customerId: c.id, blocked: String(!c.is_blocked) }}
+            question={c.is_blocked ? undefined : "Block this customer? They can't place new orders."}
+            yes="Block"
+            variant={c.is_blocked ? "outline" : "destructive"}
+          >
+            {c.is_blocked ? "Unblock customer" : "Block customer"}
+          </ActionButton>
         ) : null}
       </div>
       {c.is_blocked ? (

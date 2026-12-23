@@ -73,7 +73,12 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const db = await createSupabaseServerClient();
-  const { data: d } = await db.from("checkout_drafts").select("*, orders(number)").eq("id", id).maybeSingle<DraftRow>();
+  const { data: d } = await db
+    .from("checkout_drafts")
+    .select("*, orders(number)")
+    .eq("id", id)
+    .maybeSingle<DraftRow>()
+    .throwOnError();
   if (!d) notFound();
   // Held, approved and rejected checkouts contain fraud-check details: not for staff who cannot view risk.
   if (riskStatuses.includes(d.status) && !canViewRisk(ctx)) forbidden();

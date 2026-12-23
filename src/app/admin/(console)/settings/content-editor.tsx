@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SLOTS, type ContentDoc, type SlotDef, type SlotValue } from "@/lib/content/slots";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
+import { tryAction } from "@/lib/try-action";
 import { discardContentDraft, publishContent, saveContentDraft } from "./content-actions";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -45,7 +46,7 @@ export function ContentEditor({
     });
   const run = (fn: () => Promise<{ ok?: string; error?: string }>, after?: () => void) =>
     start(async () => {
-      const r = await fn();
+      const r: { ok?: string; error?: string } = await tryAction(fn());
       setMsg(r);
       if (r.ok) after?.();
     });

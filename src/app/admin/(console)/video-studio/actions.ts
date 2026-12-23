@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { FormState } from "@/components/admin/action-form";
+import { noteProblem } from "@/lib/monitor";
 import { requirePermission } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { canMove, canPublish, type VideoStatus } from "@/lib/video/status";
@@ -61,7 +62,7 @@ export async function saveVideoProject(_: FormState, form: FormData): Promise<Fo
   const s = cur.status as VideoStatus;
   if (!["draft", "ready_for_review", "approved", "failed"].includes(s))
     return { error: "This project can't be edited now." };
-  const { error } = await db
+  const { data: saved, error } = await db
     .from("video_projects")
     .update({
       caption: p.data.caption,
@@ -71,8 +72,11 @@ export async function saveVideoProject(_: FormState, form: FormData): Promise<Fo
       approved_at: null,
       error: null,
     })
-    .eq("id", p.data.id);
-  if (error) return { error: "Couldn't save." };
+    .eq("id", p.data.id)
+    // Not when a colleague published it a moment ago.
+    .eq("status", s)
+    .select("id");
+  if (error || !saved.length) return { error: "Couldn't save. Reload the page and try again." };
   done();
   return { ok: p.data.video_url ? "Saved. Review it, then approve." : "Saved." };
 }
@@ -97,19 +101,25 @@ export async function reviewVideoProject(_: FormState, form: FormData): Promise<
   if (intent === "approve") {
     if (!cur.video_url || !canMove(status, "approved"))
       return { error: "Add a video and mark it ready for review first." };
-    await db
+    const { data: moved } = await db
       .from("video_projects")
       .update({ status: "approved", approved_by: ctx.userId, approved_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("status", status)
+      .select("id");
+    if (!moved?.length) return { error: "Couldn't save. Reload the page and try again." };
     done();
     return { ok: "Approved. Nothing is posted until you press Publish or Schedule." };
   }
   if (intent === "unapprove") {
     if (!canMove(status, "ready_for_review")) return { error: "Can't change this now." };
-    await db
+    const { data: moved } = await db
       .from("video_projects")
       .update({ status: "ready_for_review", approved_by: null, approved_at: null })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("status", status)
+      .select("id");
+    if (!moved?.length) return { error: "Couldn't save. Reload the page and try again." };
     done();
     return { ok: "Approval removed." };
   }
@@ -134,7 +144,7 @@ export async function reviewVideoProject(_: FormState, form: FormData): Promise<
   if (!claimed?.length) return { error: "Already being published." };
   try {
     const { id: postId } = await publishPageVideo({ videoUrl: cur.video_url, description: cur.caption, scheduleAt });
-    await db
+    const { error } = await db
       .from("video_projects")
       .update(
         scheduleAt
@@ -142,6 +152,8 @@ export async function reviewVideoProject(_: FormState, form: FormData): Promise<
           : { status: "published", facebook_post_id: postId, published_at: new Date().toISOString() },
       )
       .eq("id", id);
+    // It is on Facebook by now, so this must not look like a failure that can be tried again.
+    if (error) await noteProblem("media", "save that a video is on Facebook", error);
     done();
     return { ok: scheduleAt ? "Scheduled on Facebook." : "Published to your Facebook Page." };
   } catch (e) {

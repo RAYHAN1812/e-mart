@@ -2,6 +2,7 @@ import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ClearLink } from "@/components/admin/clear-link";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
 import { Pagination } from "@/components/store/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -63,7 +64,12 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
         ))}
       </nav>
 
-      <form className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm" role="search">
+      {/* The key fills the fields again when a link changes the filters. */}
+      <form
+        key={JSON.stringify(f)}
+        className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm"
+        role="search"
+      >
         {f.status ? <input type="hidden" name="status" value={f.status} /> : null}
         <label className="grid gap-1">
           <span className="text-xs text-muted-foreground">Search</span>
@@ -110,11 +116,10 @@ async function Orders({ searchParams }: Pick<PageProps<"/admin/orders">, "search
         <button type="submit" className="h-9 rounded-md bg-primary px-4 text-primary-foreground">
           Apply
         </button>
-        {f.q || f.method || f.from || f.to ? (
-          <Link href={tab(f.status)} className="h-9 px-2 leading-9 text-muted-foreground hover:text-foreground">
-            Clear
-          </Link>
-        ) : null}
+        <ClearLink
+          href={f.status ? `/admin/orders?status=${f.status}` : "/admin/orders"}
+          show={!!(f.q || f.method || f.from || f.to)}
+        />
       </form>
 
       {error ? (

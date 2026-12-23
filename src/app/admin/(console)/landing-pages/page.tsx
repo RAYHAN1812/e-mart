@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ActionButton } from "@/components/admin/action-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,11 +55,12 @@ async function List() {
       .from("landing_pages")
       .select("id, slug, title, is_published, updated_at, config, product:products(name)")
       .order("updated_at", { ascending: false })
-      .returns<Row[]>(),
-    db.from("landing_page_drafts").select("landing_page_id, updated_at"),
+      .returns<Row[]>()
+      .throwOnError(),
+    db.from("landing_page_drafts").select("landing_page_id, updated_at").throwOnError(),
   ]);
-  const rows = data ?? [];
-  const draftAt = new Map((drafts ?? []).map((d) => [d.landing_page_id as string, d.updated_at as string]));
+  const rows = data;
+  const draftAt = new Map(drafts.map((d) => [d.landing_page_id as string, d.updated_at as string]));
 
   const slugs = rows.map((r) => `landing:${r.slug}`);
   const { data: orders } = slugs.length
@@ -121,12 +123,9 @@ async function List() {
                       <Link href={`/admin/landing-pages/${r.id}`}>Edit</Link>
                     </Button>
                     {canWrite ? (
-                      <form action={duplicateLandingPage}>
-                        <input type="hidden" name="id" value={r.id} />
-                        <Button type="submit" variant="ghost" size="sm" className="h-7 text-xs">
-                          Copy
-                        </Button>
-                      </form>
+                      <ActionButton action={duplicateLandingPage} fields={{ id: r.id }} variant="ghost">
+                        Copy
+                      </ActionButton>
                     ) : null}
                   </div>
                 </td>

@@ -33,16 +33,22 @@ async function Content() {
   const [home, ui, { data: pages }, { data: categories }, { data: stories }] = await Promise.all([
     loadHome(ctx),
     getUiSettings(),
-    db.from("pages").select("slug, title, kind, is_published, body, updated_at").order("kind").order("title"),
-    db.from("categories").select("id, slug, name").eq("is_active", true).order("position"),
+    db
+      .from("pages")
+      .select("slug, title, kind, is_published, body, updated_at")
+      .order("kind")
+      .order("title")
+      .throwOnError(),
+    db.from("categories").select("id, slug, name").eq("is_active", true).order("position").throwOnError(),
     db
       .from("testimonials")
       .select("id, customer_name, location, body, rating, position, is_published")
-      .order("position"),
+      .order("position")
+      .throwOnError(),
   ]);
   return (
     <>
-      <HomeEditor loaded={home} categories={categories ?? []} tickerText={ui.ticker.text ?? ""} />
+      <HomeEditor loaded={home} categories={categories} tickerText={ui.ticker.text ?? ""} />
 
       <section className="rounded-lg border bg-card">
         <h2 className="p-4 pb-1 text-sm font-medium">Customer stories</h2>
@@ -50,7 +56,7 @@ async function Content() {
           Shown in the “What customers say” section. Add only real feedback from your customers.
         </p>
         <ul className="divide-y border-t">
-          {((stories ?? []) as TestimonialRow[]).map((t) => (
+          {(stories as TestimonialRow[]).map((t) => (
             <li key={t.id} className="px-4 py-2.5 text-sm">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-medium">{t.customer_name}</span>
@@ -82,7 +88,7 @@ async function Content() {
       <section className="rounded-lg border bg-card">
         <h2 className="p-4 pb-2 text-sm font-medium">Pages</h2>
         <ul className="divide-y border-t">
-          {(pages ?? []).map((p) => (
+          {pages.map((p) => (
             <li key={p.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
               <Link href={`/admin/content/pages/${p.slug}`} className="font-medium hover:underline">
                 {p.title}

@@ -369,15 +369,16 @@ export async function previewBlockProducts(
 }
 
 /** Copies a landing page, with its unpublished changes, to a new offline page with its own link. */
-export async function duplicateLandingPage(form: FormData) {
+export async function duplicateLandingPage(_: LandingSaveState, form: FormData): Promise<LandingSaveState> {
   const ctx = await requirePermission("marketing.write");
-  const id = z.string().uuid().parse(form.get("id"));
+  const id = z.guid().safeParse(form.get("id")).data;
+  if (!id) return { error: "Reload the page and try again." };
   const db = await createSupabaseServerClient();
   const [{ data: page }, { data: draft }] = await Promise.all([
     db.from("landing_pages").select("*").eq("id", id).maybeSingle(),
     db.from("landing_page_drafts").select("data").eq("landing_page_id", id).maybeSingle(),
   ]);
-  if (!page) redirect("/admin/landing-pages");
+  if (!page) return { error: "This landing page is no longer there. Reload the list." };
   const src = { ...page, ...(draft?.data as object | undefined) } as StoredPage;
 
   const suffix = crypto.randomUUID().slice(0, 6);
@@ -401,15 +402,17 @@ export async function duplicateLandingPage(form: FormData) {
     created_by: ctx.userId,
   };
   const { data: created } = await db.from("landing_pages").insert(insertRow).select("id").maybeSingle();
-  if (created?.id) redirect(`/admin/landing-pages/${created.id}`);
-  redirect("/admin/landing-pages");
+  if (!created) return { error: "The copy couldn't be made. Try again." };
+  redirect(`/admin/landing-pages/${created.id}`);
 }
 
-export async function deleteLandingPage(form: FormData) {
+export async function deleteLandingPage(_: LandingSaveState, form: FormData): Promise<LandingSaveState> {
   await requirePermission("marketing.write");
-  const id = z.string().uuid().parse(form.get("id"));
+  const id = z.guid().safeParse(form.get("id")).data;
+  if (!id) return { error: "Reload the page and try again." };
   const db = await createSupabaseServerClient();
-  const { data } = await db.from("landing_pages").delete().eq("id", id).select("slug").maybeSingle();
+  const { data, error } = await db.from("landing_pages").delete().eq("id", id).select("slug").maybeSingle();
+  if (error) return { error: "The landing page couldn't be deleted. Try again." };
   if (data?.slug) updateTag(`landing:${data.slug}`);
   redirect("/admin/landing-pages");
 }

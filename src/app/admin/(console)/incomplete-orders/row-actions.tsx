@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { tryAction } from "@/lib/try-action";
 import { deleteDraft } from "./actions";
 
 /** Opens the entry (named for what staff will do there) and Delete, which asks first, for one incomplete order. */
@@ -30,7 +31,8 @@ export function RowActions({ id, canWrite, status }: { id: string; canWrite: boo
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const r = await deleteDraft(id);
+                  setError("");
+                  const r = await tryAction(deleteDraft(id));
                   if (r.error) setError(r.error);
                   else router.refresh();
                 })

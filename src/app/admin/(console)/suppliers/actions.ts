@@ -31,8 +31,10 @@ export async function saveSupplier(_: FormState, form: FormData): Promise<FormSt
     is_active: id ? v.is_active === "on" : true,
   };
   const db = await createSupabaseServerClient();
-  const { error } = id ? await db.from("suppliers").update(row).eq("id", id) : await db.from("suppliers").insert(row);
-  if (error) return { error: "Couldn't save." };
+  const { data, error } = id
+    ? await db.from("suppliers").update(row).eq("id", id).select("id")
+    : await db.from("suppliers").insert(row).select("id");
+  if (error || !data.length) return { error: "Couldn't save. Reload the page and try again." };
   revalidatePath("/admin/suppliers");
   return { ok: id ? "Updated." : "Supplier added." };
 }
@@ -69,7 +71,8 @@ export async function createPurchaseOrder(_: FormState, form: FormData): Promise
   if ("error" in parsed) return { error: parsed.error };
   const db = await createSupabaseServerClient();
   const skus = [...new Set(parsed.lines.map((l) => l.sku))];
-  const { data: variants } = await db.from("product_variants").select("id, sku").in("sku", skus);
+  const { data: variants, error: unread } = await db.from("product_variants").select("id, sku").in("sku", skus);
+  if (unread) return { error: "Couldn't read the products. Try again." };
   const bySku = new Map((variants ?? []).map((v) => [String(v.sku).toLowerCase(), v.id as string]));
   const missing = skus.filter((s) => !bySku.has(s.toLowerCase()));
   if (missing.length) return { error: `SKU not found: ${missing.join(", ")}` };
@@ -122,12 +125,14 @@ export async function cancelPurchaseOrder(_: FormState, form: FormData): Promise
   await requirePermission("inventory.write");
   const id = String(form.get("id") ?? "");
   const db = await createSupabaseServerClient();
-  const { error } = await db
+  const { data, error } = await db
     .from("purchase_orders")
     .update({ status: "cancelled" })
     .eq("id", id)
-    .in("status", ["draft", "ordered"]);
+    .in("status", ["draft", "ordered"])
+    .select("id");
   if (error) return { error: "Couldn't cancel." };
+  if (!data.length) return { error: "This order was already received or cancelled. Reload the page." };
   revalidatePath(`/admin/suppliers/po/${id}`);
   return { ok: "Cancelled." };
 }

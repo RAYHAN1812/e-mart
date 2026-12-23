@@ -57,12 +57,14 @@ export async function completeRefund(_: FormState, form: FormData): Promise<Form
 export async function failRefund(_: FormState, form: FormData): Promise<FormState> {
   await requirePermission("orders.refund");
   const db = await createSupabaseServerClient();
-  const { error } = await db
+  const { data, error } = await db
     .from("refunds")
     .update({ status: "failed", processed_at: new Date().toISOString() })
     .eq("id", String(form.get("id") ?? ""))
-    .in("status", ["requested", "processing"]);
+    .in("status", ["requested", "processing"])
+    .select("id");
   if (error) return { error: "Couldn't update." };
+  if (!data.length) return { error: "This refund was already settled. Reload the page." };
   revalidatePath("/admin/refunds");
   return { ok: "Dismissed." };
 }

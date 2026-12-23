@@ -64,11 +64,14 @@ export async function listOrders(f: OrderFilters) {
   if (f.from) q = q.gte("placed_at", `${f.from}T00:00:00+06:00`);
   if (f.to) q = q.lte("placed_at", `${f.to}T23:59:59.999+06:00`);
   if (f.q) {
-    const term = f.q.replace(/[,()*%]/g, "");
+    // Staff type an order number the way it is shown: #10001.
+    const term = f.q
+      .trim()
+      .replace(/^#/, "")
+      .replace(/[,()*%]/g, "");
     const phone = term.replace(/[\s-]/g, "").replace(/^\+?88/, "");
-    q = /^\d{5,11}$/.test(phone)
-      ? q.ilike("phone", `%${phone}%`)
-      : q.or(`number.ilike.%${term}%,customer_name.ilike.%${term}%`);
+    const digits = /^\d{4,11}$/.test(phone) ? `,phone.ilike.%${phone}%` : "";
+    q = q.or(`number.ilike.%${term}%,customer_name.ilike.%${term}%${digits}`);
   }
   const { data, count, error } = await q;
   return { rows: (data ?? []) as AdminOrderRow[], total: count ?? 0, error: error?.message };
@@ -98,7 +101,8 @@ export async function getAdminOrder(number: string) {
        customer:customers(id, full_name, phone, email, order_count, delivered_count, total_spent, is_blocked)`,
     )
     .eq("number", number.toUpperCase())
-    .maybeSingle();
+    .maybeSingle()
+    .throwOnError();
   if (!data) return data;
   // Read separately so an order page still opens if the sync/error columns aren't in the database yet.
   const { data: extra } = await db

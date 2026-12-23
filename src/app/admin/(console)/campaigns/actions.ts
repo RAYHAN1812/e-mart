@@ -43,10 +43,14 @@ export async function saveCampaign(_: FormState, form: FormData): Promise<FormSt
     notes: v.notes || null,
   };
   const db = await createSupabaseServerClient();
-  const { error } = id
-    ? await db.from("campaigns").update(row).eq("id", id)
-    : await db.from("campaigns").insert({ ...row, created_by: ctx.userId });
+  const { data, error } = id
+    ? await db.from("campaigns").update(row).eq("id", id).select("id")
+    : await db
+        .from("campaigns")
+        .insert({ ...row, created_by: ctx.userId })
+        .select("id");
   if (error) return { error: error.code === "23505" ? "This utm_campaign is already used." : "Couldn't save." };
+  if (!data.length) return { error: "This campaign was deleted meanwhile. Reload the page." };
   revalidatePath("/admin/campaigns");
   return { ok: id ? "Updated." : "Campaign added." };
 }

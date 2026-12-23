@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { bnNum } from "@/lib/bn";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ClearLink } from "@/components/admin/clear-link";
 import { Pagination } from "@/components/store/pagination";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -64,11 +65,14 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/customers">, "se
       ? query.ilike("phone", `%${phone}%`)
       : query.or(`full_name.ilike.%${q}%,email.ilike.%${q}%`);
   }
-  const { data, count } = await query;
-  const rows = data ?? [];
+  const { data: rows, count } = await query.throwOnError();
   return (
     <>
-      <form className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm" role="search">
+      <form
+        key={`${q} ${sort}`}
+        className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm"
+        role="search"
+      >
         <label className="grid gap-1">
           <span className="text-xs text-muted-foreground">Search</span>
           <input
@@ -91,6 +95,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/customers">, "se
         <button type="submit" className="h-9 rounded-md bg-primary px-4 text-primary-foreground">
           Apply
         </button>
+        <ClearLink href="/admin/customers" show={!!q || sort !== "recent"} />
       </form>
       <div role="region" aria-label="Customers" tabIndex={0} className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full min-w-[760px] text-sm">

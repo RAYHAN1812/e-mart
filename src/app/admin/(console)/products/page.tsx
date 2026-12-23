@@ -5,6 +5,7 @@ import Link from "next/link";
 import { bnNum, countOf } from "@/lib/bn";
 import { Suspense } from "react";
 import { Plus } from "lucide-react";
+import { ClearLink } from "@/components/admin/clear-link";
 import { Pagination } from "@/components/store/pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,11 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
           </Button>
         ) : null}
       </div>
-      <form className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm" role="search">
+      <form
+        key={JSON.stringify(f)}
+        className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm"
+        role="search"
+      >
         <label className="grid gap-1">
           <span className="text-xs text-muted-foreground">Search</span>
           <input
@@ -110,6 +115,7 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
         <button type="submit" className="h-9 rounded-md bg-primary px-4 text-primary-foreground">
           Apply
         </button>
+        <ClearLink href="/admin/products" show={!!(f.q || f.status || f.category || f.stock)} />
       </form>
       <ul className="divide-y rounded-lg border bg-card text-sm md:hidden">
         {rows.map((r) => (

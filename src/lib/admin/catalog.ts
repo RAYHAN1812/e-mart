@@ -47,16 +47,22 @@ export async function listAdminProducts(f: ProductFilters) {
   if (f.category) q = q.eq("category_id", f.category);
   if (f.stock === "low") q = q.eq("low_stock", true);
   if (f.stock === "out") q = q.lte("available", 0);
-  const { data, count } = await q;
-  return { rows: (data ?? []) as AdminProductRow[], total: count ?? 0 };
+  const { data, count } = await q.throwOnError();
+  return { rows: data as AdminProductRow[], total: count ?? 0 };
 }
 
 export type Option = { id: string; name: string; depth?: number };
 
 export async function getCategoryOptions(): Promise<Option[]> {
   const db = await createSupabaseServerClient();
-  const { data } = await db.from("categories").select("id, name, parent_id, position").order("position").order("name");
-  const rows = (data ?? []) as { id: string; name: string; parent_id: string | null }[];
+  // These lists fill forms: an empty one after a failed read would empty the field in the next save.
+  const { data } = await db
+    .from("categories")
+    .select("id, name, parent_id, position")
+    .order("position")
+    .order("name")
+    .throwOnError();
+  const rows = data as { id: string; name: string; parent_id: string | null }[];
   const out: Option[] = [];
   const walk = (parent: string | null, depth: number) =>
     rows
@@ -71,8 +77,8 @@ export async function getCategoryOptions(): Promise<Option[]> {
 
 export async function getBrandOptions(): Promise<Option[]> {
   const db = await createSupabaseServerClient();
-  const { data } = await db.from("brands").select("id, name").order("name");
-  return (data ?? []) as Option[];
+  const { data } = await db.from("brands").select("id, name").order("name").throwOnError();
+  return data as Option[];
 }
 
 export type EditableVariant = {
@@ -136,14 +142,15 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
       images:product_images(id, storage_path, alt, caption, description, width, height, position), specs:product_specs(group_name, label, value, position)`,
     )
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle()
+    .throwOnError();
   if (!data) return null;
   type V = Omit<EditableVariant, "cost_price" | "low_stock_threshold" | "track_inventory"> & {
     position: number;
     inventory: { on_hand: number; reserved: number; low_stock_threshold: number; track_inventory: boolean } | null;
   };
   const variants = (data.variants as unknown as V[]).filter((v) => v.is_active).sort((a, b) => a.position - b.position);
-  const { data: costs } = await db.rpc("variant_costs", { p_variant_ids: variants.map((v) => v.id) });
+  const { data: costs } = await db.rpc("variant_costs", { p_variant_ids: variants.map((v) => v.id) }).throwOnError();
   const cost = new Map(
     ((costs ?? []) as { variant_id: string; cost_price: number | null }[]).map((c) => [c.variant_id, c.cost_price]),
   );

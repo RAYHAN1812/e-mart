@@ -30,7 +30,7 @@ export async function savePage(_: FormState, form: FormData): Promise<FormState>
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const { slug, body, ...rest } = parsed.data;
   const db = await createSupabaseServerClient();
-  const { error } = await db
+  const { data, error } = await db
     .from("pages")
     .update({
       ...rest,
@@ -38,8 +38,9 @@ export async function savePage(_: FormState, form: FormData): Promise<FormState>
       updated_by: ctx.userId,
       published_at: rest.is_published ? new Date().toISOString() : null,
     })
-    .eq("slug", slug);
-  if (error) return { error: "Couldn't save the page." };
+    .eq("slug", slug)
+    .select("slug");
+  if (error || !data.length) return { error: "Couldn't save the page. Reload it and try again." };
   updateTag(`page:${slug}`);
   updateTag(CONTENT_TAG);
   return { ok: "Page saved." };
@@ -65,10 +66,11 @@ export async function saveTestimonial(_: FormState, form: FormData): Promise<For
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const { id, ...row } = parsed.data;
   const db = await createSupabaseServerClient();
-  const { error } = id
-    ? await db.from("testimonials").update(row).eq("id", id)
-    : await db.from("testimonials").insert(row);
+  const { data, error } = id
+    ? await db.from("testimonials").update(row).eq("id", id).select("id")
+    : await db.from("testimonials").insert(row).select("id");
   if (error) return { error: "Couldn't save the customer story." };
+  if (!data.length) return { error: "This story was deleted meanwhile. Reload the page." };
   updateTag(CONTENT_TAG);
   revalidatePath("/admin/content");
   return { ok: id ? "Customer story saved." : "Customer story added." };

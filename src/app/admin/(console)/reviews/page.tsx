@@ -3,12 +3,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BadgeCheck } from "lucide-react";
 import { Rating } from "@/components/store/rating";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requirePermission } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import { moderateReview } from "./actions";
+import { ReviewForm } from "./review-form";
 
 export const metadata: Metadata = { title: "Reviews" };
 const tabs = [
@@ -50,8 +49,9 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/reviews">, "sear
     .select("id, product_id, rating, title, body, is_verified, reply, created_at, product:products(name, slug)")
     .eq("status", status)
     .order("created_at", { ascending: false })
-    .limit(100);
-  const rows = (data ?? []) as unknown as Row[];
+    .limit(100)
+    .throwOnError();
+  const rows = data as unknown as Row[];
   return (
     <>
       <nav aria-label="Review status" className="flex gap-1">
@@ -104,35 +104,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/reviews">, "sear
             ) : null}
             {r.title ? <p className="mt-2 font-medium">{r.title}</p> : null}
             {r.body ? <p className="mt-1 whitespace-pre-line">{r.body}</p> : null}
-            <form action={moderateReview} className="mt-3 grid gap-2">
-              <input type="hidden" name="id" value={r.id} />
-              <input type="hidden" name="productId" value={r.product_id} />
-              <textarea
-                name="reply"
-                rows={2}
-                maxLength={2000}
-                defaultValue={r.reply ?? ""}
-                placeholder="Public reply (optional)"
-                aria-label="Public reply"
-                className="rounded-md border border-input bg-background px-3 py-2"
-              />
-              <div className="flex gap-2">
-                {status !== "approved" ? (
-                  <Button type="submit" name="status" value="approved" size="sm">
-                    Publish
-                  </Button>
-                ) : (
-                  <Button type="submit" name="status" value="approved" size="sm" variant="outline">
-                    Save reply
-                  </Button>
-                )}
-                {status !== "rejected" ? (
-                  <Button type="submit" name="status" value="rejected" size="sm" variant="outline">
-                    Reject
-                  </Button>
-                ) : null}
-              </div>
-            </form>
+            <ReviewForm id={r.id} productId={r.product_id} reply={r.reply ?? ""} status={status} />
           </li>
         ))}
       </ul>

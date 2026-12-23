@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ActionForm, field, submitBtn } from "@/components/admin/action-form";
+import { ActionForm, field, SubmitButton } from "@/components/admin/action-form";
 import { CourierManagement } from "@/components/admin/courier-management";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -79,9 +79,7 @@ function SupplierFields({ s }: { s?: Supplier }) {
       ) : (
         <span />
       )}
-      <button type="submit" className={submitBtn}>
-        {s ? "Save" : "Add"}
-      </button>
+      <SubmitButton>{s ? "Save" : "Add"}</SubmitButton>
     </div>
   );
 }
@@ -144,7 +142,8 @@ async function SuppliersContent({ searchParams }: Pick<PageProps<"/admin/supplie
       .from("suppliers")
       .select("id, name, contact_name, phone, email, address, is_active")
       .order("name")
-      .returns<Supplier[]>(),
+      .returns<Supplier[]>()
+      .throwOnError(),
     db
       .from("purchase_orders")
       .select(
@@ -152,9 +151,10 @@ async function SuppliersContent({ searchParams }: Pick<PageProps<"/admin/supplie
       )
       .order("created_at", { ascending: false })
       .limit(50)
-      .returns<Po[]>(),
+      .returns<Po[]>()
+      .throwOnError(),
   ]);
-  const active = (suppliers ?? []).filter((s) => s.is_active);
+  const active = suppliers.filter((s) => s.is_active);
   return (
     <div className="space-y-4">
       {tabs}
@@ -198,14 +198,12 @@ async function SuppliersContent({ searchParams }: Pick<PageProps<"/admin/supplie
                   Note
                   <input name="notes" className={field} />
                 </label>
-                <button type="submit" className={submitBtn}>
-                  Create order
-                </button>
+                <SubmitButton>Create order</SubmitButton>
               </ActionForm>
             </div>
           ) : null}
           <ul className="divide-y rounded-lg border bg-card text-sm">
-            {(pos ?? []).map((po) => {
+            {pos.map((po) => {
               const total = po.items.reduce((s, i) => s + i.quantity * i.unit_cost, 0);
               return (
                 <li key={po.id}>
@@ -232,7 +230,7 @@ async function SuppliersContent({ searchParams }: Pick<PageProps<"/admin/supplie
             </div>
           ) : null}
           <ul className="divide-y rounded-lg border bg-card">
-            {(suppliers ?? []).map((s) => (
+            {suppliers.map((s) => (
               <li key={s.id} className="space-y-2 p-3">
                 <div className="flex items-center gap-2 text-sm">
                   <span className="font-medium">{s.name}</span>

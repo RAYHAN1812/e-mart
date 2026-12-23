@@ -52,19 +52,34 @@ export async function addStaff(_: StaffState, form: FormData): Promise<StaffStat
   };
 }
 
-export async function updateStaff(form: FormData) {
+/** Changes a colleague's role, or takes their access away or gives it back. The database only allows it below your own rank. */
+export async function updateStaff(_: StaffState, form: FormData): Promise<StaffState> {
   await requirePermission("staff.manage");
-  const p = z
+  const parsed = z
     .object({
       userId: z.string().uuid(),
       role: z.enum(staffRoles).optional(),
       active: z.enum(["true", "false"]).optional(),
     })
-    .parse(Object.fromEntries(form));
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: "Reload the page and try again." };
+  const p = parsed.data;
   const db = await createSupabaseServerClient();
   const patch: { role_id?: number; active?: boolean } = {};
-  if (p.role) patch.role_id = (await db.from("roles").select("id").eq("key", p.role).single()).data?.id;
+  if (p.role) {
+    const { data: role } = await db.from("roles").select("id").eq("key", p.role).single();
+    if (!role) return { error: "The role couldn't be read. Try again." };
+    patch.role_id = role.id;
+  }
   if (p.active) patch.active = p.active === "true";
-  await db.from("staff_members").update(patch).eq("user_id", p.userId);
+  const { data, error } = await db.from("staff_members").update(patch).eq("user_id", p.userId).select("user_id");
+  if (error || !data.length)
+    return {
+      error:
+        !error || error.code === "42501"
+          ? "You can only change people below your own role."
+          : "Couldn't save. Try again.",
+    };
   revalidatePath("/admin/staff");
+  return { ok: p.role ? "Role changed." : p.active === "true" ? "Access given back." : "Access removed." };
 }

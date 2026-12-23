@@ -4,6 +4,7 @@ import { Ban, CheckCircle2, FileWarning, PackageCheck, Undo2 } from "lucide-reac
 import { DeliveryBars } from "@/components/admin/delivery-bars";
 import { Button } from "@/components/ui/button";
 import type { ExternalRisk, RiskResult } from "@/lib/admin/risk-check";
+import { NO_ANSWER } from "@/lib/try-action";
 import { FraudCheckerCard } from "./fraudchecker-card";
 import { checkExternalSteadfast, checkRisk } from "./risk-load";
 
@@ -23,7 +24,9 @@ const steadfastLoads = new Map<string, Promise<ExternalRisk>>();
 function loadSteadfast(phone: string): Promise<ExternalRisk> {
   let p = steadfastLoads.get(phone);
   if (!p) {
-    p = checkExternalSteadfast(phone).finally(() => steadfastLoads.delete(phone));
+    p = checkExternalSteadfast(phone)
+      .catch(() => ({ ok: false as const, source: "Steadfast", error: NO_ANSWER }))
+      .finally(() => steadfastLoads.delete(phone));
     steadfastLoads.set(phone, p);
   }
   return p;
@@ -37,7 +40,7 @@ export function RiskCheck({ phone }: { phone: string }) {
   const run = () =>
     start(async () => {
       setError("");
-      const r = await checkRisk(phone);
+      const r = await checkRisk(phone).catch(() => ({ error: NO_ANSWER }));
       if ("error" in r) {
         setRes(null);
         setError(r.error);

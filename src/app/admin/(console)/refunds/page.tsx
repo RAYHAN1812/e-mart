@@ -51,11 +51,12 @@ async function Refunds() {
     )
     .order("created_at", { ascending: false })
     .limit(100)
-    .returns<Row[]>();
+    .returns<Row[]>()
+    .throwOnError();
   const canRefund = can(ctx, "orders.refund");
   return (
     <ul className="divide-y rounded-lg border bg-card text-sm">
-      {(data ?? []).map((r) => (
+      {data.map((r) => (
         <li key={r.id} className="space-y-2 p-4">
           <div className="flex flex-wrap items-center gap-2">
             {r.order ? (

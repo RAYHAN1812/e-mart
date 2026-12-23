@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ClearLink } from "@/components/admin/clear-link";
 import { Pagination } from "@/components/store/pagination";
 import { whatsappLink } from "@/lib/whatsapp";
 import { Badge } from "@/components/ui/badge";
@@ -79,12 +80,15 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
     .order("updated_at", { ascending: false })
     .range((page - 1) * PER, page * PER - 1);
   if (q) query = /^\+?\d{3,}$/.test(q) ? query.ilike("phone", `%${q}%`) : query.ilike("customer_name", `%${q}%`);
-  const { data, count } = await query.returns<Row[]>();
-  const rows = data ?? [];
+  const { data: rows, count } = await query.returns<Row[]>().throwOnError();
 
   return (
     <>
-      <form className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm" role="search">
+      <form
+        key={`${q} ${status}`}
+        className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm"
+        role="search"
+      >
         <label className="grid gap-1">
           <span className="text-xs text-muted-foreground">Search</span>
           <input
@@ -109,6 +113,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
         <button type="submit" className="h-9 rounded-md bg-primary px-4 text-primary-foreground">
           Go
         </button>
+        <ClearLink href={`/admin/incomplete-orders?status=${status}`} show={!!q} />
       </form>
       <div
         role="region"

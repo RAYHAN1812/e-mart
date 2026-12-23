@@ -76,11 +76,11 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/audit">, "search
   let q = db.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(150);
   if (table) q = q.eq("table_name", table);
   const [{ data }, staff] = await Promise.all([
-    q,
+    q.throwOnError(),
     can(ctx, "staff.manage") ? db.rpc("admin_staff_list") : Promise.resolve({ data: [] }),
   ]);
   const who = new Map(((staff.data ?? []) as { user_id: string; email: string }[]).map((s) => [s.user_id, s.email]));
-  const rows = (data ?? []) as Log[];
+  const rows = data as Log[];
   return (
     <>
       <nav aria-label="Filter by type" className="-mx-1 flex flex-wrap gap-1">

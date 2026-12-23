@@ -369,8 +369,12 @@ export async function editOrderComment(_: ActionState, form: FormData): Promise<
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const db = await ownComment(parsed.data.id, ctx.userId);
   if (!db) return { error: "You can only edit your own comments." };
-  const { error } = await db.from("order_notes").update({ body: parsed.data.body }).eq("id", parsed.data.id);
-  if (error) return { error: "The comment couldn't be saved." };
+  const { data, error } = await db
+    .from("order_notes")
+    .update({ body: parsed.data.body })
+    .eq("id", parsed.data.id)
+    .select("id");
+  if (error || !data.length) return { error: "The comment couldn't be saved. Reload the page and try again." };
   revalidatePath(`/admin/orders/${parsed.data.number}`);
   return { ok: "Comment updated." };
 }

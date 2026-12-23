@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { tryAction } from "@/lib/try-action";
 import { deleteProduct } from "./actions";
 
 /** Two-step permanent delete: click Delete, type DELETE, confirm. */
@@ -47,7 +48,7 @@ export function DeleteProductButton({ id, name, redirectTo }: { id: string; name
           disabled={pending || text.trim().toUpperCase() !== "DELETE"}
           onClick={() =>
             start(async () => {
-              const r = await deleteProduct(id, text);
+              const r: { ok?: string; error?: string } = await tryAction(deleteProduct(id, text));
               setMsg(r);
               if (r.ok) {
                 if (redirectTo) router.push(redirectTo);

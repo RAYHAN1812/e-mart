@@ -55,7 +55,8 @@ async function Po({ params }: Pick<PageProps<"/admin/suppliers/po/[id]">, "param
       "id, number, status, expected_at, notes, created_at, supplier:suppliers(name, phone, contact_name), items:purchase_order_items(id, quantity, received_quantity, unit_cost, variant:product_variants(sku, title, product:products(name)))",
     )
     .eq("id", id)
-    .maybeSingle<Row>();
+    .maybeSingle<Row>()
+    .throwOnError();
   if (!po) notFound();
   const total = po.items.reduce((s, i) => s + i.quantity * i.unit_cost, 0);
   const open = po.status === "draft" || po.status === "ordered" || po.status === "partially_received";

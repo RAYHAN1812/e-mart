@@ -6,6 +6,7 @@ import { defaultGridLook, type GridLook } from "@/lib/ui-settings/defaults";
 import { gridListProps, type GridMode } from "@/lib/ui-settings/grid-style";
 import { keepValues } from "@/lib/keep-values";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
+import { tryAction } from "@/lib/try-action";
 import type { SettingsState } from "./actions";
 import { resetGridSettings, saveGridSettings } from "./ui-actions";
 
@@ -158,7 +159,7 @@ export function GridForm({
   const [live, setLive] = useState(() => JSON.stringify(editable(saved)));
   const [state, action, pending] = useActionState(async (prev: SettingsState, f: FormData) => {
     const resetting = f.get("intent") === "reset";
-    const r = resetting ? await resetGridSettings(prev, f) : await saveGridSettings(prev, f);
+    const r: SettingsState = await tryAction(resetting ? resetGridSettings(prev, f) : saveGridSettings(prev, f));
     if (r.ok) {
       if (resetting) setLook(defaultGridLook);
       setLive(resetting ? JSON.stringify(defaultGridLook) : String(f.get("look")));

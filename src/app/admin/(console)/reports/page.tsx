@@ -133,7 +133,7 @@ function Filters({ period }: { period: Period }) {
             </Link>
           ))}
       </nav>
-      <form className="flex flex-wrap items-end gap-2">
+      <form key={period.from + period.to} className="flex flex-wrap items-end gap-2">
         <label className={small}>
           From
           <input type="date" name="from" defaultValue={period.from} required className={field} />
@@ -453,7 +453,7 @@ async function Products({
             {unsold ? ` ${countOf(unsold, "product")} on sale ${unsold === 1 ? "was" : "were"} not ordered.` : ""}
           </p>
         </div>
-        <form action="/admin/reports#products" className="flex flex-wrap items-end gap-2">
+        <form key={find + sort} action="/admin/reports#products" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="from" value={period.from} />
           <input type="hidden" name="to" value={period.to} />
           <label className={small}>
