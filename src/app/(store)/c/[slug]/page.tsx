@@ -6,7 +6,10 @@ import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { HomeButton } from "@/components/store/home-button";
 import { ProductListing } from "@/components/store/product-listing";
+import { HeroSlider } from "@/components/store/hero-slider";
 import { categoryTrail, descendantIds, getCategories } from "@/lib/catalog/queries";
+import { getBanners } from "@/lib/content/queries";
+import { slidesOf } from "@/lib/content/slides";
 
 export async function generateStaticParams() {
   const categories = await getCategories();
@@ -49,12 +52,17 @@ async function CategoryContent({ params, searchParams }: Pick<PageProps<"/c/[slu
   if (!category) notFound();
   const trail = categoryTrail(categories, category.id);
   const children = categories.filter((c) => c.parent_id === category.id);
+  // For every category, or for this one or one above it.
+  const banners = (await getBanners("category")).filter(
+    (b) => !b.category_id || trail.some((c) => c.id === b.category_id),
+  );
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Breadcrumbs items={trail.map((c) => ({ name: c.name, href: `/c/${c.slug}` }))} />
         <HomeButton />
       </div>
+      {banners.length ? <HeroSlider slides={await slidesOf(banners)} slim className="mt-3 rounded-lg" /> : null}
       <h1 className="mt-3 font-display text-4xl font-medium tracking-[-0.02em]">{category.name}</h1>
       {category.description ? <p className="mt-2 max-w-2xl text-muted-foreground">{category.description}</p> : null}
       {children.length ? (

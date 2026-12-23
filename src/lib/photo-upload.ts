@@ -6,8 +6,6 @@ const MAX_SIDE = 2400;
 /** Pictures up to this size are sent as they are, unless they carry camera data. */
 const KEEP_BYTES = 600 * 1024;
 
-type Sent = { path?: string; error?: string };
-
 /** What a file input for pictures accepts. */
 export const PICTURE_FILES = IMAGE_TYPES.join(",");
 
@@ -102,16 +100,6 @@ export async function uploadPicture(
   });
 }
 
-/** Sends one picture to an upload action. Always answers, so a form can't stay on "Uploading…". */
-export async function sendPhoto(file: File, upload: (form: FormData) => Promise<Sent>): Promise<Sent> {
-  try {
-    const photo = await preparePhoto(file);
-    if (photo.size > MAX_IMAGE_BYTES) return { error: tooBig };
-    const form = new FormData();
-    form.set("file", photo);
-    const sent = await upload(form);
-    return sent.path ? { path: sent.path } : { error: sent.error ?? "Upload failed. Try again." };
-  } catch {
-    return { error: "The picture couldn't be sent. Check your connection and try again." };
-  }
-}
+/** What the picture editor opens: a file of this site as it is, a stored picture through this site's own address. */
+export const editorSource = (path: string, area: MediaArea) =>
+  path.startsWith("/") ? path : `/admin/media?area=${area}&path=${encodeURIComponent(path)}`;

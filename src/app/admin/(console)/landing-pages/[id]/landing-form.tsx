@@ -22,11 +22,12 @@ import {
   Sparkles,
   Tag,
   Trash2,
-  Upload,
   Video,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { PictureField, stillUploading, WAIT_FOR_PICTURE } from "@/components/admin/picture-field";
+import { SHAPES as PHOTO_SHAPES } from "@/components/admin/photo-editor";
 import { FEATURE_ICON_LABELS, TRUST_ICON_LABELS } from "@/components/landing/landing-icons";
 import { RichTextEditor } from "@/components/landing/rich-text-editor";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,6 @@ import {
 } from "../actions";
 import { CreateLandingProduct } from "./create-product";
 import { areaCls, ColorInput, fieldCls, makeId, SectionCard } from "./form-bits";
-import { ImageField, storeImage } from "./image-field";
 import { LandingBannersEditor } from "./landing-banners";
 import { LandingCampaignEditor } from "./landing-campaign";
 import { LandingHistory, type LandingVersion } from "./landing-history";
@@ -70,6 +70,7 @@ import { LandingReviewsEditor } from "./landing-reviews";
 import { LandingTypographyEditor } from "./landing-typography";
 import { LandingLivePreview, type PreviewProduct } from "./live-preview";
 import { OptionalColor } from "./section-options";
+import { ShowcasePictures } from "./showcase-pictures";
 
 /** The words a new package starts with. They follow the quantity until staff write their own. */
 const packWords = (n: number) =>
@@ -166,16 +167,12 @@ export function LandingForm({
 }) {
   const router = useRouter();
   const [pending, startSave] = useTransition();
-  const [uploadingShowcase, setUploadingShowcase] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const [message, setMessage] = useState<LandingSaveState | null>(null);
   const [copiedUtm, setCopiedUtm] = useState(false);
   const [utmSource, setUtmSource] = useState("facebook");
   const [utmCampaign, setUtmCampaign] = useState("");
-  const [showcaseUrlDraft, setShowcaseUrlDraft] = useState("");
 
   const formRef = useRef<HTMLFormElement>(null);
-  const showcaseInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState<LandingFormValue>(initial);
   /** The content last read from or stored on the server, and the save time of the draft it belongs to. */
@@ -207,34 +204,6 @@ export function LandingForm({
     }));
   };
 
-  const addShowcase = async (from: (File | string)[], replaceAt?: number) => {
-    setUploadError(null);
-    setUploadingShowcase(true);
-    try {
-      for (const one of from) {
-        const r = await storeImage(one);
-        if ("error" in r) {
-          setUploadError(r.error);
-          continue;
-        }
-        setForm((prev) => {
-          const list = prev.config.showcase.images;
-          const images =
-            replaceAt === undefined
-              ? [...list, { path: r.image.path, alt: selectedProduct?.name ?? "" }].slice(0, 20)
-              : list.map((x, i) => (i === replaceAt ? { ...x, path: r.image.path } : x));
-          return { ...prev, config: { ...prev.config, showcase: { ...prev.config.showcase, images } } };
-        });
-        if (typeof one === "string") setShowcaseUrlDraft("");
-      }
-    } catch {
-      setUploadError("Couldn't add that picture. Try again.");
-    } finally {
-      setUploadingShowcase(false);
-      if (showcaseInputRef.current) showcaseInputRef.current.value = "";
-    }
-  };
-
   const addFeature = () => {
     const item: LandingFeature = {
       id: makeId("feat"),
@@ -256,14 +225,6 @@ export function LandingForm({
     if (target < 0 || target >= next.length) return;
     [next[idx], next[target]] = [next[target]!, next[idx]!];
     updateCfg("features", { items: next });
-  };
-
-  const moveShowcase = (idx: number, dir: -1 | 1) => {
-    const next = [...form.config.showcase.images];
-    const target = idx + dir;
-    if (target < 0 || target >= next.length) return;
-    [next[idx], next[target]] = [next[target]!, next[idx]!];
-    updateCfg("showcase", { images: next });
   };
 
   /** The same rule as checkout: the package is free to deliver, or enough pieces of the product are. */
@@ -352,6 +313,7 @@ export function LandingForm({
   const run = (work: () => Promise<void>) =>
     startSave(async () => {
       setMessage(null);
+      if (stillUploading(formRef.current)) return setMessage({ error: WAIT_FOR_PICTURE });
       try {
         await work();
       } catch {
@@ -506,14 +468,6 @@ export function LandingForm({
           className="rounded-lg border border-emerald-500/30 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
         >
           {message.ok}
-        </p>
-      ) : null}
-      {uploadError ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-amber-500/30 bg-amber-50 px-4 py-2.5 text-sm text-amber-900"
-        >
-          {uploadError}
         </p>
       ) : null}
 
@@ -732,11 +686,13 @@ export function LandingForm({
                 placeholder="Empty uses the hero title"
               />
             </div>
-            <ImageField
+            <PictureField
+              area="landing"
               label="Picture when shared"
               hint="Best at 1200 × 630. Empty uses the banner picture."
               value={form.config.seo.og_image_path}
-              canWrite={canWrite}
+              shapes={[...PHOTO_SHAPES, { label: "Share picture 1.91:1", value: 1200 / 630 }]}
+              disabled={!canWrite}
               onChange={(p) => updateCfg("seo", { og_image_path: p.path })}
             />
             <label className="flex items-start gap-2 text-sm">
@@ -945,11 +901,12 @@ export function LandingForm({
             title="Media Section (Banner Image OR YouTube Video)"
             subtitle="Add a banner image, a YouTube/Facebook video, or both"
           >
-            <ImageField
+            <PictureField
+              area="landing"
               label="Banner picture"
               hint="JPG, PNG, WebP or AVIF, best at 1920 × 1080. Empty uses the product's own picture."
               value={form.hero_image_path}
-              canWrite={canWrite}
+              disabled={!canWrite}
               onChange={(p) => setForm((prev) => ({ ...prev, hero_image_path: p.path }))}
             />
 
@@ -1196,128 +1153,18 @@ export function LandingForm({
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={showcaseInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/avif"
-                multiple
-                className="hidden"
-                onChange={(e) => void addShowcase([...(e.target.files ?? [])])}
+            <fieldset disabled={!canWrite} className="min-w-0 space-y-3">
+              <legend className="sr-only">Showcase pictures</legend>
+              {form.config.showcase.images.length === 0 ? (
+                <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+                  Leave empty to automatically showcase the selected product’s own gallery images.
+                </p>
+              ) : null}
+              <ShowcasePictures
+                images={form.config.showcase.images}
+                onChange={(images) => updateCfg("showcase", { images })}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={uploadingShowcase || !canWrite}
-                onClick={() => showcaseInputRef.current?.click()}
-              >
-                <Upload className="mr-1.5 size-3.5" />
-                {uploadingShowcase ? "Uploading…" : "Upload Showcase Images"}
-              </Button>
-              <Input
-                value={showcaseUrlDraft}
-                onChange={(e) => setShowcaseUrlDraft(e.target.value)}
-                placeholder="Or paste image URL..."
-                className="min-w-48 flex-1"
-                disabled={!canWrite}
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => void addShowcase([showcaseUrlDraft.trim()])}
-                disabled={!canWrite || uploadingShowcase || !showcaseUrlDraft.trim()}
-              >
-                Add URL
-              </Button>
-            </div>
-
-            {form.config.showcase.images.length === 0 ? (
-              <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-                Leave empty to automatically showcase the selected product’s own gallery images.
-              </p>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-                {form.config.showcase.images.map((img, i) => {
-                  const preview = mediaUrl(img.path, "site-media");
-                  return (
-                    <div key={`${img.path}-${i}`} className="space-y-1.5 rounded-lg border bg-secondary/20 p-2">
-                      <div className="relative aspect-square overflow-hidden rounded border bg-white">
-                        {preview ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={preview} alt={img.alt || ""} className="size-full object-contain p-1" />
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateCfg("showcase", {
-                              images: form.config.showcase.images.filter((_, idx) => idx !== i),
-                            })
-                          }
-                          aria-label="Remove image"
-                          className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-black/65 text-white hover:bg-destructive"
-                        >
-                          <Trash2 className="size-3" />
-                        </button>
-                        <div className="absolute bottom-1 left-1 flex gap-1">
-                          <button
-                            type="button"
-                            disabled={!canWrite || i === 0}
-                            onClick={() => moveShowcase(i, -1)}
-                            aria-label="Move image earlier"
-                            className="grid size-6 place-items-center rounded-full bg-black/65 text-white disabled:opacity-30"
-                          >
-                            <ArrowUp className="size-3" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={!canWrite || i === form.config.showcase.images.length - 1}
-                            onClick={() => moveShowcase(i, 1)}
-                            aria-label="Move image later"
-                            className="grid size-6 place-items-center rounded-full bg-black/65 text-white disabled:opacity-30"
-                          >
-                            <ArrowDown className="size-3" />
-                          </button>
-                        </div>
-                      </div>
-                      <label
-                        className={cn(
-                          "flex h-8 cursor-pointer items-center justify-center gap-1 rounded-md border bg-background text-xs focus-within:ring-2 focus-within:ring-ring",
-                          (!canWrite || uploadingShowcase) && "pointer-events-none opacity-50",
-                        )}
-                      >
-                        <Upload className="size-3" aria-hidden /> Replace
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp,image/avif"
-                          className="sr-only"
-                          aria-label={`Replace image ${i + 1}`}
-                          disabled={!canWrite || uploadingShowcase}
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            e.target.value = "";
-                            if (file) void addShowcase([file], i);
-                          }}
-                        />
-                      </label>
-                      <Input
-                        value={img.alt ?? ""}
-                        onChange={(e) => {
-                          const next = form.config.showcase.images.map((x, idx) =>
-                            idx === i ? { ...x, alt: e.target.value } : x,
-                          );
-                          updateCfg("showcase", { images: next });
-                        }}
-                        placeholder="Image caption / alt text"
-                        className="h-7 text-xs"
-                        disabled={!canWrite}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            </fieldset>
           </SectionCard>
 
           {/* Banners */}
@@ -1330,7 +1177,6 @@ export function LandingForm({
               items={form.config.banners.items}
               onChange={(items) => updateCfg("banners", { items })}
               canWrite={canWrite}
-              onError={setUploadError}
             />
           </SectionCard>
 

@@ -7,3 +7,9 @@ export function mediaUrl(path: string | null | undefined, bucket = "product-medi
   if (!base) return null;
   return `${base}/storage/v1/object/public/${bucket}/${path}`;
 }
+
+/** The other way round: the stored path behind an address in the shop's own storage. Anything else stays as it is. */
+export function storagePath(url: string, bucket = "product-media"): string {
+  const folder = mediaUrl("-", bucket)?.slice(0, -1);
+  return folder && url.startsWith(folder) ? url.slice(folder.length) : url;
+}

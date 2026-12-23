@@ -15,15 +15,26 @@ export default defineConfig({
     launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
   },
   projects: [
-    { name: "desktop", testIgnore: "settings.spec.ts", use: { ...devices["Desktop Chrome"] } },
+    { name: "desktop", testIgnore: ["settings.spec.ts", "home-page.spec.ts"], use: { ...devices["Desktop Chrome"] } },
     // The landing page editor is one shared record: a second run beside the first would clear its pages.
-    { name: "mobile", testIgnore: ["settings.spec.ts", "landing.spec.ts"], use: { ...devices["Pixel 7"] } },
+    {
+      name: "mobile",
+      testIgnore: ["settings.spec.ts", "landing.spec.ts", "home-page.spec.ts"],
+      use: { ...devices["Pixel 7"] },
+    },
     // Changes settings the whole shop uses, so it runs alone after the others. By itself: --project=settings --no-deps
     {
       name: "settings",
       testMatch: "settings.spec.ts",
       dependencies: ["desktop", "mobile"],
       use: { ...devices["Desktop Chrome"] },
+    },
+    // Changes the home page and adds a popup to every page, so it comes last. By itself: --project=home --no-deps
+    {
+      name: "home",
+      testMatch: "home-page.spec.ts",
+      dependencies: ["settings"],
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 900 } },
     },
   ],
   webServer: [

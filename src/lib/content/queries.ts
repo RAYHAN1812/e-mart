@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
-import { CONTENT_TAG } from "@/lib/catalog/queries";
+import { CATALOG_TAG, CONTENT_TAG } from "@/lib/catalog/queries";
 
 export type Banner = {
   id: string;
@@ -11,6 +11,12 @@ export type Banner = {
   mobile_image_path: string | null;
   link_url: string | null;
   cta_label: string | null;
+  /** What the picture shows, for people who can't see it. */
+  alt: string | null;
+  /** Where the title, subtitle and button stand on the picture; "none" shows the picture alone. */
+  text_position: "none" | "left" | "center" | "right";
+  /** For a banner on category pages: the one category it is for. */
+  category_id: string | null;
 };
 export type NavItem = { id: string; label: string; url: string; menu: string };
 export type HomeSection = { id: string; kind: string; title: string | null; config: Record<string, unknown> };
@@ -38,12 +44,35 @@ export async function getBanners(placement: "hero" | "promo_strip" | "category" 
   if (!db) return [];
   const { data } = await db
     .from("banners")
-    .select("id,title,subtitle,image_path,mobile_image_path,link_url,cta_label,starts_at,ends_at")
+    .select("id,title,subtitle,image_path,mobile_image_path,link_url,cta_label,alt,text_position,category_id")
     .eq("placement", placement)
+    // The same order as the editor's (liveHome), also when two have the same position.
     .order("position")
+    .order("created_at")
+    .order("id")
     .throwOnError();
   // Schedule windows are filtered by RLS at query time; the cache lifetime keeps them within minutes.
   return (data ?? []) as Banner[];
+}
+
+export type ShopBrand = { name: string; slug: string; logo_path: string | null };
+
+/** Active brands with at least one product in the shop. */
+export async function getShopBrands(): Promise<ShopBrand[]> {
+  "use cache";
+  cacheLife("catalogSlow");
+  cacheTag(CATALOG_TAG);
+  const db = createSupabasePublicClient();
+  if (!db) return [];
+  const { data } = await db
+    .from("brands")
+    .select("name,slug,logo_path,products!inner(id)")
+    .eq("is_active", true)
+    .eq("products.status", "active")
+    .limit(1, { referencedTable: "products" })
+    .order("name")
+    .throwOnError();
+  return (data ?? []).map(({ name, slug, logo_path }) => ({ name, slug, logo_path }));
 }
 
 export async function getNavigation(): Promise<NavItem[]> {
@@ -63,7 +92,12 @@ export async function getHomeSections(): Promise<HomeSection[] | null> {
   cacheTag(CONTENT_TAG);
   const db = createSupabasePublicClient();
   if (!db) return null;
-  const { data } = await db.from("homepage_sections").select("id,kind,title,config").order("position").throwOnError();
+  const { data } = await db
+    .from("homepage_sections")
+    .select("id,kind,title,config")
+    .order("position")
+    .order("id")
+    .throwOnError();
   return (data ?? []) as HomeSection[];
 }
 

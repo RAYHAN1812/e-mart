@@ -2,6 +2,7 @@
 import { ChevronDown, ChevronUp, Copy, GripVertical, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { RichTextEditor } from "@/components/landing/rich-text-editor";
+import { PictureField } from "@/components/admin/picture-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -22,7 +23,6 @@ import {
 } from "@/lib/landing/layout";
 import { cn } from "@/lib/utils";
 import { fieldCls, makeId } from "./form-bits";
-import { ImageField } from "./image-field";
 import type { PreviewProduct } from "./live-preview";
 import { ProductBlockFields, SectionLook } from "./section-options";
 import { SECTION_TEMPLATES } from "./section-templates";
@@ -302,12 +302,13 @@ export function LandingLayoutEditor({
               ) : null}
               {s.type === "image" ? (
                 <div className="space-y-2">
-                  <ImageField
+                  <PictureField
+                    area="landing"
                     label="Section picture"
                     value={s.image_path}
-                    canWrite={canWrite}
+                    disabled={!canWrite}
                     testId={`section-upload-${s.id}`}
-                    onChange={(p) => patch(i, { image_path: p.path, image_w: p.w, image_h: p.h })}
+                    onChange={(p) => patch(i, { image_path: p.path, image_w: p.width, image_h: p.height })}
                   />
                   <div className="grid gap-2 sm:grid-cols-2">
                     <Input

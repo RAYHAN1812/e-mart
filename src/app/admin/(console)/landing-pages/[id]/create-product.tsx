@@ -1,7 +1,7 @@
 "use client";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
-import { pictureInput, ProductPictures, type Picture } from "@/components/admin/product-pictures";
+import { pictureInput, PictureList, type Picture } from "@/components/admin/picture-list";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -144,7 +144,7 @@ export function CreateLandingProduct({
 
       <fieldset className="space-y-2" disabled={off}>
         <legend className="text-sm font-medium">Images (the first one is the main image)</legend>
-        <ProductPictures
+        <PictureList
           pictures={pictures}
           onChange={setPictures}
           onUploaded={(path) => uploaded.current.push(path)}

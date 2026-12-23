@@ -163,7 +163,7 @@ test("moving parts can be stopped", async ({ page }) => {
   await expect(track).toHaveCSS("animation-play-state", "running");
   // The phone number moves along in it. Wherever it is, the Tab key brings it into view, and the bar goes on afterwards.
   await page.waitForTimeout(2_000);
-  const call = track.getByRole("link").first();
+  const call = track.locator('a[href^="tel:"]').first();
   await page.keyboard.press("Shift+Tab");
   await expect(call).toBeFocused();
   await expect(call).toBeInViewport({ ratio: 1 });

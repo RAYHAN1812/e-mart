@@ -62,7 +62,7 @@ test("general: details and logo pictures save, survive a reload and show in the 
 
   await form.locator('[name="phone"]').fill("+8801700000001");
   await form.locator('[name="hours"]').fill("Settings test hours");
-  await form.getByLabel("Upload browser tab icon").setInputFiles("public/icon.png");
+  await form.getByLabel("Browser tab icon file").setInputFiles("public/icon.png");
   await expect(form.locator('[name="iconUrl"]')).toHaveValue(/site-media\/banners\/.+\.png$/);
   await save.click();
   await expect(form.getByRole("status")).toHaveText("Store details saved.");
@@ -201,7 +201,7 @@ test("seo: title, share picture and Tag Manager are in the page the visitor gets
   await open(page, "seo");
   const seo = formWith(page, "defaultTitle");
   await seo.locator('[name="defaultTitle"]').fill("Settings test title");
-  await seo.getByLabel("Upload default share picture").setInputFiles("public/samples/kettle.jpg");
+  await seo.getByLabel("Default share picture file").setInputFiles("public/samples/kettle.jpg");
   await expect(seo.locator('[name="ogImageUrl"]')).toHaveValue(/site-media/);
   await seo.getByRole("button", { name: "Save search settings" }).click();
   await expect(seo.getByRole("status")).toBeVisible();

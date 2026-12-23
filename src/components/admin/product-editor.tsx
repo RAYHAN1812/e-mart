@@ -34,7 +34,7 @@ import { formatBDT } from "@/lib/money";
 import { tryAction } from "@/lib/try-action";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { cn } from "@/lib/utils";
-import { pictureInput, picturesOf, ProductPictures } from "./product-pictures";
+import { pictureInput, picturesOf, PictureList } from "./picture-list";
 
 type VariantDraft = {
   id?: string;
@@ -623,7 +623,7 @@ export function ProductEditor({
           title="Images"
           hint="The first picture is the main one. In the shop the gallery slides by itself. JPG, PNG, WebP or AVIF; large photos are made smaller before they are sent."
         >
-          <ProductPictures
+          <PictureList
             key={round}
             pictures={pictures}
             onChange={(change) => {

@@ -243,25 +243,34 @@ test("campaign prices and expiry dates: visitors pay the price shown", async ({ 
 test("pictures: upload, reorder, replace and remove reach the page, and a bad link says why", async ({ page }) => {
   await page.goto(`/admin/landing-pages/${await pageId()}`);
   await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
-  const removes = page.getByRole("button", { name: "Remove image", exact: true });
+  const removes = page.getByRole("button", { name: /^Delete picture \d+$/ });
+  const list = page.getByRole("list", { name: "Page pictures" });
+  const removeFirst = async () => {
+    await removes.first().click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  };
   const files = () =>
-    page
-      .locator("div:has(> button[aria-label='Remove image']) > img")
+    list
+      .getByRole("listitem")
+      .locator("img")
       .evaluateAll((all) => all.map((img) => (img as HTMLImageElement).src.split("/").pop()!));
   const upload = page.locator("input[type=file][multiple]");
   await upload.setInputFiles([await picture(page, "red"), await picture(page, "blue")]);
   await expect(removes).toHaveCount(2, { timeout: 15_000 });
   const [red, blue] = (await files()) as [string, string];
-  await page.getByRole("button", { name: "Move image later" }).first().click();
+  await page.getByRole("button", { name: "Move picture 1 later" }).click();
   expect(await files()).toEqual([blue, red]);
-  await page.getByLabel("Replace image 2").setInputFiles(await picture(page, "green"));
+  await page.getByLabel("Replace picture 2").setInputFiles(await picture(page, "green"));
   await expect.poll(async () => (await files())[1], { timeout: 15_000 }).not.toBe(red);
   const green = (await files())[1]!;
 
   // A link inside the shop's own network is refused with a reason, and nothing is added.
-  await page.getByPlaceholder("Or paste image URL...").fill("https://localhost/picture.png");
-  await page.getByRole("button", { name: "Add URL" }).click();
-  await expect(page.locator("main").getByRole("alert")).toHaveText("That address can't be used.");
+  await page.getByLabel("Picture link", { exact: true }).fill("https://localhost/picture.png");
+  await page.getByLabel("Picture link", { exact: true }).press("Enter");
+  await expect(
+    page.locator("main").getByRole("alert").filter({ hasText: "That address can't be used." }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Dismiss" }).click();
   await expect(removes).toHaveCount(2);
 
   await publish(page);
@@ -276,12 +285,12 @@ test("pictures: upload, reorder, replace and remove reach the page, and a bad li
   expect(b).toBeGreaterThan(-1);
   expect(g).toBeGreaterThan(b);
 
-  await removes.first().click();
+  await removeFirst();
   await publish(page);
   [r, b, g] = (await shown()) as [number, number, number];
   expect([r, b, g > -1]).toEqual([-1, -1, true]);
   // Without its own pictures the page shows the product's again.
-  await removes.first().click();
+  await removeFirst();
   await publish(page);
   expect(await shown()).toEqual([-1, -1, -1]);
 });

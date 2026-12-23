@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { AdminSidebarNav, MobileNavDrawer } from "@/components/admin/sidebar";
+import { Toaster } from "@/components/store/toaster";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminNav } from "@/lib/admin/nav";
 import { can } from "@/lib/auth/permissions";
@@ -52,6 +53,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
           <Suspense fallback={<Skeleton className="h-96" />}>{children}</Suspense>
         </main>
       </div>
+      <Toaster />
     </div>
   );
 }

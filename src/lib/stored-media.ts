@@ -42,6 +42,24 @@ export async function missingPictures(area: MediaArea, paths: string[]): Promise
   return paths.filter((_, i) => !found[i]);
 }
 
+/** The files a form stored on the way, of this area only. See PictureInput. */
+export const uploadsIn = (area: MediaArea, paths: unknown[]): string[] =>
+  paths.filter((p): p is string => typeof p === "string" && p.startsWith(`${MEDIA_AREAS[area].folder}/`)).slice(0, 300);
+
+/** The picture chosen in a form: the one that was there before, or a stored one of this area. */
+export async function chosenPicture(
+  area: MediaArea,
+  value: FormDataEntryValue | null,
+  before: string | null,
+): Promise<{ path: string | null } | { error: string }> {
+  const path = typeof value === "string" && value.trim() ? value.trim() : null;
+  if (!path || path === before) return { path };
+  if (!isStoredPath(path) || !uploadsIn(area, [path]).length) return { error: "Upload the picture in its box first." };
+  const missing = await missingPictures(area, [path]).catch(() => null);
+  if (!missing) return { error: "The picture storage doesn't answer. Try again in a minute." };
+  return missing.length ? { error: "The picture is no longer in the shop's storage. Upload it again." } : { path };
+}
+
 /**
  * Deletes stored pictures that nothing in the shop uses any more. Call it only after the change that dropped them was saved.
  * The database decides what is still used, past orders and older versions of landing pages included. When that can't be

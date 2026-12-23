@@ -24,7 +24,7 @@ const csp = [
   `img-src 'self' data: blob: ${supabase} https://www.facebook.com https://*.google-analytics.com https://*.googletagmanager.com https://ssl.gstatic.com https://www.gstatic.com https://i.ytimg.com`,
   "font-src 'self' data: https://fonts.gstatic.com",
   `connect-src 'self' ${supabase} ${supabase.replace(/^http/, "ws")} https://*.google-analytics.com https://*.google.com https://*.googletagmanager.com https://www.facebook.com`,
-  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com",
+  "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com",
   "form-action 'self' https://*.sslcommerz.com https://*.bka.sh https://*.mynagad.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -88,6 +88,14 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // Keep the staff dashboard out of search engines.
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      // The preview window of the home page editor. No other site may show it either.
+      {
+        source: "/admin/home-preview",
+        headers: [
+          { key: "Content-Security-Policy", value: csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'") },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
       // Google Tag Assistant opens the shop with this in the address and has to stay in touch with that window. The usual
       // rule cuts windows of other sites off, so the check could never connect.
       {

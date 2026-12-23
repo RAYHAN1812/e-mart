@@ -6,6 +6,8 @@ import { Banknote, RotateCcw, ShieldCheck, Truck } from "lucide-react";
 import { countOf } from "@/lib/bn";
 import { Reveal } from "@/components/motion/reveal";
 import { Countdown } from "@/components/store/countdown";
+import { BannerPicture } from "@/components/store/banner-picture";
+import { BannerWords, linkName, pictureAlt, withWords, type Slide } from "@/components/store/banner-words";
 import { HeroSlider } from "@/components/store/hero-slider";
 import { NewsletterForm } from "@/components/store/newsletter-form";
 import { ProductRail } from "@/components/store/product-grid";
@@ -13,8 +15,16 @@ import { RecommendedRail } from "@/components/store/recommended-rail";
 import { SectionHeading } from "@/components/store/section-heading";
 import { getBrand } from "@/lib/brand/get-brand";
 import { descendantIds, getCategories, getDeliveryZones, getTrending, listProducts } from "@/lib/catalog/queries";
-import { bannerRatio } from "@/lib/content/banner-ratio";
-import { getBanners, getHomeSections, getTestimonials, type HomeSection } from "@/lib/content/queries";
+import { isShopLink } from "@/lib/content/links";
+import {
+  getBanners,
+  getHomeSections,
+  getShopBrands,
+  getTestimonials,
+  type Banner,
+  type HomeSection,
+} from "@/lib/content/queries";
+import { slidesOf } from "@/lib/content/slides";
 import { OpenAt } from "@/components/store/open-at";
 import { Pagination } from "@/components/store/pagination";
 import { ProductGrid } from "@/components/store/product-grid";
@@ -23,6 +33,7 @@ import type { ProductSort } from "@/lib/catalog/types";
 import { mediaUrl } from "@/lib/media";
 import { publicEnv } from "@/lib/env";
 import { formatBDT } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
 /** A text the admin set for this section, or the built-in wording when it's empty. */
 const text = (config: Record<string, unknown>, key: string, fallback: string) => {
@@ -47,20 +58,98 @@ const defaultLayout: HomeSection[] = [
   "social",
 ].map((kind, i) => ({ id: kind, kind, title: null, config: {}, position: i }) as HomeSection);
 
-async function Hero() {
-  const banners = await getBanners("hero");
-  const slides = await Promise.all(
-    banners.map(async (b) => {
-      const image = mediaUrl(b.image_path, "site-media") ?? "";
-      const ratio = await bannerRatio(image);
-      return { id: b.id, title: b.title, subtitle: b.subtitle, image, ratio, href: b.link_url, cta: b.cta_label };
-    }),
-  );
+async function Hero({ banners }: { banners?: Banner[] }) {
   return (
     <>
-      <HeroSlider slides={slides} />
+      <HeroSlider slides={await slidesOf(banners ?? (await getBanners("hero")))} />
       <SiteText slot="home.notice" as="p" className="mx-auto mt-3 block max-w-[1440px] px-4 text-sm sm:px-6" />
     </>
+  );
+}
+
+/** A section the admin adds: one wide picture, with its words and link. */
+function WidePicture({ title, config }: { title: string | null; config: Record<string, unknown> }) {
+  const read = (key: string) => text(config, key, "") || null;
+  const ratio = (w: unknown, h: unknown) => (Number(w) > 0 && Number(h) > 0 ? Number(w) / Number(h) : 4);
+  const image = mediaUrl(read("image_path"), "site-media");
+  if (!image) return null;
+  const phoneImage = mediaUrl(read("mobile_image_path"), "site-media");
+  const wide = ratio(config.image_w, config.image_h);
+  const link = read("link_url");
+  const slide: Slide = {
+    id: image,
+    title: title ?? "",
+    subtitle: read("text"),
+    image,
+    alt: read("alt"),
+    words: (["left", "center", "right"] as const).find((p) => p === config.text_position) ?? "none",
+    href: link && isShopLink(link) ? link : null,
+    cta: read("cta_label"),
+  };
+  const words = withWords(slide);
+  return (
+    <section
+      aria-label={slide.title || slide.alt || "Offer"}
+      className={cn(
+        "relative isolate [aspect-ratio:var(--phone)] overflow-hidden rounded-lg bg-secondary sm:[aspect-ratio:var(--wide)]",
+        words && "min-h-44 w-full",
+      )}
+      style={
+        {
+          "--wide": wide,
+          "--phone": phoneImage ? ratio(config.mobile_w, config.mobile_h) : wide,
+        } as React.CSSProperties
+      }
+    >
+      <BannerPicture
+        image={image}
+        phoneImage={phoneImage}
+        alt={pictureAlt(slide)}
+        sizes="(min-width: 1440px) 1392px, 100vw"
+        className="object-cover"
+      />
+      {words ? (
+        <BannerWords title={slide.title} subtitle={slide.subtitle} cta={slide.cta} position={slide.words!} />
+      ) : null}
+      {slide.href ? (
+        <Link href={slide.href} aria-label={linkName(slide)} className="absolute inset-0 z-10 rounded-lg" />
+      ) : null}
+    </section>
+  );
+}
+
+async function Brands({ title }: { title: string }) {
+  const brands = await getShopBrands();
+  if (!brands.length) return null;
+  return (
+    <section>
+      <SectionHeading title={title} />
+      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-8">
+        {brands.map((b) => {
+          const logo = mediaUrl(b.logo_path, "site-media");
+          return (
+            <li key={b.slug}>
+              <Link
+                href={`/products?brand=${encodeURIComponent(b.slug)}`}
+                className="relative flex h-20 items-center justify-center overflow-hidden rounded-md border bg-white p-2 text-center text-sm font-semibold hover:border-primary"
+              >
+                {logo ? (
+                  <Image
+                    src={logo}
+                    alt={b.name}
+                    fill
+                    sizes="(min-width: 1024px) 12vw, 33vw"
+                    className="object-contain p-3"
+                  />
+                ) : (
+                  <span className="line-clamp-2">{b.name}</span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -383,10 +472,10 @@ async function Social({ title, config }: { title: string | null; config: Record<
   );
 }
 
-function renderSection(s: HomeSection, page: number) {
-  const body = sectionBody(s, page);
+function renderSection(s: HomeSection, page: number, hero?: Banner[]) {
+  const body = sectionBody(s, page, hero);
   if (!body) return null;
-  if (["hero", "promo", "all_products", "social"].includes(s.kind)) return body;
+  if (["hero", "banner", "promo", "all_products", "social"].includes(s.kind)) return body;
   const panel = !["flash_sale", "newsletter"].includes(s.kind);
   return (
     <Reveal key={s.id} className={panel ? "rounded-lg border bg-card p-3 sm:p-5" : undefined}>
@@ -395,11 +484,15 @@ function renderSection(s: HomeSection, page: number) {
   );
 }
 
-function sectionBody(s: HomeSection, page: number) {
+function sectionBody(s: HomeSection, page: number, hero?: Banner[]) {
   const t = (fallback: string) => s.title ?? fallback;
   switch (s.kind) {
     case "hero":
-      return <Hero key={s.id} />;
+      return <Hero key={s.id} banners={hero} />;
+    case "banner":
+      return <WidePicture key={s.id} title={s.title} config={s.config} />;
+    case "brands":
+      return <Brands key={s.id} title={t("Brands")} />;
     case "categories":
       return <Categories key={s.id} title={t("Categories")} />;
     case "flash_sale":
@@ -448,8 +541,15 @@ function onlyOnce(sections: HomeSection[], kinds: string[]) {
  * and sent whole: before, the products came about a second after the rest. /?page=2 is a page of its own (see
  * `rewrites` in next.config.ts).
  */
-export async function HomePage({ page = 1 }: { page?: number }) {
-  const sections = await getHomeSections();
+export async function HomePage({
+  page = 1,
+  draft,
+}: {
+  page?: number;
+  /** Shown instead of what is published: the preview in admin Content. */
+  draft?: { sections: HomeSection[]; hero: Banner[] };
+}) {
+  const sections = draft?.sections ?? (await getHomeSections());
   // "All products" and "Follow us" are rows like any other (added by the 20261211 migration),
   // so hiding one in the admin really hides it.
   // A paginated "All products" grid only works once per page; extra copies are skipped.
@@ -487,7 +587,7 @@ export async function HomePage({ page = 1 }: { page?: number }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <h1 className="sr-only">{brand.seo.defaultTitle}</h1>
-      {layout.map((s) => renderSection(s, page))}
+      {layout.map((s) => renderSection(s, page, draft?.hero))}
     </div>
   );
 }

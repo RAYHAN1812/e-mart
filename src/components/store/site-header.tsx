@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { getBrand } from "@/lib/brand/get-brand";
 import { getCategories } from "@/lib/catalog/queries";
-import { getBanners, getNavigation } from "@/lib/content/queries";
+import { getBanners, getNavigation, type Banner } from "@/lib/content/queries";
 import { getUiSettings } from "@/lib/ui-settings/get";
 import { AnnouncementBar } from "./announcement-bar";
 import { CategoryMenu } from "./category-menu";
@@ -16,16 +16,23 @@ import { StickyHeader } from "./sticky-header";
  * Marketplace-style header: a slim service bar, a white bar with the logo, a wide search with a
  * category picker and the account and cart, then a green bar with categories and shop links.
  */
-export async function SiteHeader() {
+export async function SiteHeader({
+  announcements,
+}: {
+  /** Shown instead of the published announcements: the preview in admin Content. */
+  announcements?: Banner[];
+}) {
   const [brand, categories, nav, strips, ui] = await Promise.all([
     getBrand(),
     getCategories(),
     getNavigation(),
-    getBanners("promo_strip"),
+    announcements ?? getBanners("promo_strip"),
     getUiSettings(),
   ]);
   const searchHint = (await siteTextValue("header.search_placeholder")) ?? undefined;
-  const announcement = strips[0]?.title?.trim() || undefined;
+  const lines = ui.ticker.text
+    ? [{ text: ui.ticker.text }]
+    : strips.filter((s) => s.title?.trim()).map((s) => ({ text: s.title.trim(), href: s.link_url }));
   // Up to three category buttons chosen in admin Categories; until one is chosen, the first three top categories.
   // They show in the desktop green bar only: the mobile category strip is intentionally not shown (owner's request).
   const topLevel = categories.filter((c) => !c.parent_id);
@@ -35,7 +42,7 @@ export async function SiteHeader() {
   const roots = categories.filter((c) => !c.parent_id).map((c) => ({ slug: c.slug, name: c.name }));
   return (
     <>
-      <AnnouncementBar text={ui.ticker.text || announcement} phone={brand.contact.phone} ticker={ui.ticker} />
+      <AnnouncementBar lines={lines} phone={brand.contact.phone} ticker={ui.ticker} />
       <StickyHeader>
         <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5 sm:gap-5 sm:px-6">
           <MobileMenu categories={categories} brandName={brand.name} />

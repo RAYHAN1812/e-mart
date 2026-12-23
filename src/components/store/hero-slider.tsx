@@ -1,21 +1,11 @@
 "use client";
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bnNum } from "@/lib/bn";
-
-export type Slide = {
-  id: string;
-  title: string;
-  subtitle: string | null;
-  image: string;
-  /** Width divided by height, when the server could read it. */
-  ratio?: number | null;
-  href: string | null;
-  cta: string | null;
-};
+import { BannerPicture } from "./banner-picture";
+import { BannerWords, linkName, pictureAlt, withWords, type Slide } from "./banner-words";
 
 const INTERVAL = 6500;
 
@@ -23,7 +13,16 @@ const INTERVAL = 6500;
  * Compact crossfading hero. Each indicator fills over the slide's time on screen.
  * Hover, focus or reduced motion stop it, and so does the pause button (phones have no hover).
  */
-export function HeroSlider({ slides, className }: { slides: Slide[]; className?: string }) {
+export function HeroSlider({
+  slides,
+  className,
+  slim = false,
+}: {
+  slides: Slide[];
+  className?: string;
+  /** Lower, for a banner above a list of products. */
+  slim?: boolean;
+}) {
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
   const [stopped, setStopped] = useState(false);
@@ -32,7 +31,7 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
   const touch = useRef<number | null>(null);
   /** Each banner's width / height, so mobile can show the whole picture. Learned when it loads if not known yet. */
   const [ratios, setRatios] = useState<Record<string, number>>(() =>
-    Object.fromEntries(slides.flatMap((s) => (s.ratio ? [[s.id, s.ratio]] : []))),
+    Object.fromEntries(slides.flatMap((s) => (s.phoneRatio ? [[s.id, s.phoneRatio]] : []))),
   );
   const count = slides.length;
   const go = useCallback((i: number) => setIndex((i + count) % count), [count]);
@@ -55,6 +54,9 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
   }, [count, paused, still, index]);
 
   if (!count) return null;
+  const shown = slides[index] ?? slides[0]!;
+  // Words need some height, also on a very wide picture.
+  const phoneRatio = Math.min(ratios[shown.id] ?? 16 / 9, withWords(shown) ? 16 / 9 : Infinity);
   return (
     <section
       aria-roledescription="carousel"
@@ -75,8 +77,11 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
       {/* Phones: the box takes the active banner's own proportions and the picture is fitted whole (no cropping).
           sm and up keep the original cropped, fixed-ratio hero. */}
       <div
-        className="relative [aspect-ratio:var(--hero-ar,16/9)] transition-[aspect-ratio] duration-300 sm:aspect-[21/9] sm:transition-none lg:aspect-auto lg:h-full lg:min-h-[340px]"
-        style={{ "--hero-ar": ratios[slides[index]?.id ?? ""] ?? 16 / 9 } as React.CSSProperties}
+        className={cn(
+          "relative [aspect-ratio:var(--hero-ar,16/9)] transition-[aspect-ratio] duration-300 sm:transition-none",
+          slim ? "sm:aspect-[4/1]" : "sm:aspect-[21/9] lg:aspect-auto lg:h-full lg:min-h-[340px]",
+        )}
+        style={{ "--hero-ar": phoneRatio } as React.CSSProperties}
       >
         {slides.map((s, i) => {
           const active = i === index;
@@ -93,23 +98,23 @@ export function HeroSlider({ slides, className }: { slides: Slide[]; className?:
               )}
             >
               <div key={active ? `on-${index}` : "off"} className="absolute inset-0">
-                <Image
-                  src={s.image}
-                  alt={s.title || "Offer"}
-                  fill
-                  preload={i === 0}
-                  fetchPriority={i === 0 ? "high" : "auto"}
-                  sizes="(min-width: 1024px) 820px, 100vw"
-                  className="object-contain sm:object-cover"
-                  onLoad={(e) => {
-                    const img = e.currentTarget;
-                    if (img.naturalWidth && img.naturalHeight)
-                      setRatios((r) => ({ ...r, [s.id]: img.naturalWidth / img.naturalHeight }));
+                <BannerPicture
+                  image={s.image}
+                  phoneImage={s.phoneImage}
+                  alt={pictureAlt(s)}
+                  first={i === 0}
+                  sizes="(min-width: 1440px) 1392px, 100vw"
+                  className={cn("sm:object-cover", withWords(s) ? "object-cover" : "object-contain")}
+                  onLoad={({ currentTarget: { naturalWidth: w, naturalHeight: h } }) => {
+                    if (w && h) setRatios((r) => (r[s.id] === w / h ? r : { ...r, [s.id]: w / h }));
                   }}
                 />
+                {withWords(s) ? (
+                  <BannerWords title={s.title} subtitle={s.subtitle} cta={s.cta} position={s.words!} />
+                ) : null}
               </div>
               {s.href && active ? (
-                <Link href={s.href} aria-label="Open offer" className="absolute inset-0 z-10" />
+                <Link href={s.href} aria-label={linkName(s)} className="absolute inset-0 z-10" />
               ) : null}
             </div>
           );
