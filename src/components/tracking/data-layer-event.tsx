@@ -10,6 +10,7 @@ export function DataLayerEvent({
   value,
   shipping,
   persist,
+  token,
 }: {
   event: TrackEvent;
   items: TrackedItem[];
@@ -17,9 +18,11 @@ export function DataLayerEvent({
   value?: number;
   shipping?: number;
   persist?: boolean;
+  /** The order's own secret, for the server's report of a sale. */
+  token?: string;
 }) {
   useEffect(() => {
-    track(event, items, { transaction_id: transactionId, value, shipping, persist });
+    track(event, items, { transaction_id: transactionId, value, shipping, persist, token });
     // The payload is fixed for the page; fire once per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

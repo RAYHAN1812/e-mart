@@ -326,6 +326,7 @@ test("theme and section design: every colour, shape, space and column count reac
     ["Space between sections", "relaxed"],
   ] as const)
     await page
+      .locator("#card-theme")
       .getByLabel(new RegExp(`^${label}`))
       .first()
       .selectOption(value);

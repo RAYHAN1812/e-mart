@@ -29,6 +29,8 @@ type W = Window & {
   __smEcom?: boolean;
   /** True when Google Tag Manager is the one loading tags (the Pixel then lives inside it). */
   __smGtm?: boolean;
+  /** True when the shop's server reports events to Meta as well (Conversions API). */
+  __smCapi?: boolean;
   /** The consent state already put on the dataLayer for this page. */
   __smConsent?: "granted" | "denied";
   dataLayer?: Record<string, unknown>[];
@@ -104,6 +106,39 @@ export function grantConsent() {
 
 const seen = new Set<string>();
 
+const cookie = (name: string) => document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]+)`))?.[1];
+
+/** Has the shop's server report the same event, under the same id. Only after the visitor accepted tracking. */
+function tellServer(event: TrackEvent, id: string, items: TrackedItem[], token?: string) {
+  const w = window as W;
+  if (!w.__smCapi || w.__smConsent !== "granted") return;
+  if (event === "purchase" && !token) return;
+  const send = () =>
+    void fetch("/api/meta-event", {
+      method: "POST",
+      keepalive: true,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        event,
+        id,
+        path: location.pathname,
+        fbp: cookie("_fbp"),
+        fbc: cookie("_fbc"),
+        ...(event === "purchase"
+          ? { token }
+          : { items: items.map(({ item_id, quantity }) => ({ item_id, quantity })) }),
+      }),
+    }).catch(() => {});
+  // Meta's own cookie is written once its tag has loaded; the first event of a visit waits a moment for it.
+  if (cookie("_fbp")) send();
+  else setTimeout(send, 5000);
+}
+
+const newId = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
 /** Pushes an event once per `key` (page lifetime), or once ever when `persist` is set (e.g. a purchase). */
 export function track(
   event: TrackEvent,
@@ -116,6 +151,8 @@ export function track(
     key?: string;
     persist?: boolean;
     step?: string;
+    /** For purchases: the order's own secret, so the server can look the sale up. It is never put on the dataLayer. */
+    token?: string;
   } = {},
 ) {
   if (typeof window === "undefined") return;
@@ -138,6 +175,9 @@ export function track(
     // Storage blocked: the in-page guard above still prevents repeats.
   }
   const value = extra.value ?? sumValue(items);
+  // The same id goes to the browser's Pixel and to the server's report, so Meta counts them once. A sale's id is its
+  // order number, which already stands in transaction_id.
+  const eventId = extra.transaction_id ?? newId();
   initConsent();
   w.dataLayer = w.dataLayer || [];
   w.dataLayer.push({ ecommerce: null }); // clear the previous ecommerce object, as GTM expects
@@ -145,6 +185,7 @@ export function track(
     event,
     // Every sale is the shop's own; the page or campaign it came from stands on the events before it and on the order.
     source: event === "purchase" ? "store" : trafficSource(),
+    ...(event === "purchase" ? {} : { event_id: eventId }),
     ...(extra.step ? { checkout_step: extra.step } : {}),
     ecommerce: {
       currency: "BDT",
@@ -157,12 +198,18 @@ export function track(
   const meta = META[event];
   // When GTM is in use the Pixel belongs inside GTM (it reads the dataLayer); calling fbq here too would count twice.
   if (meta && !w.__smGtm && typeof w.fbq === "function") {
-    w.fbq("track", meta, {
-      content_ids: items.map((i) => i.item_id),
-      content_type: "product",
-      value,
-      currency: "BDT",
-      num_items: items.reduce((n, i) => n + i.quantity, 0),
-    });
+    w.fbq(
+      "track",
+      meta,
+      {
+        content_ids: items.map((i) => i.item_id),
+        content_type: "product",
+        value,
+        currency: "BDT",
+        num_items: items.reduce((n, i) => n + i.quantity, 0),
+      },
+      { eventID: eventId },
+    );
   }
+  if (meta) tellServer(event, eventId, items, extra.token);
 }

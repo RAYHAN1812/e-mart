@@ -34,6 +34,13 @@ export const SECTION_LABELS: Record<SectionType, string> = {
   text: "Custom text section",
   image: "Custom image section",
   products: "Product block",
+  specs: "Specifications",
+  box: "What's in the box",
+  steps: "Steps (how to use, how to order)",
+  compare: "Comparison table",
+  cards: "Cards (picture or icon with text)",
+  split: "Picture or video beside text",
+  video: "Video with description",
 };
 
 /** The wording a built-in section starts with. Staff can change or remove all of it. */
@@ -66,6 +73,10 @@ export const blankSection = (type: SectionType, id: string, enabled = true): Lay
   image_h: null,
   button_label: "",
   button_url: "",
+  items: [],
+  compare: { columns: [], rows: [] },
+  variant: "auto",
+  video_url: "",
   text_styles: {},
 });
 

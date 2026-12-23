@@ -25,8 +25,9 @@ export function OrderSuccess({ placed }: { placed: Placed }) {
         value: p.value,
         shipping: p.shipping,
         persist: true,
+        token: placed.token,
       });
-  }, [receipt]);
+  }, [receipt, placed.token]);
   return (
     <section
       ref={box}

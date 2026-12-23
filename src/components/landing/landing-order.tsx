@@ -3,10 +3,9 @@ import { CHECKOUT_HEADING } from "@/components/checkout/checkout-form";
 import { UiTextProvider, useUiText } from "@/components/ui-settings-provider";
 import { Check, Truck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { DeliveryFees } from "@/lib/checkout/types";
+import type { DeliveryFees, Quote } from "@/lib/checkout/types";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
-import { AddressFields, simpleValues } from "@/components/checkout/address-fields";
-import type { LandingDelivery, PricingTier } from "@/lib/landing/config";
+import type { LandingCheckout, LandingDelivery, PricingTier } from "@/lib/landing/config";
 import type { LandingVariant as Variant } from "@/lib/landing/prices";
 import { packVariant } from "@/lib/landing/packs";
 import { bnNum } from "@/lib/bn";
@@ -14,8 +13,6 @@ import { formatBDT } from "@/lib/money";
 import { rememberedCheckout } from "@/lib/stores/checkout-memory";
 import { takaOf, track, type TrackedItem } from "@/lib/tracking/data-layer";
 import { cn } from "@/lib/utils";
-
-const PREVIEW_ADDRESS = { ...simpleValues.outside, address: "" };
 
 /** True when checkout charges no delivery for this many pieces. */
 const isFree = (v: Variant, qty: number) => v.free_from !== null && qty >= v.free_from;
@@ -41,6 +38,8 @@ export function LandingOrder({
   preview = false,
   delivery,
   product,
+  design,
+  picture = null,
 }: {
   variants: Variant[];
   methods: Record<string, boolean>;
@@ -56,7 +55,11 @@ export function LandingOrder({
   priceNote?: string;
   /** false hides the delivery-time line in the order summary. */
   showDeliveryTime?: boolean;
-  /** Preview for staff: shows packages and prices, but no order can be placed. */
+  /** Wording and look of the order form on this page. */
+  design?: LandingCheckout;
+  /** The product's picture, for the order summary of the preview. */
+  picture?: string | null;
+  /** Preview for staff: everything works like on the live page, but nothing is saved, counted or ordered. */
   preview?: boolean;
   /** Delivery on this page: whether it has its own charges, and what it says about them. */
   delivery?: LandingDelivery;
@@ -195,7 +198,47 @@ export function LandingOrder({
   const showPaxCards = pricingMode === "pax" && resolvedTiers.length > 0;
   // A pack with its own price is sold as it is: the shopper picks a pack, not a number of pieces.
   const chosen = showPaxCards ? resolvedTiers.find((t) => t.id === selectedTierId && t.price) : undefined;
+  const heading = design ? design.heading : "চেকআউট";
   const accent = accentColor || "#006B43";
+  /** What the database will answer for this choice, worked out here because a draft has no prices there yet. */
+  const previewQuote = (district: string): Quote => {
+    const price = chosen ? chosen.total : unitPrice * qty;
+    const inside = district === "Dhaka";
+    const charge = isFree(activeVariant, qty) ? 0 : ((inside ? fees?.inside : fees?.outside) ?? 0);
+    return {
+      lines: [
+        {
+          variant_id: activeVariant.id,
+          product_id: "",
+          name: product?.name ?? activeVariant.title,
+          variant_title: chosen?.label || (variants.length > 1 ? activeVariant.title : ""),
+          sku: "",
+          image_path: picture,
+          unit_price: Math.round(price / qty),
+          regular_price: activeVariant.price,
+          quantity: qty,
+          line_total: price,
+        },
+      ],
+      subtotal: price,
+      discount: 0,
+      delivery_fee: charge,
+      tax: 0,
+      tax_included: false,
+      total: price + charge,
+      zone: {
+        id: "preview",
+        code: "preview",
+        name: (inside ? fees?.insideName : fees?.outsideName) ?? "",
+        min_days: 0,
+        max_days: 0,
+        free_shipping_threshold: null,
+      },
+      coupon: null,
+      coupon_error: null,
+      errors: [],
+    };
+  };
 
   return (
     <div className="space-y-5">
@@ -365,41 +408,44 @@ export function LandingOrder({
             : undefined
         }
         className={cn(
-          "rounded-xl bg-white p-1 text-foreground",
+          "lp-checkout rounded-xl bg-white p-1 text-foreground",
           ctaBgColor &&
             "[&_button[type=submit]]:bg-[var(--lp-cta-bg)] [&_button[type=submit]]:text-[var(--lp-cta-text)] [&_button[type=submit]]:hover:opacity-90",
         )}
       >
         {preview ? (
-          <div className="space-y-4">
-            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-              Preview only. The order form appears here on the live page.
+          <p className="mb-3 rounded-lg border border-dashed p-2 text-center text-xs text-muted-foreground">
+            Preview: you can try the form, but no order is placed.
+          </p>
+        ) : null}
+        <UiTextProvider {...uiText} deliveryTime={showDeliveryTime && !preview ? uiText.deliveryTime : ""}>
+          {placed || !heading ? null : (
+            <h2 data-co="heading" className={CHECKOUT_HEADING}>
+              {heading}
+            </h2>
+          )}
+          {placed || !design?.description ? null : (
+            <p data-co="text" className="mb-4 text-center text-sm whitespace-pre-line">
+              {design.description}
             </p>
-            {fees ? (
-              <div inert className="p-3">
-                <AddressFields value={PREVIEW_ADDRESS} onChange={() => {}} simple fees={fees} landing={texts} />
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <UiTextProvider {...uiText} deliveryTime={showDeliveryTime ? uiText.deliveryTime : ""}>
-            {placed ? null : <h2 className={CHECKOUT_HEADING}>চেকআউট</h2>}
-            <CheckoutForm
-              items={[
-                { variant_id: activeVariant.id, quantity: qty, landing: slug, ...(chosen ? { pack: chosen.id } : {}) },
-              ]}
-              onQuantity={chosen ? undefined : (_, q) => setQty(Math.max(1, Math.min(max, q)))}
-              methods={methods}
-              fees={fees}
-              source={`landing:${slug}`}
-              summaryPosition="inline"
-              stayOnPage
-              landing={texts}
-              started={started}
-              onPlaced={() => setPlaced(true)}
-            />
-          </UiTextProvider>
-        )}
+          )}
+          <CheckoutForm
+            items={[
+              { variant_id: activeVariant.id, quantity: qty, landing: slug, ...(chosen ? { pack: chosen.id } : {}) },
+            ]}
+            onQuantity={chosen ? undefined : (_, q) => setQty(Math.max(1, Math.min(max, q)))}
+            methods={methods}
+            fees={fees}
+            source={`landing:${slug}`}
+            summaryPosition="inline"
+            stayOnPage
+            landing={texts}
+            started={started}
+            onPlaced={() => setPlaced(true)}
+            design={design}
+            preview={preview ? previewQuote : undefined}
+          />
+        </UiTextProvider>
       </div>
     </div>
   );

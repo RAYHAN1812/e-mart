@@ -8,7 +8,7 @@ import { LandingView } from "@/components/landing/landing-view";
 import { RefreshAt } from "@/components/landing/refresh-at";
 import { requirePermission } from "@/lib/auth/session";
 import { getBrand } from "@/lib/brand/get-brand";
-import { getProductBySlug, getReviews } from "@/lib/catalog/queries";
+import { getProductBySlug, getProductForStaff, getReviews } from "@/lib/catalog/queries";
 import { deliveryFees, enabledPaymentMethods } from "@/lib/checkout/server";
 import { publicEnv } from "@/lib/env";
 import { currentTimeMs, nextChange, resolveLayout, sectionLive } from "@/lib/landing/layout";
@@ -30,6 +30,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/lp/
   const { seo, hero } = lp.config;
   const plainTitle = stripRichText(hero.title_html) || lp.headline;
   const description = seo.meta_description || stripRichText(hero.subtitle_html) || lp.subheadline || plainTitle;
+  const shareText = seo.og_description || description;
   const picture = mediaUrl(seo.og_image_path || lp.hero_image_path, "site-media");
   const url = `${site}/lp/${lp.slug}`;
   return {
@@ -42,11 +43,18 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/lp/
       : undefined,
     openGraph: {
       title: seo.og_title || plainTitle,
-      description,
+      description: shareText,
+      type: "website",
+      siteName: (await getBrand()).name,
       url,
       images: picture ? [picture] : undefined,
     },
-    twitter: { card: picture ? "summary_large_image" : "summary", title: seo.og_title || plainTitle, description },
+    twitter: {
+      card: picture ? "summary_large_image" : "summary",
+      title: seo.og_title || plainTitle,
+      description: shareText,
+      images: picture ? [picture] : undefined,
+    },
   };
 }
 
@@ -64,10 +72,12 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
   const preview = (await searchParams).preview === "1";
   if (preview) await requirePermission("marketing.write");
   const lp = preview ? await getLandingPagePreview(slug) : await getLandingPage(slug);
-  if (!lp?.product || lp.product.status !== "active") notFound();
+  // A product still being prepared shows in the staff preview only; for visitors its page does not exist.
+  const draftProduct = preview && lp?.product?.status === "draft";
+  if (!lp?.product || (lp.product.status !== "active" && !draftProduct)) notFound();
 
   const [product, brand, methods, fees, trackingIds] = await Promise.all([
-    getProductBySlug(lp.product.slug),
+    draftProduct ? getProductForStaff(lp.product.slug) : getProductBySlug(lp.product.slug),
     getBrand(),
     enabledPaymentMethods(),
     deliveryFees(),
@@ -134,6 +144,7 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
       {preview ? (
         <p className="bg-amber-100 px-4 py-2 text-center text-sm font-medium text-amber-950" role="status">
           Preview of the saved draft. Visitors can’t see this until it is published, and ordering is off here.
+          {draftProduct ? " The product is still a draft too: set it to Active before you publish the page." : null}
         </p>
       ) : (
         <RefreshAt at={nextChange(cfg, now)} />
@@ -165,6 +176,8 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
             ctaTextColor={cfg.theme.cta_text_color}
             priceNote={cfg.sections.price_note}
             showDeliveryTime={cfg.sections.show_delivery_time}
+            design={cfg.checkout}
+            picture={product.images[0]?.storage_path}
             preview={preview}
           />
         }

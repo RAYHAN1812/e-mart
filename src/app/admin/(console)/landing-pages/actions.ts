@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getProductBySlug, getReviews } from "@/lib/catalog/queries";
+import { getProductBySlug, getProductForStaff, getReviews } from "@/lib/catalog/queries";
 import type { ProductCardRow, Review } from "@/lib/catalog/types";
 import {
   landingConfigSchema,
@@ -146,6 +146,7 @@ async function pageContent(v: Input): Promise<{ row: Record<string, unknown> } |
     ...v.config.layout.sections.flatMap((x): [Record<string, unknown>, string][] => [
       [x, "image_path"],
       [x.style, "bg_image_path"],
+      ...x.items.map((i): [Record<string, unknown>, string] => [i, "image_path"]),
     ]),
     [v.config.hero.style, "bg_image_path"],
   ];
@@ -336,6 +337,8 @@ export type PreviewProductDetail = {
   rating_count: number;
   /** Stock per variant id. */
   available: Record<string, number>;
+  /** The product's own specifications, to copy into a section. */
+  specs: { label: string; value: string }[];
   reviews: Review[];
 };
 
@@ -345,8 +348,11 @@ export async function previewProduct(productId: string): Promise<PreviewProductD
   if (!uuid.safeParse(productId).success) return null;
   const db = await createSupabaseServerClient();
   const { data: row } = await db.from("products").select("slug, status").eq("id", productId).maybeSingle();
-  if (row?.status !== "active") return null;
-  const [p, reviews] = await Promise.all([getProductBySlug(row.slug), getReviews(productId)]);
+  if (!row || !["active", "draft"].includes(row.status)) return null;
+  const [p, reviews] = await Promise.all([
+    row.status === "active" ? getProductBySlug(row.slug) : getProductForStaff(row.slug),
+    getReviews(productId),
+  ]);
   if (!p) return null;
   return {
     id: p.id,
@@ -355,6 +361,7 @@ export async function previewProduct(productId: string): Promise<PreviewProductD
     rating_avg: p.rating_avg,
     rating_count: p.rating_count,
     available: Object.fromEntries(p.variants.map((v) => [v.id, v.available])),
+    specs: p.specs.map(({ label, value }) => ({ label, value })),
     reviews,
   };
 }

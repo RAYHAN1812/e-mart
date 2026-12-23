@@ -32,7 +32,8 @@ recently viewed list and unsent checkout (what was typed, `sm.form.v1`: forgotte
 - **WhatsApp or the phone network:** the text of an order message, when a staff member sends one from their own phone. The
   text is in Admin > Settings > Notifications.
 - **Supabase** (database, Singapore) and **Vercel** (website) keep and carry the data for the shop.
-- **Google Tag Manager and Meta:** only after the visitor accepts, and only product, price and order number.
+- **Google Tag Manager and Meta:** only after the visitor accepts, and only product, price and order number, plus the browser
+  name and Meta's own cookie ids when the server reports to Meta.
 
 ## Rules for staff
 

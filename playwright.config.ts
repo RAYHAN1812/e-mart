@@ -19,7 +19,7 @@ export default defineConfig({
     // The landing page editor is one shared record: a second run beside the first would clear its pages.
     {
       name: "mobile",
-      testIgnore: ["settings.spec.ts", "landing.spec.ts", "home-page.spec.ts"],
+      testIgnore: ["settings.spec.ts", "landing.spec.ts", "landing-builder.spec.ts", "home-page.spec.ts"],
       use: { ...devices["Pixel 7"] },
     },
     // Changes settings the whole shop uses, so it runs alone after the others. By itself: --project=settings --no-deps

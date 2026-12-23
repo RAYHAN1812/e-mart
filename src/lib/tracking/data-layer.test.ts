@@ -85,3 +85,12 @@ describe("consent", () => {
     expect(commands()[0][2]).toMatchObject({ ad_storage: "granted", analytics_storage: "granted" });
   });
 });
+
+it("gives every event but the purchase its own id, so ad tools can match browser and server", () => {
+  (window as W).dataLayer = [];
+  track("add_to_cart", [item], { key: "a1" });
+  track("add_to_cart", [item], { key: "a2" });
+  const ids = (window as W).dataLayer!.filter((e) => e.event === "add_to_cart").map((e) => e.event_id);
+  expect(new Set(ids).size).toBe(2);
+  expect(ids.every((x) => typeof x === "string" && x.length > 5)).toBe(true);
+});

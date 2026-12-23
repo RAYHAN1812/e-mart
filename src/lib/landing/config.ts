@@ -38,6 +38,14 @@ export const FEATURE_ICONS = [
   "leaf",
   "badge-percent",
   "refresh",
+  "undo",
+  "headphones",
+  "cart",
+  "edit",
+  "phone",
+  "home",
+  "wallet",
+  "gift",
   "tick",
   "none",
 ] as const;
@@ -220,12 +228,53 @@ const textStylesSchema = z.record(z.string().regex(/^[a-z_]{2,30}$/), elementSty
 /** Sections the page can show. The order form and the hero cannot be removed. */
 export const BUILTIN_SECTIONS = ["media", "trust", "features", "showcase", "description", "reviews", "faq"] as const;
 /** Sections staff add themselves, as many as they like. */
-export const CUSTOM_SECTIONS = ["text", "image", "products"] as const;
+export const CUSTOM_SECTIONS = [
+  "text",
+  "image",
+  "products",
+  "specs",
+  "box",
+  "steps",
+  "compare",
+  "cards",
+  "split",
+  "video",
+] as const;
 export const SECTION_TYPES = [...BUILTIN_SECTIONS, "order", ...CUSTOM_SECTIONS] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 export const isCustomSection = (t: SectionType) => (CUSTOM_SECTIONS as readonly string[]).includes(t);
 
 const columns = (max: number) => z.coerce.number().int().min(1).max(max).nullable().default(null);
+
+const px = (min: number, max: number) => z.coerce.number().int().min(min).max(max).nullable().default(null);
+export const IMAGE_RATIOS = ["1/1", "4/3", "3/4", "3/2", "16/9", "9/16", "21/9"] as const;
+
+/** Spacing, picture, button and colours of one section on one kind of screen. null keeps the page's own look. */
+export const deviceLookSchema = z.object({
+  pad_top: px(0, 240),
+  pad_bottom: px(0, 240),
+  pad_side: px(0, 160),
+  margin_top: px(0, 240),
+  margin_bottom: px(0, 240),
+  /** Space between the parts of the section, and between its cards. */
+  gap: px(0, 120),
+  content_width: px(280, 1600),
+  align: z.enum(["left", "center", "right"]).nullable().default(null),
+  /** Picture width in percent of its place, height in pixels. */
+  img_width: px(10, 100),
+  img_height: px(40, 1200),
+  img_ratio: z.enum(IMAGE_RATIOS).nullable().default(null),
+  img_fit: z.enum(["cover", "contain"]).nullable().default(null),
+  img_position: z.enum(["left", "center", "right", "top", "bottom"]).nullable().default(null),
+  btn_size: z.enum(["small", "medium", "large"]).nullable().default(null),
+  btn_width: z.enum(["auto", "half", "full"]).nullable().default(null),
+  btn_shape: z.enum(["square", "rounded", "pill"]).nullable().default(null),
+  btn_align: z.enum(["left", "center", "right"]).nullable().default(null),
+  bg_color: optionalHex,
+  text_color: optionalHex,
+});
+export type DeviceLook = z.infer<typeof deviceLookSchema>;
+export const DEFAULT_DEVICE_LOOK: DeviceLook = deviceLookSchema.parse({});
 
 /** Look of one section. Every value is optional; empty keeps the page's own look. */
 export const sectionStyleSchema = z.object({
@@ -246,6 +295,9 @@ export const sectionStyleSchema = z.object({
   cols_desktop: columns(6),
   /** Colour of the section's own button. Empty follows the page's order button. */
   button_bg: optionalHex,
+  /** Own values for phones and for larger screens; they win over the settings above. */
+  mobile: deviceLookSchema.default(DEFAULT_DEVICE_LOOK),
+  desktop: deviceLookSchema.default(DEFAULT_DEVICE_LOOK),
 });
 export type SectionStyle = z.infer<typeof sectionStyleSchema>;
 export const DEFAULT_SECTION_STYLE: SectionStyle = {
@@ -262,13 +314,73 @@ export const DEFAULT_SECTION_STYLE: SectionStyle = {
   cols_tablet: null,
   cols_desktop: null,
   button_bg: null,
+  mobile: DEFAULT_DEVICE_LOOK,
+  desktop: DEFAULT_DEVICE_LOOK,
 };
 
 /** Where a product block takes its products from. Every source is real shop data. */
 export const PRODUCT_SOURCES = ["featured", "best", "newest", "related", "sale", "picked"] as const;
 export type ProductSource = (typeof PRODUCT_SOURCES)[number];
 
+/** A video the page can show: YouTube or Facebook. */
+const videoLink = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => !v || buildVideoEmbedUrl(v) !== null, "Use a YouTube or Facebook video link");
+
 const imageSize = z.coerce.number().int().min(1).max(20000).nullable().default(null);
+
+export const MAX_SECTIONS = 40;
+export const MAX_ITEMS = 100;
+export const MAX_COMPARE_COLUMNS = 6;
+/** One row, card, step or thing in the box. Which fields show depends on the kind of section. */
+export const sectionItemSchema = z.object({
+  id: z.string().min(1).max(60),
+  icon: z.enum(FEATURE_ICONS).catch("none").default("none"),
+  title: z.string().trim().max(160).default(""),
+  text: z.string().trim().max(800).default(""),
+  /** Specifications: the value and its optional unit. */
+  value: z.string().trim().max(200).default(""),
+  unit: z.string().trim().max(30).default(""),
+  /** What's in the box: how many of it. */
+  quantity: z.coerce.number().int().min(1).max(999).nullable().default(null),
+  image_path: safeMediaPath.default(""),
+  image_alt: z.string().trim().max(200).default(""),
+  image_w: imageSize,
+  image_h: imageSize,
+  /** How to use: a YouTube or Facebook video for this step. */
+  video_url: videoLink.default(""),
+});
+export type SectionItem = z.infer<typeof sectionItemSchema>;
+
+export const compareSchema = z.object({
+  columns: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(60),
+        label: z.string().trim().max(80).default(""),
+        highlight: z.boolean().default(false),
+      }),
+    )
+    .max(MAX_COMPARE_COLUMNS)
+    .default([]),
+  rows: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(60),
+        label: z.string().trim().max(120).default(""),
+        /** One text per column, in the order of the columns. "yes" and "no" are drawn as signs. */
+        cells: z.array(z.string().trim().max(200)).max(MAX_COMPARE_COLUMNS).default([]),
+      }),
+    )
+    .max(60)
+    .default([]),
+});
+export type CompareTable = z.infer<typeof compareSchema>;
+
+export const SECTION_VARIANTS = ["auto", "table", "cards", "left", "right", "full", "numbers", "icons"] as const;
+export type SectionVariant = (typeof SECTION_VARIANTS)[number];
 
 export const layoutSectionSchema = z.object({
   id: z.string().min(1).max(60),
@@ -299,6 +411,12 @@ export const layoutSectionSchema = z.object({
   image_h: imageSize,
   button_label: z.string().trim().max(60).optional().default(""),
   button_url: safeLink.optional().default(""),
+  /** Rows, cards, steps or things in the box. */
+  items: z.array(sectionItemSchema).max(MAX_ITEMS).default([]),
+  compare: compareSchema.default({ columns: [], rows: [] }),
+  /** Which of the section's own layouts is used, for example table or cards. */
+  variant: z.enum(SECTION_VARIANTS).catch("auto").default("auto"),
+  video_url: videoLink.default(""),
   text_styles: textStylesSchema,
 });
 export type LayoutSection = z.infer<typeof layoutSectionSchema>;
@@ -407,6 +525,8 @@ export const seoSchema = z.object({
   meta_description: z.string().trim().max(300).optional().default(""),
   /** Title and picture used when the link is shared. Empty uses the hero title and picture. */
   og_title: z.string().trim().max(120).optional().default(""),
+  /** Empty uses the description for search engines. */
+  og_description: z.string().trim().max(300).optional().default(""),
   og_image_path: safeMediaPath.optional().default(""),
   /** Off keeps the page out of search results, the right choice for a copy of a product page made for ads. */
   index: z.boolean().default(false),
@@ -416,6 +536,7 @@ export const seoSchema = z.object({
 export const DEFAULT_SEO: z.infer<typeof seoSchema> = {
   meta_description: "",
   og_title: "",
+  og_description: "",
   og_image_path: "",
   index: false,
   canonical: "self",
@@ -451,6 +572,93 @@ export const DEFAULT_DELIVERY: LandingDelivery = {
   free_text: "ফ্রি ডেলিভারি",
   note: "",
 };
+
+/** The parts of the order form, in the order they can be put in. */
+export const CHECKOUT_FIELDS = ["name", "phone", "email", "address", "area", "note"] as const;
+export type CheckoutField = (typeof CHECKOUT_FIELDS)[number];
+const checkoutText = (max: number, text: string) => z.string().trim().max(max).catch(text).default(text);
+const checkoutPx = (min: number, max: number) =>
+  z.coerce.number().int().min(min).max(max).nullable().catch(null).default(null);
+const checkoutColor = hexColor.nullable().catch(null).default(null);
+const checkoutDevice = z.object({
+  padding: checkoutPx(0, 60),
+  field_gap: checkoutPx(4, 60),
+  /** 16 px and up: smaller boxes make phones zoom in when they are tapped. */
+  input_size: checkoutPx(16, 28),
+  input_height: checkoutPx(44, 80),
+  label_size: checkoutPx(12, 28),
+  heading_size: checkoutPx(14, 60),
+  button_size: checkoutPx(14, 32),
+  button_height: checkoutPx(44, 88),
+  align: z.enum(["left", "center", "right"]).nullable().catch(null).default(null),
+});
+export type CheckoutDevice = z.infer<typeof checkoutDevice>;
+/**
+ * Look and wording of the order form on this page. It never changes what is charged or how an order is placed. A blank
+ * text is not shown; name, phone, address and delivery area are always asked for, because an order needs them.
+ */
+export const checkoutSchema = z.object({
+  heading: checkoutText(80, "চেকআউট"),
+  description: checkoutText(400, ""),
+  name_label: checkoutText(80, "আপনার নাম"),
+  name_placeholder: checkoutText(120, "আপনার সম্পূর্ণ নাম লিখুন"),
+  phone_label: checkoutText(80, "আপনার মোবাইল নম্বর"),
+  phone_placeholder: checkoutText(120, "১১ ডিজিটের মোবাইল নম্বর লিখুন"),
+  email_label: checkoutText(80, "ইমেইল (ঐচ্ছিক)"),
+  email_placeholder: checkoutText(120, "you@example.com"),
+  address_label: checkoutText(80, "আপনার ঠিকানা"),
+  address_placeholder: checkoutText(160, "বাড়ি নম্বর, রাস্তা, মহল্লা, কাছাকাছি পরিচিত স্থান"),
+  area_label: checkoutText(80, "ডেলিভারি এলাকা"),
+  note_label: checkoutText(80, "ডেলিভারি নোট (ঐচ্ছিক)"),
+  note_placeholder: checkoutText(120, "ডেলিভারি নিয়ে কোনো নির্দেশনা থাকলে লিখুন"),
+  summary_title: checkoutText(80, "অর্ডার সারাংশ"),
+  /** Help about delivery and payment, above the order button. */
+  instructions: checkoutText(400, ""),
+  /** The button that places the order. It always needs a text. */
+  button_text: z
+    .string()
+    .trim()
+    .min(1, "Write a text for the button that places the order")
+    .max(60)
+    .catch("অর্ডার নিশ্চিত করুন")
+    .default("অর্ডার নিশ্চিত করুন"),
+  button_total: z.boolean().catch(true).default(true),
+  show_email: z.boolean().catch(false).default(false),
+  show_note: z.boolean().catch(true).default(true),
+  order: z
+    .array(z.enum(CHECKOUT_FIELDS))
+    .catch([...CHECKOUT_FIELDS])
+    .default([...CHECKOUT_FIELDS])
+    // Every field once, whatever was saved.
+    .transform((list) => [...new Set([...list, ...CHECKOUT_FIELDS])]),
+  /** Where the order summary stands on larger screens. */
+  desktop_layout: z.enum(["stack", "side"]).catch("stack").default("stack"),
+  font: z.enum(TYPO_FONT_IDS).nullable().catch(null).default(null),
+  form_bg: checkoutColor,
+  text_color: checkoutColor,
+  input_bg: checkoutColor,
+  input_text: checkoutColor,
+  input_border: checkoutColor,
+  border_width: checkoutPx(0, 4),
+  radius: checkoutPx(0, 32),
+  button_bg: checkoutColor,
+  button_color: checkoutColor,
+  button_radius: checkoutPx(0, 44),
+  mobile: checkoutDevice.default(checkoutDevice.parse({})),
+  desktop: checkoutDevice.default(checkoutDevice.parse({})),
+});
+export type LandingCheckout = z.infer<typeof checkoutSchema>;
+export const DEFAULT_CHECKOUT: LandingCheckout = checkoutSchema.parse({});
+
+/** The order bar at the bottom of a phone screen, and the round WhatsApp button. */
+export const barSchema = z.object({
+  show_name: z.boolean().default(true),
+  show_price: z.boolean().default(true),
+  show_whatsapp: z.boolean().default(true),
+  /** Uses the WhatsApp number of the hero; without one there is no button. */
+  whatsapp_float: z.enum(["off", "left", "right"]).default("off"),
+});
+export const DEFAULT_BAR: z.infer<typeof barSchema> = barSchema.parse({});
 
 export const landingConfigSchema = z.object({
   /**
@@ -556,10 +764,13 @@ export const landingConfigSchema = z.object({
         .default("")
         .transform((v) => sanitizeRichText(v, 1500)),
       images: z.array(showcaseImageSchema).max(20).default([]),
+      /** Tapping a picture opens it large. */
+      zoom: z.boolean().default(true),
     })
     .default({
       title_html: "",
       images: [],
+      zoom: true,
     }),
   trust: z
     .object({
@@ -631,9 +842,11 @@ export const landingConfigSchema = z.object({
   /** Style per element key (see TYPO_ELEMENTS). Unknown keys are dropped. */
   typography: z.record(z.string(), elementStyleSchema).default({}),
   /** Order of the page sections. Empty means the standard order. */
-  layout: z.object({ sections: z.array(layoutSectionSchema).max(24).default([]) }).default({ sections: [] }),
+  layout: z.object({ sections: z.array(layoutSectionSchema).max(MAX_SECTIONS).default([]) }).default({ sections: [] }),
   banners: z.object({ items: z.array(bannerSchema).max(10).default([]) }).default({ items: [] }),
   offers: z.object({ items: z.array(offerSchema).max(30).default([]) }).default({ items: [] }),
+  checkout: checkoutSchema.default(DEFAULT_CHECKOUT),
+  bar: barSchema.default(DEFAULT_BAR),
   /** Text shown on this landing page instead of the product's own. Orders still record the real product. */
   overrides: z
     .object({
@@ -692,6 +905,7 @@ export function defaultLandingConfig(): LandingConfig {
     showcase: {
       title_html: "পণ্যের ছবি ও বিস্তারিত দেখুন",
       images: [],
+      zoom: true,
     },
     trust: {
       enabled: true,
@@ -730,6 +944,8 @@ export function defaultLandingConfig(): LandingConfig {
     layout: { sections: [] },
     banners: { items: [] },
     offers: { items: [] },
+    checkout: structuredClone(DEFAULT_CHECKOUT),
+    bar: { ...DEFAULT_BAR },
     overrides: { product_name: "", short_description: "" },
   };
 }
@@ -815,9 +1031,11 @@ export function normalizeLandingConfig(
     },
     // One bad entry is dropped on its own; it never resets the rest of the page's settings.
     typography: cleanTypography(obj.typography),
-    layout: { sections: cleanList(isObj(obj.layout) ? obj.layout.sections : null, layoutSectionSchema, 24) },
+    layout: { sections: cleanList(isObj(obj.layout) ? obj.layout.sections : null, layoutSectionSchema, MAX_SECTIONS) },
     banners: { items: cleanList(isObj(obj.banners) ? obj.banners.items : null, bannerSchema, 10) },
     offers: { items: cleanList(isObj(obj.offers) ? obj.offers.items : null, offerSchema, 30) },
+    checkout: checkoutSchema.safeParse(isObj(obj.checkout) ? obj.checkout : {}).data ?? base.checkout,
+    bar: barSchema.safeParse(isObj(obj.bar) ? obj.bar : {}).data ?? base.bar,
     overrides: { ...base.overrides, ...(isObj(obj.overrides) ? obj.overrides : {}) },
   };
   const parsed = landingConfigSchema.safeParse(merged);

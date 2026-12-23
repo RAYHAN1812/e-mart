@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cleanStyles } from "./text-style";
 import type { Category, ProductCardRow, ProductDetail, ProductFilters, Review } from "./types";
 
@@ -141,7 +142,22 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
   cacheLife("catalog");
   cacheTag(CATALOG_TAG, `product:${slug}`);
   const db = createSupabasePublicClient();
-  if (!db) return null;
+  return db ? readProduct(db, slug, false) : null;
+}
+
+/**
+ * A product as its page would show it, also while it is a draft. For staff previews only: it is read with the signed-in
+ * person's own session, so row-level security hides drafts from everyone else, and it is never cached.
+ */
+export async function getProductForStaff(slug: string): Promise<ProductDetail | null> {
+  return readProduct(await createSupabaseServerClient(), slug, true);
+}
+
+async function readProduct(
+  db: NonNullable<ReturnType<typeof createSupabasePublicClient>>,
+  slug: string,
+  drafts: boolean,
+): Promise<ProductDetail | null> {
   const { data } = await db
     .from("products")
     .select(
@@ -154,7 +170,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
        specs:product_specs(group_name,label,value,position)`,
     )
     .eq("slug", slug)
-    .eq("status", "active")
+    .in("status", drafts ? ["active", "draft"] : ["active"])
     .maybeSingle()
     .throwOnError();
   if (!data) return null;

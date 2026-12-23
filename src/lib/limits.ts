@@ -20,6 +20,7 @@ export const LIMITS = {
   "track-phone": { max: 20, seconds: 3600, label: "Order tracking lookups for one phone number" },
   "track-order": { max: 20, seconds: 3600, label: "Order tracking lookups for one order number" },
   "api-ip": { max: 200, seconds: 10, label: "Search and product list requests from one network" },
+  "meta-ip": { max: 600, seconds: 600, label: "Meta ad events from one network" },
   review: { max: 5, seconds: 3600, label: "Reviews from one account" },
   "newsletter-ip": { max: 30, seconds: 3600, label: "Newsletter sign-ups from one network" },
   media: { max: 600, seconds: 3600, label: "Pictures added by one staff member" },

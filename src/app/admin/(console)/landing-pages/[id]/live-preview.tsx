@@ -266,6 +266,9 @@ export function LandingLivePreview({
                         priceNote={cfg.sections.price_note}
                         fees={landingFees(fees, cfg.delivery)}
                         delivery={cfg.delivery}
+                        product={{ id: productId, name }}
+                        picture={own?.images[0]?.storage_path ?? product?.image_path}
+                        design={cfg.checkout}
                         preview
                       />
                     ) : (

@@ -11,7 +11,16 @@ export type ShowcaseMediaItem = {
 };
 
 /** Interactive product showcase gallery with click-to-zoom lightbox and keyboard navigation. */
-export function ShowcaseGallery({ images, cardBg }: { images: ShowcaseMediaItem[]; cardBg?: string }) {
+export function ShowcaseGallery({
+  images,
+  cardBg,
+  zoom = true,
+}: {
+  images: ShowcaseMediaItem[];
+  cardBg?: string;
+  /** false: the pictures only stand there, tapping them does nothing. */
+  zoom?: boolean;
+}) {
   const [active, setActive] = useState<number | null>(null);
 
   const prev = useCallback(() => {
@@ -52,10 +61,11 @@ export function ShowcaseGallery({ images, cardBg }: { images: ShowcaseMediaItem[
           <figure key={`${img.url}-${i}`} className="min-w-0">
             <button
               type="button"
+              disabled={!zoom}
               onClick={() => setActive(i)}
-              className="group relative block aspect-square w-full overflow-hidden rounded-xl border border-black/10 transition-transform hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="lp-media group relative block aspect-square w-full overflow-hidden rounded-xl border border-black/10 transition-transform focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none enabled:hover:-translate-y-0.5 enabled:hover:shadow-md"
               style={{ backgroundColor: cardBg || "#FFFFFF" }}
-              aria-label={`View image ${i + 1}: ${img.alt}`}
+              aria-label={zoom ? `View image ${i + 1}: ${img.alt}` : undefined}
             >
               <Image
                 src={img.url}
@@ -65,9 +75,11 @@ export function ShowcaseGallery({ images, cardBg }: { images: ShowcaseMediaItem[
                 className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-105"
                 loading="lazy"
               />
-              <span className="pointer-events-none absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100">
-                <ZoomIn className="size-3.5" aria-hidden />
-              </span>
+              {zoom ? (
+                <span className="pointer-events-none absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                  <ZoomIn className="size-3.5" aria-hidden />
+                </span>
+              ) : null}
             </button>
             {img.caption ? (
               <figcaption data-part="item_text" className="mt-1.5 text-center text-sm break-words">

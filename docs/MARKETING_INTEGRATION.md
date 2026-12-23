@@ -12,19 +12,21 @@ GTM Consent Mode v2 defaults are `denied`.
 
 ## Meta Pixel + Conversions API
 
-| Event            | Browser (Pixel)       | Server (CAPI)                                                            |
-| ---------------- | --------------------- | ------------------------------------------------------------------------ |
-| PageView         | every page            | —                                                                        |
-| ViewContent      | product page          | yes                                                                      |
-| AddToCart        | add to cart           | yes                                                                      |
-| InitiateCheckout | checkout opened       | yes                                                                      |
-| AddPaymentInfo   | payment method chosen | yes                                                                      |
-| Purchase         | confirmation page     | yes, from the server after the order is placed (COD) or payment verified |
+| Event            | Browser (Pixel)  | Server (Conversions API)                              |
+| ---------------- | ---------------- | ----------------------------------------------------- |
+| PageView         | every page       | no                                                    |
+| ViewContent      | product, landing | yes                                                   |
+| AddToCart        | add to cart      | yes                                                   |
+| InitiateCheckout | checkout started | yes                                                   |
+| Purchase         | order saved      | yes, looked up in the database with the order's token |
 
-- Both sides send the same `event_id` (`{order number}` for Purchase, a UUID otherwise), so Meta deduplicates.
-- Server events include hashed (SHA-256) phone and email, `fbp`/`fbc` cookies, IP and user agent. No raw personal data.
-- Env: `NEXT_PUBLIC_META_PIXEL_ID`, `META_CAPI_ACCESS_TOKEN` (server only), optional `META_TEST_EVENT_CODE` for staging.
-- Values are in BDT, from the server's order totals, never from the browser.
+- Both sides send the same event id (the order number for Purchase, a UUID otherwise), so Meta counts them once.
+- The server half (`src/app/api/meta-event`) is off until `NEXT_PUBLIC_META_PIXEL_ID` and `META_CAPI_ACCESS_TOKEN` are both
+  set. `META_TEST_EVENT_CODE` is optional, for Meta's Test events screen only.
+- Server events hold products, the browser name and Meta's own `_fbp`/`_fbc` cookies: no name, phone, email, address or IP.
+- Sale amounts come from the saved order. The other server events carry no amount.
+- **With Google Tag Manager** the Pixel lives in GTM. Give its Meta tags the Event ID `event_id` from the dataLayer, and for
+  Purchase `ecommerce.transaction_id`, before adding the access token. Without that Meta counts each event twice.
 
 ## Google
 
