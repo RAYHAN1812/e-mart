@@ -200,13 +200,19 @@ export async function saveOrderEdit(_: ActionState, form: FormData): Promise<Act
   const next = lines.map((l) => {
     const it = byId.get(l.id)!;
     const v = l.variant_id ? vmap.get(l.variant_id)! : null;
-    const lineTotal = l.unit_price * l.quantity;
+    const same = l.variant_id === (it.variant_id ?? "");
+    // An untouched line keeps its total: a pack price needn't divide evenly by its quantity.
+    const lineTotal =
+      l.unit_price === Number(it.unit_price) && l.quantity === it.quantity
+        ? Number(it.line_total)
+        : l.unit_price * l.quantity;
     return {
       id: l.id,
       old: it,
       variant_id: l.variant_id || null,
-      variant_title: v ? (v.title as string) : (it.variant_title as string | null),
-      sku: v ? String(v.sku) : (it.sku as string | null),
+      // The name of the pack the customer chose stays until staff choose another option.
+      variant_title: v && !same ? (v.title as string) : (it.variant_title as string | null),
+      sku: v && !same ? String(v.sku) : (it.sku as string | null),
       unit_price: l.unit_price,
       quantity: l.quantity,
       line_total: lineTotal,

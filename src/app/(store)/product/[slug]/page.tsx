@@ -176,6 +176,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
           productName={product.name}
           whatsappStyle={product.text_style.whatsapp_label}
           messengerStyle={product.text_style.messenger_label}
+          buttons={ui.buttons}
           className="max-lg:hidden"
         />
       ) : null}

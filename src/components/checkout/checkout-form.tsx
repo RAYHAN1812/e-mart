@@ -18,7 +18,7 @@ import { useUiText } from "@/components/ui-settings-provider";
 
 const offlineText = "ইন্টারনেট সংযোগে সমস্যা হয়েছে। আপনার তথ্য ঠিক আছে, আবার অর্ডার বাটনে চাপুন।";
 
-type Item = { variant_id: string; quantity: number; landing?: string };
+type Item = { variant_id: string; quantity: number; landing?: string; pack?: string };
 
 const methodLabel: Record<string, string> = {
   cod: "ক্যাশ অন ডেলিভারি",

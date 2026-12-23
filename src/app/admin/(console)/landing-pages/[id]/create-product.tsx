@@ -1,5 +1,4 @@
 "use client";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { pictureInput, PictureList, type Picture } from "@/components/admin/picture-list";
 import { Button } from "@/components/ui/button";
@@ -10,11 +9,9 @@ import { tryAction } from "@/lib/try-action";
 import { createLandingProduct, type LandingProductResult } from "../actions";
 import type { PreviewProduct } from "./live-preview";
 
-type Pkg = { label: string; description: string; price: string; compare: string; active: boolean };
 const fieldCls = "flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
-const newPkg = (label = ""): Pkg => ({ label, description: "", price: "", compare: "", active: true });
 
-/** Creates a catalog product from the landing-page editor, with its images and price packages. */
+/** Creates a catalog product from the landing-page editor, with its images and price. */
 export function CreateLandingProduct({
   categories,
   canWrite,
@@ -22,7 +19,7 @@ export function CreateLandingProduct({
 }: {
   categories: { id: string; name: string; depth?: number }[];
   canWrite: boolean;
-  onCreated: (p: PreviewProduct, defaultVariantId: string | null) => void;
+  onCreated: (p: PreviewProduct) => void;
 }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -33,42 +30,18 @@ export function CreateLandingProduct({
   const [uploading, setUploading] = useState(false);
   const [track, setTrack] = useState(false);
   const [stock, setStock] = useState("0");
-  const [pkgs, setPkgs] = useState<Pkg[]>([newPkg("1 Piece")]);
-  const [def, setDef] = useState(0);
+  const [price, setPrice] = useState("");
+  const [compare, setCompare] = useState("");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
-  const setPkg = (i: number, patch: Partial<Pkg>) =>
-    setPkgs((cur) => cur.map((p, j) => (j === i ? { ...p, ...patch } : p)));
-  const movePkg = (i: number, d: -1 | 1) => {
-    const j = i + d;
-    if (j < 0 || j >= pkgs.length) return;
-    setPkgs((cur) => {
-      const n = [...cur];
-      [n[i], n[j]] = [n[j]!, n[i]!];
-      return n;
-    });
-    setDef((cur) => (cur === i ? j : cur === j ? i : cur));
-  };
   const submit = () =>
     start(async () => {
       setError("");
-      const packages = [];
-      for (const [i, p] of pkgs.entries()) {
-        const price = parseTakaToPaisa(p.price);
-        const compare = parseTakaToPaisa(p.compare);
-        if (price === null || Number.isNaN(price))
-          return setError(`Package ${i + 1}: enter a price like 500 or 499.50.`);
-        if (Number.isNaN(compare)) return setError(`Package ${i + 1}: the previous price isn't a valid amount.`);
-        packages.push({
-          label: p.label,
-          description: p.description,
-          price,
-          compare_at: compare,
-          active: p.active,
-          is_default: i === def,
-        });
-      }
+      const amount = parseTakaToPaisa(price);
+      const before = parseTakaToPaisa(compare);
+      if (!amount) return setError("Enter a price like 500 or 499.50.");
+      if (Number.isNaN(before)) return setError("The previous price isn't a valid amount.");
       const send = createLandingProduct({
         name,
         description,
@@ -78,11 +51,11 @@ export function CreateLandingProduct({
         unused_files: uploaded.current.filter((path) => !pictures.some((x) => x.storage_path === path)),
         track_stock: track,
         stock: Number(stock) || 0,
-        packages,
+        packages: [{ label: "Default", price: amount, compare_at: before, is_default: true }],
       });
       const r: LandingProductResult = await tryAction(send);
       if (r.error || !r.product) return setError(r.error ?? "The product couldn't be created.");
-      onCreated(r.product, r.defaultVariantId ?? null);
+      onCreated(r.product);
     });
 
   const off = !canWrite || pending;
@@ -90,8 +63,7 @@ export function CreateLandingProduct({
     <div className="space-y-4 rounded-lg border bg-secondary/20 p-3.5">
       <p className="text-xs text-muted-foreground">
         This adds a real product to your catalog. The landing page can only go live while the product is Active. The
-        landing page then uses it. Prices are saved on the product&apos;s packages, so checkout, orders and analytics
-        read the same numbers.
+        page then uses it. To sell it in packs, write them yourself in “Packs and prices” after creating it.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1 sm:col-span-2">
@@ -152,106 +124,27 @@ export function CreateLandingProduct({
         />
       </fieldset>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label>Packages and prices (৳)</Label>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={off || pkgs.length >= 8}
-            onClick={() => setPkgs((c) => [...c, newPkg()])}
-          >
-            <Plus className="mr-1 size-3.5" />
-            Add package
-          </Button>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor="np-price">Price (৳) *</Label>
+          <Input
+            id="np-price"
+            inputMode="decimal"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            disabled={off}
+          />
         </div>
-        {pkgs.map((p, i) => (
-          <div key={i} className="space-y-2 rounded-lg border bg-background p-3">
-            <div className="grid gap-2 sm:grid-cols-4">
-              <Input
-                aria-label="Package label"
-                placeholder="Label (e.g. 2 Pieces)"
-                value={p.label}
-                onChange={(e) => setPkg(i, { label: e.target.value })}
-                disabled={off}
-              />
-              <Input
-                aria-label="Price"
-                inputMode="decimal"
-                placeholder="Price"
-                value={p.price}
-                onChange={(e) => setPkg(i, { price: e.target.value })}
-                disabled={off}
-              />
-              <Input
-                aria-label="Previous price"
-                inputMode="decimal"
-                placeholder="Previous price (optional)"
-                value={p.compare}
-                onChange={(e) => setPkg(i, { compare: e.target.value })}
-                disabled={off}
-              />
-              <Input
-                aria-label="Package note"
-                placeholder="Short note (optional)"
-                value={p.description}
-                onChange={(e) => setPkg(i, { description: e.target.value })}
-                disabled={off}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-4 text-xs">
-              <label className="flex items-center gap-1.5">
-                <input type="radio" name="np-default" checked={def === i} onChange={() => setDef(i)} disabled={off} />
-                Pre-selected
-              </label>
-              <label className="flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  checked={p.active}
-                  onChange={(e) => {
-                    setPkg(i, { active: e.target.checked });
-                    // The pre-selected package must be available: hand it to the first other available one.
-                    if (!e.target.checked && def === i) {
-                      const other = pkgs.findIndex((x, j) => j !== i && x.active);
-                      if (other >= 0) setDef(other);
-                    }
-                  }}
-                  disabled={off || (p.active && pkgs.filter((x) => x.active).length === 1)}
-                  title={
-                    p.active && pkgs.filter((x) => x.active).length === 1
-                      ? "At least one package must be available"
-                      : undefined
-                  }
-                />
-                Available
-              </label>
-              <button type="button" aria-label="Move up" onClick={() => movePkg(i, -1)} disabled={off || i === 0}>
-                <ArrowUp className="size-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="Move down"
-                onClick={() => movePkg(i, 1)}
-                disabled={off || i === pkgs.length - 1}
-              >
-                <ArrowDown className="size-4" />
-              </button>
-              <button
-                type="button"
-                aria-label="Remove package"
-                className="text-destructive"
-                disabled={off || pkgs.length === 1}
-                onClick={() => {
-                  setPkgs((c) => c.filter((_, j) => j !== i));
-                  setDef((d) => (d === i ? 0 : d > i ? d - 1 : d));
-                }}
-              >
-                <Trash2 className="size-4" />
-              </button>
-            </div>
-          </div>
-        ))}
+        <div className="space-y-1">
+          <Label htmlFor="np-compare">Previous price (৳, optional)</Label>
+          <Input
+            id="np-compare"
+            inputMode="decimal"
+            value={compare}
+            onChange={(e) => setCompare(e.target.value)}
+            disabled={off}
+          />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-4 text-sm">
@@ -261,7 +154,7 @@ export function CreateLandingProduct({
         </label>
         {track ? (
           <Input
-            aria-label="Stock per package"
+            aria-label="Stock"
             className="w-28"
             inputMode="numeric"
             value={stock}

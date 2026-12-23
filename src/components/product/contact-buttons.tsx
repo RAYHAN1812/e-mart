@@ -68,8 +68,8 @@ export function ContactButtons({
   const wa = whatsappStyle?.hidden ? null : whatsappLink(whatsapp, `Hello, I want to ask about: ${productName}`);
   const msgHref = messengerStyle?.hidden ? null : messenger;
   const shownPhone = displayPhone(whatsapp);
-  const waPrefix = whatsappStyle?.text || "WhatsApp Message";
-  const msgLabel = messengerStyle?.text || "মেসেজ করতে ক্লিক করুন";
+  const waPrefix = whatsappStyle?.text || (buttons ?? defaultUiSettings.buttons).whatsappLabel;
+  const msgLabel = messengerStyle?.text || (buttons ?? defaultUiSettings.buttons).messengerLabel;
   // Blank in Settings means: no call button.
   const callLabel = buttons ? buttons.callLabel : defaultUiSettings.buttons.callLabel;
   const callHref = phone ? telLink(phone) : null;
@@ -88,7 +88,7 @@ export function ContactButtons({
           }}
         >
           <WhatsAppIcon className="size-5 shrink-0" />
-          <span className="tabular">{shownPhone ? `${waPrefix}: ${shownPhone}` : waPrefix}</span>
+          <span className="tabular">{[waPrefix, shownPhone].filter(Boolean).join(": ")}</span>
         </a>
       ) : null}
       {msgHref ? (
@@ -103,7 +103,7 @@ export function ContactButtons({
           }}
         >
           <MessengerIcon className="size-5 shrink-0" />
-          <span lang={langOf(msgLabel)}>{msgLabel}</span>
+          {msgLabel ? <span lang={langOf(msgLabel)}>{msgLabel}</span> : <span className="sr-only">Messenger</span>}
         </a>
       ) : null}
       {callHref && callLabel ? (
@@ -130,6 +130,7 @@ export function ContactFloat({
   productName,
   whatsappStyle,
   messengerStyle,
+  buttons,
   className,
 }: Props & { className?: string }) {
   const wa = whatsappStyle?.hidden ? null : whatsappLink(whatsapp, `Hello, I want to ask about: ${productName}`);
@@ -152,6 +153,7 @@ export function ContactFloat({
           aria-label="Chat on WhatsApp"
           title="Chat on WhatsApp"
           className={cn(base, "bg-gradient-to-br from-[#1B8A3B] to-[#25D366]")}
+          style={buttonColors(buttons?.whatsapp)}
         >
           <WhatsAppIcon className="size-5 sm:size-6" />
         </a>
@@ -164,6 +166,7 @@ export function ContactFloat({
           aria-label="Chat on Messenger"
           title="Chat on Messenger"
           className={cn(base, "bg-gradient-to-br from-[#006AFF] via-[#8E2DE2] to-[#E9407A]")}
+          style={buttonColors(buttons?.messenger)}
         >
           <MessengerIcon className="size-5 sm:size-6" />
         </a>

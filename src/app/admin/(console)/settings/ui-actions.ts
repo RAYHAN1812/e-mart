@@ -1,11 +1,13 @@
 "use server";
 import { revalidatePath, updateTag } from "next/cache";
 import { requirePermission } from "@/lib/auth/session";
+import { getBrand } from "@/lib/brand/get-brand";
 import { contrastRatio } from "@/lib/brand/theme";
 import { saveSettings } from "@/lib/settings/write";
 import {
   BUTTON_KEYS,
   BUTTON_META,
+  defaultButton,
   UI_CACHE_TAG,
   UI_SETTINGS_KEY,
   mergeUiSettings,
@@ -39,7 +41,11 @@ async function saveUi(f: FormData, part: Record<string, unknown>, ok: string): P
 /** Product button colours and the top announcement bar. */
 export async function saveLookSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
   await requirePermission("settings.write");
-  const buttons: Record<string, unknown> = { callLabel: s(f, "callLabel") };
+  const buttons: Record<string, unknown> = {
+    callLabel: s(f, "callLabel"),
+    whatsappLabel: s(f, "whatsappLabel"),
+    messengerLabel: s(f, "messengerLabel"),
+  };
   for (const k of BUTTON_KEYS) {
     const pair = f.get(`${k}_default`) === "on" ? null : { bg: s(f, `${k}_bg`), fg: s(f, `${k}_fg`) };
     if (pair && contrastRatio(pair.bg, pair.fg) < 3)
@@ -112,7 +118,9 @@ export async function saveGridSettings(_: SettingsState, f: FormData): Promise<S
     return { error: `${i?.path.join(" › ")}: ${i?.message}` };
   }
   const b = parsed.data.button;
-  if (b.bg && b.fg && contrastRatio(b.bg, b.fg) < 3)
+  // One colour can be left at its default: what counts is what the shopper sees.
+  const standard = defaultButton("order", (await getBrand()).colors);
+  if ((b.bg || b.fg) && contrastRatio(b.bg ?? standard.bg, b.fg ?? standard.fg) < 3)
     return {
       error: "Order button: the text colour is too close to the button colour. Pick colours with more contrast.",
     };

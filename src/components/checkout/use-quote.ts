@@ -22,7 +22,7 @@ export function useQuote(items: string, district = "", area = "") {
   const quoting = items !== "[]" && answered !== question;
 
   useEffect(() => {
-    const parsed = JSON.parse(items) as { variant_id: string; quantity: number; landing?: string }[];
+    const parsed = JSON.parse(items) as { variant_id: string; quantity: number; landing?: string; pack?: string }[];
     if (!parsed.length) return;
     let alive = true; // ignore an older answer that arrives after a newer one
     quoteAction(parsed, district, area)

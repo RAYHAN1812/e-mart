@@ -21,7 +21,7 @@ export default function LandingPagesPage() {
           <h1 className="text-xl font-semibold">Landing pages</h1>
           <p className="text-sm text-muted-foreground">
             Build high-converting ad landing pages with rich text, countdown timers, feature cards, showcase galleries,
-            and pax pricing tiers.
+            and packs.
           </p>
         </div>
         <Button asChild>
@@ -89,7 +89,7 @@ async function List() {
         <tbody className="divide-y">
           {rows.map((r) => {
             const count = orderCount.get(`landing:${r.slug}`) ?? 0;
-            const pricingMode = r.config?.pricing?.mode === "pax" ? "Pax Tiers" : "Regular";
+            const pricingMode = r.config?.pricing?.mode === "pax" ? "Packs" : "Single price";
             return (
               <tr key={r.id} className="hover:bg-secondary/60">
                 <td className="px-4 py-2.5">
@@ -107,7 +107,7 @@ async function List() {
                 </td>
                 <td className="px-4 py-2.5">{r.product?.name ?? "–"}</td>
                 <td className="px-4 py-2.5">
-                  <Badge tone={pricingMode === "Pax Tiers" ? "info" : "neutral"}>{pricingMode}</Badge>
+                  <Badge tone={pricingMode === "Packs" ? "info" : "neutral"}>{pricingMode}</Badge>
                 </td>
                 <td className="px-4 py-2.5">
                   <span className="flex flex-wrap gap-1">

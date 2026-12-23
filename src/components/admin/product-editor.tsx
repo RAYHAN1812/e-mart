@@ -1,4 +1,5 @@
 "use client";
+import { CardDelete } from "@/components/admin/card-delete";
 import {
   ArrowDown,
   ArrowUp,
@@ -292,49 +293,8 @@ export function ProductEditor({
   const switchMode = (nextMode: PricingMode) => {
     touch();
     setPricingMode(nextMode);
-    if (nextMode === "quantity") {
-      setVariants((vs) =>
-        vs.map((v, idx) => ({
-          ...v,
-          qty: v.qty || String(idx + 1),
-          title: v.title === "Default" || !v.title.trim() ? `${idx + 1} পিস` : v.title,
-        })),
-      );
-    } else if (nextMode === "package") {
-      setVariants((vs) =>
-        vs.map((v, idx) => ({
-          ...v,
-          title: v.title === "Default" || !v.title.trim() ? `প্যাকেজ ${idx + 1}` : v.title,
-        })),
-      );
-    }
-  };
-
-  const addQuantityPresets = () => {
-    const first = variants[0];
-    const baseSku = formatSkuBase(p.slug, p.name);
-    const basePrice = parseTakaToPaisa(first?.price ?? "");
-    const unitTaka = basePrice && Number.isFinite(basePrice) && basePrice > 0 ? basePrice / 100 : 0;
-
-    setPricingMode("quantity");
-    setVariants(
-      [1, 2, 3].map((qty, idx) => ({
-        sku: `${baseSku}-${qty}PCS`,
-        title: `${qty} পিস`,
-        options: "",
-        qty: String(qty),
-        note: qty === 1 ? "" : qty === 2 ? "একসাথে ২টি নিলে সাশ্রয়" : "সবচেয়ে জনপ্রিয় ফ্যামিলি কম্বো",
-        badge: qty === 3 ? "Best Value" : "",
-        free: qty >= 3,
-        price: unitTaka ? String(Math.round(unitTaka * qty * (qty === 1 ? 1 : qty === 2 ? 0.95 : 0.9))) : "",
-        compare: unitTaka && qty > 1 ? String(Math.round(unitTaka * qty)) : "",
-        cost: first?.cost ?? "",
-        is_default: idx === 0,
-        threshold: first?.threshold ?? "5",
-        track: first?.track ?? true,
-        initial: first?.initial ?? "",
-      })),
-    );
+    // Packages need a name staff write themselves; the stand-in name of a single product isn't one.
+    if (nextMode !== "single") setVariants((vs) => vs.map((v) => (v.title === "Default" ? { ...v, title: "" } : v)));
   };
 
   const addVariantOrPackage = () => {
@@ -348,24 +308,18 @@ export function ProductEditor({
         n++;
         sku = `${baseSku}-${n}`;
       }
-      const nextQty = pricingMode === "quantity" ? Math.max(0, ...vs.map((v) => Number(v.qty) || 0)) + 1 : null;
       return [
         ...vs,
         {
           sku,
-          title:
-            pricingMode === "quantity" && nextQty
-              ? `${nextQty} পিস`
-              : pricingMode === "package"
-                ? `প্যাকেজ ${vs.length + 1}`
-                : "",
+          title: "",
           options: pricingMode === "single" ? (first?.options ?? "") : "",
-          qty: nextQty ? String(nextQty) : "",
+          qty: "",
           note: "",
           badge: "",
           free: false,
-          price: first?.price ?? "",
-          compare: first?.compare ?? "",
+          price: isPackageMode ? "" : (first?.price ?? ""),
+          compare: isPackageMode ? "" : (first?.compare ?? ""),
           cost: first?.cost ?? "",
           is_default: false,
           threshold: first?.threshold ?? "5",
@@ -671,9 +625,6 @@ export function ProductEditor({
               <span className="text-muted-foreground">
                 Each tier represents a bundle quantity (e.g. 1 pc, 2 pcs, 3 pcs). Duplicate quantities are blocked.
               </span>
-              <Button type="button" variant="outline" size="sm" onClick={addQuantityPresets}>
-                Quick setup: 1 / 2 / 3 pcs
-              </Button>
             </div>
           ) : null}
 
@@ -737,6 +688,22 @@ export function ProductEditor({
                       </span>
                     ) : null}
                   </legend>
+                  {variants.length > 1 ? (
+                    <div className="-mt-2 mb-2 flex">
+                      <CardDelete
+                        name={`${isPackageMode ? "package" : "variant"} ${i + 1}`}
+                        question="Delete this? It is gone from the shop after you save. Placed orders keep it."
+                        onDelete={() => {
+                          touch();
+                          setVariants((vs) => {
+                            const next = vs.filter((_, j) => j !== i);
+                            if (v.is_default && next[0]) next[0] = { ...next[0], is_default: true };
+                            return next;
+                          });
+                        }}
+                      />
+                    </div>
+                  ) : null}
 
                   <div className="grid gap-3 sm:grid-cols-12">
                     {isPackageMode ? (
@@ -965,19 +932,6 @@ export function ProductEditor({
                             title="Move down"
                           >
                             <ArrowDown className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            className="ml-2 text-xs font-medium text-destructive hover:underline"
-                            onClick={() =>
-                              setVariants((vs) => {
-                                const next = vs.filter((_, j) => j !== i);
-                                if (v.is_default && next[0]) next[0] = { ...next[0], is_default: true };
-                                return next;
-                              })
-                            }
-                          >
-                            {v.id ? "Retire" : "Remove"}
                           </button>
                         </>
                       ) : null}

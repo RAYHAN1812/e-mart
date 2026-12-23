@@ -1,7 +1,8 @@
 "use client";
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { useState } from "react";
 import { SHAPES } from "@/components/admin/photo-editor";
+import { CardHead } from "@/components/admin/card-delete";
 import { PictureField } from "@/components/admin/picture-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -106,13 +107,18 @@ export function LandingBannersEditor({
           const src = mediaUrl(b.image_path, "site-media");
           return (
             <li key={b.id} data-banner-row={b.id} className="space-y-3 rounded-lg border bg-secondary/10 p-3">
-              <div className="flex flex-wrap items-center gap-3">
+              <CardHead
+                name="banner"
+                question="Delete this banner?"
+                disabled={!canWrite}
+                onDelete={() => onChange(items.filter((_, x) => x !== i))}
+              >
                 {src ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={src} alt="" className="h-14 w-24 rounded border bg-white object-contain" />
                 ) : null}
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${st.cls}`}>{st.text}</span>
-                <label className="ml-auto inline-flex items-center gap-1.5 text-xs">
+                <label className="inline-flex items-center gap-1.5 text-xs">
                   <input
                     type="checkbox"
                     checked={b.enabled}
@@ -145,19 +151,8 @@ export function LandingBannersEditor({
                   >
                     <ChevronDown className="size-4" />
                   </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="size-8 text-destructive"
-                    aria-label="Delete banner"
-                    disabled={!canWrite}
-                    onClick={() => onChange(items.filter((_, x) => x !== i))}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
                 </div>
-              </div>
+              </CardHead>
               <div className="grid gap-3 lg:grid-cols-2">
                 <PictureField
                   area="landing"

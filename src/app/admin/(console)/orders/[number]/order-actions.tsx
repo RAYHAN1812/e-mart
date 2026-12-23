@@ -188,6 +188,7 @@ type EditLine = {
   variant_id: string;
   quantity: number;
   unit_price: number;
+  line_total: number;
   variants: { id: string; title: string }[];
 };
 
@@ -230,7 +231,12 @@ function EditForm({ orderId, number, values, lines: initial, deliveryFee, discou
   const field = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
   const paisa = (v: string) => Math.max(0, Math.round((Number(v) || 0) * 100));
   const qtyOf = (v: string) => Math.max(1, Math.floor(Number(v) || 1));
-  const subtotal = lines.reduce((n, l) => n + paisa(l.price) * qtyOf(l.qty), 0);
+  const subtotal = lines.reduce(
+    (n, l) =>
+      n +
+      (paisa(l.price) === l.unit_price && qtyOf(l.qty) === l.quantity ? l.line_total : paisa(l.price) * qtyOf(l.qty)),
+    0,
+  );
   const disc = Math.min(discount, subtotal);
   const total = subtotal - disc + paisa(fee) + taxAdded;
   const setLine = (i: number, patch: Partial<(typeof lines)[number]>) =>

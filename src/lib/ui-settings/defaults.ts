@@ -17,6 +17,16 @@ export const BUTTON_META: Record<ButtonKey, { label: string; sample: string; bg:
   call: { label: "কল করুন", sample: "কল করুন", bg: "#006B43", fg: "#FFFFFF" },
 };
 
+type BrandColors = { primary: string; primaryForeground: string; accent: string; accentForeground: string };
+
+/** What a button looks like while no colours are chosen for it. Three of them follow the shop's own brand colours. */
+export function defaultButton(key: ButtonKey, brand: BrandColors): { bg: string; fg: string } {
+  if (key === "order") return { bg: brand.accent, fg: brand.accentForeground };
+  if (key === "cart") return { bg: "#FFFFFF", fg: brand.primary };
+  if (key === "call") return { bg: brand.primary, fg: brand.primaryForeground };
+  return { bg: BUTTON_META[key].bg, fg: BUTTON_META[key].fg };
+}
+
 /** Starting values for the Product Card & Grid form: they match today's built-in card. */
 export const defaultGridLook: GridLook = {
   cols: { desktop: 4, tablet: 3, mobile: 2 },
@@ -52,7 +62,16 @@ export const defaultGridLook: GridLook = {
 
 export const defaultUiSettings: UiSettings = {
   grid: null,
-  buttons: { order: null, cart: null, whatsapp: null, messenger: null, call: null, callLabel: "কল করুন" },
+  buttons: {
+    order: null,
+    cart: null,
+    whatsapp: null,
+    messenger: null,
+    call: null,
+    callLabel: "কল করুন",
+    whatsappLabel: "WhatsApp Message",
+    messengerLabel: "মেসেজ করতে ক্লিক করুন",
+  },
   delivery: { enabled: true },
   texts: {
     deviceBlocked: "এই ডিভাইস থেকে ২৪ ঘণ্টায় একটি অর্ডার নেওয়া হয়। আরও পণ্য চাইলে আমাদের ফোন বা WhatsApp-এ জানান।",

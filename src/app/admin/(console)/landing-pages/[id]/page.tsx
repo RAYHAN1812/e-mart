@@ -9,7 +9,10 @@ import { requirePermission } from "@/lib/auth/session";
 import { getBrand } from "@/lib/brand/get-brand";
 import { defaultLandingConfig, TYPO_FONT_IDS } from "@/lib/landing/config";
 import { fillStandardTexts } from "@/lib/landing/layout";
+import { fillPackPrices } from "@/lib/landing/packs";
+import { landingVariants } from "@/lib/landing/prices";
 import { rowToForm, type LandingFormValue, type StoredPage } from "@/lib/landing/form-value";
+import { currentTimeMs } from "@/lib/landing/layout";
 import { getCategoryOptions } from "@/lib/admin/catalog";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deleteLandingPage, duplicateLandingPage } from "../actions";
@@ -51,6 +54,7 @@ type ProductQueryRow = {
         compare_at_price: number | null;
         options: Record<string, string> | null;
         is_active: boolean;
+        is_default: boolean;
         position: number;
       }[]
     | null;
@@ -67,6 +71,7 @@ const mapProducts = (rows: ProductQueryRow[]): PreviewProduct[] =>
         title: v.title === "Default" ? p.name : v.title,
         price: v.price,
         compare_at_price: v.compare_at_price,
+        is_default: v.is_default,
         free_delivery: v.options?._free_delivery === "1",
       }));
     return {
@@ -90,7 +95,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
     db
       .from("products")
       .select(
-        "id, name, slug, free_delivery_min_qty, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, position)",
+        "id, name, slug, free_delivery_min_qty, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, is_default, position)",
       )
       .eq("status", "active")
       .order("name")
@@ -152,12 +157,28 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
       const { data: own } = await db
         .from("products")
         .select(
-          "id, name, slug, free_delivery_min_qty, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, position)",
+          "id, name, slug, free_delivery_min_qty, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, is_default, position)",
         )
         .eq("id", initial.product_id)
         .maybeSingle();
       if (own) products.unshift(...mapProducts([own as unknown as ProductQueryRow]));
     }
+  }
+
+  // Packs of older pages took their price from the product: show that price in the box, for staff to keep or change.
+  const chosen = products.find((p) => p.id === initial.product_id);
+  if (chosen && initial.config.pricing.tiers.some((t) => !t.price)) {
+    const options = chosen.variants.map((v) => ({
+      ...v,
+      available: 1,
+      options: v.free_delivery ? { _free_delivery: "1" } : null,
+    }));
+    const { pricing } = initial.config;
+    const now = landingVariants(options, initial.config, currentTimeMs(), chosen.name);
+    initial = {
+      ...initial,
+      config: { ...initial.config, pricing: { ...pricing, tiers: fillPackPrices(pricing.tiers, now) } },
+    };
   }
 
   const canWrite = can(ctx, "marketing.write");

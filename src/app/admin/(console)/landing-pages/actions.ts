@@ -15,6 +15,7 @@ import {
 import { rowToForm, type LandingFormValue, type StoredPage } from "@/lib/landing/form-value";
 import { landingBlockProducts } from "@/lib/landing/queries";
 import { stripRichText } from "@/lib/landing/rich-text";
+import { packProblem } from "@/lib/landing/packs";
 import { landingPriceCheck } from "@/lib/landing/offer-guard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { storePicture } from "@/lib/stored-media";
@@ -86,12 +87,15 @@ export type LandingSaveInput = z.input<typeof landingSaveSchema>;
 type Input = z.output<typeof landingSaveSchema>;
 
 /** Refuses a landing price the checkout would not honour. Cost price is read with the server key and never sent out. */
-async function priceProblem(productId: string, offers: LandingConfig["offers"]["items"]): Promise<string | null> {
-  if (!offers.length) return null;
-  const { data: vs } = await createSupabaseAdminClient()
+async function priceProblem(productId: string, { offers: { items: offers }, pricing }: LandingConfig) {
+  if (!offers.length && !(pricing.mode === "pax" && pricing.tiers.length)) return null;
+  const { data: vs, error } = await createSupabaseAdminClient()
     .from("product_variants")
-    .select("id, title, price, cost_price")
-    .eq("product_id", productId);
+    .select("id, title, price, cost_price, is_default")
+    .eq("product_id", productId)
+    .eq("is_active", true)
+    .order("position");
+  if (error) return "The prices couldn't be checked. Try again.";
   const rows = new Map(
     (vs ?? []).map((x: { id: string; title: string; price: number; cost_price: number | null }) => [x.id, x]),
   );
@@ -107,7 +111,7 @@ async function priceProblem(productId: string, offers: LandingConfig["offers"]["
     });
     if (c.level === "block" || (c.level === "confirm" && !o.confirmed)) return `${row.title}: ${c.message}`;
   }
-  return null;
+  return packProblem(pricing, vs ?? []);
 }
 
 /** Turns the editor's form into the stored page content, or says what is wrong with it. */
@@ -124,7 +128,7 @@ async function pageContent(v: Input): Promise<{ row: Record<string, unknown> } |
     if (Number.isNaN(dt.getTime())) return { error: "The countdown end time is not valid." };
     offerEndsIso = dt.toISOString();
   }
-  const priceError = await priceProblem(v.product_id, v.config.offers.items);
+  const priceError = await priceProblem(v.product_id, v.config);
   if (priceError) return { error: priceError };
 
   // A pasted https image link becomes one of the shop's own stored images, so it can be shown under the site's
@@ -243,7 +247,7 @@ export async function publishLandingPage(id: string, expected: string | null): P
     return {
       error: "The product is not active in the shop, so visitors would see “page not found”. Activate it first.",
     };
-  const problem = await priceProblem(next.product_id, normalizeLandingConfig(next.config).offers.items);
+  const problem = await priceProblem(next.product_id, normalizeLandingConfig(next.config));
   if (problem) return { error: problem };
   return runPublish(db, { p_id: id, p_expected: expected });
 }
@@ -319,7 +323,7 @@ export async function restoreLandingVersion(
       value: rowToForm({ ...row, id }),
     };
   }
-  const problem = await priceProblem(row.product_id, normalizeLandingConfig(row.config).offers.items);
+  const problem = await priceProblem(row.product_id, normalizeLandingConfig(row.config));
   if (problem) return { error: `${problem} Open this version in the editor to fix it.` };
   return runPublish(db, { p_id: id, p_version: versionId });
 }
@@ -505,12 +509,10 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
     is_default: boolean;
     position: number;
   };
-  const rows = (row.variants as V[] | null) ?? [];
   const imgs = [...((row.images as { storage_path: string; position: number }[] | null) ?? [])].sort(
     (a, b) => a.position - b.position,
   );
   return {
-    defaultVariantId: rows.find((v) => v.is_default && v.is_active)?.id ?? null,
     product: {
       id: row.id as string,
       name: row.name as string,
@@ -525,6 +527,7 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
           title: v.title,
           price: v.price,
           compare_at_price: v.compare_at_price,
+          is_default: v.is_default,
           free_delivery: false,
         })),
     },

@@ -1,8 +1,9 @@
 "use client";
 import { createContext, useActionState, useContext, useState } from "react";
+import type { Brand } from "@/config/brand";
 import { Button } from "@/components/ui/button";
 import { ProductCard, type ProductCardData } from "@/components/store/product-card";
-import { defaultGridLook, type GridLook } from "@/lib/ui-settings/defaults";
+import { defaultButton, defaultGridLook, type GridLook } from "@/lib/ui-settings/defaults";
 import { gridListProps, type GridMode } from "@/lib/ui-settings/grid-style";
 import { keepValues } from "@/lib/keep-values";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
@@ -46,8 +47,14 @@ function setIn<T>(obj: T, path: Path, value: unknown): T {
   return { ...o, [k]: rest.length ? setIn(o[k], rest, value) : value } as T;
 }
 
-type Ctx = { look: GridLook; set: (p: Path, v: unknown) => void; readOnly: boolean };
-const GridCtx = createContext<Ctx>({ look: defaultGridLook, set: () => {}, readOnly: true });
+type Ctx = {
+  look: GridLook;
+  set: (p: Path, v: unknown) => void;
+  readOnly: boolean;
+  /** The colours the card has while a box is on Default. */
+  builtIn: Record<string, string>;
+};
+const GridCtx = createContext<Ctx>({ look: defaultGridLook, set: () => {}, readOnly: true, builtIn: {} });
 const useGrid = () => useContext(GridCtx);
 const getAt = (look: GridLook, p: Path) => p.reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], look);
 
@@ -107,8 +114,10 @@ function Weight({ label, path }: { label: string; path: Path }) {
 }
 
 function Color({ label, path }: { label: string; path: Path }) {
-  const { look, set, readOnly } = useGrid();
+  const { look, set, readOnly, builtIn: all } = useGrid();
   const v = getAt(look, path) as string | null;
+  // Switching "Default" off starts from the colour that shows now, not from black.
+  const builtIn = all[path.join(".")] ?? all.text;
   return (
     <div className="grid gap-1 text-xs">
       {label}
@@ -117,7 +126,7 @@ function Color({ label, path }: { label: string; path: Path }) {
           type="color"
           aria-label={label}
           disabled={readOnly || v === null}
-          value={v ?? "#000000"}
+          value={v ?? builtIn}
           onChange={(e) => set(path, e.target.value)}
           className="h-9 w-12 rounded border"
         />
@@ -126,7 +135,7 @@ function Color({ label, path }: { label: string; path: Path }) {
             type="checkbox"
             disabled={readOnly}
             checked={v === null}
-            onChange={(e) => set(path, e.target.checked ? null : "#000000")}
+            onChange={(e) => set(path, e.target.checked ? null : builtIn)}
           />
           Default
         </label>
@@ -148,7 +157,9 @@ export function GridForm({
   saved,
   versions,
   readOnly,
+  colors,
 }: {
+  colors: Brand["colors"];
   saved: GridLook | null;
   versions: string;
   readOnly: boolean;
@@ -169,11 +180,19 @@ export function GridForm({
   const dirty = JSON.stringify(look) !== live;
   useUnsavedWarning(dirty && !readOnly);
   const set = (p: Path, v: unknown) => setLook((l) => setIn(l, p, v));
+  const order = defaultButton("order", colors);
+  const builtIn = {
+    text: colors.ink,
+    "button.bg": order.bg,
+    "button.fg": order.fg,
+    "card.bg": "#FFFFFF",
+    "card.border": "#E5E7EB",
+  };
   const width = mode === "mobile" ? 390 : mode === "tablet" ? 768 : 1100;
   const list = gridListProps(look, mode);
 
   return (
-    <GridCtx value={{ look, set, readOnly }}>
+    <GridCtx value={{ look, set, readOnly, builtIn }}>
       <div className="space-y-4">
         <form onSubmit={keepValues(action)} className="space-y-3">
           <input type="hidden" name="versions" value={versions} />
@@ -277,8 +296,16 @@ export function GridForm({
               <Button type="submit" disabled={pending}>
                 {pending ? "Saving…" : "Save"}
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending || !dirty}
+                onClick={() => setLook(JSON.parse(live) as GridLook)}
+              >
+                Undo changes
+              </Button>
               <Button type="submit" name="intent" value="reset" variant="outline" formNoValidate disabled={pending}>
-                Reset to default look
+                Use the default look
               </Button>
               {state.error ? (
                 <span role="alert" className="text-sm text-destructive">

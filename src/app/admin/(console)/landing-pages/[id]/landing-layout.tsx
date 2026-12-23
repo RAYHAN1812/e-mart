@@ -1,7 +1,8 @@
 "use client";
-import { ChevronDown, ChevronUp, Copy, GripVertical, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Copy, GripVertical, Plus, SlidersHorizontal } from "lucide-react";
 import { useRef, useState } from "react";
 import { PictureField } from "@/components/admin/picture-field";
+import { CardDelete } from "@/components/admin/card-delete";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -84,11 +85,6 @@ export function LandingLayoutEditor({
   };
   const remove = (i: number) => {
     const s = list[i]!;
-    const filled = s.title || s.body_html || s.image_path || s.product_ids.length;
-    const question = isCustomSection(s.type)
-      ? "Delete this section and its content?"
-      : `Delete “${SECTION_LABELS[s.type]}” from the page? You can add it again below.`;
-    if ((filled || !isCustomSection(s.type)) && !window.confirm(question)) return;
     commit(
       list.filter((_, k) => k !== i),
       isBuiltin(s.type) ? { [SHOW_FLAG[s.type]]: false } : {},
@@ -152,98 +148,101 @@ export function LandingLayoutEditor({
                 dragging === s.id && "border-primary bg-primary/5 shadow-md",
               )}
             >
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  aria-label={`Drag ${named}`}
-                  disabled={!canWrite}
-                  className="grid size-8 cursor-grab touch-none place-items-center rounded text-muted-foreground hover:bg-secondary active:cursor-grabbing disabled:opacity-40"
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    setDragging(s.id);
-                    onOpen(s.id, false);
-                  }}
-                  onPointerMove={onDrag}
-                  onPointerUp={() => setDragging(null)}
-                  onPointerCancel={() => setDragging(null)}
-                >
-                  <GripVertical className="size-4" aria-hidden />
-                </button>
-                <span className="text-sm font-medium">{label}</span>
-                {s.title ? <span className="max-w-48 truncate text-xs text-muted-foreground">“{s.title}”</span> : null}
-                {!required && (s.starts_at || s.ends_at) && !inWindow(s, now) ? (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                    {s.ends_at && s.ends_at < new Date(now + 6 * 3600_000).toISOString().slice(0, 16)
-                      ? "Ended"
-                      : "Scheduled"}
-                  </span>
-                ) : null}
-                <label className="ml-auto inline-flex items-center gap-1.5 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={required ? true : sectionOn(config, s)}
-                    disabled={!canWrite || required}
-                    aria-label={`Show ${named}`}
-                    onChange={(e) => patch(i, { enabled: e.target.checked })}
-                    className="accent-primary"
-                  />
-                  {required ? "Always on" : "Show"}
-                </label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8"
-                  aria-expanded={isOpen}
-                  aria-label={`${isOpen ? "Close" : "Edit"} ${named}`}
-                  onClick={() => onOpen(s.id, !isOpen)}
-                >
-                  <SlidersHorizontal className="mr-1 size-3.5" aria-hidden /> {isOpen ? "Close" : "Edit"}
-                </Button>
-                {(
-                  [
-                    [-1, ChevronUp, "up", i === 0],
-                    [1, ChevronDown, "down", i === list.length - 1],
-                  ] as const
-                ).map(([d, Icon, word, end]) => (
-                  <Button
-                    key={word}
+              <div className="flex items-start gap-2">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                  <button
                     type="button"
-                    variant="outline"
-                    size="icon"
-                    className="size-8"
-                    aria-label={`Move ${named} ${word}`}
-                    disabled={!canWrite || end}
-                    onClick={() => moveTo(i, i + d)}
-                  >
-                    <Icon className="size-4" />
-                  </Button>
-                ))}
-                {custom ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="size-8"
-                    aria-label={`Duplicate ${named}`}
-                    disabled={!canWrite || full}
-                    onClick={() => copy(i)}
-                  >
-                    <Copy className="size-4" />
-                  </Button>
-                ) : null}
-                {required ? null : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="size-8 text-destructive"
-                    aria-label={`Delete ${named}`}
+                    aria-label={`Drag ${named}`}
                     disabled={!canWrite}
-                    onClick={() => remove(i)}
+                    className="grid size-8 cursor-grab touch-none place-items-center rounded text-muted-foreground hover:bg-secondary active:cursor-grabbing disabled:opacity-40"
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      setDragging(s.id);
+                      onOpen(s.id, false);
+                    }}
+                    onPointerMove={onDrag}
+                    onPointerUp={() => setDragging(null)}
+                    onPointerCancel={() => setDragging(null)}
                   >
-                    <Trash2 className="size-4" />
+                    <GripVertical className="size-4" aria-hidden />
+                  </button>
+                  <span className="text-sm font-medium">{label}</span>
+                  {s.title ? (
+                    <span className="max-w-48 truncate text-xs text-muted-foreground">“{s.title}”</span>
+                  ) : null}
+                  {!required && (s.starts_at || s.ends_at) && !inWindow(s, now) ? (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                      {s.ends_at && s.ends_at < new Date(now + 6 * 3600_000).toISOString().slice(0, 16)
+                        ? "Ended"
+                        : "Scheduled"}
+                    </span>
+                  ) : null}
+                  <label className="ml-auto inline-flex items-center gap-1.5 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={required ? true : sectionOn(config, s)}
+                      disabled={!canWrite || required}
+                      aria-label={`Show ${named}`}
+                      onChange={(e) => patch(i, { enabled: e.target.checked })}
+                      className="accent-primary"
+                    />
+                    {required ? "Always on" : "Show"}
+                  </label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                    aria-expanded={isOpen}
+                    aria-label={`${isOpen ? "Close" : "Edit"} ${named}`}
+                    onClick={() => onOpen(s.id, !isOpen)}
+                  >
+                    <SlidersHorizontal className="mr-1 size-3.5" aria-hidden /> {isOpen ? "Close" : "Edit"}
                   </Button>
+                  {(
+                    [
+                      [-1, ChevronUp, "up", i === 0],
+                      [1, ChevronDown, "down", i === list.length - 1],
+                    ] as const
+                  ).map(([d, Icon, word, end]) => (
+                    <Button
+                      key={word}
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="size-8"
+                      aria-label={`Move ${named} ${word}`}
+                      disabled={!canWrite || end}
+                      onClick={() => moveTo(i, i + d)}
+                    >
+                      <Icon className="size-4" />
+                    </Button>
+                  ))}
+                  {custom ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="size-8"
+                      aria-label={`Duplicate ${named}`}
+                      disabled={!canWrite || full}
+                      onClick={() => copy(i)}
+                    >
+                      <Copy className="size-4" />
+                    </Button>
+                  ) : null}
+                </div>
+                {required ? null : (
+                  <CardDelete
+                    name={named}
+                    question={
+                      custom
+                        ? "Delete this section and its content?"
+                        : `Delete “${SECTION_LABELS[s.type]}” from the page? You can add it again below.`
+                    }
+                    disabled={!canWrite}
+                    onDelete={() => remove(i)}
+                  />
                 )}
               </div>
               {isOpen ? (

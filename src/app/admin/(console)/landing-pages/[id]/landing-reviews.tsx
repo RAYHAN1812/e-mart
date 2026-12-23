@@ -1,5 +1,6 @@
 "use client";
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus } from "lucide-react";
+import { CardHead } from "@/components/admin/card-delete";
 import { PictureField } from "@/components/admin/picture-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,29 +55,13 @@ export function LandingReviewsEditor({
         items.map((r, i) => {
           return (
             <div key={r.id} className="space-y-2 rounded-lg border bg-secondary/20 p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  className="min-w-40 flex-1"
-                  value={r.name}
-                  maxLength={80}
-                  placeholder="Customer name"
-                  aria-label={`Review ${i + 1} customer name`}
-                  disabled={!canWrite}
-                  onChange={(e) => patch(i, { name: e.target.value })}
-                />
-                <select
-                  aria-label={`Review ${i + 1} rating`}
-                  className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-                  value={r.rating}
-                  disabled={!canWrite}
-                  onChange={(e) => patch(i, { rating: Number(e.target.value) })}
-                >
-                  {[5, 4, 3, 2, 1].map((n) => (
-                    <option key={n} value={n}>
-                      {n} stars
-                    </option>
-                  ))}
-                </select>
+              <CardHead
+                name={`review ${i + 1}`}
+                question="Delete this review?"
+                disabled={!canWrite}
+                onDelete={() => onChange(items.filter((_, x) => x !== i))}
+              >
+                <span>Review {i + 1}</span>
                 <label className="flex items-center gap-1.5 text-sm">
                   <input
                     type="checkbox"
@@ -106,17 +91,30 @@ export function LandingReviewsEditor({
                 >
                   <ChevronDown className="size-4" />
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive"
-                  aria-label={`Delete review ${i + 1}`}
+              </CardHead>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  className="min-w-40 flex-1"
+                  value={r.name}
+                  maxLength={80}
+                  placeholder="Customer name"
+                  aria-label={`Review ${i + 1} customer name`}
                   disabled={!canWrite}
-                  onClick={() => onChange(items.filter((_, x) => x !== i))}
+                  onChange={(e) => patch(i, { name: e.target.value })}
+                />
+                <select
+                  aria-label={`Review ${i + 1} rating`}
+                  className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                  value={r.rating}
+                  disabled={!canWrite}
+                  onChange={(e) => patch(i, { rating: Number(e.target.value) })}
                 >
-                  <Trash2 className="size-4" />
-                </Button>
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <option key={n} value={n}>
+                      {n} stars
+                    </option>
+                  ))}
+                </select>
               </div>
               <textarea
                 className={`${areaCls} min-h-16`}

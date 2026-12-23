@@ -12,6 +12,7 @@ import { getProductBySlug, getReviews } from "@/lib/catalog/queries";
 import { deliveryFees, enabledPaymentMethods } from "@/lib/checkout/server";
 import { publicEnv } from "@/lib/env";
 import { currentTimeMs, nextChange, resolveLayout, sectionLive } from "@/lib/landing/layout";
+import { headlinePackPrice, shownPacks } from "@/lib/landing/packs";
 import { headlineVariant, landingVariants } from "@/lib/landing/prices";
 import { getLandingPage, getLandingPagePreview, landingBlocks, variantCosts } from "@/lib/landing/queries";
 import { stripRichText } from "@/lib/landing/rich-text";
@@ -96,7 +97,8 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
     product.free_delivery_min_qty,
   );
   const headline = headlineVariant(variants);
-  const headlinePrice = headline ? (headline.sale_price ?? headline.price) : null;
+  const headlinePrice =
+    headlinePackPrice(cfg.pricing, variants) ?? (headline ? (headline.sale_price ?? headline.price) : null);
 
   const jsonLd =
     cfg.seo.index && !preview && headline && headlinePrice !== null
@@ -154,7 +156,7 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
             ctaLabel={lp.cta_label}
             pricingMode={cfg.pricing.mode}
             pricingTitle={cfg.pricing.section_title}
-            tiers={cfg.pricing.tiers.filter((t) => t.enabled !== false)}
+            tiers={shownPacks(cfg.pricing)}
             accentColor={cfg.theme.accent_color}
             ctaBgColor={cfg.theme.cta_bg_color}
             ctaTextColor={cfg.theme.cta_text_color}

@@ -131,11 +131,186 @@ test("a saved grid look reaches /products only, on phone and desktop, and resets
 
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto("/admin/settings?tab=appearance");
-  await form.getByRole("button", { name: "Reset to default look" }).click();
+  await form.getByRole("button", { name: "Use the default look" }).click();
   await expect(form.getByText("Reset to the built-in look.")).toBeVisible();
   await expect(form.getByLabel("Desktop columns")).toHaveValue("4");
   await page.goto("/products");
   await expect(page.locator("ul.pgl")).toHaveCount(0);
+});
+
+test("every card setting is used on /products at each screen size, and Undo brings back what was saved", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Runs once and checks every size itself");
+  test.setTimeout(120_000);
+  await signIn(page);
+  await page.goto("/admin/settings?tab=appearance");
+  const form = page.locator("form", { has: page.getByText("Grid layout") });
+  const group = (name: string) => form.locator("fieldset", { has: page.getByText(name, { exact: true }) });
+  const colour = async (name: string, label: string, value: string) => {
+    const box = group(name).getByLabel(label, { exact: true });
+    await box.locator("xpath=..").getByRole("checkbox").uncheck();
+    await box.fill(value);
+  };
+  const numbers: [string, Record<string, number>][] = [
+    [
+      "Grid layout",
+      {
+        "Horizontal gap, desktop and tablet (px)": 21,
+        "Vertical gap, desktop and tablet (px)": 23,
+        "Mobile gap (px)": 5,
+      },
+    ],
+    ["Product title", { "Desktop size (px)": 19, "Mobile size (px)": 12, "Line height (%)": 150 }],
+    ["Regular price (no discount)", { "Desktop and tablet size (px)": 25, "Mobile size (px)": 13 }],
+    ["Sale price (discounted products)", { "Desktop and tablet size (px)": 27, "Mobile size (px)": 14 }],
+    ["Original (previous) price, shown struck through", { "Desktop and tablet size (px)": 17, "Mobile size (px)": 11 }],
+    [
+      "Order button (অর্ডার করুন)",
+      {
+        "Corner radius (px)": 17,
+        "Desktop font size (px)": 18,
+        "Mobile font size (px)": 12,
+        "Desktop height (px)": 52,
+        "Mobile height (px)": 44,
+        "Horizontal padding (px)": 9,
+        "Vertical padding (px)": 3,
+      },
+    ],
+    ["Card", { "Border width (px)": 3, "Corner radius (px)": 15, "Hover transition (ms)": 350, "Padding (px)": 13 }],
+  ];
+  for (const [name, boxes] of numbers)
+    for (const [label, value] of Object.entries(boxes)) await group(name).getByLabel(label).fill(String(value));
+  await form.getByLabel("Desktop columns").selectOption("5");
+  await form.getByLabel("Tablet columns").selectOption("4");
+  await form.getByLabel("Mobile columns").selectOption("2");
+  await group("Product title").getByLabel("Weight").selectOption("800");
+  await group("Product title").getByLabel("Alignment").selectOption("center");
+  await group("Product title").getByLabel("Font").selectOption("serif");
+  await group("Regular price (no discount)").getByLabel("Weight").selectOption("500");
+  await group("Sale price (discounted products)").getByLabel("Weight").selectOption("600");
+  await group("Original (previous) price, shown struck through").getByLabel("Weight").selectOption("500");
+  await group("Order button (অর্ডার করুন)").getByLabel("Font weight").selectOption("800");
+  await group("Card").getByLabel("Hover shadow").selectOption("strong");
+  await colour("Product title", "Text colour", "#110011");
+  await colour("Regular price (no discount)", "Colour", "#220022");
+  await colour("Sale price (discounted products)", "Colour", "#330033");
+  await colour("Original (previous) price, shown struck through", "Colour", "#440044");
+  await colour("Order button (অর্ডার করুন)", "Background", "#550055");
+  await colour("Order button (অর্ডার করুন)", "Text colour", "#ffffee");
+  await colour("Card", "Background", "#fffffe");
+  await colour("Card", "Border colour", "#660066");
+  // Numbers outside the limits are put back inside them.
+  await group("Card").getByLabel("Padding (px)").fill("900");
+  await group("Card").getByLabel("Padding (px)").blur();
+  await expect(group("Card").getByLabel("Padding (px)")).toHaveValue("32");
+  await group("Card").getByLabel("Padding (px)").fill("13");
+
+  const css = (at: ReturnType<typeof page.locator>, names: string[]) =>
+    at
+      .first()
+      .evaluate((e, keys) => Object.fromEntries(keys.map((k) => [k, getComputedStyle(e).getPropertyValue(k)])), names);
+  /** Everything staff can set, as the browser draws it. */
+  const read = async () => {
+    const list = page.locator("ul.pgl").filter({ visible: true });
+    const card = list.locator(".pcard");
+    const font = ["font-size", "font-weight", "color"];
+    return {
+      grid: await css(list, ["column-gap", "row-gap"]),
+      card: await css(card, [
+        "background-color",
+        "border-top-color",
+        "border-top-width",
+        "border-radius",
+        "padding-top",
+        "transition-duration",
+      ]),
+      title: await css(card.locator(".pc-name"), [...font, "text-align", "line-height"]),
+      regular: await css(list.locator("li:not(:has(s)) .pc-price > span:first-child"), font),
+      sale: await css(list.locator("li:has(s) .pc-price > span:first-child"), font),
+      original: await css(list.locator("li s"), [...font, "text-decoration-line"]),
+      button: await css(card.locator('[aria-label^="অর্ডার করুন"]'), [
+        ...font,
+        "background-color",
+        "border-radius",
+        "min-height",
+        "padding-left",
+        "padding-top",
+      ]),
+    };
+  };
+  const wanted = (phone: boolean) => ({
+    grid: phone ? { "column-gap": "5px", "row-gap": "5px" } : { "column-gap": "21px", "row-gap": "23px" },
+    card: {
+      "background-color": "rgb(255, 255, 254)",
+      "border-top-color": "rgb(102, 0, 102)",
+      "border-top-width": "3px",
+      "border-radius": "15px",
+      "padding-top": "13px",
+      "transition-duration": "0.35s",
+    },
+    title: {
+      "font-size": phone ? "12px" : "19px",
+      "font-weight": "800",
+      color: "rgb(17, 0, 17)",
+      "text-align": "center",
+      "line-height": phone ? "18px" : "28.5px",
+    },
+    regular: { "font-size": phone ? "13px" : "25px", "font-weight": "500", color: "rgb(34, 0, 34)" },
+    sale: { "font-size": phone ? "14px" : "27px", "font-weight": "600", color: "rgb(51, 0, 51)" },
+    original: {
+      "font-size": phone ? "11px" : "17px",
+      "font-weight": "500",
+      color: "rgb(68, 0, 68)",
+      "text-decoration-line": "line-through",
+    },
+    button: {
+      "font-size": phone ? "12px" : "18px",
+      "font-weight": "800",
+      color: "rgb(255, 255, 238)",
+      "background-color": "rgb(85, 0, 85)",
+      "border-radius": "17px",
+      "min-height": phone ? "44px" : "52px",
+      "padding-left": "9px",
+      "padding-top": "3px",
+    },
+  });
+  // The preview shows the choices before they are saved.
+  for (const mode of ["desktop", "mobile"]) {
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    expect(await read(), `preview ${mode}`).toEqual(wanted(mode === "mobile"));
+  }
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form.getByText(/^Saved\./)).toBeVisible();
+  await form.getByLabel("Desktop columns").selectOption("2");
+  await group("Card").getByLabel("Padding (px)").fill("0");
+  await form.getByRole("button", { name: "Undo changes" }).click();
+  await expect(form.getByLabel("Desktop columns")).toHaveValue("5");
+  await expect(group("Card").getByLabel("Padding (px)")).toHaveValue("13");
+  // Text in the colour of the button is refused, also when the other colour is the standard one.
+  const button = group("Order button (অর্ডার করুন)");
+  await button.getByLabel("Text colour", { exact: true }).fill("#ff7a00");
+  await button.getByLabel("Background", { exact: true }).locator("xpath=..").getByRole("checkbox").check();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form.getByRole("alert")).toContainText("too close");
+  await form.getByRole("button", { name: "Undo changes" }).click();
+
+  await page.goto("/products");
+  for (const [width, count] of [
+    [1366, 5],
+    [820, 4],
+    [390, 2],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await columns(page)).toBe(count);
+    expect(await read(), `shop ${width}`).toEqual(wanted(width === 390));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/admin/settings?tab=appearance");
+  await form.getByRole("button", { name: "Use the default look" }).click();
+  await expect(form.getByText("Reset to the built-in look.")).toBeVisible();
 });
 
 test("the two optional product lines save, show, update and clear independently", async ({ page, isMobile }) => {

@@ -53,7 +53,7 @@ export async function convertDraft(_: DraftActionState, form: FormData): Promise
       id: string;
       session_key: string;
       status: string;
-      items: { variant_id: string; quantity: number; landing?: string }[];
+      items: { variant_id: string; quantity: number; landing?: string; pack?: string }[];
       source: string;
       attribution: Record<string, string>;
     }>();

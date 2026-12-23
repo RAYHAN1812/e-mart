@@ -139,6 +139,136 @@ test("appearance: theme and announcement bar reach the shop without changing eac
   await expect(page.getByText("Settings test footer")).toBeVisible();
 });
 
+test("appearance: every button and top bar setting is saved and used by the shop", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  await query(
+    `update public.settings set value = jsonb_set(jsonb_set(value, '{contact}', coalesce(value->'contact','{}') || '{"phone":"01712345678","whatsapp":"01812345678"}'), '{social}', coalesce(value->'social','{}') || '{"messenger":"https://m.me/e2e-shop"}') where key = 'brand'`,
+  );
+  await open(page, "performance");
+  await page.getByRole("button", { name: "Refresh the storefront now" }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+  await open(page, "appearance");
+  const look = formWith(page, "ticker_text");
+  const save = async () => {
+    await look.getByRole("button", { name: "Save buttons and top bar" }).click();
+    await expect(look.getByRole("status")).toBeVisible();
+  };
+  const colours = { order: "#112233", cart: "#223344", whatsapp: "#334455", messenger: "#445566", call: "#556677" };
+  for (const [key, bg] of Object.entries(colours)) {
+    await look.locator(`[name="${key}_default"]`).uncheck();
+    await look.locator(`[name="${key}_bg"]`).fill(bg);
+    await look.locator(`[name="${key}_fg"]`).fill("#ffffee");
+  }
+  // Text nobody could read is refused.
+  await look.locator('[name="call_fg"]').fill("#556688");
+  await expect(look.getByText(/^Contrast 1\.\d:1 \(too low/)).toBeVisible();
+  await look.getByRole("button", { name: "Save buttons and top bar" }).click();
+  await expect(look.getByRole("alert")).toContainText("too close");
+  await look.locator('[name="call_fg"]').fill("#ffffee");
+  await look.locator('[name="callLabel"]').fill("E2E call");
+  await look.locator('[name="whatsappLabel"]').fill("");
+  await look.locator('[name="messengerLabel"]').fill("");
+  await look.locator('[name="ticker_text"]').fill("E2E bar text");
+  await look.locator('[name="ticker_default"]').uncheck();
+  await look.locator('[name="ticker_bg"]').fill("#101010");
+  await look.locator('[name="ticker_color"]').fill("#fafafa");
+  await look.locator('[name="ticker_size_desktop"]').fill("21");
+  await look.locator('[name="ticker_size_mobile"]').fill("12");
+  await look.locator('[name="ticker_align"]').selectOption("right");
+  for (const box of ["bold", "scroll", "hotline"]) await look.locator(`[name="ticker_${box}"]`).uncheck();
+  await save();
+  await page.reload();
+  await expect(look.locator('[name="messenger_bg"]')).toHaveValue(colours.messenger);
+  await expect(look.locator('[name="whatsappLabel"]')).toHaveValue("");
+  // "Undo changes" puts the saved values back.
+  // Tried again until the reloaded page answers to typing.
+  const undo = look.getByRole("button", { name: "Undo changes" });
+  await expect(async () => {
+    await look.locator('[name="ticker_size_desktop"]').fill("27");
+    await look.locator('[name="ticker_size_desktop"]').fill("28");
+    await expect(undo).toBeEnabled({ timeout: 500 });
+  }).toPass();
+  await undo.click();
+  await expect(look.locator('[name="ticker_size_desktop"]')).toHaveValue("21");
+
+  const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+  const shop = await (
+    await page
+      .context()
+      .browser()!
+      .newContext({ baseURL: new URL(page.url()).origin })
+  ).newPage();
+  await shop.goto("/product/sample-table-lamp");
+  const main = shop.locator("main");
+  const buttons = {
+    order: main.getByRole("button", { name: "অর্ডার করুন", exact: true }).first(),
+    cart: main.getByRole("button", { name: "কার্টে যোগ করুন", exact: true }).first(),
+    whatsapp: main.locator('a[href^="https://wa.me/"].w-full'),
+    messenger: main.locator('a[href="https://m.me/e2e-shop"].w-full'),
+    call: main.locator('a[href="tel:01712345678"].w-full'),
+  };
+  for (const [key, button] of Object.entries(buttons)) {
+    await expect(button, key).toHaveCSS("background-color", rgb(colours[key as keyof typeof colours]));
+    await expect(button, key).toHaveCSS("color", rgb("#ffffee"));
+  }
+  await expect(buttons.whatsapp).toHaveAttribute("href", /8801812345678/);
+  await expect(buttons.whatsapp).toHaveText("01812345678");
+  await expect(buttons.messenger).toHaveText("Messenger"); // only for screen readers
+  await expect(buttons.call).toHaveText("E2E call");
+
+  const bar = shop.getByRole("complementary", { name: "Announcement" });
+  await expect(bar).toHaveText("E2E bar text");
+  await expect(bar).toHaveCSS("background-color", rgb("#101010"));
+  await expect(bar).toHaveCSS("color", rgb("#fafafa"));
+  await expect(bar.locator(".announcement-track")).toHaveCount(0);
+  const inside = bar.locator(".ann-text");
+  for (const [width, size] of [
+    [1366, "21px"],
+    [390, "12px"],
+  ] as const) {
+    await shop.setViewportSize({ width, height: 800 });
+    await expect(inside).toHaveCSS("font-size", size);
+    await expect(inside).toHaveCSS("font-weight", "400");
+    const [outer, words] = [await inside.boundingBox(), await bar.getByText("E2E bar text").boundingBox()];
+    expect(outer!.x + outer!.width - (words!.x + words!.width)).toBeLessThan(30);
+    expect(await shop.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+
+  // Scrolling again, bold, with the hotline; the call button goes with its text; the order button is standard again.
+  for (const box of ["bold", "scroll", "hotline"]) await look.locator(`[name="ticker_${box}"]`).check();
+  await look.locator('[name="ticker_speed"]').fill("77");
+  await look.locator('[name="callLabel"]').fill("");
+  await look.locator('[name="order_default"]').check();
+  await save();
+  await shop.reload();
+  await expect(bar.locator(".announcement-track")).toHaveCSS("animation-duration", "77s");
+  await expect(inside).toHaveCSS("font-weight", "600");
+  await expect(bar).toContainText("01712345678");
+  await expect(buttons.call).toHaveCount(0);
+  // The colour boxes show the colour the shop really uses.
+  await expect(buttons.order).toHaveCSS("background-color", rgb(await look.locator('[name="order_bg"]').inputValue()));
+  await expect(buttons.cart).toHaveCSS("background-color", rgb(colours.cart));
+
+  // Without its own text the bar shows the announcements from Content, and nothing when there are none.
+  await look.locator('[name="ticker_text"]').fill("");
+  await save();
+  const strips = await query("select title from public.banners where placement = 'promo_strip' and is_active");
+  await shop.reload();
+  if (strips.length) await expect(bar).toContainText(strips[0]!.title);
+  else await expect(bar).toHaveCount(0);
+  await look.locator('[name="ticker_text"]').fill("E2E bar text");
+  await look.locator('[name="ticker_hidden"]').check();
+  await save();
+  await shop.reload();
+  await expect(shop.getByRole("contentinfo").first()).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await look.locator('[name="ticker_hidden"]').uncheck();
+  await look.locator('[name="ticker_text"]').fill("Settings test bar");
+  await save();
+  await shop.context().close();
+});
+
 test("appearance: fonts and website texts reach the shop only when they are saved or published", async ({
   page,
   browser,

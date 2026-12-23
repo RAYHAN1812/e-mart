@@ -9,6 +9,7 @@ type StoreVariant = {
   compare_at_price: number | null;
   available: number;
   options?: Record<string, string> | null;
+  is_default?: boolean;
 };
 
 export type LandingVariant = {
@@ -20,6 +21,7 @@ export type LandingVariant = {
   sale_price?: number;
   /** Checkout charges no delivery from this many pieces; null when delivery is always charged. */
   free_from: number | null;
+  is_default?: boolean;
 };
 
 /**
@@ -51,6 +53,7 @@ export function landingVariants(
       compare_at_price: offer?.original_price ?? v.compare_at_price,
       available: v.available,
       sale_price: offer && offer.price < normal ? offer.price : flash.get(v.id),
+      is_default: v.is_default,
       free_from: v.options?._free_delivery === "1" ? 1 : freeFrom,
     };
   });

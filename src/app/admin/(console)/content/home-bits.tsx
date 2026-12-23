@@ -85,77 +85,81 @@ export function HomeRow({
         drag && drag.to === index && drag.from !== index && "border-primary ring-2 ring-primary",
       )}
     >
-      <div className="flex flex-wrap items-center gap-2 p-2.5">
-        <button
-          type="button"
-          {...reorder.handle(index)}
-          className={cn(icon, "cursor-grab active:cursor-grabbing")}
-          disabled={count < 2}
-          aria-label={`Drag ${name} to another place`}
-          title="Drag to another place"
-        >
-          <GripVertical className="size-4" aria-hidden="true" />
-        </button>
-        {picture ? (
-          // eslint-disable-next-line @next/next/no-img-element -- shows the stored file itself, before it is published
-          <img
-            src={picture}
-            alt=""
-            draggable={false}
-            className="h-9 w-16 shrink-0 rounded border bg-white object-cover"
-          />
-        ) : null}
-        <div className="flex min-w-0 flex-1 basis-40 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className={cn("min-w-0 truncate font-medium", !shown && "text-muted-foreground")}>{name}</span>
-          {badge}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <label className="flex h-9 items-center gap-1.5 px-1">
-            <input
-              type="checkbox"
-              checked={shown}
-              onChange={(e) => onShow(e.target.checked)}
-              aria-label={`Show ${name}`}
-              className="size-4 accent-primary"
+      <div className="flex items-start gap-2 p-2.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            {...reorder.handle(index)}
+            className={cn(icon, "cursor-grab active:cursor-grabbing")}
+            disabled={count < 2}
+            aria-label={`Drag ${name} to another place`}
+            title="Drag to another place"
+          >
+            <GripVertical className="size-4" aria-hidden="true" />
+          </button>
+          {picture ? (
+            // eslint-disable-next-line @next/next/no-img-element -- shows the stored file itself, before it is published
+            <img
+              src={picture}
+              alt=""
+              draggable={false}
+              className="h-9 w-16 shrink-0 rounded border bg-white object-cover"
             />
-            Show
-          </label>
-          <button
-            type="button"
-            className={icon}
-            disabled={index === 0}
-            onClick={() => onMove(index - 1)}
-            aria-label={`Move ${name} up`}
-          >
-            <ArrowUp className="size-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={icon}
-            disabled={index === count - 1}
-            onClick={() => onMove(index + 1)}
-            aria-label={`Move ${name} down`}
-          >
-            <ArrowDown className="size-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={onOpen}
-            aria-expanded={open}
-            aria-label={`${open ? "Close" : "Edit"} ${name}`}
-            className="h-9 rounded-md border px-3 font-medium hover:bg-secondary"
-          >
-            {open ? "Close" : "Edit"}
-          </button>
+          ) : null}
+          <div className="flex min-w-0 flex-1 basis-40 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className={cn("min-w-0 truncate font-medium", !shown && "text-muted-foreground")}>{name}</span>
+            {badge}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label className="flex h-9 items-center gap-1.5 px-1">
+              <input
+                type="checkbox"
+                checked={shown}
+                onChange={(e) => onShow(e.target.checked)}
+                aria-label={`Show ${name}`}
+                className="size-4 accent-primary"
+              />
+              Show
+            </label>
+            <button
+              type="button"
+              className={icon}
+              disabled={index === 0}
+              onClick={() => onMove(index - 1)}
+              aria-label={`Move ${name} up`}
+            >
+              <ArrowUp className="size-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={icon}
+              disabled={index === count - 1}
+              onClick={() => onMove(index + 1)}
+              aria-label={`Move ${name} down`}
+            >
+              <ArrowDown className="size-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpen}
+              aria-expanded={open}
+              aria-label={`${open ? "Close" : "Edit"} ${name}`}
+              className="h-9 rounded-md border px-3 font-medium hover:bg-secondary"
+            >
+              {open ? "Close" : "Edit"}
+            </button>
+          </div>
+        </div>
+        <div className="flex max-w-60 shrink-0 justify-end">
           <ConfirmButton
             variant="outline"
             className="h-9 px-2.5 text-destructive"
-            aria-label={`Remove ${name}`}
+            aria-label={`Delete ${name}`}
             question={removeQuestion}
-            yes="Remove"
+            yes="Delete"
             onYes={onRemove}
           >
-            <Trash2 aria-hidden="true" />
+            <Trash2 aria-hidden="true" /> Delete
           </ConfirmButton>
         </div>
       </div>

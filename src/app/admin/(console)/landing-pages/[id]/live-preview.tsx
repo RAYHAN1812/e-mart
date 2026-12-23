@@ -10,6 +10,7 @@ import type { LandingFormValue } from "@/lib/landing/form-value";
 import { currentTimeMs, resolveLayout } from "@/lib/landing/layout";
 import { headlineVariant, landingVariants } from "@/lib/landing/prices";
 import { cn } from "@/lib/utils";
+import { headlinePackPrice, shownPacks } from "@/lib/landing/packs";
 import { previewBlockProducts, previewProduct, type PreviewProductDetail } from "../actions";
 
 export type PreviewProduct = {
@@ -18,7 +19,14 @@ export type PreviewProduct = {
   slug: string;
   image_path: string | null;
   free_delivery_min_qty: number | null;
-  variants: { id: string; title: string; price: number; compare_at_price: number | null; free_delivery: boolean }[];
+  variants: {
+    id: string;
+    title: string;
+    price: number;
+    compare_at_price: number | null;
+    free_delivery: boolean;
+    is_default?: boolean;
+  }[];
 };
 
 /** Real screen sizes. The page is drawn at this size in its own frame and only scaled to fit the panel. */
@@ -232,20 +240,24 @@ export function LandingLivePreview({
                   now={now}
                   reviews={own?.reviews ?? []}
                   blocks={blocks}
-                  headlinePrice={first ? (first.sale_price ?? first.price) : null}
+                  headlinePrice={
+                    headlinePackPrice(cfg.pricing, variants) ?? (first ? (first.sale_price ?? first.price) : null)
+                  }
                   fontClassName={fontClassName}
                   order={
                     variants.length ? (
                       <LandingOrder
                         // Packages are chosen once when the form opens, so a change to them starts it again.
-                        key={`${productId}:${cfg.pricing.mode}:${cfg.pricing.tiers.map((t) => `${t.id}${t.variant_id}${t.quantity}${t.enabled}${t.is_default}`).join()}`}
+                        key={`${productId}:${cfg.pricing.mode}:${shownPacks(cfg.pricing)
+                          .map((t) => `${t.id}${t.variant_id}${t.quantity}${t.is_default}`)
+                          .join()}`}
                         variants={variants}
                         methods={{}}
                         slug={shown.slug || "preview"}
                         ctaLabel={shown.cta_label}
                         pricingMode={cfg.pricing.mode}
                         pricingTitle={cfg.pricing.section_title}
-                        tiers={cfg.pricing.tiers.filter((t) => t.enabled !== false)}
+                        tiers={shownPacks(cfg.pricing)}
                         accentColor={cfg.theme.accent_color}
                         ctaBgColor={cfg.theme.cta_bg_color}
                         ctaTextColor={cfg.theme.cta_text_color}
