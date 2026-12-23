@@ -124,14 +124,26 @@ function LookFields({ ui, colors }: { ui: UiSettings; colors: Colors }) {
           ))}
         </div>
         <label className="grid content-start gap-1 text-sm">
+          Order button text *
+          <input className={field} name="orderLabel" defaultValue={ui.buttons.orderLabel} maxLength={40} required />
+          <span className="text-xs text-muted-foreground">
+            Also on the product cards. This button can’t be removed.
+          </span>
+        </label>
+        <label className="grid content-start gap-1 text-sm">
+          Cart button text
+          <input className={field} name="cartLabel" defaultValue={ui.buttons.cartLabel} maxLength={40} />
+          <span className="text-xs text-muted-foreground">Leave blank to remove the cart button.</span>
+        </label>
+        <label className="grid content-start gap-1 text-sm">
           WhatsApp button text
           <input className={field} name="whatsappLabel" defaultValue={ui.buttons.whatsappLabel} maxLength={40} />
-          <span className="text-xs text-muted-foreground">Leave blank to show only the icon and the number.</span>
+          <span className="text-xs text-muted-foreground">Leave blank to remove the WhatsApp button.</span>
         </label>
         <label className="grid content-start gap-1 text-sm">
           Messenger button text
           <input className={field} name="messengerLabel" defaultValue={ui.buttons.messengerLabel} maxLength={40} />
-          <span className="text-xs text-muted-foreground">Leave blank to show only the icon.</span>
+          <span className="text-xs text-muted-foreground">Leave blank to remove the Messenger button.</span>
         </label>
         <label className="grid content-start gap-1 text-sm">
           Call button text

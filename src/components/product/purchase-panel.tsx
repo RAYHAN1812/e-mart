@@ -1,19 +1,19 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, ShoppingBag, Truck } from "lucide-react";
+import { useInlineCheckout } from "@/components/checkout/use-inline-checkout";
 import { Price } from "@/components/store/price";
 import { Button } from "@/components/ui/button";
 import { langOf } from "@/lib/bn";
 import { buttonStyleCss, styleCss, type TextStyle } from "@/lib/catalog/text-style";
 import type { ProductVariant } from "@/lib/catalog/types";
 import type { Paisa } from "@/lib/money";
-import { addToCart, setBuyNow } from "@/lib/stores/cart";
+import { addToCart } from "@/lib/stores/cart";
 import { rememberViewed } from "@/lib/stores/lists";
 import { takaOf, track } from "@/lib/tracking/data-layer";
 import { showToast } from "@/lib/stores/toast";
 import { discountPercent, formatBDT } from "@/lib/money";
-import { buttonColors, type UiSettings } from "@/lib/ui-settings/defaults";
+import { buttonColors, defaultUiSettings, type UiSettings } from "@/lib/ui-settings/defaults";
 import { cn } from "@/lib/utils";
 
 type Flash = { variant_id: string; sale_price: Paisa; ends_at: string };
@@ -67,14 +67,13 @@ export function PurchasePanel({
   description?: ReactNode;
   /** Whether the details tabs show on mobile (they hold the description on desktop). */
   detailsMobile?: boolean;
-  /** Owner-set colours for the order and cart buttons (admin Settings). */
-  colors?: Pick<UiSettings["buttons"], "order" | "cart">;
+  /** Owner-set colours and texts of the order and cart buttons (admin Settings). */
+  colors?: Pick<UiSettings["buttons"], "order" | "cart" | "orderLabel" | "cartLabel">;
   priceStyle?: TextStyle;
   packageHeadingStyle?: TextStyle;
   orderButtonStyle?: TextStyle;
   cartButtonStyle?: TextStyle;
 }) {
-  const router = useRouter();
   // Keys starting with "_" are package metadata (_note, _badge, _free_delivery, _qty), not choosable options.
   const optionKeys = useMemo(
     () => [...new Set(variants.flatMap((v) => Object.keys(v.options)))].filter((k) => !k.startsWith("_")),
@@ -88,6 +87,22 @@ export function PurchasePanel({
   const [triedWithoutPackage, setTriedWithoutPackage] = useState(false);
   const packageBox = useRef<HTMLFieldSetElement>(null);
   const [added, setAdded] = useState(false);
+  const { Form, load } = useInlineCheckout();
+  const [ordering, setOrdering] = useState(false);
+  const orderBox = useRef<HTMLElement>(null);
+  const toForm = () => orderBox.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  useEffect(() => {
+    if (ordering) toForm();
+  }, [ordering]);
+  const placed = useRef(false);
+  useLayoutEffect(
+    // The page stays in memory after leaving it: a finished order isn't shown again on return.
+    () => () => {
+      if (placed.current) setOrdering(false);
+      placed.current = false;
+    },
+    [],
+  );
   const buttons = useRef<HTMLDivElement>(null);
   const [showBar, setShowBar] = useState(false);
   useEffect(() => {
@@ -100,10 +115,11 @@ export function PurchasePanel({
   }, []);
 
   // Tells the page that the bar is up, so nothing ends up behind it (globals.css).
+  const bar = showBar && !ordering;
   useEffect(() => {
-    document.documentElement.toggleAttribute("data-buy-bar", showBar);
+    document.documentElement.toggleAttribute("data-buy-bar", bar);
     return () => document.documentElement.removeAttribute("data-buy-bar");
-  }, [showBar]);
+  }, [bar]);
 
   useEffect(() => rememberViewed(productId), [productId]);
 
@@ -149,8 +165,10 @@ export function PurchasePanel({
     }
     if (!variant || available <= 0) return;
     if (thenCheckout) {
-      setBuyNow({ variantId: variant.id, productId, quantity: 1 });
-      router.push("/checkout?now=1");
+      // The form opens on this page; pressed again, it takes the shopper back to it.
+      load({ variantId: variant.id, productId });
+      setOrdering(true);
+      toForm();
       return;
     }
     addToCart({ variantId: variant.id, productId, quantity: 1 });
@@ -200,8 +218,8 @@ export function PurchasePanel({
 
   // Buttons stay pressable while a package is still to be chosen, so pressing them can explain what is missing.
   const unavailable = needsPackage ? false : !variant || available <= 0;
-  const orderLabel = orderButtonStyle?.text || "অর্ডার করুন";
-  const cartLabel = cartButtonStyle?.text || "কার্টে যোগ করুন";
+  const orderLabel = orderButtonStyle?.text || (colors ?? defaultUiSettings.buttons).orderLabel;
+  const cartLabel = cartButtonStyle?.text || (colors ?? defaultUiSettings.buttons).cartLabel;
   const buyButtons = (
     <div ref={buttons} className="grid gap-3 pt-1">
       {needsPackage ? (
@@ -229,7 +247,7 @@ export function PurchasePanel({
           <ShoppingBag /> {orderLabel}
         </Button>
       )}
-      {cartButtonStyle?.hidden ? null : (
+      {cartButtonStyle?.hidden || !cartLabel ? null : (
         <Button
           size="lg"
           variant="outline"
@@ -453,10 +471,28 @@ export function PurchasePanel({
         {buyButtons}
       </div>
 
+      {/* The order form, right under the buttons */}
+      {ordering && variant ? (
+        <section
+          ref={orderBox}
+          lang="bn"
+          aria-label="চেকআউট"
+          className="order-[7] min-h-dvh min-w-0 scroll-mt-20 border-t pt-5 lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:scroll-mt-28"
+        >
+          <h2 className="mb-4 font-sans text-2xl font-bold">চেকআউট</h2>
+          {Form ? (
+            <Form variantId={variant.id} onPlaced={() => (placed.current = true)} />
+          ) : (
+            <div className="h-[32rem] animate-pulse rounded-lg bg-secondary" aria-busy="true" />
+          )}
+        </section>
+      ) : null}
+
       {/* Product Details Tabs */}
       <div
         className={cn(
-          "order-[5] min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:mt-4",
+          "order-[5] min-w-0 lg:col-span-2 lg:col-start-1 lg:mt-4",
+          ordering ? "lg:row-start-5" : "lg:row-start-4",
           !detailsMobile && "max-lg:hidden",
         )}
       >
@@ -467,9 +503,9 @@ export function PurchasePanel({
       <div
         className={cn(
           "fixed inset-x-0 bottom-16 z-30 border-t bg-background/95 px-4 py-3 shadow-[0_-12px_30px_-18px_rgb(0_60_38/0.5)] backdrop-blur transition-transform duration-300 md:bottom-0 lg:hidden",
-          showBar ? "translate-y-0" : "pointer-events-none translate-y-[150%]",
+          bar ? "translate-y-0" : "pointer-events-none translate-y-[150%]",
         )}
-        aria-hidden={!showBar}
+        aria-hidden={!bar}
       >
         <div className={cn("mx-auto flex max-w-xl items-center gap-3", packageSelect && "pr-14")}>
           <div className="min-w-0 flex-1">
@@ -483,8 +519,8 @@ export function PurchasePanel({
             className="rounded-full font-sans font-bold"
             disabled={unavailable}
             variant="accent"
-            lang="bn"
-            tabIndex={showBar ? 0 : -1}
+            lang={langOf(orderLabel)}
+            tabIndex={bar ? 0 : -1}
             onClick={() => add(true)}
             style={buttonColors(colors?.order)}
           >

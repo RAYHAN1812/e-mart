@@ -29,7 +29,7 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
   await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
   await expect(page).toHaveURL(/\/order\/(SM-|\d)/, { timeout: 20_000 });
-  await expect(page.getByRole("heading", { name: /আপনার অর্ডার গ্রহণ করা হয়েছে/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /সফলভাবে গ্রহণ করা হয়েছে/ })).toBeVisible();
 
   const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
   await db.connect();
@@ -43,12 +43,13 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   expect([null, "converted"]).toContain(rows[0].status);
 });
 
-test("অর্ডার করুন opens /checkout with only that product, priced for outside Dhaka, and +/− recalculates", async ({
+test("অর্ডার করুন opens the form with only that product, priced for outside Dhaka, and +/− recalculates", async ({
   page,
 }) => {
   await page.goto("/product/sample-steel-water-bottle");
   await page.getByRole("button", { name: "অর্ডার করুন" }).first().click();
-  await expect(page).toHaveURL(/\/checkout\?now=1$/);
+  await expect(page.locator("#co-name")).toBeVisible();
+  await expect(page).not.toHaveURL(/\/checkout/);
   await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("pasara.cart.v1"))).toBeNull();
   await page.getByRole("radio", { name: /ঢাকার বাইরে/ }).check();
@@ -72,7 +73,7 @@ test("pressing the order button before the total is known asks to press again, a
   await page.locator("#co-address").fill("House 5, Road 6, Dhanmondi");
   await page.waitForTimeout(1_500); // the typed details are saved by now, so the next request is the total
   // A slow network. Saving the typed details takes longest, and the total must not wait for it.
-  await page.route("**/checkout**", async (r) => {
+  await page.route("**/product/**", async (r) => {
     const saving = r.request().postData()?.includes("draftKey");
     if (r.request().method() === "POST") await new Promise((ok) => setTimeout(ok, saving ? 5_000 : 1_000));
     await r.fallback().catch(() => {});
@@ -84,7 +85,7 @@ test("pressing the order button before the total is known asks to press again, a
   await expect(note).toHaveText(/মোট দাম হিসাব হচ্ছে/);
   await expect(note).toHaveText(/^মোট ৳[\d,]+। অর্ডার নিশ্চিত করতে আবার চাপুন।$/, { timeout: 4_000 });
   await order.click();
-  await expect(page).toHaveURL(/\/order\/(SM-|\d)/, { timeout: 20_000 });
+  await expect(page.locator("[data-order-success]")).toBeVisible({ timeout: 20_000 });
   expect(await query("select 1 from orders where phone = $1", [buyer])).toHaveLength(1);
 });
 
@@ -100,14 +101,14 @@ test("a lost connection while the total loads keeps everything the shopper typed
   await page.locator("#co-name").fill("Weak Signal");
   await page.locator("#co-phone").fill(phone());
   // The phone loses its signal: every request to the shop fails.
-  await page.route("**/checkout**", (r) => (r.request().method() === "POST" ? r.abort() : r.fallback()));
+  await page.route("**/product/**", (r) => (r.request().method() === "POST" ? r.abort() : r.fallback()));
   await fillAddress(page);
   await expect(page.getByText("মোট দাম আনা যাচ্ছে না। আবার চেষ্টা করা হচ্ছে…")).toBeVisible();
   await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
   await expect(page.getByText(/ইন্টারনেট সংযোগে সমস্যা হয়েছে/)).toBeVisible();
   await expect(page.locator("#co-name")).toHaveValue("Weak Signal");
   // The signal comes back: the total appears by itself, for the area chosen meanwhile.
-  await page.unroute("**/checkout**");
+  await page.unroute("**/product/**");
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
   await expect(page.locator("#co-address")).toHaveValue("House 10, Road 5, Dhanmondi");
@@ -224,7 +225,8 @@ test("package selection: must pick a package, price follows the pick, order save
       await expect(page.getByText("প্যাকেজ নির্বাচন করুন", { exact: true })).toHaveCount(0, { timeout: 1000 });
     }).toPass();
     await order.click();
-    await expect(page).toHaveURL(/\/checkout\?now=1$/);
+    await expect(page.locator("#co-name")).toBeVisible();
+    await expect(page).not.toHaveURL(/\/checkout/);
     await expect(page.getByText("সর্বমোট")).toBeVisible();
   } finally {
     await db.query("delete from products where slug = $1", [slug]);

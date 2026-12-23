@@ -15,7 +15,7 @@ import { rowToForm, type LandingFormValue, type StoredPage } from "@/lib/landing
 import { currentTimeMs } from "@/lib/landing/layout";
 import { getCategoryOptions } from "@/lib/admin/catalog";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { deleteLandingPage, duplicateLandingPage } from "../actions";
+import { duplicateLandingPage } from "../actions";
 import { fontClasses } from "@/app/fonts";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { LandingForm } from "./landing-form";
@@ -201,16 +201,6 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
         <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
           <ActionButton action={duplicateLandingPage} fields={{ id: initial.id }}>
             Duplicate as draft
-          </ActionButton>
-          <ActionButton
-            action={deleteLandingPage}
-            fields={{ id: initial.id }}
-            question="Delete this landing page for good? Its link stops working."
-            yes="Delete"
-            variant="ghost"
-            className="text-destructive"
-          >
-            Delete landing page
           </ActionButton>
         </div>
       ) : null}

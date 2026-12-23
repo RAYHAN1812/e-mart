@@ -1,13 +1,15 @@
 "use client";
+import { CHECKOUT_HEADING } from "@/components/checkout/checkout-form";
 import { UiTextProvider, useUiText } from "@/components/ui-settings-provider";
 import { Check, Truck } from "lucide-react";
-import { useState } from "react";
-import type { DeliveryFees } from "@/components/checkout/address-fields";
+import { useEffect, useRef, useState } from "react";
+import type { DeliveryFees } from "@/lib/checkout/types";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import type { PricingTier } from "@/lib/landing/config";
 import type { LandingVariant as Variant } from "@/lib/landing/prices";
 import { packVariant } from "@/lib/landing/packs";
 import { formatBDT } from "@/lib/money";
+import { rememberedCheckout } from "@/lib/stores/checkout-memory";
 import { cn } from "@/lib/utils";
 
 /** True when checkout charges no delivery for this many pieces. */
@@ -23,7 +25,6 @@ export function LandingOrder({
   methods,
   fees,
   slug,
-  ctaLabel,
   pricingMode = "regular",
   pricingTitle = "প্যাকেজ নির্বাচন করুন",
   tiers = [],
@@ -38,7 +39,6 @@ export function LandingOrder({
   methods: Record<string, boolean>;
   fees?: DeliveryFees;
   slug: string;
-  ctaLabel: string;
   pricingMode?: "regular" | "pax";
   pricingTitle?: string;
   tiers?: PricingTier[];
@@ -94,6 +94,51 @@ export function LandingOrder({
   const [variantId, setVariantId] = useState(defaultTier?.variant.id ?? firstInStock?.id);
   const [qty, setQty] = useState(defaultTier?.quantity ?? 1);
 
+  // After a refresh the shopper finds the pack or option they had chosen, if it can still be ordered.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || preview) return;
+    restored.current = true;
+    const kept = rememberedCheckout(`landing:${slug}`)?.draft.items[0];
+    if (!kept) return;
+    const tier = resolvedTiers.find(
+      (t) =>
+        !t.outOfStock &&
+        t.variant.id === kept.variant_id &&
+        (kept.pack ? t.id === kept.pack : !t.price && t.quantity === kept.quantity),
+    );
+    const option = variants.find((v) => v.id === kept.variant_id && v.available >= kept.quantity);
+    if (resolvedTiers.length ? !tier : !option) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage can't be read while rendering on the server
+    setSelectedTierId(tier?.id);
+    setVariantId(kept.variant_id);
+    setQty(kept.quantity);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with the packs the page opened with
+  }, [preview, slug]);
+
+  /** The order is saved: the choices above the form have done their work. */
+  const [placed, setPlaced] = useState(false);
+  useEffect(() => {
+    // The bar at the bottom of a phone screen hides too (landing-view.tsx).
+    document.documentElement.toggleAttribute("data-lp-ordered", placed);
+    return () => document.documentElement.removeAttribute("data-lp-ordered");
+  }, [placed]);
+
+  // Order buttons anywhere on the page glide to this form. The address of the page stays as it was.
+  useEffect(() => {
+    if (preview) return;
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as Element).closest?.('a[href="#order"]');
+      const form = link && document.getElementById("order");
+      if (!form || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      form.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [preview]);
+
   if (!firstInStock || !inStock.length) {
     return (
       <p className="rounded-xl border bg-card p-6 text-center font-medium text-foreground">
@@ -112,7 +157,7 @@ export function LandingOrder({
 
   return (
     <div className="space-y-5">
-      {showPaxCards ? (
+      {placed ? null : showPaxCards ? (
         <fieldset className="space-y-2.5">
           <legend className={pricingTitle ? "text-sm font-semibold text-foreground" : "sr-only"}>
             {pricingTitle || "প্যাকেজ নির্বাচন করুন"}
@@ -229,7 +274,10 @@ export function LandingOrder({
         </fieldset>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 text-foreground">
+      <div
+        hidden={placed}
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 text-foreground"
+      >
         <div>
           <p className="text-xs font-medium text-muted-foreground">
             {chosen
@@ -282,7 +330,8 @@ export function LandingOrder({
             Preview only. The order form appears here on the live page.
           </p>
         ) : (
-          <UiTextProvider deliveryTime={showDeliveryTime ? uiText.deliveryTime : ""}>
+          <UiTextProvider {...uiText} deliveryTime={showDeliveryTime ? uiText.deliveryTime : ""}>
+            {placed ? null : <h2 className={CHECKOUT_HEADING}>চেকআউট</h2>}
             <CheckoutForm
               items={[
                 { variant_id: activeVariant.id, quantity: qty, landing: slug, ...(chosen ? { pack: chosen.id } : {}) },
@@ -292,7 +341,8 @@ export function LandingOrder({
               fees={fees}
               source={`landing:${slug}`}
               summaryPosition="inline"
-              submitLabel={ctaLabel}
+              stayOnPage
+              onPlaced={() => setPlaced(true)}
             />
           </UiTextProvider>
         )}

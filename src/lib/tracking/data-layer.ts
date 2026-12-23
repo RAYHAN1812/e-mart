@@ -109,10 +109,8 @@ export function track(
   extra: {
     value?: number;
     transaction_id?: string;
-    /** Taka, for purchases: the delivery charge and VAT that are part of `value`. */
+    /** Taka, for purchases: the delivery charge that is part of `value`. */
     shipping?: number;
-    tax?: number;
-    coupon?: string;
     key?: string;
     persist?: boolean;
     step?: string;
@@ -143,15 +141,14 @@ export function track(
   w.dataLayer.push({ ecommerce: null }); // clear the previous ecommerce object, as GTM expects
   w.dataLayer.push({
     event,
-    source: trafficSource(),
+    // Every sale is the shop's own; the page or campaign it came from stands on the events before it and on the order.
+    source: event === "purchase" ? "store" : trafficSource(),
     ...(extra.step ? { checkout_step: extra.step } : {}),
     ecommerce: {
       currency: "BDT",
       value,
       ...(extra.transaction_id ? { transaction_id: extra.transaction_id } : {}),
       ...(extra.shipping != null ? { shipping: extra.shipping } : {}),
-      ...(extra.tax != null ? { tax: extra.tax } : {}),
-      ...(extra.coupon ? { coupon: extra.coupon } : {}),
       items,
     },
   });

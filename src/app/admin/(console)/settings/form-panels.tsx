@@ -116,7 +116,7 @@ export async function CheckoutPanel({ rows, readOnly }: PanelProps) {
     <>
       <Card
         title="Delivery charges"
-        hint="Inside and outside Dhaka. Areas are matched to zones by district and area. Free delivery applies after discounts. Products can add their own charge or free-delivery offer."
+        hint="Customers choose inside or outside Dhaka when they order. A charge of 0 shows as free (ফ্রি). Untick an area to stop delivering there. The name is what customers see; the two standard names show in Bangla. Areas are matched to zones by district and area. Free delivery applies after discounts. Products can add their own charge or free-delivery offer."
       >
         <ZonesForm zones={zones ?? []} readOnly={readOnly} />
       </Card>

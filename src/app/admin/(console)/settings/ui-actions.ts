@@ -42,6 +42,8 @@ async function saveUi(f: FormData, part: Record<string, unknown>, ok: string): P
 export async function saveLookSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
   await requirePermission("settings.write");
   const buttons: Record<string, unknown> = {
+    orderLabel: s(f, "orderLabel"),
+    cartLabel: s(f, "cartLabel"),
     callLabel: s(f, "callLabel"),
     whatsappLabel: s(f, "whatsappLabel"),
     messengerLabel: s(f, "messengerLabel"),

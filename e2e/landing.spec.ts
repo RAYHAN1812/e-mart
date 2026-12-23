@@ -339,7 +339,8 @@ test("campaign prices and expiry dates: visitors pay the price shown", async ({ 
   await form.locator("#co-address").fill("House 1, Road 2, Dhanmondi, Dhaka");
   await expect(form.locator("[aria-busy]")).toHaveAttribute("aria-busy", "false");
   await form.locator("button[type=submit]").click();
-  await v.guest.waitForURL(/\/order\//, { timeout: 20_000 });
+  await expect(v.guest.locator("#order [data-order-success]")).toBeVisible({ timeout: 20_000 });
+  expect(new URL(v.guest.url()).pathname + new URL(v.guest.url()).hash).toBe(`/lp/${SLUG}`);
   const [order] = await query(
     "select o.subtotal, i.unit_price from public.orders o join public.order_items i on i.order_id = o.id where o.attribution->>'source' = $1",
     [`landing:${SLUG}`],
@@ -522,7 +523,8 @@ test("packages, reviews and questions: visitors see what staff show, in their or
   await form.locator("#co-address").fill("House 3, Road 4, Dhanmondi, Dhaka");
   await expect(form.locator("[aria-busy]")).toHaveAttribute("aria-busy", "false");
   await form.locator("button[type=submit]").click();
-  await v.guest.waitForURL(/\/order\//, { timeout: 20_000 });
+  await expect(v.guest.locator("#order [data-order-success]")).toBeVisible({ timeout: 20_000 });
+  expect(new URL(v.guest.url()).pathname + new URL(v.guest.url()).hash).toBe(`/lp/${SLUG}`);
   const [order] = await query(
     "select o.subtotal, i.quantity, i.variant_title, i.line_total from public.orders o join public.order_items i on i.order_id = o.id where o.attribution->>'source' = $1 order by o.placed_at desc limit 1",
     [`landing:${SLUG}`],
@@ -533,7 +535,7 @@ test("packages, reviews and questions: visitors see what staff show, in their or
     3,
     "E2E family",
   ]);
-  await expect(v.guest.getByText("E2E family").first()).toBeVisible();
+  await expect(v.guest.locator("[data-order-success]")).toContainText("E2E family");
   // The product itself was never touched.
   expect(await variants()).toEqual(before);
   await v.close();

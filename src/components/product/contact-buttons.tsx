@@ -65,13 +65,15 @@ export function ContactButtons({
   phone,
   buttons,
 }: Props) {
-  const wa = whatsappStyle?.hidden ? null : whatsappLink(whatsapp, `Hello, I want to ask about: ${productName}`);
-  const msgHref = messengerStyle?.hidden ? null : messenger;
+  const labels = buttons ?? defaultUiSettings.buttons;
+  // Blank in Settings means: no such button. A product's own text still brings it back for that product.
+  const waPrefix = whatsappStyle?.text || labels.whatsappLabel;
+  const msgLabel = messengerStyle?.text || labels.messengerLabel;
+  const callLabel = labels.callLabel;
+  const wa =
+    whatsappStyle?.hidden || !waPrefix ? null : whatsappLink(whatsapp, `Hello, I want to ask about: ${productName}`);
+  const msgHref = messengerStyle?.hidden || !msgLabel ? null : messenger;
   const shownPhone = displayPhone(whatsapp);
-  const waPrefix = whatsappStyle?.text || (buttons ?? defaultUiSettings.buttons).whatsappLabel;
-  const msgLabel = messengerStyle?.text || (buttons ?? defaultUiSettings.buttons).messengerLabel;
-  // Blank in Settings means: no call button.
-  const callLabel = buttons ? buttons.callLabel : defaultUiSettings.buttons.callLabel;
   const callHref = phone ? telLink(phone) : null;
   if (!wa && !msgHref && !callHref) return null;
   return (
@@ -103,7 +105,7 @@ export function ContactButtons({
           }}
         >
           <MessengerIcon className="size-5 shrink-0" />
-          {msgLabel ? <span lang={langOf(msgLabel)}>{msgLabel}</span> : <span className="sr-only">Messenger</span>}
+          <span lang={langOf(msgLabel)}>{msgLabel}</span>
         </a>
       ) : null}
       {callHref && callLabel ? (
@@ -133,8 +135,12 @@ export function ContactFloat({
   buttons,
   className,
 }: Props & { className?: string }) {
-  const wa = whatsappStyle?.hidden ? null : whatsappLink(whatsapp, `Hello, I want to ask about: ${productName}`);
-  const msgHref = messengerStyle?.hidden ? null : messenger;
+  const labels = buttons ?? defaultUiSettings.buttons;
+  const wa =
+    whatsappStyle?.hidden || !(whatsappStyle?.text || labels.whatsappLabel)
+      ? null
+      : whatsappLink(whatsapp, `Hello, I want to ask about: ${productName}`);
+  const msgHref = messengerStyle?.hidden || !(messengerStyle?.text || labels.messengerLabel) ? null : messenger;
   if (!wa && !msgHref) return null;
   const base =
     "grid size-10 place-items-center rounded-full text-white shadow-lg ring-2 ring-white/90 transition-transform hover:scale-105 active:scale-95 sm:size-12";

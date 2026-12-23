@@ -254,7 +254,6 @@ export function LandingLivePreview({
                         variants={variants}
                         methods={{}}
                         slug={shown.slug || "preview"}
-                        ctaLabel={shown.cta_label}
                         pricingMode={cfg.pricing.mode}
                         pricingTitle={cfg.pricing.section_title}
                         tiers={shownPacks(cfg.pricing)}

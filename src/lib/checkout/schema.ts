@@ -60,6 +60,8 @@ export type CheckoutInput = z.input<typeof checkoutSchema>;
 
 export const draftSchema = z.object({
   draftKey: z.string().uuid(),
+  /** When the browser sent this, in milliseconds: puts saves that arrive together in the right order. */
+  at: z.number().int().positive().optional().catch(undefined),
   source: z.string().max(120).optional(),
   name: z.string().trim().max(120).optional(),
   phone: z.string().trim().max(20).optional(),

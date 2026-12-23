@@ -6,15 +6,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env.server";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { getDeliveryZones } from "@/lib/catalog/queries";
-import {
-  checkoutSchema,
-  couponErrorText,
-  draftSchema,
-  quoteErrorText,
-  type CheckoutInput,
-  type DraftInput,
-} from "./schema";
-import type { Quote } from "./types";
+import { checkoutSchema, couponErrorText, draftSchema, quoteErrorText, type CheckoutInput } from "./schema";
+import type { DeliveryFees, Quote } from "./types";
 import { getVerificationSettings, verifyCustomer } from "./verify-server";
 import type { Verification } from "./verification";
 
@@ -25,6 +18,8 @@ export type PlaceResult =
   | { ok: false; pending?: undefined; error: string; field?: string; quote?: Quote };
 
 export const PENDING_MESSAGE = "আপনার অর্ডারের অনুরোধ গ্রহণ করা হয়েছে। আমাদের প্রতিনিধি শীঘ্রই আপনার সাথে যোগাযোগ করবেন।";
+
+const isDhaka = (district: string) => district.trim().toLowerCase() === "dhaka";
 
 /** The one delivery and price calculation, used by cart, checkout and landing pages. */
 export async function getQuote(
@@ -47,6 +42,13 @@ export async function getQuote(
     return null;
   }
   const quote = data as Quote;
+  // With "inside Dhaka" switched off, a Dhaka address would fall back to the charge for the rest of the country.
+  if (isDhaka(district) && quote.zone?.code === "outside_dhaka") {
+    Object.assign(quote, { zone: null, total: quote.total - quote.delivery_fee, delivery_fee: 0 });
+    quote.errors = [...(quote.errors ?? []), { code: "no_delivery_zone" }];
+  }
+  // A place was chosen, but nobody delivers there now: not the same as "choose your area".
+  if (district) for (const e of quote.errors ?? []) if (e.code === "no_delivery_zone") e.code = "area_closed";
   // The short ids are only for ads; without them the uuid is sent and the total still shows.
   const ids = await getTrackingIds().catch((): Record<string, string> => ({}));
   for (const l of quote.lines ?? []) l.tracking_id = ids[l.product_id];
@@ -121,6 +123,16 @@ export async function placeOrder(
   const existing = await orderForCheckout(admin, v.checkoutKey);
   if (existing) return existing;
 
+  // Read fresh: an area the shop has just switched off must not take one more order.
+  if (isDhaka(v.district)) {
+    const { data: city } = await admin
+      .from("delivery_zones")
+      .select("is_active")
+      .eq("code", "dhaka_city")
+      .maybeSingle();
+    if (city && !city.is_active) return { ok: false, error: quoteErrorText.area_closed, field: "district" };
+  }
+
   const { methods, maxCod } = await paymentSettings();
   if (!methods[v.payment]) return { ok: false, error: quoteErrorText.method_unavailable, field: "payment" };
   if (v.payment === "cod" && v.expectedTotal > maxCod)
@@ -191,6 +203,7 @@ export async function placeOrder(
       try {
         code = (JSON.parse(error.details ?? "[]") as { code: string }[])[0]?.code ?? code;
       } catch {}
+      if (code === "no_delivery_zone") code = "area_closed";
       return { ok: false, error: quoteErrorText[code] ?? quoteErrorText.unavailable, quote };
     }
     for (const k of ["invalid_phone", "invalid_name", "invalid_address"]) {
@@ -278,37 +291,36 @@ async function holdCheckout(
 }
 
 /**
- * Saves what a shopper has typed so far, so staff can call them if they leave.
- * Only kept when there is a phone number or a name to act on.
+ * Saves what a shopper has typed so far, so staff can call them if they leave. One record per checkout, updated as they
+ * type. Any one detail is enough; the preselected delivery area alone is not, because nobody typed it.
+ * Returns false when the request makes no sense, so nothing was saved. Throws when the database can't be reached.
  */
-export async function saveDraft(raw: DraftInput) {
+export async function saveDraft(raw: unknown): Promise<boolean> {
   const parsed = draftSchema.safeParse(raw);
-  if (!parsed.success) return;
+  if (!parsed.success) return false;
   const v = parsed.data;
-  const phoneDigits = (v.phone ?? "").replace(/\D/g, "");
-  if (phoneDigits.length < 6 && !(v.name && v.name.length >= 2)) return;
+  if (![v.name, v.phone, v.email, v.address, v.note].some(Boolean)) return true;
 
   const admin = createSupabaseAdminClient();
-  const { data: current } = await admin
-    .from("checkout_drafts")
-    .select("status")
-    .eq("session_key", v.draftKey)
-    .maybeSingle();
-  if (current && current.status !== "open") return;
+  const drafts = () => admin.from("checkout_drafts");
+  const { data: current } = await drafts().select("status").eq("session_key", v.draftKey).maybeSingle().throwOnError();
+  if (current && current.status !== "open") return true;
+  const placedOrder = async () => {
+    const { data } = await admin
+      .from("orders")
+      .select("id")
+      .eq("attribution->>draft_key", v.draftKey)
+      .limit(1)
+      .maybeSingle()
+      .throwOnError();
+    return data;
+  };
   // A save that lands after the order was placed must not reopen it as incomplete.
-  const { data: placed } = await admin
-    .from("orders")
-    .select("id")
-    .eq("attribution->>draft_key", v.draftKey)
-    .limit(1)
-    .maybeSingle();
-  if (placed) return;
+  if (await placedOrder()) return true;
 
-  let subtotal = 0;
-  if (v.items.length) {
-    const q = await getQuote(v.items);
-    subtotal = q?.subtotal ?? 0;
-  }
+  // Prices as the customer sees them now. The typed details are kept even when they can't be worked out.
+  const quote = v.items.length ? await getQuote(v.items, v.district ?? "", v.area ?? "").catch(() => null) : null;
+  const at = v.at ?? Date.now();
   const row = {
     source: v.source ?? "checkout",
     customer_name: v.name || null,
@@ -320,24 +332,55 @@ export async function saveDraft(raw: DraftInput) {
     address_line: v.address || null,
     note: v.note || null,
     items: v.items,
-    subtotal,
-    attribution: v.attribution ?? {},
+    subtotal: quote?.subtotal ?? 0,
+    quote,
+    attribution: { ...(v.attribution ?? {}), _at: String(at) },
   };
   // Only ever changes an open draft: the checkout may have been submitted while the total was being worked out.
-  const { data: saved } = await admin
-    .from("checkout_drafts")
-    .update(row)
-    .eq("session_key", v.draftKey)
-    .eq("status", "open")
-    .select("id");
-  // A key that is already taken here belongs to a submitted checkout, which stays as it is.
-  if (!saved?.length) await admin.from("checkout_drafts").insert({ ...row, session_key: v.draftKey });
+  // Two saves can cross on the way, so an older one never replaces a newer one.
+  const update = () =>
+    drafts()
+      .update(row)
+      .eq("session_key", v.draftKey)
+      .eq("status", "open")
+      .or(`attribution->>_at.is.null,attribution->>_at.lte.${at}`)
+      // The database interface looks for the column of that rule in what is returned, too.
+      .select("id, attribution")
+      .throwOnError();
+  if ((await update()).data?.length) return true;
+  const { data: added, error } = await drafts()
+    .insert({ ...row, session_key: v.draftKey })
+    .select("id")
+    .maybeSingle();
+  if (error?.code === "23505") {
+    // The first save of this checkout arrived at the same moment, or the checkout was submitted meanwhile.
+    await update();
+    return true;
+  }
+  if (error) throw error;
+  // The order may have been placed between the check above and this first save.
+  const order = await placedOrder();
+  if (order && added)
+    await drafts().update({ status: "converted", order_id: order.id }).eq("id", added.id).eq("status", "open");
+  return true;
 }
 
-/** The two delivery charges shown on the order page: Dhaka city, and everywhere else (the default zone). */
-export async function deliveryFees(): Promise<{ inside: number; outside: number } | undefined> {
+/**
+ * The two delivery areas of the order form, with the names and charges staff set: Dhaka city, and everywhere else (the
+ * default zone). `null` is an area the shop doesn't deliver to now.
+ */
+export async function deliveryFees(): Promise<DeliveryFees | undefined> {
   const zones = await getDeliveryZones();
   const inside = zones.find((z) => z.code === "dhaka_city");
   const outside = zones.find((z) => z.code === "outside_dhaka");
-  return inside && outside ? { inside: inside.base_fee, outside: outside.base_fee } : undefined;
+  if (!inside && !outside) return undefined;
+  return {
+    inside: inside?.base_fee ?? null,
+    outside: outside?.base_fee ?? null,
+    insideName: areaName(inside?.name, "Inside Dhaka city", "ঢাকার ভেতরে"),
+    outsideName: areaName(outside?.name, "Outside Dhaka", "ঢাকার বাইরে"),
+  };
 }
+
+/** The name staff gave an area; the standard Bangla one while it still has its first name. */
+const areaName = (name: string | undefined, first: string, bn: string) => (!name || name === first ? bn : name);

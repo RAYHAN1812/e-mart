@@ -1,7 +1,16 @@
 "use server";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getQuote, placeOrder, saveDraft, submittedResult } from "@/lib/checkout/server";
-import type { CheckoutInput, DraftInput } from "@/lib/checkout/schema";
+import { getCheckoutPrefill } from "@/lib/account/prefill";
+import { getReceipt } from "@/lib/checkout/receipt";
+import {
+  deliveryFees,
+  enabledPaymentMethods,
+  getQuote,
+  placeOrder,
+  submittedResult,
+  type PlaceResult,
+} from "@/lib/checkout/server";
+import type { CheckoutInput } from "@/lib/checkout/schema";
 import { cartItems } from "@/lib/checkout/schema";
 import {
   claimDeviceLock,
@@ -43,12 +52,31 @@ export async function deliveryFeesAction(
   if (!parsed.success) return null;
   if (!(await within("fees-ip", await clientIp()))) return null;
   const c = coupon?.slice(0, 32);
+  const shop = await deliveryFees();
+  if (!shop) return null;
+  // Only the areas the shop delivers to are asked for.
   const [inside, outside] = await Promise.all([
-    getQuote(parsed.data, "Dhaka", "dhanmondi", c),
-    getQuote(parsed.data, "Rajshahi", "", c),
+    shop.inside === null ? null : getQuote(parsed.data, "Dhaka", "dhanmondi", c),
+    shop.outside === null ? null : getQuote(parsed.data, "Rajshahi", "", c),
   ]);
-  if (!inside?.zone || !outside?.zone) return null;
-  return { inside: inside.delivery_fee, outside: outside.delivery_fee };
+  return {
+    ...shop,
+    inside: inside?.zone ? inside.delivery_fee : shop.inside,
+    outside: outside?.zone ? outside.delivery_fee : shop.outside,
+  };
+}
+
+/** What the order form needs when it opens inside a product page: payment, delivery and a signed-in customer's details. */
+export async function checkoutSetupAction() {
+  const [methods, fees, prefill] = await Promise.all([enabledPaymentMethods(), deliveryFees(), getCheckoutPrefill()]);
+  return { methods, fees, prefill };
+}
+
+/** A saved order with the message for its customer. Without that message the order still counts as placed. */
+async function withReceipt(result: PlaceResult) {
+  if (!result.ok) return result;
+  const found = await getReceipt(result.number, result.token).catch(() => null);
+  return { ...result, receipt: found?.receipt ?? null };
 }
 
 /** Places an order. Rate limits stop bots from flooding the shop with fake cash-on-delivery orders. */
@@ -62,7 +90,7 @@ export async function placeOrderAction(input: CheckoutInput) {
     return { ok: false as const, error: tooManyOrders, field: "" };
   // The same attempt sent again (a dropped connection, a double tap) gets its first answer, not "one order per device".
   const earlier = await submittedResult(input?.checkoutKey);
-  if (earlier) return earlier;
+  if (earlier) return withReceipt(earlier);
   const status = await getStoreStatus();
   if (status.ordersPaused) return { ok: false as const, error: pauseMessage(status), field: "" };
   // One order per device per 24 hours. Browsing and filling the form are never blocked, only placing a second order.
@@ -80,14 +108,9 @@ export async function placeOrderAction(input: CheckoutInput) {
       user?.id ?? null,
     );
     placed = result.ok === true;
-    return result;
+    return await withReceipt(result);
   } finally {
     // Keep the lock only after a successful order (it expires on its own); a failed attempt can be retried at once.
     if (!placed) await releaseDeviceLock(device);
   }
-}
-
-export async function saveDraftAction(input: DraftInput) {
-  if (!(await within("draft-ip", await clientIp()))) return;
-  await saveDraft(input);
 }

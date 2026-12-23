@@ -75,7 +75,9 @@ export const uiSettingsSchema = z.object({
     whatsapp: colorPair,
     messenger: colorPair,
     call: colorPair,
-    /** A blank call label removes the button; the other two keep a working button with only its icon and number. */
+    /** The order button always has a text. A blank text of any other button removes that button. */
+    orderLabel: line(40).refine(Boolean, "write a text, customers order with this button"),
+    cartLabel: line(40),
     callLabel: line(40),
     whatsappLabel: line(40),
     messengerLabel: line(40),
@@ -113,6 +115,15 @@ export const uiSettingsSchema = z.object({
 });
 export type UiSettings = z.infer<typeof uiSettingsSchema>;
 
+/**
+ * The standard thank-you texts until 23 Dec 2026. Saving any setting stored them too, so a shop that never wrote its own
+ * still has them. Those shops get the standard texts of today; anything staff wrote stays.
+ */
+const FIRST_TEXTS = {
+  thanksHeading: "ধন্যবাদ, আপনার অর্ডার গ্রহণ করা হয়েছে!",
+  confirmMessage: "অর্ডার নম্বর {number}। অর্ডার নিশ্চিত করতে আমরা শীঘ্রই {phone} নম্বরে ফোন করব।",
+};
+
 /** Merges a stored row over the defaults; anything invalid falls back to the defaults. */
 export function mergeUiSettings(stored: unknown): UiSettings {
   const s = (stored && typeof stored === "object" ? stored : {}) as Partial<UiSettings>;
@@ -123,6 +134,8 @@ export function mergeUiSettings(stored: unknown): UiSettings {
     ticker: { ...defaultUiSettings.ticker, ...s.ticker },
     grid: gridLookSchema.safeParse(s.grid).data ?? null,
   };
+  for (const [key, first] of Object.entries(FIRST_TEXTS) as [keyof typeof FIRST_TEXTS, string][])
+    if (merged.texts[key] === first) merged.texts[key] = defaultUiSettings.texts[key];
   const parsed = uiSettingsSchema.safeParse(merged);
   if (parsed.success) {
     // A blank text stays blank: the page shows nothing for it. Only the reason an order was refused is always given.

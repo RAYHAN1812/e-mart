@@ -164,6 +164,7 @@ export async function savePaymentSettings(_: SettingsState, f: FormData): Promis
 
 const zoneRow = z
   .object({
+    name: z.string().min(1).max(60),
     base_fee: z.number().min(0).max(10000),
     free: z.number().positive().max(10_000_000).nullable(),
     min_days: z.number().int().min(0).max(30),
@@ -181,23 +182,35 @@ export async function saveZones(_: SettingsState, f: FormData): Promise<Settings
   const rows: { id: string; data: z.infer<typeof zoneRow> }[] = [];
   for (const id of ids.data) {
     const row = zoneRow.safeParse({
+      name: s(f, `name-${id}`),
       base_fee: number(`fee-${id}`),
       free: s(f, `free-${id}`) === "" ? null : number(`free-${id}`),
       min_days: number(`min-${id}`),
       max_days: number(`max-${id}`),
     });
     if (!row.success)
-      return { error: "Check the delivery charges and days. The longest time can't be shorter than the shortest." };
+      return {
+        error: "Check the names, delivery charges and days. The longest time can't be shorter than the shortest.",
+      };
     rows.push({ id, data: row.data });
   }
   const db = await createSupabaseServerClient();
-  const { data: now, error: readError } = await db.from("delivery_zones").select("id, updated_at").in("id", ids.data);
+  const { data: now, error: readError } = await db
+    .from("delivery_zones")
+    .select("id, code, updated_at")
+    .in("id", ids.data);
   if (readError) return { error: "Couldn't save delivery charges. Try again." };
   if (rows.some((r) => now?.find((n) => n.id === r.id)?.updated_at !== opened[r.id])) return { error: STALE_TEXT };
+  const main = (now ?? []).filter((z) => z.code === "dhaka_city" || z.code === "outside_dhaka");
+  if (main.length && !main.some((z) => f.get(`active-${z.id}`) === "on"))
+    return {
+      error: "Keep delivery on inside or outside Dhaka, or nobody can order. To stop all orders, pause the shop.",
+    };
   for (const { id, data } of rows) {
     const { data: done, error } = await db
       .from("delivery_zones")
       .update({
+        name: data.name,
         base_fee: Math.round(data.base_fee * 100),
         free_shipping_threshold: data.free ? Math.round(data.free * 100) : null,
         min_days: data.min_days,
@@ -207,7 +220,7 @@ export async function saveZones(_: SettingsState, f: FormData): Promise<Settings
       .eq("id", id)
       .eq("updated_at", opened[id])
       .select("id");
-    if (error) return { error: "Couldn't save delivery charges. The default zone must stay active." };
+    if (error) return { error: "Couldn't save delivery charges. Try again." };
     if (!done?.length) return { error: STALE_TEXT };
   }
   updateTag(CATALOG_TAG);

@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { buyNowStore, cartStore, clearBuyNow, clearCart, setBuyNowQuantity, setQuantity } from "@/lib/stores/cart";
-import type { DeliveryFees } from "./address-fields";
+import type { DeliveryFees } from "@/lib/checkout/types";
 import type { CheckoutPrefill } from "@/lib/account/prefill";
 import { CheckoutForm, ReceivedNotice } from "./checkout-form";
 
