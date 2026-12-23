@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { LandingReview } from "@/lib/landing/config";
 import { mediaUrl } from "@/lib/media";
+import { sendPhoto } from "@/lib/photo-upload";
 import { uploadLandingImage } from "../actions";
 
 const areaCls = "flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
@@ -32,9 +33,7 @@ export function LandingReviewsEditor({
   const upload = async (i: number, files: FileList | null) => {
     if (!files?.[0]) return;
     setError("");
-    const fd = new FormData();
-    fd.set("file", files[0]);
-    const res = await uploadLandingImage(fd);
+    const res = await sendPhoto(files[0], uploadLandingImage);
     if (res.error || !res.path) setError(res.error ?? "Upload failed.");
     else patch(i, { image_path: res.path });
   };

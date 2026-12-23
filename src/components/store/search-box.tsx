@@ -39,6 +39,7 @@ export function SearchBox({
     const t = setTimeout(async () => {
       try {
         const res = await fetch(`/api/search/suggest?q=${encodeURIComponent(term)}`, { signal: ctrl.signal });
+        if (!res.ok) return;
         const data = (await res.json()) as {
           products: Omit<Extract<Suggestion, { type: "product" }>, "type">[];
           categories: Omit<Extract<Suggestion, { type: "category" }>, "type">[];

@@ -33,7 +33,13 @@ export async function trackOrder(_: TrackState, form: FormData): Promise<TrackSt
   const values = { number: String(form.get("number") ?? ""), phone: String(form.get("phone") ?? "") };
   const parsed = schema.safeParse(values);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message, values };
-  if (!(await within("track-ip", await clientIp()))) return { error: tooMany, values };
+  // Order numbers count up, so someone who knows a phone number could try them all; these limits stop that.
+  const allowed = await Promise.all([
+    within("track-ip", await clientIp()),
+    within("track-phone", parsed.data.phone),
+    within("track-order", parsed.data.number),
+  ]);
+  if (allowed.includes(false)) return { error: tooMany, values };
   // Runs with the server key: the public API can't call track_order, so the rate limit above holds.
   if (!serverEnv.SUPABASE_SECRET_KEY) return { error: "Order tracking is not available yet.", values };
   const db = createSupabaseAdminClient();

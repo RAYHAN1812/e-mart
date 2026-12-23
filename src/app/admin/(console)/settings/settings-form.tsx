@@ -3,6 +3,7 @@ import { createContext, useActionState, useContext, useEffect, useRef, useState,
 import { Button } from "@/components/ui/button";
 import { keepValues } from "@/lib/keep-values";
 import { mediaUrl } from "@/lib/media";
+import { sendPhoto } from "@/lib/photo-upload";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { cn } from "@/lib/utils";
 import { uploadSiteImage } from "../content/actions";
@@ -228,9 +229,7 @@ export function ImageField({
           if (!file) return;
           setBusy(true);
           setError("");
-          const form = new FormData();
-          form.set("file", file);
-          const r = await uploadSiteImage(form).catch(() => ({ error: "Upload failed. Try again.", path: undefined }));
+          const r = await sendPhoto(file, uploadSiteImage);
           setBusy(false);
           if (r.path) set(mediaUrl(r.path, "site-media") ?? "");
           else setError(r.error ?? "Upload failed. Try again.");

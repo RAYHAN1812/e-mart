@@ -56,7 +56,11 @@ const nextConfig: NextConfig = {
     catalogSlow: { stale: 300, revalidate: 3600, expire: 60 * 60 * 24 * 30 },
   },
   partialPrefetching: true,
-  experimental: { authInterrupts: true },
+  experimental: {
+    authInterrupts: true,
+    // Picture uploads (up to 4 MB) go through server actions; the default is 1 MB and the hosting stops at 4.5 MB.
+    serverActions: { bodySizeLimit: "4.5mb" },
+  },
   poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],

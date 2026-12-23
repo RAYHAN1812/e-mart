@@ -5,7 +5,7 @@ import { DeliveryBars } from "@/components/admin/delivery-bars";
 import { Button } from "@/components/ui/button";
 import type { ExternalRisk, RiskResult } from "@/lib/admin/risk-check";
 import { FraudCheckerCard } from "./fraudchecker-card";
-import { checkExternalSteadfast, checkRisk } from "./risk-actions";
+import { checkExternalSteadfast, checkRisk } from "./risk-load";
 
 const tone = {
   no_history: "text-muted-foreground",

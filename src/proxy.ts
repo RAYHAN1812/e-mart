@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { lookupFor, slugExists } from "@/lib/seo/not-found";
+import { sessionCookie } from "@/lib/supabase/session-cookie";
 
 /**
  * Refreshes the Supabase session cookie on each request and sends signed-out visitors
@@ -36,7 +37,14 @@ async function notFoundResponse(request: NextRequest): Promise<NextResponse | nu
   return NextResponse.rewrite(new URL("/__not-found", request.url), { status: 404 });
 }
 
+/** Nothing a shopper or a courier sends is larger than this. Only staff pages take pictures. */
+const MAX_PUBLIC_BODY = 256 * 1024;
+const tooLarge = (request: NextRequest) =>
+  Number(request.headers.get("content-length") ?? 0) > MAX_PUBLIC_BODY &&
+  !request.nextUrl.pathname.startsWith("/admin");
+
 export async function proxy(request: NextRequest) {
+  if (tooLarge(request)) return new NextResponse("The request is too large.", { status: 413 });
   const missing = await notFoundResponse(request);
   if (missing) return missing;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -46,6 +54,7 @@ export async function proxy(request: NextRequest) {
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, key, {
+    cookieOptions: sessionCookie,
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet) => {

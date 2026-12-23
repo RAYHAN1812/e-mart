@@ -13,8 +13,8 @@ describe("image upload checks", () => {
     const fake = new File(["<script>alert(1)</script>"], "photo.png", { type: "image/png" });
     expect(await checkImage(fake)).toEqual({ error: "Use a JPG, PNG, WebP or AVIF image." });
   });
-  it("rejects files over 5 MB", async () => {
-    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "big.jpg", { type: "image/jpeg" });
-    expect(await checkImage(big)).toEqual({ error: "Images must be 5 MB or smaller." });
+  it("rejects files over 4 MB", async () => {
+    const big = new File([new Uint8Array(4 * 1024 * 1024 + 1)], "big.jpg", { type: "image/jpeg" });
+    expect(await checkImage(big)).toEqual({ error: "Images must be 4 MB or smaller." });
   });
 });

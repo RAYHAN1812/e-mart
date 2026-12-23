@@ -8,7 +8,7 @@ const actions = vi.hoisted(() => ({
   checkFraudRisk: vi.fn(async () => ({ state: "error", source: "x", error: "FraudChecker down" })),
   checkExternalSteadfast: vi.fn(),
 }));
-vi.mock("./risk-actions", () => actions);
+vi.mock("./risk-load", () => actions);
 import { RiskCheck, SteadfastCard } from "./risk-check";
 
 afterEach(cleanup);

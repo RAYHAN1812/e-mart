@@ -4,6 +4,7 @@ import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/env";
 import { serverEnv } from "@/lib/env.server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { trapped } from "@/lib/trap";
 
 export type NewsletterState = { ok?: boolean; error?: string };
 
@@ -13,6 +14,7 @@ const schema = z.object({
 });
 
 export async function subscribeNewsletter(_: NewsletterState, form: FormData): Promise<NewsletterState> {
+  if (trapped(form)) return { ok: true };
   const parsed = schema.safeParse({ email: form.get("email"), consent: form.get("consent") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   if (!(await within("newsletter-ip", await clientIp()))) return { error: tooMany };

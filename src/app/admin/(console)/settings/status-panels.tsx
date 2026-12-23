@@ -1,10 +1,13 @@
 import { can } from "@/lib/auth/permissions";
+import { SIGN_IN_LOG } from "@/lib/auth/sign-in-log";
 import { pathaoConfigured, pathaoMissing } from "@/lib/couriers/pathao";
 import { steadfastDiagnostics } from "@/lib/couriers/steadfast";
+import { currentTimeMs } from "@/lib/landing/layout";
 import { LIMITS } from "@/lib/limits";
 import { versionsOf } from "@/lib/settings/versions";
 import { parseStoreStatus, STORE_STATUS_KEY } from "@/lib/store-status/status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { MAX_IMAGE_BYTES } from "@/lib/uploads";
 import { StoreStatusForm } from "./forms";
 import { Badge, Card, dhaka, Facts, More, valueOf, type PanelProps } from "./panel-parts";
 import { QuickAction } from "./quick-action";
@@ -71,6 +74,8 @@ export async function CouriersPanel({ ctx }: PanelProps) {
           ],
         ]
       : [];
+  const pathaoSecret = process.env.PATHAO_WEBHOOK_SECRET?.trim();
+  const sameSecret = !!pathaoSecret && pathaoSecret === process.env.PATHAO_WEBHOOK_INTEGRATION_SECRET?.trim();
   return (
     <>
       <p className="text-sm text-muted-foreground">
@@ -100,7 +105,16 @@ export async function CouriersPanel({ ctx }: PanelProps) {
           items={[
             ["API credentials", yes(pathaoConfigured(), "Added", `Missing: ${pathaoMissing().join(", ")}`)],
             ["Server", process.env.PATHAO_SANDBOX === "true" ? "Test server (sandbox)" : "Live server"],
-            ["Delivery update secret (webhook)", yes(!!process.env.PATHAO_WEBHOOK_SECRET?.trim(), "Added", "Missing")],
+            [
+              "Delivery update secret (webhook)",
+              sameSecret ? (
+                <Badge tone="bad">
+                  Same as the integration secret, which Pathao&apos;s check shows to anyone. Use a different one.
+                </Badge>
+              ) : (
+                yes(!!pathaoSecret, "Added", "Missing")
+              ),
+            ],
             ...activity(pt),
           ]}
         />
@@ -165,7 +179,23 @@ export function NotificationsPanel() {
   );
 }
 
-const window_ = (s: number) => (s >= 3600 ? `${s / 3600} hour${s > 3600 ? "s" : ""}` : `${s / 60} minutes`);
+const window_ = (s: number) =>
+  s >= 3600 ? `${s / 3600} hour${s > 3600 ? "s" : ""}` : s >= 60 ? `${s / 60} minutes` : `${s} seconds`;
+
+/** Staff sign-ins of the last day, refused ones counted, so a password-guessing attack shows up here. */
+async function signIns() {
+  const db = await createSupabaseServerClient();
+  const { data, error } = await db
+    .from("audit_logs")
+    .select("id, new_data, created_at")
+    .eq("table_name", SIGN_IN_LOG)
+    .gte("created_at", new Date(currentTimeMs() - 86_400_000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(500);
+  const rows = (data ?? []) as { id: number; new_data: { name: string; outcome: string }; created_at: string }[];
+  const refused = rows.filter((r) => r.new_data.outcome !== "signed in");
+  return { failed: !!error, good: rows.length - refused.length, refused };
+}
 
 export async function SecurityPanel({ ctx }: PanelProps) {
   const db = await createSupabaseServerClient();
@@ -177,6 +207,7 @@ export async function SecurityPanel({ ctx }: PanelProps) {
         .order("created_at", { ascending: false })
         .limit(10)
     : null;
+  const recent = can(ctx, "audit.read") ? await signIns() : null;
   const what = { INSERT: "added", UPDATE: "changed", DELETE: "deleted" } as Record<string, string>;
   return (
     <>
@@ -203,6 +234,39 @@ export async function SecurityPanel({ ctx }: PanelProps) {
           question="Sign out every other browser and phone that uses your account?"
         />
       </Card>
+      {recent ? (
+        <Card
+          title="Staff sign-ins, last 24 hours"
+          hint="Many refused attempts can mean someone is guessing passwords."
+        >
+          {recent.failed ? (
+            <p className="text-sm text-muted-foreground">Couldn&apos;t load the log.</p>
+          ) : (
+            <Facts
+              items={[
+                ["Signed in", String(recent.good)],
+                [
+                  "Refused",
+                  recent.refused.length ? (
+                    <Badge tone="bad">{recent.refused.length}</Badge>
+                  ) : (
+                    <Badge tone="good">0</Badge>
+                  ),
+                ],
+                ...recent.refused
+                  .slice(0, 5)
+                  .map((r): [string, React.ReactNode] => [
+                    `${dhaka(r.created_at)} (#${r.id})`,
+                    `${r.new_data.name}: ${r.new_data.outcome}`,
+                  ]),
+              ]}
+            />
+          )}
+          <p className="mt-3">
+            <More href={`/admin/audit?table=${SIGN_IN_LOG}`}>See all sign-ins</More>
+          </p>
+        </Card>
+      ) : null}
       <Card
         title="Limits against misuse"
         hint="Fixed limits in force now. Network limits are high because many mobile customers share one address."
@@ -275,7 +339,7 @@ export async function PerformancePanel({ readOnly }: PanelProps) {
         <Facts
           items={[
             ["Formats sent to visitors", "AVIF or WebP, resized for each screen"],
-            ["Largest upload", "5 MB"],
+            ["Largest upload", `${MAX_IMAGE_BYTES / 1024 / 1024} MB, larger photos are made smaller before sending`],
           ]}
         />
       </Card>

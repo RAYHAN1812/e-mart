@@ -22,7 +22,7 @@ export function GeneralForm({ brand, versions, readOnly }: BrandProps) {
         <F label="Registered business name" name="legalName" defaultValue={brand.legalName} maxLength={120} />
         <F label="Tagline" name="tagline" defaultValue={brand.tagline} maxLength={140} wide />
       </Group>
-      <Group title="Logo and icon" hint="JPG, PNG, WebP or AVIF, up to 5 MB. A new picture is used after you save.">
+      <Group title="Logo and icon" hint="JPG, PNG, WebP or AVIF. A new picture is used after you save.">
         <ImageField
           name="wordmarkUrl"
           label="Full logo"

@@ -32,3 +32,24 @@ export async function staffSignIn(page: Page, email: string) {
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/admin(?!\/login)/);
 }
+
+/** Places a cash-on-delivery order for the sample product, the way the server does, and returns its number. */
+export async function placeTestOrder(phone: string): Promise<string> {
+  const c = new pg.Client({ connectionString: process.env.E2E_DB_URL });
+  await c.connect();
+  try {
+    await c.query("begin; set local role service_role");
+    const { rows } = await c.query("select public.place_order($1::jsonb) ->> 'number' as n", [
+      JSON.stringify({
+        customer: { name: "E2E Buyer", phone },
+        address: { division: "Dhaka", district: "Dhaka", area: "dhanmondi", address_line: "House 1, Road 2" },
+        payment_method: "cod",
+        items: [{ variant_id: "074773eb-de14-518b-8e35-d6472da08a1f", quantity: 1 }],
+      }),
+    ]);
+    await c.query("commit");
+    return rows[0].n;
+  } finally {
+    await c.end();
+  }
+}

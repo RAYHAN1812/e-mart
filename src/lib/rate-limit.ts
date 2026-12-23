@@ -1,20 +1,32 @@
 import "server-only";
 import { headers } from "next/headers";
+import { burst } from "@/lib/burst";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env.server";
 import { LIMITS, type LimitName } from "@/lib/limits";
 
 const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1", "unknown", ""]);
 
+/** One IPv6 connection owns 2^64 addresses, all with the same first four groups, so those four stand for it. */
+export function networkOf(ip: string): string {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [start, end] = ip.split("::").map((part) => part.split(":").filter(Boolean));
+  const groups = end ? [...start, ...Array(Math.max(0, 8 - start.length - end.length)).fill("0"), ...end] : start;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
+}
+
 /**
- * The visitor's IP address as the hosting proxy reports it, or "" when it isn't known or is this
+ * The visitor's network as the hosting proxy reports it, or "" when it isn't known or is this
  * machine itself (local use). An empty key skips the per-IP limit, so a server that doesn't pass
  * real addresses never puts every shopper under one shared limit.
  */
 export async function clientIp(): Promise<string> {
   const h = await headers();
   const ip = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "").trim().slice(0, 64);
-  return loopback.has(ip) ? "" : ip;
+  return loopback.has(ip) ? "" : networkOf(ip);
 }
 
 /**
@@ -53,3 +65,11 @@ export async function allow(
 export const within = (name: LimitName, key: string) => allow(name, key, LIMITS[name].max, LIMITS[name].seconds);
 
 export const tooMany = "Too many attempts. Please wait a few minutes and try again.";
+
+/** For public product and search addresses: the answer to send when one network floods them, otherwise null. */
+export async function flooded(): Promise<Response | null> {
+  const ip = await clientIp();
+  const { max, seconds } = LIMITS["api-ip"];
+  if (!ip || burst(`api:${ip}`, max, seconds)) return null;
+  return Response.json({ error: tooMany }, { status: 429, headers: { "Retry-After": String(seconds) } });
+}

@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { isSupabaseConfigured, publicEnv } from "@/lib/env";
+import { sessionCookie } from "./session-cookie";
 
 /** Per-request client acting as the signed-in user. RLS applies. */
 export async function createSupabaseServerClient() {
@@ -11,6 +12,7 @@ export async function createSupabaseServerClient() {
   await connection();
   const cookieStore = await cookies();
   return createServerClient(publicEnv.NEXT_PUBLIC_SUPABASE_URL!, publicEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    cookieOptions: sessionCookie,
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (toSet) => {
