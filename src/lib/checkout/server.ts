@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { getTrackingIds } from "@/lib/catalog/tracking-ids";
 import "server-only";
+import { noteProblem } from "@/lib/monitor";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env.server";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
@@ -41,9 +42,13 @@ export async function getQuote(
     p_area: area,
     p_coupon: coupon || null,
   });
-  if (error) return null;
+  if (error) {
+    await noteProblem("order", "Work out the total", error);
+    return null;
+  }
   const quote = data as Quote;
-  const ids = await getTrackingIds();
+  // The short ids are only for ads; without them the uuid is sent and the total still shows.
+  const ids = await getTrackingIds().catch((): Record<string, string> => ({}));
   for (const l of quote.lines ?? []) l.tracking_id = ids[l.product_id];
   return quote;
 }
@@ -193,7 +198,7 @@ export async function placeOrder(
     }
     if (error.message.includes("customer_blocked"))
       return { ok: false, error: "এই নম্বর থেকে অর্ডার নেওয়া যাচ্ছে না। অনুগ্রহ করে আমাদের সাথে যোগাযোগ করুন।" };
-    console.error("place_order failed", error.code, error.message);
+    await noteProblem("order", "Place an order", error);
     return { ok: false, error: "অর্ডার সম্পন্ন করা যায়নি। একটু পরে আবার চেষ্টা করুন।" };
   }
 
@@ -210,7 +215,7 @@ export async function saveOrderVerification(orderNumber: string, verification: V
   const { error } = await admin
     .from("order_verifications")
     .upsert({ order_id: o.id, verification }, { onConflict: "order_id" });
-  if (error) console.error("order verification not saved", error.code);
+  if (error) await noteProblem("order", "Save the delivery check with the order", error);
 }
 
 /**
@@ -268,7 +273,7 @@ async function holdCheckout(
     const { data } = await admin.from("checkout_drafts").select("id").eq("checkout_key", v.checkoutKey).maybeSingle();
     if (data) return true;
   }
-  console.error("held checkout not saved", error.code);
+  await noteProblem("order", "Save a checkout for review", error);
   return false;
 }
 

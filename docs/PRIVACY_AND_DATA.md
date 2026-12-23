@@ -1,0 +1,61 @@
+# Customer data: what is kept, who sees it, how to remove it
+
+Written for the owner and staff. The public page is `/privacy-policy`, edited in Admin > Storefront content. Keep the two
+in agreement. This is a description of the software, not legal advice.
+
+## What is kept
+
+| Data                                                                       | Table                                             | Why                               | Who can see it                  | Kept until                                                      |
+| -------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------- | ------------------------------- | --------------------------------------------------------------- |
+| Name, phone, address, optional email, products, amounts                    | `orders`, `order_items`, `customers`, `addresses` | Delivery, returns, accounts       | `orders.read`, `customers.read` | Removed by hand; needed for the shop's own books                |
+| Checkout started but not finished (saved while typing)                     | `checkout_drafts`                                 | Follow-up under Incomplete orders | `orders.read`                   | **No automatic removal.** Staff can delete one by one           |
+| Delivery-history answers from Steadfast and FraudChecker                   | `order_verifications`, `checkout_drafts`          | Advice before sending a parcel    | `orders.write`                  | **No automatic removal**                                        |
+| Courier parcels and their status                                           | `shipments`, `shipment_events`                    | Tracking                          | `orders.read`                   | With the order                                                  |
+| Reviews with the reviewer's name                                           | `reviews`                                         | Shown in the shop after approval  | Everyone, once approved         | Until removed                                                   |
+| Newsletter email or phone, date of agreement                               | `newsletter_subscribers`                          | Marketing                         | `marketing.read`                | Until the person leaves the list                                |
+| Staff changes, with the order row before and after                         | `audit_logs`                                      | Who changed what                  | `audit.read`                    | **No automatic removal**                                        |
+| Page views: random visitor and visit number, page, source, device, country | `analytics_events`                                | Live analytics                    | `reports.read`                  | **No automatic removal.** No name, phone, address or IP address |
+| Server problems, cleaned of personal details                               | `problem_log`                                     | Repairs                           | `audit.read`                    | 30 days                                                         |
+| Counters per network, phone, email or browser                              | `rate_limits`, `device_order_locks`               | Stops misuse                      | Nobody in the admin             | 1 day after they end                                            |
+
+In the browser: `sm_dev` (a random number in a cookie for one year, used to spot repeated orders from one browser; the
+database keeps only a scrambled form), the sign-in cookies, `sm_consent` (the cookie choice), `sm_vid` and `sm_sid` (page
+views), and the cart, wishlist, recently viewed list and unsent checkout.
+
+## Who receives it
+
+- **Steadfast or Pathao:** name, phone, address and amount to collect, when staff book a parcel. The phone number alone for
+  Steadfast's delivery history.
+- **FraudChecker.link:** the phone number alone, when staff open an order or when the check at checkout is on.
+- **Supabase** (database, Singapore) and **Vercel** (website) keep and carry the data for the shop.
+- **Google Tag Manager and Meta:** only after the visitor accepts, and only product, price and order number.
+
+## Rules for staff
+
+- Give each person the smallest role that does the job. Support Agents don't see delivery-history answers.
+- Exports contain phone numbers and addresses. Delete the file after use, don't put it on shared links, and never on GitHub.
+- Remove access the same day somebody leaves (Admin > Staff).
+
+## When a customer asks
+
+**"What do you have about me?"** Check that the person owns the phone number (call it back). Then Admin > Customer history
+with the number shows orders and parcels; send that.
+
+**"Delete my data."** Orders that are needed for bookkeeping, refunds or a dispute stay. For the rest:
+
+1. Delete their unfinished checkouts (Admin > Incomplete orders).
+2. Remove them from the newsletter and delete their reviews if they want that.
+3. Delete saved addresses and the sign-in account (Supabase > Authentication > Users). Orders stay without the account.
+4. Write down the date and what was removed. Copies disappear when old backups are thrown away.
+
+## Retention rules: proposal, not active
+
+Nothing below runs today. Deleting on a schedule can't be undone, so it starts only when the owner agrees to the periods.
+
+| Data                     | Suggested period                                |
+| ------------------------ | ----------------------------------------------- |
+| Unfinished checkouts     | 90 days after the last change                   |
+| Page views               | 13 months                                       |
+| Delivery-history answers | 12 months                                       |
+| Audit log                | 24 months                                       |
+| Orders and customers     | As long as the shop's accountant or lawyer says |

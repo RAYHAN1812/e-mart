@@ -20,23 +20,45 @@ Prices checked December 2026; confirm on each provider's pricing page before buy
 staging previews built in, and needs no server maintenance. Start on free tiers for staging; move to paid
 plans just before launch, with the owner's approval.
 
-## Environments
+## Where everything runs
 
-| Environment | URL                                                                       | Database                              |
-| ----------- | ------------------------------------------------------------------------- | ------------------------------------- |
-| Local       | http://localhost:3000                                                     | Docker (`pnpm local`)                 |
-| Staging     | `e-mart-git-staging-…vercel.app` (Vercel preview of the `staging` branch) | Supabase project `sadid-mart-staging` |
-| Production  | https://sadidmartbd.com                                                   | Supabase project `sadid-mart-prod`    |
+| Environment | Website                                                                              | Database                                   |
+| ----------- | ------------------------------------------------------------------------------------ | ------------------------------------------ |
+| Local       | http://localhost:3000 (`pnpm local`)                                                 | Docker, made-up data                       |
+| Preview     | Vercel builds one per branch; it has no database settings, so it shows an empty shop | none                                       |
+| Live        | https://sadidmartbd.com (Vercel project `sadid-mart`, Singapore)                     | Supabase project `e-mart` (Pro, Singapore) |
 
-## First deployment steps
+There is no staging copy with data. One needs a second Supabase project, which the owner has to approve.
 
-1. **Supabase** (owner signs in): create `sadid-mart-staging` in Singapore. Run the migrations
-   (`supabase db push`) and `supabase/seed.sql`. Do not load the sample catalogue in production.
-2. **Vercel** (owner signs in): import `RAYHAN1812/e-mart`, framework Next.js, function region Singapore (`sin1`).
-3. **Environment variables** in Vercel > Settings > Environment Variables (see `.env.example`). Server-only keys
-   (`SUPABASE_SECRET_KEY`, payment, courier, `META_CAPI_ACCESS_TOKEN`) must not start with `NEXT_PUBLIC_`.
-4. Deploy the `staging` branch, run the TESTING.md checklist against it.
-5. With the owner's approval, create the production Supabase project and promote to production.
+## Putting a change live
+
+Merging, running a database update and deploying each need the owner's yes.
+
+1. The pull request is green: types, lint, formatting, unit tests, build, database tests, secret scan, database-update rules and
+   `pnpm audit`. Browser tests have been run locally (see [TESTING.md](TESTING.md)); they are not part of the GitHub checks.
+2. Take a backup: `pnpm backup database`.
+3. **Database updates first**, one file at a time, in name order. Each update works with the old website too.
+4. Merge in the order given in the pull requests.
+5. Vercel > Deployments > Create Deployment > branch `main`, environment Production. Merging alone doesn't deploy.
+   The build reads the database; if it can't, it fails and the old version stays live.
+6. Check: `/api/health` is 200; home, one product, one landing page and the checkout open; the admin opens an order;
+   Settings > Performance shows no new problem. Don't place a real order without the owner.
+
+## Database updates
+
+- Each file in `supabase/migrations` says at the top what it does and how to undo it. Never edit a file that is on `main`; add a
+  new one. `pnpm check:repo` refuses edited files, and refuses statements that delete data unless the line carries
+  `-- destructive: approved by the owner on YYYY-MM-DD`.
+- Paste the whole file in Supabase > SQL Editor and press Run. The files are safe to run twice. "Success. No rows returned"
+  means it worked. An error means nothing was kept, as long as the file was run as a whole.
+- Windows adds invisible line-ending characters when pasting. That is harmless, but comparing function fingerprints must
+  ignore them.
+- Write the date in the table in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md).
+
+## Settings on Vercel
+
+`.env.example` lists every variable the code reads and what it is for. Keep the values in the shop's password manager too:
+Vercel can't show a Sensitive value again.
 
 ## Pointing sadidmartbd.com at Vercel (owner approves first)
 
@@ -47,7 +69,7 @@ plans just before launch, with the owner's approval.
    - `CNAME` record, host `www`, value `cname.vercel-dns.com`
 3. Wait for Vercel to show "Valid Configuration" and issue HTTPS (minutes to a few hours).
 4. Set `NEXT_PUBLIC_SITE_URL=https://sadidmartbd.com` and redeploy.
-5. Update callback URLs: Supabase Auth site URL, payment IPN/return URLs, Steadfast and Pathao webhooks:
+5. Update callback URLs: Supabase Auth site URL, Steadfast and Pathao webhooks:
    - `https://sadidmartbd.com/api/webhooks/steadfast` (Bearer token = `STEADFAST_WEBHOOK_TOKEN`)
    - `https://sadidmartbd.com/api/webhooks/pathao` (secret = `PATHAO_WEBHOOK_SECRET`)
 6. Verify the live URL loads over HTTPS before calling the deploy done.
@@ -55,7 +77,11 @@ plans just before launch, with the owner's approval.
 Email: if you want `info@sadidmartbd.com`, Porkbun email forwarding or a mail provider needs MX records; keep them when
 changing the web records.
 
-## Rollback
+## Going back
 
-Vercel > Deployments > pick the last good deployment > "Promote to Production". Database migrations are additive,
-so an app rollback doesn't need a database rollback.
+- **Website:** Vercel > Deployments > the last good one > Instant Rollback. It takes seconds and doesn't touch the database. After
+  that, a new deployment doesn't get the domain until you promote one
+  ([Vercel's guide](https://vercel.com/docs/instant-rollback)).
+- **Database:** updates only add things, so the older website keeps working with the newer database. If one has to be undone,
+  use the rollback note at the top of its file.
+- **Data that was changed or deleted by mistake:** [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).

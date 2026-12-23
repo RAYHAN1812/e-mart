@@ -38,6 +38,8 @@ integration is connected without checking it live.
 | Type check, lint, format        | `pnpm typecheck`, `pnpm lint`, `pnpm format:check` |
 | Browser tests                   | `pnpm test:e2e` (see docs/TESTING.md for env vars) |
 | All checks                      | `pnpm check`                                       |
+| Secrets and database updates    | `pnpm check:repo`                                  |
+| Backup, check a backup          | `pnpm backup`, `pnpm backup:restore <dir> --check` |
 
 ## Where things are
 
@@ -47,8 +49,8 @@ integration is connected without checking it live.
 - `src/lib/couriers`: Steadfast and Pathao clients and booking. `src/lib/catalog`: listing filters and queries.
 - `supabase/migrations`: additive SQL migrations, applied in filename order. Never edit an applied migration;
   add a new one.
-- Docs: `docs/PROJECT_PLAN.md`, `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `SEO_STRATEGY.md`,
-  `MARKETING_INTEGRATION.md`, `DEPLOYMENT.md`, `TESTING.md`, `run-locally.md`.
+- Docs in `docs/`: `ARCHITECTURE.md` (links to all guides), `DATABASE_SCHEMA.md` (which updates are live), `API.md`,
+  `INTEGRATIONS.md`, `DEPLOYMENT.md`, `BACKUP_AND_RECOVERY.md`, `OPERATIONS.md`, `PRIVACY_AND_DATA.md`, `TESTING.md`, `LOAD_TEST.md`.
 
 ## Before you commit
 
@@ -61,3 +63,10 @@ and a 1366px viewport.
 - `track_order`, `compute_quote` and `setting` can't be called by anon/authenticated; the server calls them with the service key.
 - Uploads are checked by their bytes (src/lib/uploads.ts). Redirect targets go through `safeLocalPath`.
 - The local gateway (scripts/local-stack.mjs) also serves /storage/v1 from .local-storage/ so uploads work on a PC.
+
+## Failed reads and access rules (2026-12-23)
+
+- Inside a `"use cache"` function every database read ends with `.throwOnError()`. Otherwise a short outage is saved as "not found".
+- In an access rule write `(select public.has_permission('…'))`, never the bare call: it runs once per query instead of per row.
+- Report server problems with `noteProblem()` (src/lib/monitor.ts). Never pass it a phone, name, address or key.
+- `next build` needs a reachable database.

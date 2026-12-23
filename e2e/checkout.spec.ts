@@ -64,6 +64,26 @@ test("the old /order page goes to /checkout", async ({ page }) => {
   await expect(page).toHaveURL(/\/checkout$/);
 });
 
+test("a lost connection while the total loads keeps everything the shopper typed", async ({ page }) => {
+  await page.goto("/product/sample-steel-water-bottle");
+  await page.getByRole("button", { name: "অর্ডার করুন" }).first().click();
+  await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
+  await page.locator("#co-name").fill("Weak Signal");
+  await page.locator("#co-phone").fill(phone());
+  // The phone loses its signal: every request to the shop fails.
+  await page.route("**/checkout**", (r) => (r.request().method() === "POST" ? r.abort() : r.fallback()));
+  await fillAddress(page);
+  await expect(page.getByText("মোট দাম আনা যাচ্ছে না। আবার চেষ্টা করা হচ্ছে…")).toBeVisible();
+  await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
+  await expect(page.getByText(/ইন্টারনেট সংযোগে সমস্যা হয়েছে/)).toBeVisible();
+  await expect(page.locator("#co-name")).toHaveValue("Weak Signal");
+  // The signal comes back: the total appears by itself, for the area chosen meanwhile.
+  await page.unroute("**/checkout**");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
+  await expect(page.locator("#co-address")).toHaveValue("House 10, Road 5, Dhanmondi");
+});
+
 test("checkout rejects an invalid phone number", async ({ page }) => {
   await page.goto("/product/sample-silicone-phone-case");
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();

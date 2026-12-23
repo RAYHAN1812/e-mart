@@ -10,6 +10,6 @@ export async function getUiSettings(): Promise<UiSettings> {
   cacheTag(UI_CACHE_TAG);
   const db = createSupabasePublicClient();
   if (!db) return mergeUiSettings(null);
-  const { data } = await db.from("settings").select("value").eq("key", UI_SETTINGS_KEY).maybeSingle();
+  const { data } = await db.from("settings").select("value").eq("key", UI_SETTINGS_KEY).maybeSingle().throwOnError();
   return mergeUiSettings(data?.value ?? null);
 }

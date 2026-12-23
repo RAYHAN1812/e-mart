@@ -11,7 +11,7 @@ export async function getSiteContent(): Promise<ContentDoc> {
   cacheTag(CONTENT_CACHE_TAG);
   const db = createSupabasePublicClient();
   if (!db) return {};
-  const { data } = await db.from("settings").select("value").eq("key", CONTENT_KEY).maybeSingle();
+  const { data } = await db.from("settings").select("value").eq("key", CONTENT_KEY).maybeSingle().throwOnError();
   const r = parseContentDoc(data?.value);
   return r.ok ? r.doc : {};
 }

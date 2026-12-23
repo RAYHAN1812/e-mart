@@ -1,4 +1,5 @@
 import "server-only";
+import { noteProblem } from "@/lib/monitor";
 import { canTransition, type OrderStatus } from "@/lib/order-status";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -226,6 +227,7 @@ export async function bookCourier(orderId: string, courier: BookableCourier): Pr
     }
   } catch (e) {
     const message = e instanceof SteadfastError || e instanceof PathaoError ? e.message : "The courier booking failed.";
+    await noteProblem("courier", `Book with ${courierName[courier]}`, message);
     // Keep the failure on record. 'failed' rows are outside the one-live-booking index, so the order
     // can be booked again; if the new column isn't there yet, fall back to removing the placeholder.
     const { error: markError } = await db

@@ -3,16 +3,30 @@
 | Layer    | Tool                          | Command         | What it covers                                                                                                                                |
 | -------- | ----------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Unit     | Vitest + Testing Library      | `pnpm test`     | Money and Bangla formatting, order status rules, brand settings, product card, courier payloads, status mapping, webhook auth                 |
-| Database | Vitest against local Postgres | `pnpm test:db`  | Quotes, place_order (including two concurrent checkouts for the last unit), RLS, cost-price hiding, staff ranks                               |
+| Database | Vitest against local Postgres | `pnpm test:db`  | Quotes, place_order (two shoppers after the last piece), rules for every role, landing pages, problem list, backup and restore                |
 | Browser  | Playwright, desktop + mobile  | `pnpm test:e2e` | Storefront browsing, search, product page, cart, wishlist and compare, tracking, admin sign-in, order handling, product creation, role limits |
 | Static   | TypeScript, ESLint, Prettier  | `pnpm check`    | Types, lint rules, formatting                                                                                                                 |
 
+| Repository | `scripts/check` | `pnpm check:repo` | No keys or customer files in Git, applied database updates unchanged, no statement that deletes data without the owner's date |
+
+GitHub runs everything except the browser tests on every pull request, plus a production build and `pnpm audit --prod`.
+
 ## Running browser tests against the local stack
 
+They need a **freshly filled database**: they place orders, so stock runs out after a few runs.
+
 ```bash
-pnpm local            # starts Docker database, API gateway and the app
+pnpm local:reset                # start from clean sample data
+pnpm local                      # database, sign-in service and the app; leave it running
 E2E_DATA=1 E2E_AUTH=1 E2E_DB_URL=postgresql://postgres@localhost:54322/pasara_dev pnpm test:e2e
+pnpm test:e2e --project=mobile  # phone size only
 ```
+
+To test what customers really get, build first (`pnpm build`, with the database running) and use `pnpm start` instead of the
+development server. The build reads the shop's settings and products, so it stops when the database can't be reached.
+
+Database tests need Postgres 16 with the `C.UTF-8` or another UTF-8 locale; Bangla text fails on a plain ASCII database.
+`pnpm db:local:reset` rebuilds `pasara_test`, and `TEST_DB_NAME` picks another name to run two groups side by side.
 
 `playwright.config.ts` also starts `scripts/mock-providers.mjs`, a stand-in for Steadfast, FraudChecker.link and Pathao, and points
 the app at it. If you start the app yourself, set `STEADFAST_BASE_URL`, `FRAUDCHECKER_BASE_URL` and `PATHAO_BASE_URL` as shown at
@@ -23,12 +37,11 @@ read order numbers directly.
 
 ## Before each deploy
 
-1. `pnpm check` and `pnpm test:db` pass.
-2. `pnpm test:e2e` passes against staging.
-3. Lighthouse (mobile) on the homepage, a category and a product page: 90+ for performance, accessibility,
-   best practices and SEO.
-4. Manual: place a COD order, book it with a courier in the sandbox, check the webhook moves the order.
-5. Payments: run each gateway's sandbox, including a failed and a cancelled payment and a replayed IPN.
+1. The pull request is green, and `pnpm check` and `pnpm test:db` pass.
+2. The browser tests pass on a fresh local copy, on phone and desktop size.
+3. Lighthouse (mobile) on the homepage, a category and a product page. Goal: 90 or more in each group.
+4. If the change touches couriers: check it with `scripts/mock-providers.mjs`. A real booking makes a real parcel, so only the
+   owner does that.
 
 ## Rules
 

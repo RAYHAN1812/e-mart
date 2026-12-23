@@ -52,6 +52,38 @@ describe("every table and function", () => {
     ).toEqual([]);
   });
 
+  it("access rules check a permission once per query, not once per row", async () => {
+    // Written as (select has_permission('...')) the answer is reused; without the select, big lists become very slow.
+    const call = "(has_permission\\([^()]*\\)|(is_staff|staff_role_rank|my_customer_id|auth\\.uid)\\(\\))";
+    expect(
+      await list(`select tablename || ': ' || policyname x from pg_policies where schemaname = 'public'
+                  and regexp_replace(concat(qual, ' ', with_check), 'SELECT ${call}', '', 'g') ~ '${call}'`),
+    ).toEqual([]);
+  });
+
+  it("that rewrite can be undone and repeated without changing any rule", async () => {
+    const file = readFileSync("supabase/migrations/20261224000300_quicker_access_rules.sql", "utf8");
+    const rules = () =>
+      list(`select concat_ws(' | ', tablename, policyname, cmd, permissive, roles, qual, with_check) x
+            from pg_policies where schemaname = 'public' order by 1`);
+    const before = await rules();
+    await c.query("begin");
+    try {
+      await c.query(file);
+      expect(await rules()).toEqual(before);
+      await c.query(file.replace("wrap constant boolean := true", "wrap constant boolean := false"));
+      const plain = await rules();
+      expect(
+        plain.filter((r) => /SELECT (has_permission|is_staff|staff_role_rank|my_customer_id|auth\.uid)/.test(r)),
+      ).toEqual([]);
+      expect(plain).not.toEqual(before);
+      await c.query(file);
+      expect(await rules()).toEqual(before);
+    } finally {
+      await c.query("rollback");
+    }
+  });
+
   it("functions with extra rights always name their schema", async () => {
     expect(
       await list(`select p.oid::regprocedure::text x from pg_proc p where p.pronamespace = 'public'::regnamespace

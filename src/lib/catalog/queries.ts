@@ -10,6 +10,13 @@ export const CONTENT_TAG = "content";
 const CARD_COLUMNS =
   "id,slug,name,category_id,category_slug,category_name,brand_name,brand_slug,is_featured,rating_avg,rating_count,sold_count,published_at,is_new,variant_id,price,regular_price,compare_at_price,flash_ends_at,variant_count,available,image_path,image_alt,discount_pct";
 
+/**
+ * Everything here is saved and shown to the next visitors, so a read that fails must throw: a short database hiccup
+ * would otherwise be remembered as "not found" or "no products". After an error Next.js keeps the last good copy.
+ * These are not hiccups: a page past the end, search text the database can't parse, a price larger than it stores.
+ */
+const UNANSWERABLE = new Set(["PGRST103", "PGRST100", "22003", "22P02"]);
+
 export async function getCategories(): Promise<Category[]> {
   "use cache";
   cacheLife("catalog");
@@ -20,7 +27,8 @@ export async function getCategories(): Promise<Category[]> {
     .from("categories")
     .select("id,parent_id,name,slug,description,image_path,position,show_in_nav,seo_title,seo_description")
     .eq("is_active", true)
-    .order("position");
+    .order("position")
+    .throwOnError();
   return (data ?? []) as Category[];
 }
 
@@ -98,7 +106,9 @@ export async function listProducts(f: ProductFilters): Promise<{ items: ProductC
       query = query.order("is_featured", { ascending: false }).order("sold_count", { ascending: false });
   }
   query = query.order("id").range((page - 1) * perPage, page * perPage - 1);
-  const { data, count } = await query;
+  const { data, count, error } = await query;
+  if (error && !UNANSWERABLE.has(error.code))
+    throw new Error(`Product list: ${error.message || "no answer from the database"}`);
   return { items: (data ?? []) as ProductCardRow[], total: count ?? 0 };
 }
 
@@ -108,7 +118,7 @@ export async function getProductCardsByIds(ids: string[]): Promise<ProductCardRo
   cacheTag(CATALOG_TAG);
   const db = createSupabasePublicClient();
   if (!db || ids.length === 0) return [];
-  const { data } = await db.from("product_cards").select(CARD_COLUMNS).in("id", ids.slice(0, 48));
+  const { data } = await db.from("product_cards").select(CARD_COLUMNS).in("id", ids.slice(0, 48)).throwOnError();
   const rows = (data ?? []) as ProductCardRow[];
   return ids.map((id) => rows.find((r) => r.id === id)).filter((r): r is ProductCardRow => !!r);
 }
@@ -119,7 +129,7 @@ export async function getTrending(limit = 12): Promise<ProductCardRow[]> {
   cacheTag(CATALOG_TAG);
   const db = createSupabasePublicClient();
   if (!db) return [];
-  const { data } = await db.rpc("trending_product_ids", { p_days: 14, p_limit: limit });
+  const { data } = await db.rpc("trending_product_ids", { p_days: 14, p_limit: limit }).throwOnError();
   const ids = ((data ?? []) as { product_id: string }[]).map((r) => r.product_id);
   if (ids.length >= 4) return getProductCardsByIds(ids);
   // Not enough recent orders yet: fall back to top rated, then featured.
@@ -135,7 +145,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
   const { data } = await db
     .from("products")
     .select(
-      `id,slug,name,short_description,description,package_select,warranty,delivery_note,extra_delivery_fee,delivery_fee_inside,delivery_fee_outside,free_delivery_min_qty,seo_title,seo_description,rating_avg,rating_count,
+      `id,slug,name,short_description,description,text_style,status_line,estimated_delivery_line,package_select,warranty,delivery_note,extra_delivery_fee,delivery_fee_inside,delivery_fee_outside,free_delivery_min_qty,seo_title,seo_description,rating_avg,rating_count,
        category:categories!inner(id,parent_id,name,slug,description,image_path,position,seo_title,seo_description),
        brand:brands(name,slug),
        variants:product_variants(id,sku,title,options,price,compare_at_price,is_default,position,is_active,inventory:inventory_levels(on_hand,reserved,track_inventory)),
@@ -145,7 +155,8 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
     )
     .eq("slug", slug)
     .eq("status", "active")
-    .maybeSingle();
+    .maybeSingle()
+    .throwOnError();
   if (!data) return null;
   type RawVariant = ProductDetail["variants"][number] & {
     is_active: boolean;
@@ -165,7 +176,8 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
     .in(
       "variant_id",
       variants.map((v) => v.id),
-    );
+    )
+    .throwOnError();
   const now = Date.now();
   type RawFlash = {
     variant_id: string;
@@ -183,25 +195,12 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
         (f.quantity_limit === null || f.sold_quantity < f.quantity_limit),
     )
     .map((f) => ({ variant_id: f.variant_id, sale_price: f.sale_price, ends_at: f.sale.ends_at }));
-  // Read separately so product pages keep working even if this column isn't in the database yet.
-  const styleRow = await db.from("products").select("text_style").eq("id", raw.id).maybeSingle();
-  const text_style = styleRow.error ? {} : cleanStyles((styleRow.data as { text_style?: unknown } | null)?.text_style);
-  // Same for the two optional product-page lines.
-  const linesRow = await db
-    .from("products")
-    .select("status_line, estimated_delivery_line")
-    .eq("id", raw.id)
-    .maybeSingle();
-  const lines = (linesRow.error ? null : linesRow.data) as {
-    status_line: string | null;
-    estimated_delivery_line: string | null;
-  } | null;
   const byPos = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
   return {
     ...raw,
-    text_style,
-    status_line: lines?.status_line?.trim() || null,
-    estimated_delivery_line: lines?.estimated_delivery_line?.trim() || null,
+    text_style: cleanStyles(raw.text_style),
+    status_line: raw.status_line?.trim() || null,
+    estimated_delivery_line: raw.estimated_delivery_line?.trim() || null,
     images: [...raw.images].sort((a, b) => byPos(a as never, b as never)),
     videos: [...raw.videos].sort((a, b) => byPos(a as never, b as never)),
     specs: [...raw.specs].sort((a, b) => byPos(a as never, b as never)),
@@ -220,7 +219,8 @@ export async function getRelatedProducts(productId: string, categoryId: string):
     .from("product_relations")
     .select("related_id")
     .eq("product_id", productId)
-    .eq("kind", "related");
+    .eq("kind", "related")
+    .throwOnError();
   const manual = await getProductCardsByIds(((rel ?? []) as { related_id: string }[]).map((r) => r.related_id));
   if (manual.length >= 4) return manual.slice(0, 8);
   const { data } = await db
@@ -229,7 +229,8 @@ export async function getRelatedProducts(productId: string, categoryId: string):
     .eq("category_id", categoryId)
     .neq("id", productId)
     .order("sold_count", { ascending: false })
-    .limit(8);
+    .limit(8)
+    .throwOnError();
   const seen = new Set(manual.map((m) => m.id));
   return [...manual, ...((data ?? []) as ProductCardRow[]).filter((r) => !seen.has(r.id))].slice(0, 8);
 }
@@ -241,8 +242,13 @@ export async function getBoughtTogether(productId: string): Promise<ProductCardR
   const db = createSupabasePublicClient();
   if (!db) return [];
   const [{ data: manual }, { data: derived }] = await Promise.all([
-    db.from("product_relations").select("related_id").eq("product_id", productId).eq("kind", "bought_together"),
-    db.rpc("bought_together_ids", { p_product_id: productId, p_limit: 3 }),
+    db
+      .from("product_relations")
+      .select("related_id")
+      .eq("product_id", productId)
+      .eq("kind", "bought_together")
+      .throwOnError(),
+    db.rpc("bought_together_ids", { p_product_id: productId, p_limit: 3 }).throwOnError(),
   ]);
   const ids = [
     ...new Set([
@@ -265,7 +271,8 @@ export async function getReviews(productId: string): Promise<Review[]> {
     .eq("product_id", productId)
     .eq("status", "approved")
     .order("created_at", { ascending: false })
-    .limit(20);
+    .limit(20)
+    .throwOnError();
   return ((data ?? []) as Omit<Review, "author">[]).map((r) => ({ ...r, author: "Verified customer" }));
 }
 
@@ -275,7 +282,7 @@ export async function getBrands(): Promise<{ name: string; slug: string }[]> {
   cacheTag(CATALOG_TAG);
   const db = createSupabasePublicClient();
   if (!db) return [];
-  const { data } = await db.from("brands").select("name,slug").eq("is_active", true).order("name");
+  const { data } = await db.from("brands").select("name,slug").eq("is_active", true).order("name").throwOnError();
   return (data ?? []) as { name: string; slug: string }[];
 }
 
@@ -298,7 +305,8 @@ export async function getDeliveryZones(): Promise<DeliveryZone[]> {
     .from("delivery_zones")
     .select("code,name,base_fee,free_shipping_threshold,min_days,max_days")
     .eq("is_active", true)
-    .order("position");
+    .order("position")
+    .throwOnError();
   return (data ?? []) as DeliveryZone[];
 }
 
@@ -314,6 +322,7 @@ export async function getSpecsForProducts(ids: string[]): Promise<CompareSpec[]>
     .from("product_specs")
     .select("product_id, group_name, label, value")
     .in("product_id", ids.slice(0, 4))
-    .order("position");
+    .order("position")
+    .throwOnError();
   return (data ?? []) as CompareSpec[];
 }

@@ -1,4 +1,6 @@
-# Run Pasara on your computer
+# Run the shop on your computer
+
+("Pasara" was the working name. The local copy still uses it for its database and test accounts.)
 
 This runs the full shop and admin on your own computer with sample products and 48 sample
 orders. Nothing here needs a domain, a Supabase account or payment keys. It is for trying
@@ -51,8 +53,7 @@ Press **Ctrl+C** in the terminal to stop the website.
 - **The page shows no products**: run `pnpm local:reset`, then `pnpm local`.
 - To see database messages: `docker compose logs`.
 
-## What is not live yet
+## What differs from the live shop
 
-Online payments, couriers, emails and SMS need real accounts and keys. They show as
-"not connected" in Admin, Settings until the keys are added. Uploading product images and
-emailing staff invites need Supabase, so they do not work in the local setup.
+Couriers and delivery-history checks have no keys here, so they show as missing in Settings. Emails (invites, password
+reset) aren't sent. Uploaded pictures are kept in the folder `.local-storage`. Online payment isn't built.

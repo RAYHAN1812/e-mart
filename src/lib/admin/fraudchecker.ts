@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { noteProblem } from "@/lib/monitor";
 import { allow } from "@/lib/rate-limit";
 import { FraudCheckerError, lookupFraudChecker } from "@/lib/fraudchecker/client";
 import type { FraudCheckerResult } from "@/lib/fraudchecker/parse";
@@ -26,9 +27,10 @@ async function cachedFraudChecker(phone: string): Promise<Cached> {
   cacheTag(fraudCheckerTag(phone));
   // Errors are returned as values: an error thrown out of a cache function loses its class, so its message was lost.
   // Only one cacheLife call runs: the full 6 hours for an answer, a short pause for a failure.
-  const fail = (error: string, providerLimit = false): Cached => {
+  const fail = async (error: string, providerLimit = false): Promise<Cached> => {
     // The provider said "too many": stay quiet for 10 minutes so opening orders doesn't keep knocking (and spending our count).
     cacheLife(providerLimit ? { stale: 0, revalidate: 600, expire: 900 } : { stale: 0, revalidate: 30, expire: 60 });
+    await noteProblem("fraud_check", "FraudChecker lookup", error);
     return { error };
   };
   if (!(await allow("fraudchecker_lookup", "shop", 30, 3600, true)))

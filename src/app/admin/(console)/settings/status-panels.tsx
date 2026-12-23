@@ -306,8 +306,78 @@ async function health() {
   return { db: !error, ms, storage: !storage.error };
 }
 
-export async function PerformancePanel({ readOnly }: PanelProps) {
-  const h = await health();
+const PROBLEM_KIND: Record<string, string> = {
+  page: "Page",
+  order: "Orders",
+  courier: "Courier",
+  fraud_check: "Delivery check",
+  webhook: "Courier update",
+};
+
+type Problem = {
+  id: number;
+  kind: string;
+  place: string;
+  message: string;
+  reference: string | null;
+  times: number;
+  last_at: string;
+};
+
+/** The latest problems the server noted. Null when the list isn't in the database yet. */
+async function problems(): Promise<Problem[] | null> {
+  const db = await createSupabaseServerClient();
+  const { data, error } = await db
+    .from("problem_log")
+    .select("id, kind, place, message, reference, times, last_at")
+    .order("last_at", { ascending: false })
+    .limit(20);
+  return error ? null : (data as Problem[]);
+}
+
+function ProblemsCard({ list }: { list: Problem[] | null }) {
+  return (
+    <Card
+      title="Problems in the last 30 days"
+      hint="Pages that failed, orders that couldn't be saved, and couriers or delivery checks that didn't answer. No customer details are kept here."
+    >
+      {list === null ? (
+        <p className="text-sm">
+          This list starts after the next database update. Until then, errors are only in the Vercel project under Logs.
+        </p>
+      ) : list.length === 0 ? (
+        <p className="text-sm">
+          <Badge tone="good">Nothing noted</Badge>
+        </p>
+      ) : (
+        <ul className="divide-y text-sm">
+          {list.map((p) => (
+            <li key={p.id} className="space-y-0.5 py-2.5 first:pt-0 last:pb-0">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-medium">
+                  {PROBLEM_KIND[p.kind] ?? p.kind}: {p.place}
+                </span>
+                {p.times > 1 ? <Badge tone="neutral">{`${p.times} times`}</Badge> : null}
+                <span className="text-xs text-muted-foreground">{dhaka(p.last_at)}</span>
+              </p>
+              <p className="break-words text-muted-foreground">
+                {p.message}
+                {p.reference ? ` (code ${p.reference})` : null}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-xs text-muted-foreground">
+        Nobody is messaged when an error happens. A free uptime service can watch <code>/api/health</code> and email you
+        when the shop stops answering.
+      </p>
+    </Card>
+  );
+}
+
+export async function PerformancePanel({ readOnly, ctx }: PanelProps) {
+  const [h, list] = await Promise.all([health(), can(ctx, "audit.read") ? problems() : null]);
   return (
     <>
       <Card title="System health" hint="Checked just now, when you opened this page.">
@@ -343,12 +413,7 @@ export async function PerformancePanel({ readOnly }: PanelProps) {
           ]}
         />
       </Card>
-      <Card title="Error monitoring">
-        <p className="text-sm">
-          Server errors are kept in the Vercel project under Logs. No separate alert service is connected, so nobody is
-          messaged when an error happens.
-        </p>
-      </Card>
+      {can(ctx, "audit.read") ? <ProblemsCard list={list} /> : null}
     </>
   );
 }
@@ -371,6 +436,10 @@ export function BackupPanel({ rows, readOnly, ctx }: PanelProps) {
         <p className="text-sm">
           The database is backed up by Supabase, not by this admin, so the last backup time can&apos;t be read here. See
           it in the Supabase dashboard under Database, then Backups. Uploaded pictures are not part of database backups.
+        </p>
+        <p className="mt-2 text-sm">
+          You can also keep a locked copy on your own computer, pictures included, with the shop&apos;s backup command.
+          The steps, and how to test a restore, are in the guide BACKUP_AND_RECOVERY in the project&apos;s docs folder.
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
           Restoring replaces live data, so it is never offered as a button here.

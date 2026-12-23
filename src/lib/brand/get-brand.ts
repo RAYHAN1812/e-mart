@@ -12,8 +12,8 @@ export const BRAND_CACHE_TAG = "settings:brand";
 async function loadStoredBrand(): Promise<Partial<Brand> | null> {
   const supabase = createSupabasePublicClient();
   if (!supabase) return null;
-  const { data, error } = await supabase.from("settings").select("value").eq("key", "brand").maybeSingle();
-  if (error || !data) return null;
+  const { data } = await supabase.from("settings").select("value").eq("key", "brand").maybeSingle().throwOnError();
+  if (!data) return null;
   return data.value as Partial<Brand>;
 }
 

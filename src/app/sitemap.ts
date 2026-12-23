@@ -31,15 +31,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .select("slug, updated_at")
       .eq("status", "active")
       .order("updated_at", { ascending: false })
-      .limit(45000),
-    db.from("categories").select("slug, updated_at").eq("is_active", true),
+      .limit(45000)
+      .throwOnError(),
+    db.from("categories").select("slug, updated_at").eq("is_active", true).throwOnError(),
     // Only landing pages the owner lets Google list, and that don't name the product page as the main address.
     db
       .from("landing_pages")
       .select("slug, updated_at")
       .eq("is_published", true)
       .eq("config->seo->>index", "true")
-      .neq("config->seo->>canonical", "product"),
+      .neq("config->seo->>canonical", "product")
+      .throwOnError(),
   ]);
   return [
     ...fixed,

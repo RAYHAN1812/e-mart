@@ -1,4 +1,7 @@
-# Progress
+# Progress (history)
+
+This is the build diary up to December 2026 and isn't updated any more. For the present state see
+[ARCHITECTURE.md](ARCHITECTURE.md), and the pull requests on GitHub for what is waiting.
 
 | Phase                              | Status                                   |
 | ---------------------------------- | ---------------------------------------- |
