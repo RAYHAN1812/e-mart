@@ -32,12 +32,13 @@ function TabBar({ path }: { path: string | null }) {
   if (path?.startsWith("/checkout")) return null;
   return (
     <nav
-      aria-label="Quick links"
+      aria-label="Bottom menu"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
       <ul className="grid grid-cols-5">
         {tabs.map(({ href, label, icon: Icon }) => {
-          const active = !!path && (href === "/" ? path === "/" : path.startsWith(href));
+          // While being built, a later page of the home page's list knows itself as /home/2 (see next.config.ts).
+          const active = !!path && (href === "/" ? path === "/" || path.startsWith("/home/") : path.startsWith(href));
           return (
             <li key={href}>
               <Link

@@ -5,18 +5,12 @@ import { useState } from "react";
 import type { DeliveryFees } from "@/components/checkout/address-fields";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import type { PricingTier } from "@/lib/landing/config";
+import type { LandingVariant as Variant } from "@/lib/landing/prices";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
-type Variant = {
-  id: string;
-  title: string;
-  price: number;
-  compare_at_price: number | null;
-  available: number;
-  sale_price?: number;
-  free_delivery?: boolean;
-};
+/** True when checkout charges no delivery for this many pieces. */
+const isFree = (v: Variant, qty: number) => v.free_from !== null && qty >= v.free_from;
 
 /**
  * Variant / Pax Tier selector + full order form in one block for landing pages.
@@ -79,7 +73,8 @@ export function LandingOrder({
               total,
               compareTotal,
               savings: compareTotal ? compareTotal - total : 0,
-              freeDelivery: Boolean(t.free_delivery_badge || matched.free_delivery),
+              // Only what checkout really does, never a promise typed into the page.
+              freeDelivery: isFree(matched, qty),
               outOfStock: matched.available < qty,
             };
           })
@@ -173,7 +168,11 @@ export function LandingOrder({
                         </span>
                       ) : null}
                     </div>
-                    {t.freeDelivery ? (
+                    {t.outOfStock ? (
+                      <span className="rounded-full bg-black/10 px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                        {t.variant.available > 0 ? "Not enough in stock" : "Out of stock"}
+                      </span>
+                    ) : t.freeDelivery ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                         <Truck className="size-3" aria-hidden />
                         Free Delivery
@@ -214,7 +213,7 @@ export function LandingOrder({
                 }
               >
                 {x.title}
-                {x.free_delivery ? " • Free Delivery" : ""}
+                {isFree(x, 1) ? " • Free Delivery" : ""}
               </button>
             ))}
           </div>
@@ -238,7 +237,7 @@ export function LandingOrder({
           </div>
           {priceNote?.trim() ? <p className="mt-0.5 text-xs text-muted-foreground">{priceNote.trim()}</p> : null}
         </div>
-        {activeVariant.free_delivery ? (
+        {isFree(activeVariant, qty) ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
             <Truck className="size-3.5" aria-hidden />
             Free Delivery Included

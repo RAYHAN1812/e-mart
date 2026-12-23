@@ -142,4 +142,17 @@ insert into public.navigation_items (menu,label,url,position) values ('footer_co
 insert into public.navigation_items (menu,label,url,position) values ('footer_company','Privacy policy','/privacy-policy',14);
 insert into public.navigation_items (menu,label,url,position) values ('footer_company','Terms and conditions','/terms',15);
 update public.pages set is_published = true, published_at = now();
+-- Enough products for a second page of "All products" on the home page. The oldest, so they come last there.
+insert into public.products (id,name,slug,category_id,status,published_at,short_description)
+  select md5('sample-notebook-' || n)::uuid, 'Sample notebook ' || n, 'sample-notebook-' || n, '9d3aad0a-2cae-5657-86e7-8dc68623f102', 'active',
+    timestamptz '2025-01-01' - n * interval '1 day', 'Sample product for the second page'
+  from generate_series(1, 6) n on conflict do nothing;
+insert into public.product_variants (id,product_id,sku,title,options,price,is_default,position)
+  select md5(slug || '-default')::uuid, id, 'SMP-NOTE-' || right(slug, 1), 'Default', '{}', 12000, true, 0 from public.products where slug like 'sample-notebook-_'
+  on conflict do nothing;
+insert into public.inventory_levels (variant_id,on_hand,low_stock_threshold)
+  select id, 20, 3 from public.product_variants where sku like 'SMP-NOTE-_' on conflict do nothing;
+insert into public.product_images (product_id,storage_path,alt,width,height,position)
+  select id, '/samples/tote.jpg', name, 800, 1000, 0 from public.products p where slug like 'sample-notebook-_'
+  and not exists (select 1 from public.product_images i where i.product_id = p.id);
 commit;

@@ -86,7 +86,15 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
 
   const flash = new Map(product.flash.map((f) => [f.variant_id, f.sale_price]));
   const productName = cfg.overrides.product_name || product.name;
-  const variants = landingVariants(product.variants, cfg, now, productName, flash, new Map(costs));
+  const variants = landingVariants(
+    product.variants,
+    cfg,
+    now,
+    productName,
+    flash,
+    new Map(costs),
+    product.free_delivery_min_qty,
+  );
   const headline = headlineVariant(variants);
   const headlinePrice = headline ? (headline.sale_price ?? headline.price) : null;
 

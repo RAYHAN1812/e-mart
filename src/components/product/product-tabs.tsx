@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { langOf } from "@/lib/bn";
 import { cn } from "@/lib/utils";
 
 export type ProductTab = { id: string; label: string; content: ReactNode };
@@ -34,8 +35,8 @@ export function ProductTabs({ tabs, className }: { tabs: ProductTab[]; className
   };
 
   return (
-    <div ref={box} className={cn("scroll-mt-36 rounded-lg border bg-card", className)}>
-      <div role="tablist" aria-label="পণ্যের তথ্য" className="flex overflow-x-auto border-b">
+    <div ref={box} className={cn("scroll-mt-4 rounded-lg border bg-card", className)}>
+      <div role="tablist" aria-label="Product information" className="flex overflow-x-auto border-b">
         {tabs.map((t, i) => {
           const selected = t.id === active;
           return (
@@ -46,6 +47,7 @@ export function ProductTabs({ tabs, className }: { tabs: ProductTab[]; className
               }}
               type="button"
               role="tab"
+              lang={langOf(t.label)}
               id={`${base}-tab-${t.id}`}
               aria-selected={selected}
               aria-controls={`${base}-panel-${t.id}`}

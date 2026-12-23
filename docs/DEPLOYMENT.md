@@ -34,8 +34,8 @@ There is no staging copy with data. One needs a second Supabase project, which t
 
 Merging, running a database update and deploying each need the owner's yes.
 
-1. The pull request is green: types, lint, formatting, unit tests, build, database tests, secret scan, database-update rules and
-   `pnpm audit`. Browser tests have been run locally (see [TESTING.md](TESTING.md)); they are not part of the GitHub checks.
+1. The pull request is green: types, lint, formatting, unit tests, build, browser tests (checkout included), database tests, secret
+   scan, database-update rules and `pnpm audit`. What each one covers: [TESTING.md](TESTING.md).
 2. Take a backup: `pnpm backup database`.
 3. **Database updates first**, one file at a time, in name order. Each update works with the old website too.
 4. Merge in the order given in the pull requests.
@@ -49,8 +49,9 @@ Merging, running a database update and deploying each need the owner's yes.
 - Each file in `supabase/migrations` says at the top what it does and how to undo it. Never edit a file that is on `main`; add a
   new one. `pnpm check:repo` refuses edited files, and refuses statements that delete data unless the line carries
   `-- destructive: approved by the owner on YYYY-MM-DD`.
-- Paste the whole file in Supabase > SQL Editor and press Run. The files are safe to run twice. "Success. No rows returned"
-  means it worked. An error means nothing was kept, as long as the file was run as a whole.
+- Paste the whole file in Supabase > SQL Editor and press Run. "Success. No rows returned" means it worked. An error means nothing
+  was kept, as long as the file was run as a whole. Running a file twice does no harm: it changes nothing, or stops with "already
+  exists".
 - Windows adds invisible line-ending characters when pasting. That is harmless, but comparing function fingerprints must
   ignore them.
 - Write the date in the table in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md).

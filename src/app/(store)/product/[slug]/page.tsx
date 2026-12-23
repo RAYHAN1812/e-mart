@@ -4,6 +4,7 @@ import { styleCss } from "@/lib/catalog/text-style";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { langOf } from "@/lib/bn";
 import { cn } from "@/lib/utils";
 import { Zap } from "lucide-react";
 import { Reveal } from "@/components/motion/reveal";
@@ -104,7 +105,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
   const descText = product.text_style.description?.text || product.description || product.short_description || "";
   const descriptionNode =
     product.text_style.description?.hidden || !descText ? null : (
-      <div style={styleCss(product.text_style.description)}>
+      <div lang={langOf(descText)} style={styleCss(product.text_style.description)}>
         <TickList
           lines={descText.split("\n")}
           className={cn(
@@ -214,7 +215,9 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                           {product.text_style.description?.hidden
                             ? null
                             : (descriptionNode ?? (
-                                <p className="text-muted-foreground">এই পণ্যের বিস্তারিত শিগগিরই যোগ করা হবে।</p>
+                                <p lang="bn" className="text-muted-foreground">
+                                  এই পণ্যের বিস্তারিত শিগগিরই যোগ করা হবে।
+                                </p>
                               ))}
                         </div>
                         {product.specs.length ? (
@@ -260,6 +263,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
               {/* Hind Siliguri body font renders Bengali digits such as ১ cleanly on a transparent background. */}
               {product.text_style.name?.hidden ? null : (
                 <h1
+                  lang={langOf(product.text_style.name?.text || product.name)}
                   className={cn(
                     "min-w-0 flex-[1_1_14rem] font-sans tracking-normal text-wrap",
                     product.text_style.name?.bold === undefined ? "font-bold" : "",

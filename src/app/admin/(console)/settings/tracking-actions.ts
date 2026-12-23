@@ -3,7 +3,9 @@ import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/session";
 import { saveSettings } from "@/lib/settings/write";
+import { checkContainer } from "@/lib/tracking/check-container";
 import { gtmIdSchema, TRACKING_KEY, TRACKING_TAG } from "@/lib/tracking/config";
+import { getTrackingConfig } from "@/lib/tracking/get-config";
 
 export type TrackingState = { ok?: string; error?: string };
 
@@ -37,4 +39,21 @@ export async function saveTrackingSettings(_: TrackingState, f: FormData): Promi
   updateTag(TRACKING_TAG);
   revalidatePath("/admin/settings");
   return { ok: "Saved. The storefront uses it now." };
+}
+
+/** Asks Google whether the saved container can be loaded. Changes nothing. */
+export async function checkTagManager(): Promise<TrackingState> {
+  await requirePermission("settings.read");
+  const { gtmId } = await getTrackingConfig();
+  if (!gtmId) return { error: "Tag Manager is off. Switch it on and save first." };
+  switch (await checkContainer(gtmId)) {
+    case "published":
+      return { ok: `Google has ${gtmId} published. Visitors who accept cookies load it.` };
+    case "missing":
+      return {
+        error: `Google has nothing published under ${gtmId}. Check the id. If it is right, press Submit in Tag Manager once.`,
+      };
+    default:
+      return { error: "Google didn't answer. Try again in a minute." };
+  }
 }

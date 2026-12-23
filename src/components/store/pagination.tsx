@@ -6,13 +6,19 @@ export function Pagination({
   total,
   perPage,
   basePath,
-  params,
+  params = {},
+  anchor,
 }: {
   page: number;
   total: number;
   perPage: number;
   basePath: string;
-  params: Record<string, string | string[] | undefined>;
+  params?: Record<string, string | string[] | undefined>;
+  /**
+   * The home page's product list: open the page at this element, not at the banner far above it. These links load the
+   * page afresh, because next/link takes /?page=2 for the home page it already has and goes on showing page 1.
+   */
+  anchor?: string;
 }) {
   const pages = Math.ceil(total / perPage);
   if (pages <= 1) return null;
@@ -23,22 +29,23 @@ export function Pagination({
       (Array.isArray(v) ? v : [v]).forEach((x) => q.append(k, x));
     }
     if (p > 1) q.set("page", String(p));
-    return `${basePath}${q.size ? `?${q}` : ""}`;
+    return `${basePath}${q.size ? `?${q}` : ""}${anchor ? `#${anchor}` : ""}`;
   };
+  const PageLink = anchor ? "a" : Link;
   const nums = [...new Set([1, page - 1, page, page + 1, pages].filter((n) => n >= 1 && n <= pages))].sort(
     (a, b) => a - b,
   );
   return (
     <nav aria-label="Pages" className="mt-12 flex items-center justify-center gap-1 text-sm">
       {page > 1 ? (
-        <Link href={href(page - 1)} className="rounded-md px-3 py-2 hover:bg-secondary">
+        <PageLink href={href(page - 1)} className="rounded-md px-3 py-2 hover:bg-secondary">
           Previous
-        </Link>
+        </PageLink>
       ) : null}
       {nums.map((n, i) => (
         <span key={n} className="flex items-center">
           {i > 0 && n - nums[i - 1] > 1 ? <span className="px-1 text-muted-foreground">…</span> : null}
-          <Link
+          <PageLink
             href={href(n)}
             aria-current={n === page ? "page" : undefined}
             className={cn(
@@ -47,13 +54,13 @@ export function Pagination({
             )}
           >
             {n}
-          </Link>
+          </PageLink>
         </span>
       ))}
       {page < pages ? (
-        <Link href={href(page + 1)} className="rounded-md px-3 py-2 hover:bg-secondary">
+        <PageLink href={href(page + 1)} className="rounded-md px-3 py-2 hover:bg-secondary">
           Next
-        </Link>
+        </PageLink>
       ) : null}
     </nav>
   );

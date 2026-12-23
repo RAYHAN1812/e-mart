@@ -19,7 +19,15 @@ export default function AccountLayout({ children }: LayoutProps<"/account">) {
         </form>
       </aside>
       <div>
-        <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>{children}</Suspense>
+        <Suspense
+          fallback={
+            <div className="min-h-dvh">
+              <Skeleton className="h-64 rounded-xl" />
+            </div>
+          }
+        >
+          {children}
+        </Suspense>
       </div>
     </div>
   );

@@ -182,7 +182,7 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
           </section>
         )}
       </div>
-      <aside className="space-y-4">
+      <aside aria-label="Order details" className="space-y-4">
         <section className="rounded-lg border bg-card p-4">
           <h2 className="mb-1 font-medium">{submitted ? "What the customer submitted" : "What was in the cart"}</h2>
           <p className="mb-3 text-xs text-muted-foreground">

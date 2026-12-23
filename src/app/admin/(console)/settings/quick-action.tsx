@@ -2,8 +2,9 @@
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { refreshStorefront, signOutOtherDevices, type SettingsState } from "./actions";
+import { checkTagManager } from "./tracking-actions";
 
-const ACTIONS = { refresh: refreshStorefront, signOut: signOutOtherDevices };
+const ACTIONS = { refresh: refreshStorefront, signOut: signOutOtherDevices, checkTag: checkTagManager };
 
 /** A single button that does one thing and says how it went. */
 export function QuickAction({

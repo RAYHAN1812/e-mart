@@ -10,12 +10,26 @@ import {
   RemoveFormatting,
   Underline,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { countWords, sanitizeRichText } from "@/lib/landing/rich-text";
 import { cn } from "@/lib/utils";
 
-const TEXT_COLORS = ["#112018", "#006B43", "#DC2626", "#EA580C", "#2563EB", "#7C3AED", "#FFFFFF"];
-const HIGHLIGHT_COLORS = ["#FEF08A", "#FED7AA", "#BBF7D0", "#BAE6FD", "#FECACA"];
+const TEXT_COLORS = [
+  ["#112018", "black"],
+  ["#006B43", "green"],
+  ["#DC2626", "red"],
+  ["#EA580C", "orange"],
+  ["#2563EB", "blue"],
+  ["#7C3AED", "purple"],
+  ["#FFFFFF", "white"],
+] as const;
+const HIGHLIGHT_COLORS = [
+  ["#FEF08A", "yellow"],
+  ["#FED7AA", "orange"],
+  ["#BBF7D0", "green"],
+  ["#BAE6FD", "blue"],
+  ["#FECACA", "red"],
+] as const;
 
 /**
  * Lightweight, dependency-free rich text editor for landing page headings/subtitles.
@@ -23,6 +37,7 @@ const HIGHLIGHT_COLORS = ["#FEF08A", "#FED7AA", "#BBF7D0", "#BAE6FD", "#FECACA"]
  */
 export function RichTextEditor({
   id,
+  label,
   value,
   onChange,
   placeholder,
@@ -31,6 +46,8 @@ export function RichTextEditor({
   disabled = false,
 }: {
   id: string;
+  /** What the field is called; a <label> can't name a text area made of a <div>. */
+  label: string;
   value: string;
   onChange: (html: string) => void;
   placeholder?: string;
@@ -95,8 +112,25 @@ export function RichTextEditor({
     sync();
   };
 
-  const btn =
-    "grid size-7 place-items-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40";
+  /** A toolbar button. Pressing the mouse must not take the selection away; the click works for the keyboard too. */
+  const tool = (name: string, cmd: string, look: ReactNode, arg?: string) => (
+    <button
+      key={name}
+      type="button"
+      title={name}
+      aria-label={name}
+      disabled={disabled}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => exec(cmd, arg)}
+      className={cn(
+        "grid place-items-center rounded text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40",
+        arg ? "size-6" : "size-7",
+      )}
+    >
+      {look}
+    </button>
+  );
+  const divider = <span className="mx-1 h-4 w-px bg-border" aria-hidden />;
 
   return (
     <div
@@ -106,162 +140,52 @@ export function RichTextEditor({
         disabled && "opacity-60",
       )}
     >
-      <div className="flex flex-wrap items-center gap-0.5 border-b bg-secondary/40 px-1.5 py-1">
-        <button
-          type="button"
-          className={btn}
-          title="Bold"
-          aria-label="Bold"
-          disabled={disabled}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec("bold");
-          }}
-        >
-          <Bold className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          className={btn}
-          title="Italic"
-          aria-label="Italic"
-          disabled={disabled}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec("italic");
-          }}
-        >
-          <Italic className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          className={btn}
-          title="Underline"
-          aria-label="Underline"
-          disabled={disabled}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec("underline");
-          }}
-        >
-          <Underline className="size-3.5" />
-        </button>
-        <span className="mx-1 h-4 w-px bg-border" aria-hidden />
-        <button
-          type="button"
-          className={btn}
-          title="Align left"
-          aria-label="Align left"
-          disabled={disabled}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec("justifyLeft");
-          }}
-        >
-          <AlignLeft className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          className={btn}
-          title="Align center"
-          aria-label="Align center"
-          disabled={disabled}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec("justifyCenter");
-          }}
-        >
-          <AlignCenter className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          className={btn}
-          title="Align right"
-          aria-label="Align right"
-          disabled={disabled}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec("justifyRight");
-          }}
-        >
-          <AlignRight className="size-3.5" />
-        </button>
-        {!compact ? (
+      <div
+        role="group"
+        aria-label={`${label}: text style`}
+        className="flex flex-wrap items-center gap-0.5 border-b bg-secondary/40 px-1.5 py-1"
+      >
+        {tool("Bold", "bold", <Bold className="size-3.5" />)}
+        {tool("Italic", "italic", <Italic className="size-3.5" />)}
+        {tool("Underline", "underline", <Underline className="size-3.5" />)}
+        {divider}
+        {tool("Align left", "justifyLeft", <AlignLeft className="size-3.5" />)}
+        {tool("Align center", "justifyCenter", <AlignCenter className="size-3.5" />)}
+        {tool("Align right", "justifyRight", <AlignRight className="size-3.5" />)}
+        {compact ? null : (
           <>
-            <span className="mx-1 h-4 w-px bg-border" aria-hidden />
-            <button
-              type="button"
-              className={btn}
-              title="Bullet list"
-              aria-label="Bullet list"
-              disabled={disabled}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                exec("insertUnorderedList");
-              }}
-            >
-              <List className="size-3.5" />
-            </button>
+            {divider}
+            {tool("Bullet list", "insertUnorderedList", <List className="size-3.5" />)}
           </>
-        ) : null}
-        <span className="mx-1 h-4 w-px bg-border" aria-hidden />
-        <div className="flex items-center gap-0.5" role="group" aria-label="Text color">
-          {TEXT_COLORS.map((hex) => (
-            <button
-              key={hex}
-              type="button"
-              title={`Text color ${hex}`}
-              aria-label={`Text color ${hex}`}
-              disabled={disabled}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                exec("foreColor", hex);
-              }}
-              className="size-4 rounded-full border border-black/15 transition-transform hover:scale-110"
-              style={{ backgroundColor: hex }}
-            />
-          ))}
-        </div>
-        <span className="mx-1 h-4 w-px bg-border" aria-hidden />
-        <div className="flex items-center gap-0.5" role="group" aria-label="Highlight color">
-          <Highlighter className="mr-0.5 size-3 text-muted-foreground" aria-hidden />
-          {HIGHLIGHT_COLORS.map((hex) => (
-            <button
-              key={hex}
-              type="button"
-              title={`Highlight ${hex}`}
-              aria-label={`Highlight ${hex}`}
-              disabled={disabled}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                exec("hiliteColor", hex);
-              }}
-              className="size-4 rounded border border-black/15 transition-transform hover:scale-110"
-              style={{ backgroundColor: hex }}
-            />
-          ))}
-        </div>
-        <span className="mx-1 h-4 w-px bg-border" aria-hidden />
-        <button
-          type="button"
-          className={btn}
-          title="Clear formatting"
-          aria-label="Clear formatting"
-          disabled={disabled}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec("removeFormat");
-          }}
-        >
-          <RemoveFormatting className="size-3.5" />
-        </button>
+        )}
+        {divider}
+        {TEXT_COLORS.map(([hex, name]) =>
+          tool(
+            `Text color ${name}`,
+            "foreColor",
+            <span className="size-4 rounded-full border border-black/15" style={{ backgroundColor: hex }} />,
+            hex,
+          ),
+        )}
+        {divider}
+        <Highlighter className="mr-0.5 size-3 text-muted-foreground" aria-hidden />
+        {HIGHLIGHT_COLORS.map(([hex, name]) =>
+          tool(
+            `Highlight ${name}`,
+            "hiliteColor",
+            <span className="size-4 rounded border border-black/15" style={{ backgroundColor: hex }} />,
+            hex,
+          ),
+        )}
+        {divider}
+        {tool("Clear formatting", "removeFormat", <RemoveFormatting className="size-3.5" />)}
       </div>
 
       <div className="relative">
         {!value && placeholder ? (
           <span
             aria-hidden
-            className="pointer-events-none absolute top-2.5 left-3 text-sm text-muted-foreground/70 select-none"
+            className="pointer-events-none absolute top-2.5 left-3 text-sm text-muted-foreground select-none"
           >
             {placeholder}
           </span>
@@ -273,6 +197,7 @@ export function RichTextEditor({
           suppressContentEditableWarning
           role="textbox"
           aria-multiline="true"
+          aria-label={label}
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false);

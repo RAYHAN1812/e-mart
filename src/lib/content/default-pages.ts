@@ -1,4 +1,6 @@
 import type { Brand } from "@/config/brand";
+import { bnPlace } from "@/lib/bd-locations-bn";
+import { contactLines } from "@/lib/brand/contact-lines";
 import type { DeliveryZone } from "@/lib/catalog/queries";
 import { formatBDT } from "@/lib/money";
 import type { Block } from "./blocks";
@@ -7,6 +9,9 @@ import type { Block } from "./blocks";
  * Starting templates shown until the owner writes the real page in the admin.
  * They describe how the store software works and use only configured settings. They are
  * not legal advice, and the store owner must review them before launch.
+ *
+ * The pages must agree with each other: returns follow section 4 of the terms (the owner's own text), delivery times
+ * come from the delivery zones, and the privacy page matches docs/PRIVACY_AND_DATA.md.
  */
 export const pageTitles: Record<string, string> = {
   about: "About us",
@@ -24,13 +29,10 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
     (z) =>
       `${z.name}: ${formatBDT(z.base_fee)}, usually ${z.min_days} to ${z.max_days} days${z.free_shipping_threshold ? `. Free delivery on orders over ${formatBDT(z.free_shipping_threshold)}` : ""}.`,
   );
-  const contact = [
-    brand.contact.phone && `Phone: ${brand.contact.phone}`,
-    brand.contact.whatsapp && `WhatsApp: ${brand.contact.whatsapp}`,
-    brand.contact.email && `Email: ${brand.contact.email}`,
-    brand.contact.address && `Address: ${brand.contact.address}`,
-    brand.contact.hours && `Hours: ${brand.contact.hours}`,
-  ].filter(Boolean) as string[];
+  const contact = contactLines(brand).map((l) => l.text);
+  /** Working days for one zone in Bangla, for the terms. */
+  const bnDays = (z: DeliveryZone) =>
+    `${bnPlace(z.name)}: ${[...new Set([z.min_days, z.max_days])].map((n) => n.toLocaleString("bn-BD")).join("-")} কর্মদিবস।`;
 
   switch (slug) {
     case "about":
@@ -52,13 +54,12 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
           type: "faq",
           question: "How do I place an order?",
           answer:
-            "Add items to your cart, go to checkout, enter your name, phone number and delivery address, and choose a payment method. You don't need an account.",
+            "Press the order button on a product, or put several products in your cart and go to checkout. Then enter your name, mobile number, address and delivery area. You don't need an account.",
         },
         {
           type: "faq",
           question: "Can I pay cash on delivery?",
-          answer:
-            "Yes. Pay the delivery person when your parcel arrives. Some high-value orders may need an advance for the delivery charge; checkout will tell you if so.",
+          answer: "Yes. Pay the delivery person in cash when your parcel arrives.",
         },
         {
           type: "faq",
@@ -68,13 +69,14 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
         {
           type: "faq",
           question: "How can I track my order?",
-          answer: 'On the "Track order" page, enter the order number and the mobile number used for the order.',
+          answer:
+            'Open "Track Order" and enter your order number and the mobile number you ordered with. The order number is shown when you finish ordering. If you lost it, call us or message us.',
         },
         {
           type: "faq",
           question: "Can I return a product?",
           answer:
-            "Yes, within the return window in our return and refund policy, if the item is unused and in its original packaging.",
+            "Yes, if it arrives damaged, defective or different from its pictures and description: tell us within 7 days of delivery. An item that matches its description can be exchanged for one of the same or a higher price. The return and refund policy has the details.",
         },
       ];
     case "shipping-policy":
@@ -99,42 +101,79 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
       return [
         {
           type: "paragraph",
-          text: "If something is wrong with your order, contact us within 7 days of delivery with your order number and photos of the item.",
+          text: "Please check your parcel when it arrives. If something is wrong, contact us within 7 days of delivery with your order number and photos of the item.",
         },
-        { type: "heading", text: "What can be returned" },
+        { type: "heading", text: "Damaged, defective or wrong items" },
+        {
+          type: "paragraph",
+          text: "We take back an item that arrives damaged, defective or different from its pictures and description.",
+        },
+        { type: "heading", text: "Exchange" },
+        {
+          type: "paragraph",
+          text: "An item that matches its pictures and description can't be returned for a refund. You can exchange it:",
+        },
         {
           type: "list",
           items: [
-            "Items that arrive damaged, defective or different from what you ordered.",
-            "Unused items in their original packaging with all tags and accessories.",
-            "Some items, such as innerwear and opened personal care products, can't be returned for hygiene reasons.",
+            "For something of the same or a higher price. You pay the difference. An exchange for something cheaper isn't possible.",
+            "If it is unused, without damage or stains, in its original packaging with all tags, and you have the receipt or invoice.",
+            "You pay for sending the item both ways.",
+            "Some items, such as innerwear and opened personal care products, can't be exchanged for hygiene reasons.",
           ],
         },
         { type: "heading", text: "Refund" },
         {
           type: "paragraph",
-          text: "Once we receive and check the item, we refund to your original payment method or to your bKash or Nagad number for cash on delivery orders. We'll tell you the expected time when we approve the refund.",
+          text: "Once we receive and check a damaged, defective or wrong item, we refund to your original payment method, or to your bKash or Nagad number for cash on delivery orders. We'll tell you the expected time when we approve the refund.",
         },
       ];
     case "privacy-policy":
       return [
-        { type: "paragraph", text: `This policy explains what ${brand.legalName} collects and why.` },
-        { type: "heading", text: "What we collect" },
+        {
+          type: "paragraph",
+          text: `This page explains what ${brand.legalName} keeps about you, why, and who else sees it.`,
+        },
+        { type: "heading", text: "What we keep" },
         {
           type: "list",
           items: [
-            "Your name, phone number, email and delivery address, to deliver orders and contact you about them.",
-            "Order and payment status. We never see or store your card or mobile wallet PIN.",
-            "With your consent, browsing and advertising data through cookies and pixels, to measure and improve our marketing.",
+            "When you order: your name, mobile number, delivery address, your email if you give one, and what you ordered. We need this to deliver the order, help you afterwards and keep our accounts.",
+            "When you start an order but don't finish it: what you typed, so we can contact you and help you complete it.",
+            "When you make an account: your email, saved addresses and orders.",
+            "How the order is paid and whether it is paid. We never see or store your card number or mobile wallet PIN.",
+            "When we message you about an order: what we sent and when.",
+            "When you write a review: your name and the review. We show both in the shop once we approve it.",
+            'Which pages are visited, which site the visitor came from, and the kind of device and country. Each browser gets a random number for this. No name, phone number, address or IP address is kept with it. Browsers that send "Do Not Track" are not counted.',
+            "To stop misuse: a random number in a cookie that shows us repeated orders from one browser, and short counts per internet address, phone number and email. The counts are removed after about a day.",
           ],
+        },
+        { type: "heading", text: "Checking mobile numbers" },
+        {
+          type: "paragraph",
+          text: "To avoid parcels that nobody accepts, we may look up how many earlier parcels to your mobile number were delivered or cancelled. Only the mobile number is sent for this, to our courier partner Steadfast and to the service FraudChecker.link. The answer is advice for our staff. We may call you before we send your order.",
+        },
+        { type: "heading", text: "Who else sees it" },
+        {
+          type: "list",
+          items: [
+            "The courier that brings your parcel gets your name, mobile number, address and the amount to pay.",
+            "Vercel and Supabase run our website and database for us. The database is in Singapore.",
+            "If you accept advertising cookies: Google and Meta learn which products were viewed or ordered, their price and the order number. We never send them your name, phone number or address.",
+          ],
+        },
+        { type: "heading", text: "How long we keep it" },
+        {
+          type: "paragraph",
+          text: "We keep order records for our accounts, for exchanges and for warranty. Other details stay until we delete them, and you can ask us to delete yours at any time.",
         },
         { type: "heading", text: "Your choices" },
         {
           type: "list",
           items: [
-            "You can unsubscribe from marketing messages at any time.",
-            "You can turn off non-essential cookies from the cookie banner.",
-            `You can ask us to correct or delete your data by contacting us${brand.contact.email ? ` at ${brand.contact.email}` : ""}.`,
+            `Ask us what we keep about you, or ask us to correct or delete it${brand.contact.email ? `: ${brand.contact.email}` : ""}. We keep what we must have for our accounts.`,
+            "Say no when the shop asks about advertising cookies. The shop works the same without them. You can change your mind under Cookie settings at the bottom of the page.",
+            "Leave our newsletter at any time, if you joined it.",
           ],
         },
       ];
@@ -164,7 +203,7 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
         { type: "paragraph", text: "ডেলিভারি সময়:" },
         {
           type: "list",
-          items: ["ঢাকার ভিতরে: ১-২ কর্মদিবস।", "ঢাকার বাহিরে: ২-৪ কর্মদিবস।", "বিশেষ ক্ষেত্রে ডেলিভারি সময় বাড়তে পারে।"],
+          items: [...zones.map(bnDays), "বিশেষ ক্ষেত্রে ডেলিভারি সময় বাড়তে পারে।"],
         },
         { type: "paragraph", text: "ডেলিভারি চার্জ:" },
         {
@@ -236,13 +275,21 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
         { type: "heading", text: "৭. গোপনীয়তা এবং তথ্য সুরক্ষা" },
         {
           type: "paragraph",
-          text: "আমরা আপনার ব্যক্তিগত তথ্যের গোপনীয়তা রক্ষা করতে প্রতিশ্রুতিবদ্ধ। আপনার প্রদত্ত তথ্য শুধুমাত্র অর্ডার প্রসেসিং এবং ডেলিভারির জন্য ব্যবহার করা হবে।",
+          text: "আমরা আপনার ব্যক্তিগত তথ্যের গোপনীয়তা রক্ষা করতে প্রতিশ্রুতিবদ্ধ। আপনার প্রদত্ত তথ্য অর্ডার প্রসেসিং, ডেলিভারি এবং অর্ডার সংক্রান্ত যোগাযোগের জন্য ব্যবহার করা হবে।",
         },
         { type: "paragraph", text: "আমরা যে তথ্য সংগ্রহ করি:" },
-        { type: "list", items: ["নাম এবং মোবাইল নম্বর।", "ডেলিভারি ঠিকানা।", "ইমেইল ঠিকানা (ঐচ্ছিক)।"] },
+        {
+          type: "list",
+          items: [
+            "নাম এবং মোবাইল নম্বর।",
+            "ডেলিভারি ঠিকানা।",
+            "ইমেইল ঠিকানা (ঐচ্ছিক)।",
+            "অর্ডার শুরু করে শেষ না করলে লেখা তথ্য, যাতে আমরা যোগাযোগ করে অর্ডার সম্পন্ন করতে সাহায্য করতে পারি।",
+          ],
+        },
         {
           type: "paragraph",
-          text: "আমরা আপনার তথ্য তৃতীয় পক্ষের সাথে শেয়ার করি না, শুধুমাত্র ডেলিভারি পার্টনারদের সাথে প্রয়োজনীয় তথ্য শেয়ার করা হয়।",
+          text: "ডেলিভারি পার্টনারদের সাথে প্রয়োজনীয় তথ্য শেয়ার করা হয়। পার্সেল ফেরত আসা এড়াতে আপনার মোবাইল নম্বরের আগের ডেলিভারির তথ্য যাচাই করা হতে পারে। বিস্তারিত আমাদের গোপনীয়তা নীতি (Privacy) পাতায় আছে।",
         },
         { type: "heading", text: "৮. দায়বদ্ধতার সীমাবদ্ধতা" },
         {

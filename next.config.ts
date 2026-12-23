@@ -14,15 +14,16 @@ const https = (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://");
 /**
  * Content Security Policy. Next.js inlines small scripts in static shells, so scripts allow
  * 'unsafe-inline' (nonces would turn off static rendering); sources are still limited to this
- * site plus the analytics and payment hosts the store is set up for.
+ * site plus the analytics and payment hosts the store is set up for. The Google hosts are the ones its guide asks for:
+ * Analytics 4 and Tag Manager's preview (developers.google.com/tag-platform/security/guides/csp). Google Ads needs more.
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://connect.facebook.net`,
-  "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${supabase} https://www.facebook.com https://www.google-analytics.com https://*.googletagmanager.com https://i.ytimg.com`,
-  "font-src 'self' data:",
-  `connect-src 'self' ${supabase} ${supabase.replace(/^http/, "ws")} https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.facebook.com`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://tagmanager.google.com https://connect.facebook.net`,
+  "style-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://tagmanager.google.com https://fonts.googleapis.com",
+  `img-src 'self' data: blob: ${supabase} https://www.facebook.com https://*.google-analytics.com https://*.googletagmanager.com https://ssl.gstatic.com https://www.gstatic.com https://i.ytimg.com`,
+  "font-src 'self' data: https://fonts.gstatic.com",
+  `connect-src 'self' ${supabase} ${supabase.replace(/^http/, "ws")} https://*.google-analytics.com https://*.google.com https://*.googletagmanager.com https://www.facebook.com`,
   "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com",
   "form-action 'self' https://*.sslcommerz.com https://*.bka.sh https://*.mynagad.com",
   "frame-ancestors 'none'",
@@ -74,11 +75,26 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/products/:slug", destination: "/product/:slug", permanent: true }];
   },
+  /**
+   * Later pages of the home page's product list are pages of their own, so the home page needs no server at all.
+   * Never link to /?page=2 with next/link: see Pagination.
+   */
+  async rewrites() {
+    const page = { type: "query" as const, key: "page", value: "(?<page>[2-9]|[1-9]\\d{1,2})" };
+    return { beforeFiles: [{ source: "/", has: [page], destination: "/home/:page" }], afterFiles: [], fallback: [] };
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
       // Keep the staff dashboard out of search engines.
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      // Google Tag Assistant opens the shop with this in the address and has to stay in touch with that window. The usual
+      // rule cuts windows of other sites off, so the check could never connect.
+      {
+        source: "/:path((?!admin|account).*)",
+        has: [{ type: "query", key: "gtm_debug" }],
+        headers: [{ key: "Cross-Origin-Opener-Policy", value: "unsafe-none" }],
+      },
     ];
   },
   turbopack: {

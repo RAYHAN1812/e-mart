@@ -93,7 +93,7 @@ export function SearchBox({
             name="c"
             aria-label="Category"
             defaultValue=""
-            className="hidden max-w-40 border-r bg-secondary px-2 text-xs text-foreground outline-none lg:block"
+            className="hidden max-w-40 border-r bg-secondary px-2 text-xs text-foreground -outline-offset-2 lg:block"
           >
             <option value="">All categories</option>
             {categories.map((c) => (

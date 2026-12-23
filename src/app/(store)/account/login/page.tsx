@@ -19,7 +19,7 @@ export default function LoginPage({ searchParams }: PageProps<"/account/login">)
       </Suspense>
       <p className="text-center text-sm text-muted-foreground">
         Ordered as a guest?{" "}
-        <Link href="/track-order" className="text-primary hover:underline">
+        <Link href="/track-order" className="text-primary underline underline-offset-2">
           Track your order
         </Link>
       </p>

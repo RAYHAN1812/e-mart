@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Trap } from "@/components/store/trap";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,8 @@ type Mode = "signin" | "signup" | "forgot";
 
 export function AuthPanel({ next, linkError }: { next?: string; linkError?: boolean }) {
   const [mode, setMode] = useState<Mode>("signin");
+  const tabs = useRef<Partial<Record<Mode, HTMLButtonElement | null>>>({});
+  const other = mode === "signin" ? "signup" : "signin";
   return (
     <div className="rounded-2xl border bg-background p-6 sm:p-8">
       {mode !== "forgot" ? (
@@ -47,10 +49,22 @@ export function AuthPanel({ next, linkError }: { next?: string; linkError?: bool
           {(["signin", "signup"] as const).map((m) => (
             <button
               key={m}
+              ref={(el) => {
+                tabs.current[m] = el;
+              }}
+              id={`auth-tab-${m}`}
               role="tab"
               type="button"
               aria-selected={mode === m}
+              aria-controls="auth-panel"
+              tabIndex={mode === m ? 0 : -1}
               onClick={() => setMode(m)}
+              onKeyDown={(e) => {
+                if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                e.preventDefault();
+                setMode(other);
+                tabs.current[other]?.focus();
+              }}
               className={cn("rounded-full py-2", mode === m ? "bg-background shadow-sm" : "text-muted-foreground")}
             >
               {m === "signin" ? "Sign in" : "Create account"}
@@ -58,18 +72,24 @@ export function AuthPanel({ next, linkError }: { next?: string; linkError?: bool
           ))}
         </div>
       ) : null}
-      {linkError && mode === "signin" ? (
-        <p role="alert" className="mb-4 text-sm text-destructive">
-          That link has expired or was already used. Sign in or request a new one.
-        </p>
-      ) : null}
-      {mode === "signin" ? (
-        <SignInForm next={next} onForgot={() => setMode("forgot")} />
-      ) : mode === "signup" ? (
-        <SignUpForm next={next} />
-      ) : (
-        <ForgotForm onBack={() => setMode("signin")} />
-      )}
+      <div
+        id="auth-panel"
+        role={mode === "forgot" ? undefined : "tabpanel"}
+        aria-labelledby={mode === "forgot" ? undefined : `auth-tab-${mode}`}
+      >
+        {linkError && mode === "signin" ? (
+          <p role="alert" className="mb-4 text-sm text-destructive">
+            That link has expired or was already used. Sign in or request a new one.
+          </p>
+        ) : null}
+        {mode === "signin" ? (
+          <SignInForm next={next} onForgot={() => setMode("forgot")} />
+        ) : mode === "signup" ? (
+          <SignUpForm next={next} />
+        ) : (
+          <ForgotForm onBack={() => setMode("signin")} />
+        )}
+      </div>
     </div>
   );
 }

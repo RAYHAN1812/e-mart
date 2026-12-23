@@ -71,3 +71,29 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   await page.waitForTimeout(800);
   expect((await events(page)).filter((e) => e.event === "purchase")).toHaveLength(0);
 });
+
+// Tag Assistant opens the shop in a window and talks to it through window.opener.
+test("Google Tag Assistant can stay in touch with the shop's window, any other site can't", async ({
+  page,
+  baseURL,
+}) => {
+  const context = page.context();
+  await context.route("http://assistant.localhost/", (r) =>
+    r.fulfill({ contentType: "text/html", body: "<p>Tool</p>" }),
+  );
+  await page.goto("http://assistant.localhost/");
+  const connected = async (path: string) => {
+    const [shop] = await Promise.all([
+      context.waitForEvent("page"),
+      page.evaluate((url) => void window.open(url), new URL(path, baseURL).href),
+    ]);
+    await shop.waitForURL(`**${path.split("?")[0]}*`);
+    const linked = await shop.evaluate(() => window.opener !== null);
+    await shop.close();
+    return linked;
+  };
+  expect(await connected("/?gtm_debug=1")).toBe(true);
+  expect(await connected("/product/sample-silicone-phone-case?gtm_debug=1")).toBe(true);
+  expect(await connected("/")).toBe(false);
+  expect(await connected("/admin/login?gtm_debug=1")).toBe(false);
+});

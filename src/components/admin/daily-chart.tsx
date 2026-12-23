@@ -87,7 +87,7 @@ export function DailyChart({
                 onMouseEnter={() => setActive(i)}
                 onFocus={() => setActive(i)}
                 onBlur={() => setActive(null)}
-                className="relative flex h-full min-w-0 flex-1 items-end justify-center px-px outline-none"
+                className="relative flex h-full min-w-0 flex-1 items-end justify-center px-px -outline-offset-2"
               >
                 {values[i] > 0 ? (
                   <span

@@ -1,14 +1,8 @@
+import { langOf } from "@/lib/bn";
 import { styleCss, type TextStyle } from "@/lib/catalog/text-style";
 import { buttonColors, type UiSettings } from "@/lib/ui-settings/schema";
 import { cn } from "@/lib/utils";
-
-/** wa.me wants the number with country code and no symbols: 01XXXXXXXXX becomes 8801XXXXXXXXX. */
-export function whatsappLink(number: string, text: string): string | null {
-  const digits = number.replace(/\D/g, "");
-  if (digits.length < 10) return null;
-  const full = digits.startsWith("880") ? digits : digits.startsWith("0") ? `88${digits}` : digits;
-  return `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
-}
+import { whatsappLink } from "@/lib/whatsapp";
 
 /** Formats a local Bangladesh WhatsApp number cleanly for display. */
 function displayPhone(number: string): string {
@@ -85,7 +79,7 @@ export function ContactButtons({
           href={wa}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#1B8A3B] to-[#21A648] px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98] sm:text-base"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#187A34] to-[#1B883A] px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98] sm:text-base"
           style={{
             ...buttonColors(buttons?.whatsapp),
             ...styleCss({ ...whatsappStyle, bg: undefined, align: undefined }),
@@ -100,14 +94,14 @@ export function ContactButtons({
           href={msgHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#006AFF] via-[#8E2DE2] to-[#E9407A] px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98] sm:text-base"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#006AFF] via-[#8E2DE2] to-[#D6296A] px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98] sm:text-base"
           style={{
             ...buttonColors(buttons?.messenger),
             ...styleCss({ ...messengerStyle, bg: undefined, align: undefined }),
           }}
         >
           <MessengerIcon className="size-5 shrink-0" />
-          <span>{msgLabel}</span>
+          <span lang={langOf(msgLabel)}>{msgLabel}</span>
         </a>
       ) : null}
       {callHref ? (
@@ -117,7 +111,7 @@ export function ContactButtons({
           style={buttonColors(buttons?.call)}
         >
           <PhoneIcon className="size-5 shrink-0" />
-          <span>{buttons?.callLabel || "কল করুন"}</span>
+          <span lang={langOf(buttons?.callLabel || "কল করুন")}>{buttons?.callLabel || "কল করুন"}</span>
         </a>
       ) : null}
     </>

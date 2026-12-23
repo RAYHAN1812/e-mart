@@ -18,7 +18,8 @@ export type LandingVariant = {
   compare_at_price: number | null;
   available: number;
   sale_price?: number;
-  free_delivery: boolean;
+  /** Checkout charges no delivery from this many pieces; null when delivery is always charged. */
+  free_from: number | null;
 };
 
 /**
@@ -33,6 +34,8 @@ export function landingVariants(
   flash: ReadonlyMap<string, number> = new Map(),
   /** Cost prices, server only. Checkout never sells below cost, so such an offer is not shown either. */
   costs: ReadonlyMap<string, number> = new Map(),
+  /** The product's own "free delivery for N or more". */
+  freeFrom: number | null = null,
 ): LandingVariant[] {
   const open = campaignOpen(cfg, nowMs);
   const offers = new Map(cfg.offers.items.filter((o) => open && o.enabled).map((o) => [o.variant_id, o]));
@@ -48,7 +51,7 @@ export function landingVariants(
       compare_at_price: offer?.original_price ?? v.compare_at_price,
       available: v.available,
       sale_price: offer && offer.price < normal ? offer.price : flash.get(v.id),
-      free_delivery: v.options?._free_delivery === "1",
+      free_from: v.options?._free_delivery === "1" ? 1 : freeFrom,
     };
   });
 }

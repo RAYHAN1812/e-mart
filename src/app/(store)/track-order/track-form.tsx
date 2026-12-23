@@ -1,6 +1,7 @@
 "use client";
 import { displayOrderNumber } from "@/lib/order-number";
 import { payMethod, payStatus } from "@/lib/payment-labels";
+import Link from "next/link";
 import { useActionState } from "react";
 import { Check, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -147,7 +148,12 @@ export function TrackForm({ initialNumber = "" }: { initialNumber?: string }) {
           </section>
         ) : (
           <p className="text-muted-foreground">
-            Enter the order number from your confirmation SMS or email, with the mobile number you used at checkout.
+            Enter the order number you saw when you finished ordering, and the mobile number you ordered with. Lost the
+            number?{" "}
+            <Link href="/contact" className="text-primary underline underline-offset-2">
+              Contact us
+            </Link>
+            .
           </p>
         )}
       </div>

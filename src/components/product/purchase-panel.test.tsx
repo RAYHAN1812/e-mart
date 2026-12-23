@@ -101,4 +101,24 @@ describe("package selection", () => {
     fireEvent.click(screen.getAllByRole("button", { name: /অর্ডার করুন/ })[0]!);
     expect(cart.setBuyNow).not.toHaveBeenCalled();
   });
+
+  it("moves between the packages with the arrow keys, skipping one that is sold out", () => {
+    render(
+      panel([
+        variant("a", "১ পিস", 49900),
+        variant("b", "২ পিস", 89900, { available: 0 }),
+        variant("c", "৩ পিস", 129900),
+      ]),
+    );
+    const [a, , c] = screen.getAllByRole("radio");
+    // One package is in the tab order; nothing is chosen yet.
+    expect(screen.getAllByRole("radio").map((r) => r.tabIndex)).toEqual([0, -1, -1]);
+    a.focus();
+    fireEvent.keyDown(a, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(c);
+    expect(c.getAttribute("aria-checked")).toBe("true");
+    expect(c.tabIndex).toBe(0);
+    fireEvent.keyDown(c, { key: "ArrowDown" });
+    expect(a.getAttribute("aria-checked")).toBe("true");
+  });
 });

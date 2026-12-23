@@ -14,12 +14,6 @@ export function TrackingForm({
   versions: string;
   readOnly: boolean;
 }) {
-  const status =
-    value.source === "admin"
-      ? `Google Tag Manager ${value.gtmId} is set up here. Visitors who accept cookies load it.`
-      : value.source === "deployment"
-        ? `Using ${value.gtmId} from the deployment settings. Save here to take control of it.`
-        : "Google Tag Manager is off.";
   return (
     <SettingsForm action={saveTrackingSettings} versions={versions} label="Save tracking settings" readOnly={readOnly}>
       <Switch
@@ -42,8 +36,8 @@ export function TrackingForm({
         hint="view_item, add_to_cart, begin_checkout and purchase."
       />
       <p className="text-xs text-muted-foreground sm:col-span-2">
-        Status: {status} Tags load only after the visitor accepts cookies, and no names, phones or addresses are sent. A
-        purchase event is sent once per order, and only for real orders.
+        Tags load only after the visitor accepts cookies, and no names, phones or addresses are sent. A purchase event
+        is sent once per order, and only for real orders.
       </p>
     </SettingsForm>
   );

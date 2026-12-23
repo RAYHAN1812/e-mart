@@ -16,6 +16,7 @@ import { ContentEditor } from "./content-editor";
 import { CustomerMemoryForm, GeneralForm, PaymentsForm, SeoForm, ThemeForm, ZonesForm } from "./forms";
 import { GridForm } from "./grid-form";
 import { Badge, Card, Facts, More, valueOf, type PanelProps } from "./panel-parts";
+import { QuickAction } from "./quick-action";
 import { TrackingForm } from "./tracking-form";
 import { TypographyForm } from "./typography-form";
 import { LookForm, MessagesForm } from "./ui-forms";
@@ -220,6 +221,7 @@ async function FraudCounts() {
 
 export function SeoPanel({ rows, readOnly }: PanelProps) {
   const saved = valueOf<{ gtmEnabled?: boolean; gtmId?: string }>(rows, TRACKING_KEY, {});
+  const tracking = resolveTrackingConfig(saved, process.env.NEXT_PUBLIC_GTM_ID);
   return (
     <>
       <Card title="Search results and shared links">
@@ -230,11 +232,50 @@ export function SeoPanel({ rows, readOnly }: PanelProps) {
         hint="Connects the storefront to your Google Tag Manager container."
       >
         <TrackingForm
-          value={resolveTrackingConfig(saved, process.env.NEXT_PUBLIC_GTM_ID)}
+          value={tracking}
           saved={{ gtmEnabled: saved.gtmEnabled === true, gtmId: String(saved.gtmId ?? "") }}
           versions={versionsOf(rows, TRACKING_KEY)}
           readOnly={readOnly}
         />
+      </Card>
+      <Card title="Is it working?" hint="What the shop uses now, and two ways to check it with Google.">
+        <Facts
+          items={[
+            [
+              "Tag Manager",
+              tracking.gtmId ? <Badge tone="good">On: {tracking.gtmId}</Badge> : <Badge tone="neutral">Off</Badge>,
+            ],
+            [
+              "Shopping events",
+              !tracking.ecommerce ? (
+                <Badge tone="neutral">Off</Badge>
+              ) : tracking.gtmId ? (
+                <Badge tone="good">On</Badge>
+              ) : (
+                <Badge tone="neutral">Waiting for Tag Manager</Badge>
+              ),
+            ],
+          ]}
+        />
+        <div className="mt-4 space-y-4 text-sm">
+          {tracking.source === "deployment" ? (
+            <p>The id comes from the website&apos;s hosting settings. Save the form above to use your own.</p>
+          ) : null}
+          <QuickAction kind="checkTag" label="Ask Google about the container" />
+          <p className="text-muted-foreground">
+            To see the events as they happen, open{" "}
+            <a
+              href="https://tagassistant.google.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-primary underline underline-offset-2"
+            >
+              Google Tag Assistant
+            </a>
+            , add the address of your shop, accept cookies in the window that opens and look at a product. Don&apos;t
+            finish an order there unless you mean to: it would be a real order.
+          </p>
+        </div>
       </Card>
       <Card title="Consent and privacy">
         <p className="text-sm">

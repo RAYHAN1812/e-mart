@@ -21,7 +21,10 @@ const roleLabel: Record<string, string> = {
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-card px-3 py-4 lg:flex">
+      <aside
+        aria-label="Admin menu"
+        className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-card px-3 py-4 lg:flex"
+      >
         <Link href="/admin" className="mb-6 flex items-center gap-2 px-2.5 font-semibold">
           <BrandMark className="size-7" title="Sadid Mart" /> Admin
         </Link>

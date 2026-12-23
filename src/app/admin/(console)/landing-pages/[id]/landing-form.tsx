@@ -71,6 +71,10 @@ import { LandingTypographyEditor } from "./landing-typography";
 import { LandingLivePreview, type PreviewProduct } from "./live-preview";
 import { OptionalColor } from "./section-options";
 
+/** The words a new package starts with. They follow the quantity until staff write their own. */
+const packWords = (n: number) =>
+  n === 1 ? { label: "1 Pack", subtitle: "Single item" } : { label: `${n} Pack Offer`, subtitle: `Bundle of ${n}` };
+
 const slugify = (s: string) =>
   s
     .toLowerCase()
@@ -262,17 +266,23 @@ export function LandingForm({
     updateCfg("showcase", { images: next });
   };
 
+  /** The same rule as checkout: the package is free to deliver, or enough pieces of the product are. */
+  const deliveryIsFree = (t: PricingTier) => {
+    const v = selectedProduct?.variants.find((x) => x.id === t.variant_id) ?? selectedProduct?.variants[0];
+    const from = v?.free_delivery ? 1 : selectedProduct?.free_delivery_min_qty;
+    return Boolean(from && t.quantity >= from);
+  };
+
   const addTier = () => {
     const firstVar = selectedProduct?.variants[0];
     const tierCount = form.config.pricing.tiers.length + 1;
     const tier: PricingTier = {
       id: makeId("tier"),
-      label: tierCount === 1 ? "1 Pack" : `${tierCount} Pack Offer`,
-      subtitle: tierCount === 1 ? "Single item" : `Bundle of ${tierCount}`,
-      badge: tierCount === 2 ? "Most Popular" : "",
+      ...packWords(tierCount),
+      badge: "",
       variant_id: firstVar?.id ?? "",
       quantity: tierCount,
-      free_delivery_badge: Boolean(firstVar?.free_delivery),
+      free_delivery_badge: false,
       is_default: tierCount === 1,
       enabled: true,
     };
@@ -856,6 +866,7 @@ export function LandingForm({
               <RichTextEditor
                 key={round}
                 id="lp-hero-title"
+                label="Hero title"
                 value={form.config.hero.title_html ?? ""}
                 onChange={(html) => updateCfg("hero", { title_html: html })}
                 placeholder="আপনার প্রোডাক্টের আকর্ষণীয় শিরোনাম লিখুন..."
@@ -870,6 +881,7 @@ export function LandingForm({
               <RichTextEditor
                 key={round}
                 id="lp-hero-sub"
+                label="Hero subtitle"
                 value={form.config.hero.subtitle_html ?? ""}
                 onChange={(html) => updateCfg("hero", { subtitle_html: html })}
                 placeholder="কাস্টমার কেন এই পণ্যটি এখনই কিনবেন সংক্ষেপে লিখুন..."
@@ -1067,6 +1079,7 @@ export function LandingForm({
               <RichTextEditor
                 key={round}
                 id="lp-feat-title"
+                label="Features section title"
                 value={form.config.features.title_html ?? ""}
                 onChange={(html) => updateCfg("features", { title_html: html })}
                 placeholder="কেন এই পণ্যটি নিবেন?"
@@ -1173,6 +1186,7 @@ export function LandingForm({
               <RichTextEditor
                 key={round}
                 id="lp-showcase-title"
+                label="Showcase section title"
                 value={form.config.showcase.title_html ?? ""}
                 onChange={(html) => updateCfg("showcase", { title_html: html })}
                 placeholder="পণ্যের ছবি ও বিস্তারিত দেখুন"
@@ -1493,9 +1507,15 @@ export function LandingForm({
                             min={1}
                             max={10}
                             value={tier.quantity}
-                            onChange={(e) =>
-                              updateTier(idx, { quantity: Math.max(1, Math.min(10, Number(e.target.value) || 1)) })
-                            }
+                            onChange={(e) => {
+                              const quantity = Math.max(1, Math.min(10, Number(e.target.value) || 1));
+                              const [was, now] = [packWords(tier.quantity), packWords(quantity)];
+                              updateTier(idx, {
+                                quantity,
+                                label: tier.label === was.label ? now.label : tier.label,
+                                subtitle: tier.subtitle === was.subtitle ? now.subtitle : tier.subtitle,
+                              });
+                            }}
                             aria-label="Quantity"
                             disabled={!canWrite}
                           />
@@ -1504,6 +1524,7 @@ export function LandingForm({
                             variant="ghost"
                             size="sm"
                             className="text-destructive"
+                            aria-label="Remove package"
                             onClick={() =>
                               updateCfg("pricing", {
                                 tiers: form.config.pricing.tiers.filter((_, i) => i !== idx),
@@ -1542,15 +1563,11 @@ export function LandingForm({
                               <ChevronDown className="size-4" />
                             </button>
                           </span>
-                          <label className="flex items-center gap-1.5">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(tier.free_delivery_badge)}
-                              onChange={(e) => updateTier(idx, { free_delivery_badge: e.target.checked })}
-                              disabled={!canWrite}
-                            />
-                            Show Free Delivery badge
-                          </label>
+                          <span className="text-muted-foreground">
+                            {deliveryIsFree(tier)
+                              ? "Delivery is free: the page says so"
+                              : "Delivery is charged (free delivery is set in the product)"}
+                          </span>
                           <label className="flex items-center gap-1.5">
                             <input
                               type="radio"
@@ -1790,7 +1807,7 @@ export function LandingForm({
                 ["show_features", "Features Section"],
                 ["show_showcase", "Product Showcase"],
                 ["show_description", "Product Description"],
-                ["show_reviews", "Verified Reviews"],
+                ["show_reviews", "Customer reviews"],
                 ["show_faq", "FAQ Section"],
                 ["show_sticky_bar", "Sticky Mobile Bar"],
                 ["show_stock_urgency", "Urgency Line"],
@@ -1901,6 +1918,7 @@ export function LandingForm({
                     variant="ghost"
                     size="sm"
                     className="text-destructive"
+                    aria-label="Remove trust badge"
                     onClick={() => updateCfg("trust", { items: form.config.trust.items.filter((_, idx) => idx !== i) })}
                     disabled={!canWrite}
                   >
@@ -1987,6 +2005,7 @@ export function LandingForm({
                         variant="ghost"
                         size="sm"
                         className="text-destructive"
+                        aria-label="Remove question"
                         onClick={() => setForm((p) => ({ ...p, faqs: p.faqs.filter((_, idx) => idx !== i) }))}
                         disabled={!canWrite}
                       >

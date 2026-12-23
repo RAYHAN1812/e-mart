@@ -1,15 +1,16 @@
 # Testing
 
-| Layer    | Tool                          | Command         | What it covers                                                                                                                                |
-| -------- | ----------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit     | Vitest + Testing Library      | `pnpm test`     | Money and Bangla formatting, order status rules, brand settings, product card, courier payloads, status mapping, webhook auth                 |
-| Database | Vitest against local Postgres | `pnpm test:db`  | Quotes, place_order (two shoppers after the last piece), rules for every role, landing pages, problem list, backup and restore                |
-| Browser  | Playwright, desktop + mobile  | `pnpm test:e2e` | Storefront browsing, search, product page, cart, wishlist and compare, tracking, admin sign-in, order handling, product creation, role limits |
-| Static   | TypeScript, ESLint, Prettier  | `pnpm check`    | Types, lint rules, formatting                                                                                                                 |
+| Layer      | Tool                          | Command                       | What it covers                                                                                                                                                         |
+| ---------- | ----------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit       | Vitest + Testing Library      | `pnpm test`                   | Money and Bangla formatting, order status rules, brand settings, product card, courier payloads, status mapping, webhook auth                                          |
+| Database   | Vitest against local Postgres | `pnpm test:db`                | Quotes, place_order (two shoppers after the last piece), rules for every role, landing pages, problem list, backup and restore                                         |
+| Browser    | Playwright, desktop + mobile  | `pnpm test:e2e`               | Browsing, search, product page, cart, checkout and the order it makes, delivery-history checks, landing pages, tag events, tracking, admin work, settings, role limits |
+| Access     | Playwright + axe              | `pnpm test:e2e accessibility` | WCAG 2.2 AA findings on shop, checkout, information and admin pages; everything the Tab key reaches stays in sight                                                     |
+| Static     | TypeScript, ESLint, Prettier  | `pnpm check`                  | Types, lint rules, formatting                                                                                                                                          |
+| Repository | `scripts/check`               | `pnpm check:repo`             | No keys or customer files in Git, applied database updates unchanged, no statement that deletes data without the owner's date                                          |
 
-| Repository | `scripts/check` | `pnpm check:repo` | No keys or customer files in Git, applied database updates unchanged, no statement that deletes data without the owner's date |
-
-GitHub runs everything except the browser tests on every pull request, plus a production build and `pnpm audit --prod`.
+GitHub runs all of them on every pull request, on a production build with sample data, plus `pnpm audit --prod`. A red check doesn't
+stop a merge until the owner makes the checks required (GitHub > Settings > Branches).
 
 ## Running browser tests against the local stack
 

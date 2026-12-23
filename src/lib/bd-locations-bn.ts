@@ -104,7 +104,11 @@ const names: Record<string, string> = {
   dhamrai: "ধামরাই",
   nawabganj: "নবাবগঞ্জ",
   dohar: "দোহার",
+  // Delivery zones (their names in the database are English)
+  "Inside Dhaka city": "ঢাকা সিটির ভেতরে",
+  "Dhaka suburbs": "ঢাকার আশেপাশে",
+  "Outside Dhaka": "ঢাকার বাইরে",
 };
 
-/** The Bangla name for a division, district or Dhaka area value; the value itself when there isn't one (typed-in areas). */
+/** The Bangla name for a division, district, Dhaka area or delivery zone; the value itself when there isn't one (typed-in areas). */
 export const bnPlace = (value: string, fallback = value) => names[value] ?? fallback;

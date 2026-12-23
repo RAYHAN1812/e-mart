@@ -1313,6 +1313,7 @@ export function ProductEditor({
         <div className="sticky top-20 space-y-5">
           <Section title="Publish & status">
             <select
+              aria-label="Status"
               className={field}
               value={p.status}
               onChange={(e) => set("status", e.target.value as typeof p.status)}

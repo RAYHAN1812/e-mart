@@ -17,14 +17,15 @@ export const courierTabLabel: Record<CourierTab, string> = {
   not_sent: "Not sent",
 };
 
+/** The status colour a shade darker, so small text on its own tint stays readable (WCAG 4.5:1). */
 export const courierTabTone: Record<CourierTab, string> = {
   all: "bg-foreground text-background",
-  pending: "bg-warning/15 text-warning hover:bg-warning/25",
-  confirmed: "bg-info/15 text-info hover:bg-info/25",
-  in_transit: "bg-primary/15 text-primary hover:bg-primary/25",
-  delivered: "bg-success/15 text-success hover:bg-success/25",
-  cancelled: "bg-destructive/15 text-destructive hover:bg-destructive/25",
-  not_sent: "bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25",
+  pending: "bg-warning/15 text-[color-mix(in_srgb,var(--warning)_75%,black)] hover:bg-warning/25",
+  confirmed: "bg-info/15 text-[color-mix(in_srgb,var(--info)_80%,black)] hover:bg-info/25",
+  in_transit: "bg-primary/15 text-[color-mix(in_srgb,var(--primary)_80%,black)] hover:bg-primary/25",
+  delivered: "bg-success/15 text-[color-mix(in_srgb,var(--success)_75%,black)] hover:bg-success/25",
+  cancelled: "bg-destructive/15 text-[color-mix(in_srgb,var(--destructive)_80%,black)] hover:bg-destructive/25",
+  not_sent: "bg-amber-500/15 text-amber-900 dark:text-amber-300 hover:bg-amber-500/25",
 };
 
 export const courierFilters = ["all", "steadfast", "pathao"] as const;

@@ -1,8 +1,8 @@
 "use client";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { Dialog } from "radix-ui";
-import { ChevronLeft, ChevronRight, Play, X, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, X, ZoomIn } from "lucide-react";
+import { Modal } from "@/components/store/modal";
 import { cn } from "@/lib/utils";
 import { bnNum } from "@/lib/bn";
 
@@ -35,10 +35,15 @@ export function ProductGallery({
     ...videos.map((v) => ({ kind: "video" as const, ...v, alt: v.title ?? `${name} video` })),
   ];
   const current = media[index];
-  const step = (d: number) => setIndex((i) => (i + d + media.length) % media.length);
-  // Slide on its own every 4 seconds. Hovering, zooming, the full-size view and reduced motion stop it.
+  // Slides on its own every 4 seconds. Hovering, zooming, the full-size view and reduced motion hold it;
+  // choosing a picture or the pause button stops it.
   const [hover, setHover] = useState(false);
-  const playing = current?.kind === "image" && media.length > 1 && !hover && !zoom && !open;
+  const [stopped, setStopped] = useState(false);
+  const show = (i: number) => {
+    setIndex((i + media.length) % media.length);
+    setStopped(true);
+  };
+  const playing = current?.kind === "image" && media.length > 1 && !stopped && !hover && !zoom && !open;
   useEffect(() => {
     if (!playing || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const t = setTimeout(() => setIndex((i) => (i + 1) % media.length), 4000);
@@ -54,7 +59,7 @@ export function ProductGallery({
             <li key={`${m.kind}-${i}`}>
               <button
                 type="button"
-                onClick={() => setIndex(i)}
+                onClick={() => show(i)}
                 aria-label={m.kind === "video" ? `Play video: ${m.alt}` : `Show image ${i + 1}`}
                 aria-current={i === index}
                 className={cn(
@@ -81,7 +86,7 @@ export function ProductGallery({
               onTouchEnd={(e) => {
                 if (touch.current === null) return;
                 const dx = e.changedTouches[0].clientX - touch.current;
-                if (Math.abs(dx) > 40 && media.length > 1) step(dx < 0 ? 1 : -1);
+                if (Math.abs(dx) > 40 && media.length > 1) show(index + (dx < 0 ? 1 : -1));
                 touch.current = null;
               }}
               onPointerMove={(e) => {
@@ -114,7 +119,7 @@ export function ProductGallery({
               <>
                 <button
                   type="button"
-                  onClick={() => step(-1)}
+                  onClick={() => show(index - 1)}
                   aria-label="Previous image"
                   className="absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
                 >
@@ -122,15 +127,25 @@ export function ProductGallery({
                 </button>
                 <button
                   type="button"
-                  onClick={() => step(1)}
+                  onClick={() => show(index + 1)}
                   aria-label="Next image"
                   className="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
                 >
                   <ChevronRight className="size-5" />
                 </button>
-                <span className="tabular absolute bottom-3 left-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur">
-                  {bnNum(index + 1)} / {bnNum(media.length)}
-                </span>
+                <div className="tabular absolute bottom-3 left-3 flex items-center rounded-full bg-black/55 pr-2.5 text-xs font-medium text-white backdrop-blur motion-reduce:pl-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setStopped(!stopped)}
+                    aria-label={stopped ? "Play the pictures" : "Pause the pictures"}
+                    className="grid size-7 place-items-center rounded-full motion-reduce:hidden"
+                  >
+                    {stopped ? <Play className="size-3 fill-current" /> : <Pause className="size-3 fill-current" />}
+                  </button>
+                  <span className="py-1.5">
+                    {bnNum(index + 1)} / {bnNum(media.length)}
+                  </span>
+                </div>
               </>
             ) : null}
             <button
@@ -141,23 +156,25 @@ export function ProductGallery({
             >
               <ZoomIn className="size-5" />
             </button>
-            <Dialog.Root open={open} onOpenChange={setOpen}>
-              <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-50 bg-black/85" />
-                <Dialog.Content className="fixed inset-0 z-50 grid place-items-center p-4" aria-describedby={undefined}>
-                  <Dialog.Title className="sr-only">{current.alt}</Dialog.Title>
-                  <div className="relative h-full max-h-[90dvh] w-full max-w-4xl touch-pinch-zoom overflow-auto">
-                    <Image src={current.url} alt={current.alt} fill sizes="100vw" className="object-contain" />
-                  </div>
-                  <Dialog.Close
-                    className="absolute top-4 right-4 grid size-11 place-items-center rounded-full bg-white text-foreground"
-                    aria-label="Close"
-                  >
-                    <X className="size-5" />
-                  </Dialog.Close>
-                </Dialog.Content>
-              </Dialog.Portal>
-            </Dialog.Root>
+            <Modal
+              open={open}
+              onClose={() => setOpen(false)}
+              label={current.alt}
+              backdropClassName="bg-black/85"
+              className="inset-0 grid place-items-center p-4"
+            >
+              <div className="relative h-full max-h-[90dvh] w-full max-w-4xl touch-pinch-zoom overflow-auto">
+                <Image src={current.url} alt={current.alt} fill sizes="100vw" className="object-contain" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="absolute top-4 right-4 grid size-11 place-items-center rounded-full bg-white text-foreground"
+                aria-label="Close"
+              >
+                <X className="size-5" />
+              </button>
+            </Modal>
           </>
         ) : (
           <div className="aspect-video overflow-hidden rounded-xl bg-black">

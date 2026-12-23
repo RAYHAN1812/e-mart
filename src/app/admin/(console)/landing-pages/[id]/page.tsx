@@ -37,6 +37,7 @@ type ProductQueryRow = {
   id: string;
   name: string;
   slug: string;
+  free_delivery_min_qty: number | null;
   images: { storage_path: string; position: number }[] | null;
   variants:
     | {
@@ -69,6 +70,7 @@ const mapProducts = (rows: ProductQueryRow[]): PreviewProduct[] =>
       name: p.name,
       slug: p.slug,
       image_path: imgs[0]?.storage_path ?? null,
+      free_delivery_min_qty: p.free_delivery_min_qty,
       variants: vars,
     };
   });
@@ -84,7 +86,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
     db
       .from("products")
       .select(
-        "id, name, slug, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, position)",
+        "id, name, slug, free_delivery_min_qty, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, position)",
       )
       .eq("status", "active")
       .order("name")
@@ -144,7 +146,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
       const { data: own } = await db
         .from("products")
         .select(
-          "id, name, slug, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, position)",
+          "id, name, slug, free_delivery_min_qty, images:product_images(storage_path, position), variants:product_variants(id, title, price, compare_at_price, options, is_active, position)",
         )
         .eq("id", initial.product_id)
         .maybeSingle();

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
+import { query } from "./staff";
 
 test.skip(!process.env.E2E_DATA || !process.env.E2E_DB_URL, "Needs sample data and E2E_DB_URL");
 
@@ -51,12 +52,40 @@ test("অর্ডার করুন opens /checkout with only that product, pr
   await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("pasara.cart.v1"))).toBeNull();
   await page.getByRole("radio", { name: /ঢাকার বাইরে/ }).check();
-  await expect(page.locator("#co-division, #co-district, #co-area, #co-coupon")).toHaveCount(0);
+  await expect(page.locator("select[id^=co-], #co-coupon")).toHaveCount(0);
   await expect(page.getByText("৳100").first()).toBeVisible();
   const total = page.locator("dd").last();
   const before = await total.textContent();
   await page.getByRole("button", { name: "পরিমাণ বাড়ান" }).click();
   await expect(total).not.toHaveText(before!);
+});
+
+test("pressing the order button before the total is known asks to press again, and places one order", async ({
+  page,
+}) => {
+  await page.goto("/product/sample-steel-water-bottle");
+  await page.getByRole("button", { name: "অর্ডার করুন" }).first().click();
+  await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
+  const buyer = phone();
+  await page.locator("#co-name").fill("Quick Buyer");
+  await page.locator("#co-phone").fill(buyer);
+  await page.locator("#co-address").fill("House 5, Road 6, Dhanmondi");
+  await page.waitForTimeout(1_500); // the typed details are saved by now, so the next request is the total
+  // A slow network. Saving the typed details takes longest, and the total must not wait for it.
+  await page.route("**/checkout**", async (r) => {
+    const saving = r.request().postData()?.includes("draftKey");
+    if (r.request().method() === "POST") await new Promise((ok) => setTimeout(ok, saving ? 5_000 : 1_000));
+    await r.fallback().catch(() => {});
+  });
+  await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
+  const order = page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ });
+  await order.click();
+  const note = page.locator("main").getByRole("alert").filter({ hasText: /./ });
+  await expect(note).toHaveText(/মোট দাম হিসাব হচ্ছে/);
+  await expect(note).toHaveText(/^মোট ৳[\d,]+। অর্ডার নিশ্চিত করতে আবার চাপুন।$/, { timeout: 4_000 });
+  await order.click();
+  await expect(page).toHaveURL(/\/order\/(SM-|\d)/, { timeout: 20_000 });
+  expect(await query("select 1 from orders where phone = $1", [buyer])).toHaveLength(1);
 });
 
 test("the old /order page goes to /checkout", async ({ page }) => {
@@ -125,7 +154,7 @@ test("cart + / − change quantity and price at once, and never go below 1", asy
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   await page.goto("/cart");
   const lineTotal = page.locator("li p.tabular-nums").first();
-  await expect(lineTotal).toBeVisible();
+  await expect(lineTotal).toHaveText(/৳/);
   const one = await lineTotal.textContent();
   await page.getByRole("button", { name: "বাড়ান" }).click();
   await expect(page.locator("li span[aria-live]").first()).toHaveText("2");

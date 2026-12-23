@@ -26,6 +26,10 @@ Browser ──► Vercel (Next.js 16, App Router, cache components)
 - **Caching:** catalogue reads use `"use cache"` with `cacheTag`; admin writes call `updateTag`. Per-user data
   (cart, account) is never cached. A failed database read is never saved: every read inside a `"use cache"` function ends
   with `.throwOnError()`, so a short outage can't turn into "product not found" (`src/lib/catalog/saved-reads.test.ts`).
+- **The home page is saved whole.** It never reads the address, so it needs no server. Page 2 of its product list is a page of
+  its own (`src/app/(store)/home/[page]`), shown at `/?page=2` through a rewrite; link to it with `Pagination`, not `next/link`.
+- **Pages stay still while they load.** The banner's shape is read from its file when the page is saved, waiting boxes have the
+  height of what replaces them, and only the first pictures load at once.
 - **Secrets:** server-only modules import `server-only`, so a client import fails the build.
 - **Problems** are counted without personal details in `problem_log` (`src/lib/monitor.ts`): see [OPERATIONS.md](OPERATIONS.md).
 
@@ -56,4 +60,5 @@ Browser ──► Vercel (Next.js 16, App Router, cache components)
 
 [Database](DATABASE_SCHEMA.md) · [Addresses](API.md) · [Couriers, history checks and tags](INTEGRATIONS.md) ·
 [Deploying and going back](DEPLOYMENT.md) · [Backup and recovery](BACKUP_AND_RECOVERY.md) ·
-[Watching the shop](OPERATIONS.md) · [Customer data](PRIVACY_AND_DATA.md) · [Testing](TESTING.md) · [Load test](LOAD_TEST.md)
+[Watching the shop](OPERATIONS.md) · [Customer data](PRIVACY_AND_DATA.md) · [Testing](TESTING.md) · [Speed](SPEED.md) ·
+[Load test](LOAD_TEST.md)

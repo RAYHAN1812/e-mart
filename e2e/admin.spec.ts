@@ -35,12 +35,11 @@ test("a shopper account can't use the admin", async ({ page }) => {
 
 test("owner sees the dashboard and moves an order forward", async ({ page, isMobile }) => {
   test.skip(isMobile, "Admin is tested on desktop");
+  const number = await placeTestOrder("01990777101");
   await signIn(page, owner);
   await expect(page.getByText("Orders to handle")).toBeVisible();
   await page.goto("/admin/orders?status=pending");
-  const row = page.getByRole("row").nth(1);
-  const number = (await row.getByRole("cell").first().textContent())!.trim();
-  await row.getByRole("link", { name: `View order ${number}` }).click();
+  await page.getByRole("link", { name: `View order #${number}` }).click();
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(number) })).toBeVisible();
   await page.getByRole("button", { name: "Confirm order" }).click();
   await expect(page.getByRole("button", { name: "Start processing" })).toBeVisible();

@@ -10,7 +10,7 @@ export function ProductInfoLines({
   const delivery = estimatedDeliveryLine?.trim();
   if (!status && !delivery) return null;
   return (
-    <ul className="mt-2 w-full basis-full space-y-0.5 text-sm text-muted-foreground">
+    <ul lang="bn" className="mt-2 w-full basis-full space-y-0.5 text-sm text-muted-foreground">
       {status ? <li>বর্তমান অবস্থা: {status}</li> : null}
       {delivery ? <li>আনুমানিক ডেলিভারি: {delivery}</li> : null}
     </ul>

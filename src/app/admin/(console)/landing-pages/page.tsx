@@ -71,7 +71,7 @@ async function List() {
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <div role="region" aria-label="Landing pages" tabIndex={0} className="overflow-x-auto rounded-lg border bg-card">
       <table className="w-full min-w-[780px] text-sm">
         <thead className="border-b text-left text-xs text-muted-foreground">
           <tr>

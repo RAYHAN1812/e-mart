@@ -1,9 +1,10 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, ShoppingBag, Truck } from "lucide-react";
 import { Price } from "@/components/store/price";
 import { Button } from "@/components/ui/button";
+import { langOf } from "@/lib/bn";
 import { buttonStyleCss, styleCss, type TextStyle } from "@/lib/catalog/text-style";
 import type { ProductVariant } from "@/lib/catalog/types";
 import type { Paisa } from "@/lib/money";
@@ -98,6 +99,12 @@ export function PurchasePanel({
     return () => io.disconnect();
   }, []);
 
+  // Tells the page that the bar is up, so nothing ends up behind it (globals.css).
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-buy-bar", showBar);
+    return () => document.documentElement.removeAttribute("data-buy-bar");
+  }, [showBar]);
+
   useEffect(() => rememberViewed(productId), [productId]);
 
   const variant = packageSelect
@@ -178,6 +185,19 @@ export function PurchasePanel({
     });
   };
 
+  // The packages work like any radio group: one of them is in the tab order, the arrow keys move and choose.
+  const firstPackage = variants.find((v) => v.available > 0)?.id;
+  const onPackageKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const radios = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)')];
+    const at = radios.indexOf(document.activeElement as HTMLButtonElement);
+    const next = radios[(at + step + radios.length) % radios.length];
+    next?.focus();
+    next?.click();
+  };
+
   // Buttons stay pressable while a package is still to be chosen, so pressing them can explain what is missing.
   const unavailable = needsPackage ? false : !variant || available <= 0;
   const orderLabel = orderButtonStyle?.text || "অর্ডার করুন";
@@ -186,6 +206,7 @@ export function PurchasePanel({
     <div ref={buttons} className="grid gap-3 pt-1">
       {needsPackage ? (
         <p
+          lang="bn"
           role={triedWithoutPackage ? "alert" : "status"}
           className={cn(
             "font-sans text-sm font-medium",
@@ -199,6 +220,7 @@ export function PurchasePanel({
         <Button
           size="lg"
           variant="accent"
+          lang={langOf(orderLabel)}
           className="shine min-h-12 w-full rounded-xl font-sans text-base font-bold transition-transform active:scale-[0.98]"
           style={{ ...buttonColors(colors?.order), ...buttonStyleCss(orderButtonStyle) }}
           disabled={unavailable}
@@ -211,6 +233,7 @@ export function PurchasePanel({
         <Button
           size="lg"
           variant="outline"
+          lang={langOf(cartLabel)}
           className="min-h-12 w-full rounded-xl border-2 border-primary font-sans text-base font-semibold text-primary transition-transform hover:bg-primary/5 active:scale-[0.98]"
           style={{ ...buttonColors(colors?.cart), ...buttonStyleCss(cartButtonStyle) }}
           disabled={unavailable}
@@ -232,7 +255,9 @@ export function PurchasePanel({
 
   // No price is shown until a package is chosen: not the cheapest, not a default one.
   const priceBlock = priceStyle?.hidden ? null : needsPackage ? (
-    <p className="font-sans text-lg font-semibold text-muted-foreground sm:text-xl">প্যাকেজ নির্বাচন করুন</p>
+    <p lang="bn" className="font-sans text-lg font-semibold text-muted-foreground sm:text-xl">
+      প্যাকেজ নির্বাচন করুন
+    </p>
   ) : (
     <Price price={price} compareAt={compareAt} size="lg" textStyle={priceStyle} />
   );
@@ -297,6 +322,7 @@ export function PurchasePanel({
                         )}
                       >
                         {val}
+                        {out ? <span className="sr-only"> (out of stock)</span> : null}
                       </button>
                     );
                   })}
@@ -310,6 +336,7 @@ export function PurchasePanel({
         <fieldset
           ref={packageBox}
           tabIndex={-1}
+          lang={langOf(packageHeadingStyle?.text || "প্যাকেজ")}
           className={cn(
             "order-[4] min-w-0 rounded-xl border bg-card p-4 shadow-xs outline-none sm:p-5 lg:col-start-2 lg:row-start-2",
             needsPackage && triedWithoutPackage && "border-destructive ring-2 ring-destructive/30",
@@ -331,6 +358,7 @@ export function PurchasePanel({
             className="mt-1 grid gap-3"
             role="radiogroup"
             aria-label={packageHeadingStyle?.text || "প্যাকেজ নির্বাচন করুন"}
+            onKeyDown={onPackageKey}
           >
             {variants.map((v) => {
               const on = v.id === pkgId;
@@ -345,6 +373,7 @@ export function PurchasePanel({
                   type="button"
                   role="radio"
                   aria-checked={on}
+                  tabIndex={on || (!variant && v.id === firstPackage) ? 0 : -1}
                   disabled={out}
                   onClick={() => setPkgId(v.id)}
                   className={cn(
@@ -454,6 +483,7 @@ export function PurchasePanel({
             className="rounded-full font-sans font-bold"
             disabled={unavailable}
             variant="accent"
+            lang="bn"
             tabIndex={showBar ? 0 : -1}
             onClick={() => add(true)}
           >

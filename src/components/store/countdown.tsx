@@ -20,8 +20,8 @@ export function Countdown({ endsAt, tone = "sale" }: { endsAt: string; tone?: "s
       clearInterval(t);
     };
   }, []);
-  if (now === null) return null;
-  const { d, h, m, s } = parts(Date.parse(endsAt) - now);
+  // Until the browser's clock is known the same box stands there unseen, so nothing below it moves.
+  const { d, h, m, s } = parts(now === null ? 0 : Date.parse(endsAt) - now);
   const pad = (n: number) => String(n).padStart(2, "0");
   const units = [
     ...(d > 0 ? [[d, "d", "days"] as const] : []),
@@ -32,7 +32,12 @@ export function Countdown({ endsAt, tone = "sale" }: { endsAt: string; tone?: "s
   return (
     <p
       role="timer"
-      className={cn("tabular flex items-center gap-1.5 text-sm", tone === "sale" ? "text-sale" : "text-white")}
+      aria-hidden={now === null || undefined}
+      className={cn(
+        "tabular flex items-center gap-1.5 text-sm",
+        tone === "sale" ? "text-sale" : "text-white",
+        now === null && "invisible",
+      )}
       aria-label={`Ends in ${d ? `${bnNum(d)} days ` : ""}${bnNum(h)} hours ${bnNum(m)} minutes`}
     >
       <span className={cn("mr-0.5", tone === "sale" ? "text-muted-foreground" : "text-white")} aria-hidden="true">
