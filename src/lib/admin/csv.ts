@@ -38,9 +38,21 @@ function escapeCell(v: unknown): string {
   return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 
-export function toCsv(header: string[], rows: unknown[][]): string {
-  return "﻿" + [header, ...rows].map((r) => r.map(escapeCell).join(",")).join("\r\n") + "\r\n";
-}
+/** Rows as text, for a file that is sent in parts. */
+export const csvLines = (rows: unknown[][]) => rows.map((r) => r.map(escapeCell).join(",") + "\r\n").join("");
+
+/** The mark in front tells Excel that the text is UTF-8, so Bangla shows correctly. */
+export const toCsv = (header: string[], rows: unknown[][]) => "\ufeff" + csvLines([header, ...rows]);
+
+/** A CSV as a download that no browser or proxy keeps a copy of. */
+export const csvFile = (name: string, body: BodyInit) =>
+  new Response(body, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${name}.csv"`,
+      "Cache-Control": "no-store",
+    },
+  });
 
 export type PriceStockRow = { line: number; sku: string; price?: number; compareAt?: number | null; stock?: number };
 

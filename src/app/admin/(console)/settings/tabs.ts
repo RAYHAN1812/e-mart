@@ -17,7 +17,11 @@ export const SETTINGS_TABS = [
     label: "SEO & analytics",
     hint: "How the shop looks in search results and shared links, and Google Tag Manager.",
   },
-  { id: "notifications", label: "Notifications", hint: "Which messages the shop can send." },
+  {
+    id: "notifications",
+    label: "Notifications",
+    hint: "What customers can be told about their order, and which messages the shop sends.",
+  },
   { id: "security", label: "Security & access", hint: "Staff access, sign-in protection and recent changes." },
   { id: "performance", label: "Performance", hint: "Saved page copies, image handling and system health." },
   { id: "backup", label: "Backup & maintenance", hint: "Pausing orders, backups and the running version." },

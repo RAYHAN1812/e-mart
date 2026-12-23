@@ -1,13 +1,18 @@
+import type { Brand } from "@/config/brand";
 import { can } from "@/lib/auth/permissions";
 import { SIGN_IN_LOG } from "@/lib/auth/sign-in-log";
+import { mergeBrand } from "@/lib/brand/get-brand";
 import { pathaoConfigured, pathaoMissing } from "@/lib/couriers/pathao";
 import { steadfastDiagnostics } from "@/lib/couriers/steadfast";
 import { currentTimeMs } from "@/lib/landing/layout";
 import { LIMITS } from "@/lib/limits";
+import { trackingUrl } from "@/lib/messages/server";
+import { MESSAGES_KEY, parseMessages } from "@/lib/messages/templates";
 import { versionsOf } from "@/lib/settings/versions";
 import { parseStoreStatus, STORE_STATUS_KEY } from "@/lib/store-status/status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_IMAGE_BYTES } from "@/lib/uploads";
+import { CustomerMessagesForm } from "./customer-messages-form";
 import { StoreStatusForm } from "./forms";
 import { Badge, Card, dhaka, Facts, More, valueOf, type PanelProps } from "./panel-parts";
 import { QuickAction } from "./quick-action";
@@ -131,10 +136,32 @@ export async function CouriersPanel({ ctx }: PanelProps) {
   );
 }
 
-export function NotificationsPanel() {
+export function NotificationsPanel({ rows, readOnly }: PanelProps) {
   const off = <Badge tone="neutral">Not available yet</Badge>;
+  const brand = mergeBrand(valueOf<Partial<Brand> | null>(rows, "brand", null));
   return (
     <>
+      <Card
+        title="Order messages to customers"
+        hint="Staff open these from the order page in WhatsApp or SMS on their own phone or computer, and press Send there. The shop doesn't send them by itself, and nothing is charged."
+      >
+        <CustomerMessagesForm
+          settings={parseMessages(valueOf(rows, MESSAGES_KEY, null))}
+          versions={versionsOf(rows, MESSAGES_KEY)}
+          readOnly={readOnly}
+          sample={{
+            name: "রহিম উদ্দিন",
+            number: "#10001",
+            total: "৳1,250",
+            due: "৳1,250",
+            courier: "Steadfast",
+            tracking_code: "ABC123",
+            tracking_url: trackingUrl("10001"),
+            brand: brand.name,
+            phone: brand.contact.phone || "01XXXXXXXXX",
+          }}
+        />
+      </Card>
       <Card
         title="Messages the shop sends"
         hint="Shown honestly: a switch appears here only once the message can really be sent."
@@ -153,13 +180,19 @@ export function NotificationsPanel() {
                 Working
               </Badge>,
             ],
-            ["SMS or email to customers", off],
+            [
+              "Order messages by WhatsApp or SMS, sent by staff",
+              <Badge key="c" tone="good">
+                Working
+              </Badge>,
+            ],
+            ["Automatic SMS or email to customers", off],
             ["New order, low stock and daily report emails to staff", off],
           ]}
         />
         <p className="mt-3 text-sm text-muted-foreground">
-          SMS and email need an account with a sending service, which usually costs money. Nothing is sent, and nothing
-          is charged, until you choose one.
+          Automatic SMS and email need an account with a sending service, which usually costs money. Nothing is sent by
+          itself, and nothing is charged, until you choose one.
         </p>
       </Card>
       <Card title="Where to look meanwhile">

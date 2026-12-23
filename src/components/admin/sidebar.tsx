@@ -12,6 +12,7 @@ import {
   FolderTree,
   History,
   ChartColumn,
+  ChartNoAxesCombined,
   FileSpreadsheet,
   Megaphone,
   Tags,
@@ -50,6 +51,7 @@ const icons = {
   campaigns: ChartColumn,
   importexport: FileSpreadsheet,
   analytics: Activity,
+  reports: ChartNoAxesCombined,
   video: Video,
 } as const;
 

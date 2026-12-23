@@ -40,22 +40,34 @@ export function StatCard({
   const body = (
     <div
       className={cn(
-        "flex h-full items-start gap-3 rounded-xl border p-3.5 shadow-xs transition sm:p-4",
+        // On a phone the figure gets the full width below the icon and label, so a large amount isn't cut off.
+        "grid h-full grid-cols-[auto_1fr] content-start items-center gap-x-2.5 rounded-xl border p-3.5 shadow-xs transition sm:gap-x-3 sm:p-4",
         accent ?? "bg-card",
         href && "hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2",
       )}
     >
       {Icon ? (
         <span
-          className={cn("grid size-9 shrink-0 place-items-center rounded-lg sm:size-10", TONES[tone ?? "sky"])}
+          className={cn(
+            "grid size-7 shrink-0 place-items-center rounded-lg sm:row-span-2 sm:size-10 sm:self-start",
+            TONES[tone ?? "sky"],
+          )}
           aria-hidden="true"
         >
-          <Icon className="size-[18px] sm:size-5" />
+          <Icon className="size-4 sm:size-5" />
         </span>
       ) : null}
-      <div className="min-w-0">
-        <p className={cn("text-xs sm:text-[13px]", accent ? "opacity-80" : "text-muted-foreground")}>{label}</p>
-        <p className="tabular mt-0.5 truncate text-xl font-semibold tracking-tight sm:text-2xl">{value}</p>
+      <p
+        className={cn(
+          "text-xs leading-tight sm:text-[13px]",
+          Icon ? "col-start-2" : "col-span-2",
+          accent ? "opacity-80" : "text-muted-foreground",
+        )}
+      >
+        {label}
+      </p>
+      <div className={cn("col-span-2 mt-1.5 min-w-0 sm:mt-0.5", Icon && "sm:col-span-1 sm:col-start-2")}>
+        <p className="tabular truncate text-xl font-semibold tracking-tight sm:text-2xl">{value}</p>
         {trend || detail ? (
           <p className="mt-0.5 text-xs text-muted-foreground">
             {trend ? (

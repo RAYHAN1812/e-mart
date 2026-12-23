@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { Truck } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { bnNum } from "@/lib/bn";
+import { dhakaToday, needsUpdate, shiftDay, timeSpan } from "@/lib/admin/reports";
 import { formatBDT } from "@/lib/money";
 import {
   GROUP_LABEL,
   GROUP_ORDER,
+  courierName,
   summariseCouriers,
+  type CourierRow,
   type CourierSummary,
-  type ShipmentRow,
   type StatusGroup,
 } from "@/lib/couriers/stats";
-
-const names: Record<string, string> = { steadfast: "Steadfast", pathao: "Pathao", redx: "RedX", manual: "Manual" };
-const nameOf = (c: string) => names[c] ?? c.charAt(0).toUpperCase() + c.slice(1);
 
 /** Each courier keeps its own colour; couriers we haven't styled get the next free one, in a stable order. */
 const LOOKS = [
@@ -45,26 +45,6 @@ const when = (iso: string | null) =>
     : "–";
 const pctText = (n: number | null) => (n == null ? "–" : `${n}%`);
 
-/** All saved shipment rows booked since `since`, read 1000 at a time (the API returns at most 1000 per request). */
-async function loadShipments(days: number | null): Promise<ShipmentRow[] | null> {
-  const db = await createSupabaseServerClient();
-  const since = days ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
-  const rows: ShipmentRow[] = [];
-  for (let page = 0; ; page++) {
-    let q = db
-      .from("shipments")
-      .select("courier, status, cod_amount, booked_at, updated_at, last_synced_at")
-      .order("booked_at", { ascending: false })
-      .range(page * 1000, page * 1000 + 999);
-    if (since) q = q.gte("booked_at", since);
-    const { data, error } = await q;
-    if (error) return null;
-    rows.push(...(data as ShipmentRow[]));
-    if ((data?.length ?? 0) < 1000) break;
-  }
-  return rows;
-}
-
 function Compare({
   title,
   note,
@@ -91,11 +71,11 @@ function Compare({
           const v = value(c);
           return (
             <div key={c.courier} className="grid grid-cols-[4.5rem_1fr_3.5rem] items-center gap-2 text-xs">
-              <span className="truncate text-muted-foreground">{nameOf(c.courier)}</span>
+              <span className="truncate text-muted-foreground">{courierName(c.courier)}</span>
               <span
                 className="h-2.5 overflow-hidden rounded-full bg-secondary"
                 role="img"
-                aria-label={`${nameOf(c.courier)} ${format(v)}`}
+                aria-label={`${courierName(c.courier)} ${format(v)}`}
               >
                 <span
                   className={`block h-full rounded-full ${lookOf(c.courier, order).chip}`}
@@ -120,11 +100,11 @@ function Stacked({ couriers, groups, label }: { couriers: CourierSummary[]; grou
           const total = groups.reduce((n, g) => n + c.counts[g], 0);
           return (
             <div key={c.courier} className="grid grid-cols-[4.5rem_1fr] items-center gap-2 text-xs">
-              <span className="truncate text-muted-foreground">{nameOf(c.courier)}</span>
+              <span className="truncate text-muted-foreground">{courierName(c.courier)}</span>
               <span
                 className="flex h-3 overflow-hidden rounded-full bg-secondary"
                 role="img"
-                aria-label={`${nameOf(c.courier)}: ${groups.map((g) => `${GROUP_LABEL[g]} ${c.counts[g]}`).join(", ")}`}
+                aria-label={`${courierName(c.courier)}: ${groups.map((g) => `${GROUP_LABEL[g]} ${c.counts[g]}`).join(", ")}`}
               >
                 {groups.map((g) =>
                   c.counts[g] ? (
@@ -158,15 +138,22 @@ function Stacked({ couriers, groups, label }: { couriers: CourierSummary[]; grou
  * customer orders, and this page never calls a courier API: statuses are as last saved by webhooks or "Check status".
  */
 export async function CourierStats({ days, baseDays }: { days: number | null; baseDays: number }) {
-  const rows = await loadShipments(days);
-  if (!rows) {
+  const db = await createSupabaseServerClient();
+  const today = dhakaToday();
+  const { data, error } = await db.rpc(
+    "report_couriers",
+    days ? { p_from: shiftDay(today, 1 - days), p_to: today } : {},
+  );
+  if (error) {
     return (
       <p role="alert" className="text-sm text-destructive">
-        Courier numbers couldn&apos;t load. Refresh to try again.
+        {needsUpdate(error)
+          ? "Courier numbers need the latest database update."
+          : "Courier numbers couldn't load. Refresh to try again."}
       </p>
     );
   }
-  return <CourierStatsView rows={rows} days={days} baseDays={baseDays} />;
+  return <CourierStatsView rows={data as CourierRow[]} days={days} baseDays={baseDays} />;
 }
 
 export function CourierStatsView({
@@ -174,7 +161,7 @@ export function CourierStatsView({
   days,
   baseDays,
 }: {
-  rows: ShipmentRow[];
+  rows: CourierRow[];
   days: number | null;
   baseDays: number;
 }) {
@@ -236,7 +223,7 @@ export function CourierStatsView({
               couriers={couriers}
               order={order}
               value={(c) => c.total}
-              format={(n) => String(n ?? 0)}
+              format={(n) => bnNum(n ?? 0)}
               max={Math.max(1, ...couriers.map((c) => c.total))}
             />
             <Stacked
@@ -260,23 +247,25 @@ export function CourierStatsView({
                     >
                       <Truck className="size-4" />
                     </span>
-                    {nameOf(c.courier)}
+                    {courierName(c.courier)}
                   </header>
                   <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5">
                     <dt className="text-muted-foreground">Total shipments</dt>
-                    <dd className="tabular text-right font-semibold">{c.total}</dd>
+                    <dd className="tabular text-right font-semibold">{bnNum(c.total)}</dd>
                     <dt className="text-muted-foreground">Delivered</dt>
-                    <dd className="tabular text-right font-semibold text-emerald-700">{c.counts.delivered}</dd>
+                    <dd className="tabular text-right font-semibold text-emerald-700">{bnNum(c.counts.delivered)}</dd>
                     {shown.map((g) => (
                       <div key={g} className="contents">
                         <dt className="text-muted-foreground">{GROUP_LABEL[g]}</dt>
-                        <dd className="tabular text-right font-semibold">{c.counts[g]}</dd>
+                        <dd className="tabular text-right font-semibold">{bnNum(c.counts[g])}</dd>
                       </div>
                     ))}
                     <dt className="text-muted-foreground">Success rate</dt>
                     <dd className="tabular text-right font-semibold">{pctText(c.successRate)}</dd>
                     <dt className="text-muted-foreground">Return or cancel rate</dt>
                     <dd className="tabular text-right font-semibold">{pctText(c.returnRate)}</dd>
+                    <dt className="text-muted-foreground">Average delivery time</dt>
+                    <dd className="tabular text-right font-semibold">{timeSpan(c.deliveryHours)}</dd>
                     <dt className="text-muted-foreground">COD value booked</dt>
                     <dd className="tabular text-right font-semibold">{formatBDT(c.codValue)}</dd>
                   </dl>

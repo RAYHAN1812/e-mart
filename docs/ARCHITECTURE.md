@@ -38,6 +38,7 @@ Browser ──► Vercel (Next.js 16, App Router, cache components)
 | Booking        | `src/lib/couriers/book.ts`                                 | Placeholder row + unique index stop double booking; order moves to shipped through `set_order_status` |
 | FraudChecker   | `src/lib/admin/fraudchecker.ts`                            | Asked from the server only, at most 30 times an hour; the answer is advice for staff                  |
 | Checkout check | `src/lib/checkout/verify-server.ts`                        | Off by default. May hold an order for review, never refuses a customer for good                       |
+| Order messages | `src/lib/messages`                                         | Opened by staff in WhatsApp or SMS on their own phone; no sending service, no key                     |
 | Payments       | not built                                                  | Order is marked paid only after the gateway's validation API confirms amount and transaction ID       |
 | Marketing      | `src/lib/tracking/*`, `src/components/tracking/*`          | Google Tag Manager or Meta Pixel, only after consent; no personal details in events                   |
 
@@ -45,6 +46,7 @@ Browser ──► Vercel (Next.js 16, App Router, cache components)
 
 - `src/components/store`, `src/components/admin`, `src/components/ui`: UI, split by surface.
 - `src/lib/catalog`: listing filters, sort and search. `src/lib/content`: pages and policy templates.
+- `src/lib/admin/reports.ts`: periods, labels and rounding for Admin > Reports; the figures come from the database.
 - `src/lib/bn.ts`, `src/lib/money.ts`: Bangla numbers, dates and taka formatting.
 - `supabase/migrations`: schema, functions and RLS; `supabase/seed*.sql`: configuration and sample data.
 - `scripts/backup`: locked backup and checked restore. `scripts/load`: load test. `scripts/check`: checks for secrets and database updates.

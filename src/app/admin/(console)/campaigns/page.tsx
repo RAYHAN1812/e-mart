@@ -143,7 +143,13 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
     db.from("campaigns").select("*").order("created_at", { ascending: false }).returns<Campaign[]>(),
   ]);
   const rows = (report ?? []) as Report[];
-  const byCampaign = new Map(rows.filter((r) => r.campaign).map((r) => [r.campaign, r]));
+  const shown = rows.slice(0, 100);
+  // One campaign can have several rows: one for each source, medium and page it brought orders from.
+  const byCampaign = new Map<string, { orders: number; sales: number }>();
+  for (const r of rows) {
+    const sum = byCampaign.get(r.campaign) ?? { orders: 0, sales: 0 };
+    byCampaign.set(r.campaign, { orders: sum.orders + Number(r.orders), sales: sum.sales + Number(r.revenue) });
+  }
   const canWrite = can(ctx, "marketing.write");
   return (
     <>
@@ -172,12 +178,12 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
                 <th className="p-2 font-medium">Campaign</th>
                 <th className="p-2 font-medium">Page</th>
                 <th className="p-2 text-right font-medium">Orders</th>
-                <th className="p-2 text-right font-medium">Delivery</th>
-                <th className="p-2 text-right font-medium">Revenue</th>
+                <th className="p-2 text-right font-medium">Delivered</th>
+                <th className="p-2 text-right font-medium">Sales</th>
               </tr>
             </thead>
             <tbody className="divide-y">
-              {rows.map((r, i) => (
+              {shown.map((r, i) => (
                 <tr key={i}>
                   <td className="p-2">{r.source === "সরাসরি / অজানা" ? "Direct / unknown" : r.source}</td>
                   <td className="p-2">{r.medium || "—"}</td>
@@ -198,6 +204,12 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
             </tbody>
           </table>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Sales are orders that were not cancelled, returned or refunded, counted on the day they were placed.
+          {rows.length > shown.length
+            ? ` The ${shown.length} sources with the most orders are listed, out of ${rows.length}.`
+            : ""}
+        </p>
       </section>
 
       {canWrite ? (
@@ -219,7 +231,7 @@ async function Campaigns({ searchParams }: Pick<PageProps<"/admin/campaigns">, "
                 <span className="text-muted-foreground">{channels[c.channel]}</span>
                 <code className="text-xs">utm_campaign={c.utm_campaign}</code>
                 <span className="ml-auto">
-                  {countOf(Number(r?.orders ?? 0), "order")}, {formatBDT(Number(r?.revenue ?? 0))}
+                  {countOf(r?.orders ?? 0, "order")}, {formatBDT(r?.sales ?? 0)}
                   {c.budget ? `, budget ${formatBDT(c.budget)}` : ""}
                 </span>
               </div>

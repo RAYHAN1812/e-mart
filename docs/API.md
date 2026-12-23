@@ -5,19 +5,21 @@ Everything else is a server action (a form on a page).
 
 ## Routes
 
-| Address                                                  | Who may call it                        | What it does                                                                                     |
-| -------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `GET /api/health`                                        | Anyone                                 | 200 or 503, one database question per 5 seconds at most                                          |
-| `GET /api/search/suggest?q=`                             | Anyone                                 | Search suggestions, active products only                                                         |
-| `GET /api/products/cards?ids=`                           | Anyone                                 | Product cards for wishlist, compare and recently viewed                                          |
-| `GET /api/products/compare?ids=`                         | Anyone                                 | Specifications for the compare page                                                              |
-| `GET /api/products/recommend?viewed=`                    | Anyone                                 | Products from the same categories                                                                |
-| `POST /api/track`                                        | The shop's own pages                   | Anonymous page view. Always answers 204. See [PRIVACY_AND_DATA.md](PRIVACY_AND_DATA.md)          |
-| `POST /api/webhooks/steadfast`                           | Steadfast (Bearer token and signature) | Parcel status. 401 not genuine, 4xx unusable, 5xx not saved (Steadfast tries again)              |
-| `POST /api/webhooks/pathao`                              | Pathao (secret header)                 | Same for Pathao, plus its one-time address check (202)                                           |
-| `GET /auth/callback`                                     | People who open an email link          | Finishes sign-in, then goes only to addresses inside the shop (`safeLocalPath`)                  |
-| `POST /admin/risk`                                       | Staff with `orders.write`              | Delivery history for the order page. The phone number is in the body, so it never lands in a log |
-| `GET /admin/export/orders`, `GET /admin/export/products` | Staff with the right for that list     | CSV files. Cells that start like a formula are made harmless                                     |
+| Address                                                             | Who may call it                             | What it does                                                                                     |
+| ------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `GET /api/health`                                                   | Anyone                                      | 200 or 503, one database question per 5 seconds at most                                          |
+| `GET /api/search/suggest?q=`                                        | Anyone                                      | Search suggestions, active products only                                                         |
+| `GET /api/products/cards?ids=`                                      | Anyone                                      | Product cards for wishlist, compare and recently viewed                                          |
+| `GET /api/products/compare?ids=`                                    | Anyone                                      | Specifications for the compare page                                                              |
+| `GET /api/products/recommend?viewed=`                               | Anyone                                      | Products from the same categories                                                                |
+| `POST /api/track`                                                   | The shop's own pages                        | Anonymous page view. Always answers 204. See [PRIVACY_AND_DATA.md](PRIVACY_AND_DATA.md)          |
+| `POST /api/webhooks/steadfast`                                      | Steadfast (Bearer token and signature)      | Parcel status. 401 not genuine, 4xx unusable, 5xx not saved (Steadfast tries again)              |
+| `POST /api/webhooks/pathao`                                         | Pathao (secret header)                      | Same for Pathao, plus its one-time address check (202)                                           |
+| `GET /auth/callback`                                                | People who open an email link               | Finishes sign-in, then goes only to addresses inside the shop (`safeLocalPath`)                  |
+| `POST /admin/risk`                                                  | Staff with `orders.write`                   | Delivery history for the order page. The phone number is in the body, so it never lands in a log |
+| `GET /admin/export/orders`                                          | Staff with `orders.read` and `reports.read` | CSV with names, phones and addresses. Written in the audit log before the first line is sent     |
+| `GET /admin/export/reports?what=days\|products\|couriers&from=&to=` | Staff with `reports.read`                   | CSV of the figures on the Reports page, nothing personal                                         |
+| `GET /admin/export/products`                                        | Staff with the right for that list          | CSV file. In all of these, cells that start like a formula are made harmless                     |
 
 The search and product routes share a limit of 200 requests in 10 seconds per network (429 when passed).
 

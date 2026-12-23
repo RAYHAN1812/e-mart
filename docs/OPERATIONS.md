@@ -7,6 +7,8 @@
 | Is the shop up?                       | `https://sadidmartbd.com/api/health`: 200 = the shop reads its database, 503 = it can't                             |
 | What went wrong lately?               | Admin > Settings > Performance > "Problems in the last 30 days" (staff with `audit.read`)                           |
 | Who changed what?                     | Admin > Audit log (`audit.read`)                                                                                    |
+| How is the shop selling?              | Admin > Reports (`reports.read`). What each figure means is at the bottom of that page                              |
+| What was this customer told?          | Admin > the order > "Message to the customer"                                                                       |
 | Full technical log                    | Vercel > project > Logs (search for `problem` or the path). Supabase > Logs for database and sign-in                |
 | Are sign-ins being guessed?           | Supabase > Logs > Auth, and the limits listed in Settings > Security & access                                       |
 | How fast are pages for real visitors? | Search Console > Core Web Vitals, or Vercel > Speed Insights. The shop's code sends nothing to Speed Insights today |

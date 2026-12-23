@@ -46,6 +46,8 @@ integration is connected without checking it live.
 - `src/app/(store)`: storefront pages. `src/app/admin`: staff console. `src/app/api`: route handlers and webhooks.
 - `src/app/admin/(console)/settings`: one section per `?tab=`. Forms use `SettingsForm`; every save goes through
   `saveSettings` (src/lib/settings/write.ts), which refuses to overwrite a newer change.
+- Sales and revenue are defined once, in the database (`admin_dashboard*`, `report_*`); pages only display them.
+- `src/lib/messages`: texts customers get about an order. Staff send them by hand; nothing is sent automatically.
 - `src/lib/couriers`: Steadfast and Pathao clients and booking. `src/lib/catalog`: listing filters and queries.
 - `supabase/migrations`: additive SQL migrations, applied in filename order. Never edit an applied migration;
   add a new one.

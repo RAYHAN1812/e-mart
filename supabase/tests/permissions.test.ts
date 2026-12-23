@@ -27,6 +27,29 @@ afterAll(async () => c?.end());
 const count = async (sql: string, params: unknown[] = []) => Number((await c.query(sql, params)).rows[0].n);
 const user = (k: string) => ({ role: "authenticated" as const, userId: u[k] });
 
+describe("messages sent to customers", () => {
+  const add = `insert into public.notifications (channel, recipient, body, status, related_type, related_id, dedupe_key)
+    values ('sms', '01700000000', 'x', 'sent', 'order', $1, $2)`;
+  it("are written by the server only, once per order and kind, and read by order staff", async () => {
+    await as(c, { role: "service_role" }, () => c.query(add, [orderA.order_id, "order:a:received"]), true);
+    await expect(
+      as(c, { role: "service_role" }, () => c.query(add, [orderA.order_id, "order:a:received"])),
+    ).rejects.toThrow(/duplicate key/);
+    const seen = (who: string) => as(c, user(who), () => count("select count(*) n from public.notifications"));
+    expect(await seen("orders")).toBe(1);
+    expect(await seen("support")).toBe(1);
+    expect(await seen("products")).toBe(0);
+    expect(await seen("customerA")).toBe(0);
+    for (const who of ["orders", "customerA"]) {
+      await expect(as(c, user(who), () => c.query(add, [orderA.order_id, "order:a:other"]))).rejects.toThrow(
+        /row-level security/,
+      );
+      const changed = await as(c, user(who), () => c.query("update public.notifications set dedupe_key = null"));
+      expect(changed.rowCount).toBe(0);
+    }
+  });
+});
+
 describe("supplier costs", () => {
   it("shoppers and customers cannot read cost columns", async () => {
     await as(c, { role: "anon" }, async () => {

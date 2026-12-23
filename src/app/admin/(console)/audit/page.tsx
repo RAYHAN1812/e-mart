@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EXPORT_LOG } from "@/lib/admin/export-log";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { SIGN_IN_LOG } from "@/lib/auth/sign-in-log";
@@ -29,6 +30,7 @@ const tableLabel: Record<string, string> = {
   delivery_areas: "Delivery area",
   reviews: "Review",
   [SIGN_IN_LOG]: "Staff sign-in",
+  [EXPORT_LOG]: "Order list",
 };
 const actionLabel = { INSERT: "created", UPDATE: "changed", DELETE: "deleted" } as const;
 const hidden = new Set(["updated_at", "created_at", "search_vector", "cost_price", "tracking_token"]);
@@ -114,7 +116,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/audit">, "search
               <span>
                 {tableLabel[r.table_name] ?? r.table_name}{" "}
                 <span className="font-medium">{name(r.new_data ?? r.old_data)}</span>{" "}
-                {r.table_name === SIGN_IN_LOG ? String(r.new_data?.outcome ?? "") : actionLabel[r.action]}
+                {typeof r.new_data?.outcome === "string" ? r.new_data.outcome : actionLabel[r.action]}
                 {changed.length ? (
                   <span className="text-muted-foreground">
                     : {changed.slice(0, 6).join(", ")}

@@ -1,3 +1,5 @@
+import { bnNum } from "@/lib/bn";
+
 export type Slice = { label: string; value: number; color: string };
 
 /** Order status share as an SVG donut with a legend. Colours are fixed per status, never decorative. */
@@ -31,7 +33,7 @@ export function StatusDonut({ slices }: { slices: Slice[] }) {
           })}
         </svg>
         <span className="absolute inset-0 grid place-content-center text-center">
-          <span className="tabular text-xl font-semibold">{total}</span>
+          <span className="tabular text-xl font-semibold">{bnNum(total)}</span>
           <span className="text-[11px] text-muted-foreground">orders</span>
         </span>
       </div>
@@ -39,8 +41,8 @@ export function StatusDonut({ slices }: { slices: Slice[] }) {
         {slices.map((s) => (
           <li key={s.label} className="flex flex-wrap items-center gap-2">
             <span className="size-3 rounded-sm" style={{ backgroundColor: s.color }} aria-hidden="true" />
-            <span className="w-28 text-muted-foreground">{s.label}</span>
-            <span className="tabular font-medium">{s.value}</span>
+            <span className="w-36 text-muted-foreground">{s.label}</span>
+            <span className="tabular font-medium">{bnNum(s.value)}</span>
             <span className="tabular text-xs text-muted-foreground">({Math.round((s.value / total) * 100)}%)</span>
           </li>
         ))}
