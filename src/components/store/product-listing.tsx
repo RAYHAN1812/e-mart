@@ -38,7 +38,7 @@ async function Results({
     customLook ? getUiSettings() : null,
   ]);
   const page = filters.page ?? 1;
-  const emptyText = (await siteTextValue("listing.empty")) ?? "No products match these filters.";
+  const emptyText = (await siteTextValue("listing.empty")) ?? "";
   return (
     <>
       <p className="mb-5 text-sm text-muted-foreground" aria-live="polite">

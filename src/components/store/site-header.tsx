@@ -29,7 +29,7 @@ export async function SiteHeader({
     announcements ?? getBanners("promo_strip"),
     getUiSettings(),
   ]);
-  const searchHint = (await siteTextValue("header.search_placeholder")) ?? undefined;
+  const searchHint = (await siteTextValue("header.search_placeholder")) ?? "";
   const lines = ui.ticker.text
     ? [{ text: ui.ticker.text }]
     : strips.filter((s) => s.title?.trim()).map((s) => ({ text: s.title.trim(), href: s.link_url }));

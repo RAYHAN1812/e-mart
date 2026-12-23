@@ -143,8 +143,26 @@ test("sections: add a picture and the brands, hide, move and remove", async ({ p
   await list.getByRole("button", { name: "Remove Brands: E2E brands" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await list.getByRole("checkbox", { name: /^Show Newsletter/ }).check();
+  // An emptied title is not replaced by the standard one, also after a refresh.
+  const newsletter = list
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("checkbox", { name: /^Show Newsletter/ }) });
+  const title = newsletter.getByLabel("Title", { exact: true });
+  await newsletter.getByRole("button", { name: /^Edit / }).click();
+  await expect(title).toHaveValue("Hear about offers first");
+  await title.fill("");
+  await publish(page);
+  await page.reload();
+  await newsletter.getByRole("button", { name: /^Edit / }).click();
+  await expect(title).toHaveValue("");
+  guest = await visitor(browser);
+  await expect(guest.getByRole("heading", { name: "Hear about offers first" })).toHaveCount(0);
+  await expect(guest.locator("main h2:empty, main p:empty")).toHaveCount(0);
+  await guest.context().close();
+  await title.fill("Hear about offers first");
   await publish(page);
   guest = await visitor(browser);
+  await expect(guest.getByRole("heading", { name: "Hear about offers first" })).toBeVisible();
   await expect(guest.getByRole("heading", { name: "E2E brands" })).toHaveCount(0);
   await expect(guest.getByRole("link", { name: "E2E wide picture" })).toBeVisible();
   await guest.context().close();

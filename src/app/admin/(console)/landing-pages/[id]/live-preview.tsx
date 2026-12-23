@@ -212,6 +212,8 @@ export function LandingLivePreview({
                   data={{
                     ...shown,
                     headline: shown.headline || "Your landing page title",
+                    // The editor keeps it in the rich text box; the older column would bring a deleted one back.
+                    subheadline: null,
                     offer_ends_at: shown.offer_ends_at ? `${shown.offer_ends_at}:00+06:00` : null,
                     show_reviews: shown.show_reviews && cfg.sections.show_reviews,
                     config: cfg,

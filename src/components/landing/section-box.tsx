@@ -11,7 +11,7 @@ export function SectionBox({
   theme,
   children,
 }: {
-  section: LayoutSection;
+  section: Pick<LayoutSection, "id" | "style"> & { type: LayoutSection["type"] | "hero" };
   theme: LandingTheme;
   children: ReactNode;
 }) {

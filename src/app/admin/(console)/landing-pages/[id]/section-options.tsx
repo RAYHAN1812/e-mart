@@ -1,10 +1,16 @@
 "use client";
 import { PictureField } from "@/components/admin/picture-field";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
+import type { ReactNode } from "react";
+import { RichTextEditor } from "@/components/landing/rich-text-editor";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PRODUCT_SOURCES, type LayoutSection, type ProductSource, type SectionStyle } from "@/lib/landing/config";
+import { SECTION_LABELS } from "@/lib/landing/layout";
 import { contrastRatio } from "@/lib/landing/section-style";
+import { PARTS_OF, TEXT_PARTS, type TextPart } from "@/lib/landing/typography";
 import { ColorInput, fieldCls } from "./form-bits";
+import { TextStyle, withStyle } from "./landing-typography";
 import type { PreviewProduct } from "./live-preview";
 
 const SOURCE_LABEL: Record<ProductSource, string> = {
@@ -14,6 +20,10 @@ const SOURCE_LABEL: Record<ProductSource, string> = {
   related: "Related to this product",
   sale: "On sale now",
   picked: "Products I choose",
+};
+const HEADING_LABEL: Partial<Record<LayoutSection["type"], string>> = {
+  text: "Custom section heading",
+  products: "Product block heading",
 };
 const HAS_CARDS = new Set<LayoutSection["type"]>(["trust", "features", "showcase", "reviews", "products"]);
 
@@ -80,18 +90,164 @@ export function OptionalColor({
   );
 }
 
+/** Heading, subtitle, description and button of one section, each with its own size, colour and style. */
+export function SectionTexts({
+  section: s,
+  onChange,
+  canWrite,
+}: {
+  section: LayoutSection;
+  onChange: (p: Partial<LayoutSection>) => void;
+  canWrite: boolean;
+}) {
+  const off = !canWrite;
+  const label = SECTION_LABELS[s.type];
+  /** Style of one part, named after the section so a phone reader can tell them apart. */
+  const style = (part: TextPart) => (
+    <TextStyle
+      key={part}
+      id={`${s.id}-${part}`}
+      label={TEXT_PARTS[part]}
+      value={s.text_styles[part]}
+      canWrite={canWrite}
+      noAlign={part === "button"}
+      onChange={(st) => onChange({ text_styles: withStyle(s.text_styles, part, st) })}
+    />
+  );
+  const richHeading = s.type === "features" || s.type === "showcase";
+  const parts = PARTS_OF[s.type];
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">A box left empty shows nothing on the page.</p>
+      {richHeading ? null : (
+        <label className="grid gap-1 text-xs font-medium">
+          Heading
+          <Input
+            value={s.title}
+            maxLength={160}
+            disabled={off}
+            aria-label={HEADING_LABEL[s.type] ?? `${label} heading`}
+            onChange={(e) => onChange({ title: e.target.value })}
+          />
+        </label>
+      )}
+      {style("title")}
+      <label className="grid gap-1 text-xs font-medium">
+        Subtitle
+        <Input
+          value={s.subtitle}
+          maxLength={240}
+          disabled={off}
+          aria-label={`${label} subtitle`}
+          onChange={(e) => onChange({ subtitle: e.target.value })}
+        />
+      </label>
+      {style("subtitle")}
+      <RichField
+        id={`sec-${s.id}-body`}
+        title="Description"
+        label={s.type === "text" ? "Section text" : `${label} description text`}
+        value={s.body_html}
+        canWrite={canWrite}
+        onChange={(body_html) => onChange({ body_html })}
+      />
+      {style("body")}
+      {parts.includes("item") ? style("item") : null}
+      {parts.includes("item_text") ? style("item_text") : null}
+      {parts.includes("button") ? (
+        <>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="grid gap-1 text-xs font-medium">
+              Button text
+              <Input
+                value={s.button_label}
+                maxLength={60}
+                aria-label="Section button text"
+                disabled={off}
+                onChange={(e) => onChange({ button_label: e.target.value })}
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium">
+              {s.type === "image" ? "Link of the picture and button" : "Button link"}
+              <Input
+                value={s.button_url}
+                placeholder="#order, /products or https://…"
+                aria-label={s.type === "image" ? "Picture link" : "Section button link"}
+                disabled={off}
+                onChange={(e) => onChange({ button_url: e.target.value })}
+              />
+            </label>
+          </div>
+          <OptionalColor
+            id={`${s.id}-button-bg`}
+            label="Own button colour"
+            value={s.style.button_bg}
+            start="#006B43"
+            disabled={off}
+            onChange={(button_bg) => onChange({ style: { ...s.style, button_bg } })}
+          />
+          {style("button")}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** A formatted text with its Delete button on top, next to its name. */
+export function RichField({
+  title,
+  onChange,
+  canWrite,
+  children,
+  ...editor
+}: Omit<React.ComponentProps<typeof RichTextEditor>, "disabled"> & {
+  title: ReactNode;
+  canWrite: boolean;
+  /** More controls for the same text, under its name. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5" role="group" aria-label={editor.label}>
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-medium">{title}</span>
+        {editor.value ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 text-destructive"
+            aria-label={`Delete ${editor.label.toLowerCase()}`}
+            disabled={!canWrite}
+            onClick={() => window.confirm("Delete this text? The page will show nothing in its place.") && onChange("")}
+          >
+            <Trash2 className="mr-1 size-3.5" aria-hidden /> Delete
+          </Button>
+        ) : (
+          <span className="text-[11px] text-muted-foreground">Empty: not shown</span>
+        )}
+      </div>
+      {children}
+      <RichTextEditor {...editor} onChange={onChange} disabled={!canWrite} />
+    </div>
+  );
+}
+
 /** Background, spacing, width, columns, screens and schedule of one section. */
 export function SectionLook({
   section: s,
   onChange,
   canWrite,
   pageBg,
+  isHero = false,
 }: {
   section: LayoutSection;
   onChange: (p: Partial<LayoutSection>) => void;
   canWrite: boolean;
   pageBg: string;
+  /** The hero has no schedule and shows on every screen. */
+  isHero?: boolean;
 }) {
+  const always = isHero || s.type === "order";
   const st = s.style;
   const off = !canWrite;
   const set = (p: Partial<SectionStyle>) => onChange({ style: { ...st, ...p } });
@@ -203,7 +359,7 @@ export function SectionLook({
           onChange={(align) => set({ align })}
           disabled={off}
         />
-        {s.type === "order" ? null : (
+        {always ? null : (
           <Choice
             label="Which screens"
             value={st.show_on}
@@ -224,7 +380,7 @@ export function SectionLook({
           {cols("cols_desktop", "Per row, computer", 6)}
         </div>
       ) : null}
-      {s.type === "order" ? null : (
+      {always ? null : (
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-xs">
             Show from (Dhaka time, optional)

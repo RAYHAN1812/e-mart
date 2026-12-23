@@ -8,6 +8,7 @@ import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getBrand } from "@/lib/brand/get-brand";
 import { defaultLandingConfig, TYPO_FONT_IDS } from "@/lib/landing/config";
+import { fillStandardTexts } from "@/lib/landing/layout";
 import { rowToForm, type LandingFormValue, type StoredPage } from "@/lib/landing/form-value";
 import { getCategoryOptions } from "@/lib/admin/catalog";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -19,6 +20,9 @@ import type { LandingVersion } from "./landing-history";
 import type { PreviewProduct } from "./live-preview";
 
 export const metadata: Metadata = { title: "Edit Landing Page" };
+
+/** Text of the order button on a new page. */
+const CTA = "এখনই অর্ডার করুন";
 
 export default function LandingEditPage(props: PageProps<"/admin/landing-pages/[id]">) {
   return (
@@ -109,9 +113,9 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
     faqs: [],
     offer_text: "",
     offer_ends_at: "",
-    cta_label: "এখনই অর্ডার করুন",
+    cta_label: CTA,
     show_reviews: true,
-    config: defaultLandingConfig(),
+    config: fillStandardTexts(defaultLandingConfig(), CTA),
   };
 
   let page = { published: false, draftAt: null as string | null, liveSlug: "", versions: [] as LandingVersion[] };

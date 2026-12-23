@@ -93,7 +93,7 @@ export const uiSettingsSchema = z.object({
     estimatedDelivery: line(200),
   }),
   ticker: z.object({
-    /** Blank keeps the text from admin Content (or the built-in welcome line). */
+    /** Blank shows the announcements from admin Content; without those there is no bar. */
     text: line(400),
     color: hex.nullable(),
     bg: hex.nullable(),
@@ -122,12 +122,9 @@ export function mergeUiSettings(stored: unknown): UiSettings {
   };
   const parsed = uiSettingsSchema.safeParse(merged);
   if (parsed.success) {
-    // A blank text box means "use the default wording".
+    // A blank text stays blank: the page shows nothing for it. Only the reason an order was refused is always given.
     const t = parsed.data.texts;
-    // A blank delivery time hides the line; every other blank text uses the default wording.
-    for (const k of Object.keys(t) as (keyof typeof t)[])
-      if (!t[k] && k !== "deliveryTime") t[k] = defaultUiSettings.texts[k];
-    if (!parsed.data.buttons.callLabel) parsed.data.buttons.callLabel = defaultUiSettings.buttons.callLabel;
+    t.deviceBlocked ||= defaultUiSettings.texts.deviceBlocked;
     return parsed.data;
   }
   return defaultUiSettings;

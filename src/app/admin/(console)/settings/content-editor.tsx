@@ -179,6 +179,8 @@ function SlotRow({
 }) {
   const shown = value?.text?.trim() || def.default;
   const hidden = value?.hidden || !shown;
+  // The box holds the text visitors see. Emptying it hides the text; the standard wording never comes back by itself.
+  const boxText = value?.text || (value?.hidden ? "" : def.default);
   const size = view === "desktop" ? (value?.sizeDesktop ?? value?.sizeMobile) : value?.sizeMobile;
   return (
     <div className="space-y-2 rounded-lg border bg-card p-3">
@@ -198,11 +200,11 @@ function SlotRow({
       <p className="text-xs text-muted-foreground">{def.where}</p>
       <Input
         id={`slot-${def.key}`}
-        value={value?.text ?? ""}
+        value={boxText}
         maxLength={def.maxLength}
-        placeholder={def.default || "(empty: not shown)"}
+        placeholder="(empty: not shown)"
         disabled={readOnly}
-        onChange={(e) => onChange({ text: e.target.value })}
+        onChange={(e) => onChange({ text: e.target.value, hidden: !e.target.value.trim() })}
       />
       <label className="flex items-center gap-1.5 text-xs">
         <input

@@ -115,7 +115,8 @@ async function pageContent(v: Input): Promise<{ row: Record<string, unknown> } |
   // Plain-text headline and subheadline for search engines and older columns.
   const headline = (stripRichText(v.config.hero.title_html) || v.headline).trim().slice(0, 200);
   if (headline.length < 2) return { error: "Enter a Hero Title (at least 2 characters)." };
-  const subheadline = (stripRichText(v.config.hero.subtitle_html) || v.subheadline).trim().slice(0, 400);
+  // Only what is in the subtitle box now: the older column must not bring a removed subtitle back.
+  const subheadline = stripRichText(v.config.hero.subtitle_html).trim().slice(0, 400);
 
   let offerEndsIso: string | null = null;
   if (v.offer_ends_at) {
@@ -142,6 +143,7 @@ async function pageContent(v: Input): Promise<{ row: Record<string, unknown> } |
       [x, "image_path"],
       [x.style, "bg_image_path"],
     ]),
+    [v.config.hero.style, "bg_image_path"],
   ];
   for (const [holder, key] of pictures) {
     const value = String(holder[key] ?? "");

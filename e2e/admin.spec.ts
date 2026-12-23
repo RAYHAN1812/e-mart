@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
-import { ensureStaff, placeTestOrder, staffSignIn } from "./staff";
+import { ensureStaff, placeTestOrder, query, staffSignIn } from "./staff";
 
 // Needs the local stack (its /auth/v1 stand-in signs in any account with LOCAL_DEV_PASSWORD)
 // and E2E_DB_URL to create staff accounts. Set E2E_AUTH=1 to run.
@@ -115,6 +115,97 @@ test("owner creates a draft product with opening stock", async ({ page, isMobile
   await expect(page.getByText("In stock: 12")).toBeVisible();
   await page.goto(`/admin/products?q=${encodeURIComponent(sku)}`);
   await expect(page.getByRole("link", { name }).first()).toBeVisible();
+});
+
+test("a price and a delivery charge typed by hand reach the product page, the checkout and the order", async ({
+  page,
+  browser,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Admin is tested on desktop");
+  test.setTimeout(120_000);
+  const slug = "sample-table-lamp";
+  const [old] = await query(
+    `select p.id, p.delivery_fee_inside i, p.delivery_fee_outside o, p.extra_delivery_fee extra, v.id variant, v.price, v.compare_at_price was
+     from products p join product_variants v on v.product_id = p.id where p.slug = $1`,
+    [slug],
+  );
+  await query("update inventory_levels set on_hand = reserved + 20 where variant_id = $1", [old.variant]);
+  await signIn(page, owner);
+  const save = async () => {
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    await expect(page.getByText("Saved successfully.").first()).toBeVisible();
+  };
+  /** What a new customer sees and pays, and what the order, its page and the admin then say. */
+  const buy = async (price: string, was: string, zone: RegExp, fee: number, total: number) => {
+    const context = await browser.newContext();
+    const shop = await context.newPage();
+    await shop.goto(`/product/${slug}`);
+    await expect(
+      shop.locator("main").getByText(price, { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible();
+    await expect(shop.locator("main").getByText(was, { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await shop.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
+    await shop.goto("/checkout");
+    const phone = `016${String(Date.now()).slice(-8)}`;
+    await shop.locator("#co-name").fill("E2E Price");
+    await shop.locator("#co-phone").fill(phone);
+    await shop.getByRole("radio", { name: zone }).check();
+    await shop.locator("#co-address").fill("House 10, Road 5, Dhanmondi");
+    const amount = `৳${total.toLocaleString("en-IN")}`;
+    await expect(
+      shop.locator("main").getByText(amount, { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible();
+    await shop.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
+    await expect(shop).toHaveURL(/\/order\//, { timeout: 20_000 });
+    await expect(shop.getByText(amount).filter({ visible: true }).first()).toBeVisible();
+    const [order] = await query(
+      "select number, delivery_fee::int fee, grand_total::int total from orders where phone = $1",
+      [phone],
+    );
+    expect(order).toMatchObject({ fee: fee * 100, total: total * 100 });
+    await shop.goto(`/track-order?order=${order.number}`);
+    await shop.getByLabel("Mobile number").fill(phone);
+    await shop.getByRole("button", { name: "Track your order" }).click();
+    await expect(shop.getByText(amount).filter({ visible: true }).first()).toBeVisible();
+    await context.close();
+    const staff = await page.context().newPage();
+    await staff.goto(`/admin/orders/${order.number}`);
+    await expect(
+      staff.locator("main").getByText(amount, { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible();
+    await staff.close();
+  };
+  try {
+    await page.goto(`/admin/products/${old.id}`);
+    await page.getByLabel("Price (৳) *", { exact: true }).fill("1234");
+    await page.getByLabel(/^Regular price/).fill("1500");
+    await page.getByLabel(/^Inside Dhaka/).fill("55");
+    await page.getByLabel(/^Outside Dhaka/).fill("125");
+    await page.getByLabel(/^Extra heavy-item charge/).fill("0");
+    await save();
+    await page.reload();
+    await expect(page.getByLabel("Price (৳) *", { exact: true })).toHaveValue("1234");
+    await expect(page.getByLabel(/^Outside Dhaka/)).toHaveValue("125");
+    await buy("৳1,234", "৳1,500", /ঢাকার ভেতরে/, 55, 1289);
+    await buy("৳1,234", "৳1,500", /ঢাকার বাইরে/, 125, 1359);
+
+    await page.getByLabel("Price (৳) *", { exact: true }).fill("1100");
+    await page.getByLabel(/^Enable delivery charges/).uncheck();
+    await save();
+    await buy("৳1,100", "৳1,500", /ঢাকার বাইরে/, 0, 1100);
+  } finally {
+    await query(
+      "update products set delivery_fee_inside = $2, delivery_fee_outside = $3, extra_delivery_fee = $4 where id = $1",
+      [old.id, old.i, old.o, old.extra],
+    );
+    await query("update product_variants set price = $2, compare_at_price = $3 where id = $1", [
+      old.variant,
+      old.price,
+      old.was,
+    ]);
+  }
 });
 
 test("support agents only see what their role allows", async ({ page, isMobile }) => {

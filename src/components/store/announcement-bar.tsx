@@ -5,14 +5,11 @@ import { langOf } from "@/lib/bn";
 import { cn } from "@/lib/utils";
 import { TickerPause } from "./ticker-pause";
 
-const DEFAULT_TEXT =
-  "Sadid Mart Online Shop-এ আপনাকে স্বাগতম। বাংলাদেশের বিশ্বস্ত অনলাইন শপ। সারা দেশে ক্যাশ অন ডেলিভারি (৪৮ থেকে ৭২ ঘণ্টার মধ্যে নিশ্চিত ডেলিভারি)। সকাল ১০টা থেকে রাত ১০টা পর্যন্ত।";
-
 /**
  * Headline bar on a brand green band with white text. The text, colours, size, weight, alignment and
  * scrolling come from admin Settings > Homepage announcement; without a text there, the lines of the "Announcement
- * bar" in admin Content follow each other, and without those a built-in welcome line shows. The hotline is the shop
- * phone in admin Settings.
+ * bar" in admin Content follow each other, and without those there is no bar. The hotline is the shop phone in admin
+ * Settings.
  */
 export function AnnouncementBar({
   lines,
@@ -23,15 +20,14 @@ export function AnnouncementBar({
   phone?: string | null;
   ticker?: UiSettings["ticker"];
 }) {
-  if (ticker.hidden) return null;
+  if (ticker.hidden || !lines.length) return null;
   const hotline = ticker.showHotline && phone;
-  const shown = lines.length ? lines : [{ text: DEFAULT_TEXT, href: null }];
   /** `copy`: the second run of the text that makes the loop seamless. It can't be reached with the keyboard. */
   const line = (copy = false) => (
     <span
       className={cn("inline-flex items-center gap-2", ticker.scroll ? "mx-10 shrink-0 whitespace-nowrap" : "flex-wrap")}
     >
-      {shown.map(({ text, href }, i) => (
+      {lines.map(({ text, href }, i) => (
         <Fragment key={i}>
           {i ? <span aria-hidden="true">•</span> : null}
           {href ? (

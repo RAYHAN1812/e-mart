@@ -1,6 +1,6 @@
 import { langOf } from "@/lib/bn";
 import { styleCss, type TextStyle } from "@/lib/catalog/text-style";
-import { buttonColors, type UiSettings } from "@/lib/ui-settings/schema";
+import { buttonColors, defaultUiSettings, type UiSettings } from "@/lib/ui-settings/schema";
 import { cn } from "@/lib/utils";
 import { whatsappLink } from "@/lib/whatsapp";
 
@@ -70,6 +70,8 @@ export function ContactButtons({
   const shownPhone = displayPhone(whatsapp);
   const waPrefix = whatsappStyle?.text || "WhatsApp Message";
   const msgLabel = messengerStyle?.text || "মেসেজ করতে ক্লিক করুন";
+  // Blank in Settings means: no call button.
+  const callLabel = buttons ? buttons.callLabel : defaultUiSettings.buttons.callLabel;
   const callHref = phone ? telLink(phone) : null;
   if (!wa && !msgHref && !callHref) return null;
   return (
@@ -104,14 +106,14 @@ export function ContactButtons({
           <span lang={langOf(msgLabel)}>{msgLabel}</span>
         </a>
       ) : null}
-      {callHref ? (
+      {callHref && callLabel ? (
         <a
           href={callHref}
           className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-primary px-5 py-2.5 font-sans text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:brightness-110 active:scale-[0.98] sm:text-base"
           style={buttonColors(buttons?.call)}
         >
           <PhoneIcon className="size-5 shrink-0" />
-          <span lang={langOf(buttons?.callLabel || "কল করুন")}>{buttons?.callLabel || "কল করুন"}</span>
+          <span lang={langOf(callLabel)}>{callLabel}</span>
         </a>
       ) : null}
     </>

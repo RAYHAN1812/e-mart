@@ -109,7 +109,9 @@ export function LandingOrder({
     <div className="space-y-5">
       {showPaxCards ? (
         <fieldset className="space-y-2.5">
-          <legend className="text-sm font-semibold text-foreground">{pricingTitle || "প্যাকেজ নির্বাচন করুন"}</legend>
+          <legend className={pricingTitle ? "text-sm font-semibold text-foreground" : "sr-only"}>
+            {pricingTitle || "প্যাকেজ নির্বাচন করুন"}
+          </legend>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {resolvedTiers.map((t) => {
               const selected = t.id === selectedTierId;

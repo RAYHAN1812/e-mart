@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { defaultUiSettings } from "../src/lib/ui-settings/schema";
 import { ensureStaff, placeTestOrder, query, staffSignIn } from "./staff";
 
 /** Admin → Settings, one test per section: change, save, reload, and check that the shop really behaves differently. */
@@ -220,6 +221,27 @@ test("checkout: delivery charges and messages are used by the real checkout", as
   await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
   await expect(page.getByText(/৭৭|77/).first()).toBeVisible();
   await expect(page.getByText(/Settings test \d/).first()).toBeVisible();
+});
+
+test("checkout: a message left empty is not shown, and no standard text takes its place", async ({ page }) => {
+  await signIn(page);
+  await open(page, "checkout");
+  const messages = formWith(page, "thanksHeading");
+  const names = ["thanksHeading", "confirmMessage", "statusLine", "estimatedDelivery"];
+  for (const name of names) await messages.locator(`[name="${name}"]`).fill("");
+  await messages.getByRole("button", { name: "Save messages" }).click();
+  await expect(messages.getByRole("status")).toBeVisible();
+  await page.reload();
+  for (const name of names) await expect(messages.locator(`[name="${name}"]`)).toHaveValue("");
+
+  const number = await placeTestOrder("01990888302");
+  const [{ id }] = await query("select tracking_token as id from public.orders where number = $1", [number]);
+  await page.goto(`/order/${number}?t=${id}`);
+  await expect(page.getByText(number).first()).toBeVisible();
+  const text = await page.locator("main").innerText();
+  for (const standard of Object.values(defaultUiSettings.texts).filter(Boolean))
+    expect(text).not.toContain(standard.split("{")[0]!.trim());
+  expect(await page.locator("main p").evaluateAll((all) => all.filter((p) => !p.textContent!.trim()).length)).toBe(0);
 });
 
 test("checkout: payment limits are validated and saved together", async ({ page }) => {

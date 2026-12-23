@@ -108,12 +108,13 @@ function LookFields({ ui }: { ui: UiSettings }) {
         <label className="grid gap-1 text-sm">
           Call button text
           <input className={field} name="callLabel" defaultValue={ui.buttons.callLabel} maxLength={40} />
+          <span className="text-xs text-muted-foreground">Leave blank to remove the call button.</span>
         </label>
       </Group>
 
       <Group
         title="Homepage announcement (top bar)"
-        hint="The welcome line at the very top of the store. Leave the text blank to use the default top bar text from the theme settings."
+        hint="The welcome line at the very top of the store. Leave the text blank to show the announcements from Content instead; without those there is no bar."
       >
         <label className="grid gap-1 text-sm sm:col-span-2">
           Text
@@ -248,7 +249,7 @@ function LookFields({ ui }: { ui: UiSettings }) {
           </label>
         </div>
         <div
-          className="overflow-hidden rounded-md sm:col-span-2"
+          className={text.trim() ? "overflow-hidden rounded-md sm:col-span-2" : "hidden"}
           style={{
             backgroundColor: tBg,
             color: tFg,
@@ -257,11 +258,11 @@ function LookFields({ ui }: { ui: UiSettings }) {
             fontSize: t.sizeMobile,
           }}
         >
-          <p className={t.scroll ? "px-4 py-2 whitespace-nowrap" : "px-4 py-2"}>
-            {text || "Sadid Mart Online Shop-এ আপনাকে স্বাগতম। বাংলাদেশের বিশ্বস্ত অনলাইন শপ।"}
-          </p>
+          <p className={t.scroll ? "px-4 py-2 whitespace-nowrap" : "px-4 py-2"}>{text}</p>
         </div>
-        <p className="text-xs text-muted-foreground sm:col-span-2">Preview (mobile size).</p>
+        <p className="text-xs text-muted-foreground sm:col-span-2">
+          {text.trim() ? "Preview (mobile size)." : "No text of its own: nothing to preview here."}
+        </p>
       </Group>
     </>
   );
@@ -273,7 +274,7 @@ export function MessagesForm({ ui, versions, readOnly }: Props) {
     <SettingsForm action={saveMessageSettings} versions={versions} label="Save messages" readOnly={readOnly}>
       <Group
         title="Order restriction message"
-        hint="Shown when the same device tries to place a second order within 24 hours. The 24-hour rule itself does not change."
+        hint="Shown when the same device tries to place a second order within 24 hours. The 24-hour rule itself does not change. This is the only message that can't be blank: the standard wording returns, so the customer always learns why."
       >
         <Area label="Message" name="deviceBlocked" defaultValue={ui.texts.deviceBlocked} maxLength={300} />
       </Group>
@@ -290,13 +291,15 @@ export function MessagesForm({ ui, versions, readOnly }: Props) {
         />
         <Area label="Delivery time message" name="deliveryTime" defaultValue={ui.texts.deliveryTime} maxLength={160} />
         <p className="text-xs text-muted-foreground sm:col-span-2">
-          Preview: {fillTemplate(ui.texts.deliveryTime, { min: 3, max: 5 })}
+          {ui.texts.deliveryTime
+            ? `Preview: ${fillTemplate(ui.texts.deliveryTime, { min: 3, max: 5 })}`
+            : "Blank: no delivery time is shown."}
         </p>
       </Group>
 
       <Group
         title="Order confirmation messages"
-        hint="The order number, phone, status and delivery days come from the order. Use {number}, {phone}, {status}, {min} and {max} where you want them."
+        hint="The order number, phone, status and delivery days come from the order. Use {number}, {phone}, {status}, {min} and {max} where you want them. A blank message is not shown at all."
       >
         <Area label="Thank-you heading" name="thanksHeading" defaultValue={ui.texts.thanksHeading} maxLength={160} />
         <Area

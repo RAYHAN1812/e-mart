@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { defaultLandingConfig, normalizeLandingConfig, type LandingBanner } from "./config";
-import { bannerCountdown, bannerLive, bannersAt, resolveLayout, sectionOn } from "./layout";
+import {
+  bannerCountdown,
+  bannerLive,
+  bannersAt,
+  blankSection,
+  fillStandardTexts,
+  resolveLayout,
+  sectionOn,
+} from "./layout";
 import { landingFontIds, landingTypographyCss } from "./typography";
 
 const banner = (over: Partial<LandingBanner> = {}): LandingBanner => ({
@@ -153,28 +161,52 @@ describe("typography css", () => {
       "@media (max-width: 639.98px){.lp-root [data-lp=headline]{font-size:24px;font-weight:700;text-align:center;line-height:1.4}}",
     );
     expect(css).toContain("@media (min-width: 640px){.lp-root [data-lp=headline]{font-size:40px}}");
-    expect(landingFontIds({ headline: st })).toEqual(["poppins"]);
+    const cfg = defaultLandingConfig();
+    expect(landingFontIds({ ...cfg, typography: { headline: st } })).toEqual(["poppins"]);
+    const own = { ...blankSection("text", "text-1"), text_styles: { title: st } };
+    expect(landingFontIds({ ...cfg, layout: { sections: [own] } })).toEqual(["poppins"]);
+  });
+  it("gives every section its own sizes, and drops ids and parts it does not know", () => {
+    const css = landingTypographyCss(undefined, [
+      { id: "features", text_styles: { title: st } },
+      { id: 'bad"]{}', text_styles: { title: st } },
+      { id: "faq", text_styles: { "bad]{}": st } },
+    ]);
+    expect(css).toContain('.lp-root [data-sec="features"] [data-part=title]{font-size:24px');
+    expect(css).toContain("@media (min-width: 640px)");
+    expect(css).not.toContain("bad");
   });
   it("ignores unknown element keys", () => {
     expect(landingTypographyCss({ "x]{}body{display:none": st })).toBe("");
   });
 });
 
-describe("typography for the editor preview", () => {
-  it("applies one device's sizes outright instead of media queries", () => {
-    const t = {
-      headline: {
-        font: null,
-        color: null,
-        mobile: { size: 22, weight: null, align: null, line_height: 1.4 },
-        desktop: { size: 60, weight: 700, align: null, line_height: null },
+describe("standard texts", () => {
+  it("writes the old wording into a page once, and then leaves removed texts removed", () => {
+    const old = normalizeLandingConfig({ features: { title_html: "", items: [] }, trust: { items: [] } });
+    const first = fillStandardTexts(old, "Buy");
+    const section = (c: typeof first, type: string) => c.layout.sections.find((s) => s.type === type)!;
+    expect(first.blank_hides).toBe(true);
+    expect(first.features.title_html).not.toBe("");
+    expect(first.trust.items.length).toBeGreaterThan(0);
+    expect(section(first, "order").title).not.toBe("");
+    expect(section(first, "features")).toMatchObject({ button_label: "Buy", button_url: "#order" });
+
+    const emptied = {
+      ...first,
+      features: { ...first.features, title_html: "" },
+      trust: { ...first.trust, items: [] },
+      hero: { ...first.hero, subtitle_html: "", whatsapp_label: "" },
+      layout: {
+        sections: first.layout.sections.map((s) => ({ ...s, title: "", subtitle: "", button_label: "" })),
       },
-    } as never;
-    const mobile = landingTypographyCss(t, ".lp-preview", "mobile");
-    expect(mobile).toContain(".lp-preview [data-lp=headline]{font-size:22px");
-    expect(mobile).toContain("line-height:1.4");
-    expect(mobile).not.toContain("@media");
-    expect(mobile).not.toContain("60px");
-    expect(landingTypographyCss(t, ".lp-preview", "desktop")).toContain("font-size:60px");
+    };
+    const again = fillStandardTexts(normalizeLandingConfig(JSON.parse(JSON.stringify(emptied))), "Buy");
+    expect(again).toEqual(emptied);
+  });
+  it("does not bring out a button that had no link", () => {
+    const cfg = defaultLandingConfig();
+    cfg.layout.sections = [{ ...blankSection("text", "text-1"), button_label: "Old" }];
+    expect(fillStandardTexts(cfg, "Buy").layout.sections[0]!.button_label).toBe("");
   });
 });

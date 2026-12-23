@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getProductCardsByIds, getRelatedProducts, listProducts } from "@/lib/catalog/queries";
 import type { ProductCardRow, ProductFilters } from "@/lib/catalog/types";
 import { normalizeLandingConfig, type LandingConfig, type LayoutSection } from "./config";
+import { fillStandardTexts } from "./layout";
 
 export type LandingPage = {
   id: string;
@@ -37,11 +38,14 @@ function toPage(row: RawLandingRow): LandingPage {
     ...row,
     benefits,
     faqs,
-    config: normalizeLandingConfig(row.config, {
-      benefits,
-      offer_ends_at: row.offer_ends_at,
-      show_reviews: row.show_reviews,
-    }),
+    config: fillStandardTexts(
+      normalizeLandingConfig(row.config, {
+        benefits,
+        offer_ends_at: row.offer_ends_at,
+        show_reviews: row.show_reviews,
+      }),
+      row.cta_label,
+    ),
   };
 }
 
