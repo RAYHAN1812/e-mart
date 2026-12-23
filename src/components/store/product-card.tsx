@@ -160,6 +160,7 @@ export function ProductCard({
               hasOptions={(product.variantCount ?? 1) > 1}
               soldOut={soldOut}
               style={css?.button}
+              text={look?.button.label}
             />
           )}
         </div>

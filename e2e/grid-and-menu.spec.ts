@@ -148,10 +148,11 @@ test("every card setting is used on /products at each screen size, and Undo brin
   await page.goto("/admin/settings?tab=appearance");
   const form = page.locator("form", { has: page.getByText("Grid layout") });
   const group = (name: string) => form.locator("fieldset", { has: page.getByText(name, { exact: true }) });
+  // Choosing a colour is enough: "Default" switches itself off.
   const colour = async (name: string, label: string, value: string) => {
     const box = group(name).getByLabel(label, { exact: true });
-    await box.locator("xpath=..").getByRole("checkbox").uncheck();
     await box.fill(value);
+    await expect(box.locator("xpath=..").getByRole("checkbox")).not.toBeChecked();
   };
   const numbers: [string, Record<string, number>][] = [
     [
@@ -305,12 +306,41 @@ test("every card setting is used on /products at each screen size, and Undo brin
     await page.setViewportSize({ width, height: 900 });
     expect(await columns(page)).toBe(count);
     expect(await read(), `shop ${width}`).toEqual(wanted(width === 390));
+    const first = page.locator("ul.pgl .pcard").first();
+    await first.hover();
+    await expect(first).toHaveCSS("box-shadow", /14px 40px -6px/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
   await page.setViewportSize({ width: 1366, height: 900 });
+  // Own words on the button, on All Products only. Saving again right after a save, and a reset after that, both work.
   await page.goto("/admin/settings?tab=appearance");
+  const saved = form.getByText(/^Saved\./);
+  const words = form.getByLabel(/^Button text/);
+  await words.fill("E2E Buy");
+  await expect(page.locator("ul.pgl .t-btn").first()).toHaveText("E2E Buy");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(saved).toBeVisible();
+  await form.getByLabel("Desktop columns").selectOption("3");
+  await expect(saved).toBeHidden();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(saved).toBeVisible();
+  const shop = await page.context().newPage();
+  await shop.setViewportSize({ width: 1366, height: 900 });
+  await shop.goto("/products");
+  await expect(shop.locator("ul.pgl .t-btn").first()).toHaveText("E2E Buy");
+  expect(await columns(shop)).toBe(3);
+  await shop.goto("/");
+  await expect(shop.getByText("E2E Buy")).toHaveCount(0);
+  await words.fill("");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form.getByText("You have unsaved changes.")).toBeHidden();
+  await shop.goto("/products");
+  await expect(shop.locator("ul.pgl .t-btn").first()).toHaveText("অর্ডার করুন");
   await form.getByRole("button", { name: "Use the default look" }).click();
   await expect(form.getByText("Reset to the built-in look.")).toBeVisible();
+  await shop.goto("/products");
+  await expect(shop.locator("ul.pgl")).toHaveCount(0);
+  await shop.close();
 });
 
 test("the two optional product lines save, show, update and clear independently", async ({ page, isMobile }) => {

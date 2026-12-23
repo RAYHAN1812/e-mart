@@ -26,6 +26,7 @@ import {
   Video,
   Trash2,
   Truck,
+  Type,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
@@ -80,6 +81,7 @@ import { CheckoutDesign } from "./checkout-design";
 import { LandingDeliveryEditor } from "./landing-delivery";
 import { LandingPacksEditor } from "./landing-packs";
 import { LandingReviewsEditor } from "./landing-reviews";
+import { LandingTextsEditor } from "./landing-texts";
 import { LandingTypographyEditor, TextStyle, withStyle } from "./landing-typography";
 import { LandingLivePreview, type PreviewProduct } from "./live-preview";
 import { PanelActions, PanelContext } from "./panel-actions";
@@ -1769,6 +1771,23 @@ export function LandingForm({
                   </label>
                 ))}
               </div>
+            </SectionCard>
+
+            <SectionCard
+              id="card-texts"
+              icon={Type}
+              title="Labels, notices and messages"
+              subtitle="Every other text of the page and its order form: the wording, and its font, size and colour"
+              action={<PanelActions name="Labels, notices and messages" />}
+            >
+              <LandingTextsEditor
+                key={round}
+                texts={form.config.texts}
+                styles={form.config.typography}
+                canWrite={canWrite}
+                onTexts={(texts) => setForm((p) => ({ ...p, config: { ...p.config, texts } }))}
+                onStyles={(typography) => setForm((p) => ({ ...p, config: { ...p.config, typography } }))}
+              />
             </SectionCard>
 
             {/* Typography */}

@@ -177,6 +177,8 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
             priceNote={cfg.sections.price_note}
             showDeliveryTime={cfg.sections.show_delivery_time}
             design={cfg.checkout}
+            texts={cfg.texts}
+            shownName={cfg.overrides.product_name}
             picture={product.images[0]?.storage_path}
             preview={preview}
           />

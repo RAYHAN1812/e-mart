@@ -269,6 +269,8 @@ export function LandingLivePreview({
                         product={{ id: productId, name }}
                         picture={own?.images[0]?.storage_path ?? product?.image_path}
                         design={cfg.checkout}
+                        texts={cfg.texts}
+                        shownName={cfg.overrides.product_name}
                         preview
                       />
                     ) : (

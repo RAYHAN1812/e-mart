@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BENGALI_FONTS, ENGLISH_FONTS } from "@/lib/typography/catalog";
+import { cleanTexts, MAX_LANDING_TEXT } from "./texts";
 import { sanitizeRichText } from "./rich-text";
 
 const hexColor = z
@@ -841,6 +842,8 @@ export const landingConfigSchema = z.object({
   reviews: z.object({ items: z.array(landingReviewSchema).max(30).default([]) }).default({ items: [] }),
   /** Style per element key (see TYPO_ELEMENTS). Unknown keys are dropped. */
   typography: z.record(z.string(), elementStyleSchema).default({}),
+  /** This page's own wording of the texts in LANDING_TEXTS (texts.ts). Only what differs from the standard is here. */
+  texts: z.record(z.string(), z.string().trim().max(MAX_LANDING_TEXT)).default({}),
   /** Order of the page sections. Empty means the standard order. */
   layout: z.object({ sections: z.array(layoutSectionSchema).max(MAX_SECTIONS).default([]) }).default({ sections: [] }),
   banners: z.object({ items: z.array(bannerSchema).max(10).default([]) }).default({ items: [] }),
@@ -941,6 +944,7 @@ export function defaultLandingConfig(): LandingConfig {
     campaign: { name: "", starts_at: "", ends_at: "" },
     reviews: { items: [] },
     typography: {},
+    texts: {},
     layout: { sections: [] },
     banners: { items: [] },
     offers: { items: [] },
@@ -1031,6 +1035,7 @@ export function normalizeLandingConfig(
     },
     // One bad entry is dropped on its own; it never resets the rest of the page's settings.
     typography: cleanTypography(obj.typography),
+    texts: cleanTexts(obj.texts),
     layout: { sections: cleanList(isObj(obj.layout) ? obj.layout.sections : null, layoutSectionSchema, MAX_SECTIONS) },
     banners: { items: cleanList(isObj(obj.banners) ? obj.banners.items : null, bannerSchema, 10) },
     offers: { items: cleanList(isObj(obj.offers) ? obj.offers.items : null, offerSchema, 30) },

@@ -3,6 +3,7 @@ import { CheckCircle2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Receipt } from "@/lib/checkout/types";
 import { displayOrderNumber } from "@/lib/order-number";
+import { textOf, type LandingTexts } from "@/lib/landing/texts";
 import { formatBDT } from "@/lib/money";
 import { track } from "@/lib/tracking/data-layer";
 import { ReceiptLines } from "./receipt-lines";
@@ -10,9 +11,24 @@ import { ReceiptLines } from "./receipt-lines";
 export type Placed = { number: string; token: string; total: number; receipt: Receipt | null };
 
 /** Shown in the place of the order form once the order is saved, so the customer stays on the page they ordered from. */
-export function OrderSuccess({ placed }: { placed: Placed }) {
+export function OrderSuccess({
+  placed,
+  texts,
+  shownName,
+}: {
+  placed: Placed;
+  /** A landing page's own wording, and its own name for the product. */
+  texts?: LandingTexts;
+  shownName?: string;
+}) {
   const box = useRef<HTMLElement>(null);
   const { receipt } = placed;
+  const number = displayOrderNumber(placed.number);
+  const heading = textOf(texts, "thanks_heading", { shop: receipt?.heading, number });
+  const message = textOf(texts, "thanks_message", { shop: receipt?.message, number });
+  const status = textOf(texts, "thanks_status", { shop: receipt?.status, number });
+  const numberLine = textOf(texts, "thanks_number", { number });
+  const link = textOf(texts, "thanks_link");
   useEffect(() => {
     // The form was taller than this message, so without this the customer could be looking at something below it.
     box.current?.scrollIntoView({ block: "center" });
@@ -39,27 +55,49 @@ export function OrderSuccess({ placed }: { placed: Placed }) {
     >
       <div className="text-center">
         <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
-        {receipt?.heading ? <h2 className="mt-3 text-xl font-bold sm:text-2xl">{receipt.heading}</h2> : null}
-        {receipt?.message ? <p className="mt-2 text-muted-foreground">{receipt.message}</p> : null}
-        <p className="mt-3 inline-block rounded-md bg-primary/5 px-4 py-2 font-bold text-primary">
-          অর্ডার নম্বর: <span className="tabular-nums">{displayOrderNumber(placed.number)}</span>
-        </p>
-        {receipt?.status ? <p className="mt-2 text-sm text-muted-foreground">{receipt.status}</p> : null}
+        {heading ? (
+          <h2 data-lp="thanks_heading" className="mt-3 text-xl font-bold sm:text-2xl">
+            {heading}
+          </h2>
+        ) : null}
+        {message ? (
+          <p data-lp="thanks_message" className="mt-2 whitespace-pre-line text-muted-foreground">
+            {message}
+          </p>
+        ) : null}
+        {numberLine ? (
+          <p
+            data-lp="thanks_number"
+            className="mt-3 inline-block rounded-md bg-primary/5 px-4 py-2 font-bold text-primary tabular-nums"
+          >
+            {numberLine}
+          </p>
+        ) : null}
+        {status ? (
+          <p data-lp="thanks_status" className="mt-2 text-sm text-muted-foreground">
+            {status}
+          </p>
+        ) : null}
       </div>
       {receipt ? (
-        <ReceiptLines receipt={receipt} />
+        <ReceiptLines receipt={receipt} texts={texts} shownName={shownName} />
       ) : (
-        <p className="text-center font-bold">সর্বমোট: {formatBDT(placed.total)}</p>
+        <p data-lp="sum_total" className="text-center font-bold">
+          {textOf(texts, "sum_total")}: {formatBDT(placed.total)}
+        </p>
       )}
-      <p className="text-center text-sm">
-        <a
-          href={`/order/${encodeURIComponent(placed.number)}?t=${placed.token}`}
-          target="_blank"
-          className="font-medium text-primary underline underline-offset-4"
-        >
-          অর্ডারের বিবরণ দেখুন
-        </a>
-      </p>
+      {link ? (
+        <p className="text-center text-sm">
+          <a
+            data-lp="thanks_link"
+            href={`/order/${encodeURIComponent(placed.number)}?t=${placed.token}`}
+            target="_blank"
+            className="font-medium text-primary underline underline-offset-4"
+          >
+            {link}
+          </a>
+        </p>
+      ) : null}
     </section>
   );
 }

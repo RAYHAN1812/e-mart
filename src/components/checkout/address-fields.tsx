@@ -6,6 +6,7 @@ import { dhakaAreas, divisions } from "@/lib/bd-locations";
 import { bnPlace } from "@/lib/bd-locations-bn";
 import type { DeliveryFees, LandingDeliveryTexts } from "@/lib/checkout/types";
 import type { LandingCheckout } from "@/lib/landing/config";
+import { areaText, textOf, type LandingTexts } from "@/lib/landing/texts";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +50,7 @@ export function AddressFields({
   landing,
   only,
   texts,
+  own,
 }: {
   value: AddressValue;
   onChange: (next: AddressValue) => void;
@@ -64,6 +66,7 @@ export function AddressFields({
   only?: "address" | "area";
   /** The landing page's own wording. A blank label is only read to screen readers. */
   texts?: Pick<LandingCheckout, "address_label" | "address_placeholder" | "area_label">;
+  own?: LandingTexts;
 }) {
   const [scope, setScope] = useState<Scope>(() => (simple ? simpleScope(value) : scopeOf(value)));
   const division = divisions.find((d) => d.value === value.division);
@@ -93,8 +96,16 @@ export function AddressFields({
     "aria-describedby": errors[k] ? `${idPrefix}-${k}-err` : undefined,
   });
   const scopeOnly = simple || (fees && !scope);
-  const outsideChoice = ["outside", fees?.outsideName ?? "ঢাকার বাইরে", fees?.outside] as const;
-  const insideChoice = ["inside", fees?.insideName ?? "ঢাকার ভিতরে", fees?.inside] as const;
+  const outsideChoice = [
+    "outside",
+    areaText(own, "outside_dhaka", fees?.outsideName ?? "ঢাকার বাইরে"),
+    fees?.outside,
+  ] as const;
+  const insideChoice = [
+    "inside",
+    areaText(own, "dhaka_city", fees?.insideName ?? "ঢাকার ভিতরে"),
+    fees?.inside,
+  ] as const;
   // An area without a charge is one the shop has switched off.
   const choices = (simple && !landing ? [outsideChoice, insideChoice] : [insideChoice, outsideChoice]).filter(
     (c) => c[2] !== null,
@@ -102,7 +113,10 @@ export function AddressFields({
   const scopeRadios =
     fees || simple ? (
       <fieldset className="sm:col-span-3">
-        <legend className={cn("mb-2 font-semibold", texts?.area_label === "" && "sr-only")}>
+        <legend
+          data-lp="co_label co_label_area"
+          className={cn("mb-2 font-semibold", texts?.area_label === "" && "sr-only")}
+        >
           {texts?.area_label || "ডেলিভারি এলাকা"}
           <span className="text-destructive">*</span>
         </legend>
@@ -125,16 +139,22 @@ export function AddressFields({
                 className="size-4 accent-primary"
                 required
               />
-              <span className="flex-1 font-bold">{label}</span>
+              <span data-lp={k === "inside" ? "area_inside" : "area_outside"} className="flex-1 font-bold">
+                {label}
+              </span>
               {typeof fee === "number" ? (
                 <span className="tabular font-bold text-primary">
-                  {fee ? formatBDT(fee) : (landing?.freeText ?? "ফ্রি")}
+                  {fee ? formatBDT(fee) : (landing?.freeText ?? textOf(own, "sum_free"))}
                 </span>
               ) : null}
             </label>
           ))}
         </div>
-        {landing?.note ? <p className="mt-2 text-sm text-muted-foreground">{landing.note}</p> : null}
+        {landing?.note ? (
+          <p data-lp="co_delivery_note" className="mt-2 text-sm text-muted-foreground">
+            {landing.note}
+          </p>
+        ) : null}
         {err("district")}
       </fieldset>
     ) : null;
@@ -142,6 +162,7 @@ export function AddressFields({
     <div className="sm:col-span-3">
       <Label
         htmlFor={`${idPrefix}-address`}
+        data-lp="co_label co_label_address"
         className={cn("text-base font-semibold", texts?.address_label === "" && "sr-only")}
       >
         {texts?.address_label || "আপনার ঠিকানা"}

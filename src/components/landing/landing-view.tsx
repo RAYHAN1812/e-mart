@@ -1,7 +1,7 @@
 import { ArrowDown, Flame, MessageCircle, Phone, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { LandingCountdown } from "@/components/landing/evergreen-countdown";
 import { LandingBannerCard } from "@/components/landing/landing-banner";
 import { LandingVideo, sectionItems } from "@/components/landing/landing-blocks";
@@ -33,6 +33,7 @@ import {
 } from "@/lib/landing/section-style";
 import { HERO_ID, landingTypographyCss, styledSections } from "@/lib/landing/typography";
 import { stripRichText } from "@/lib/landing/rich-text";
+import { textOf } from "@/lib/landing/texts";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -113,8 +114,22 @@ export function LandingView({
     autoplayMuted: cfg.hero.video_autoplay_muted,
     loop: cfg.hero.video_loop,
   });
-  const waHref = whatsappUrl(cfg.hero.whatsapp_phone, `Assalamu Alaikum! I want to order "${productName}".`);
+  const waHref = whatsappUrl(cfg.hero.whatsapp_phone, textOf(cfg.texts, "wa_message", { product: productName }));
   const callPhone = cfg.header.call_phone || phone;
+  const callText = textOf(cfg.texts, "call_button", { phone: callPhone });
+  const showCall = cfg.header.show_call_button && !!callPhone && !!callText;
+  const ratingLabel = textOf(cfg.texts, "rating_label");
+  const verified = textOf(cfg.texts, "review_verified");
+  const barButton = textOf(cfg.texts, "bar_button", { button: data.cta_label });
+  const copyright = textOf(cfg.texts, "footer_copy", { brand: brandName });
+  const policies = cfg.footer.show_policy_links
+    ? (
+        [
+          ["footer_returns", "/return-refund-policy"],
+          ["footer_privacy", "/privacy-policy"],
+        ] as const
+      ).filter(([key]) => textOf(cfg.texts, key))
+    : [];
 
   const pictures = cfg.showcase.images.length
     ? cfg.showcase.images.map((i) => ({ url: mediaUrl(i.path, "site-media"), alt: i.alt, caption: i.alt }))
@@ -148,7 +163,14 @@ export function LandingView({
     list.length ? (
       <div className={cn("mx-auto w-full space-y-3 px-4", WIDTH_CLASS[theme.width])}>
         {list.map((b, i) => (
-          <LandingBannerCard key={b.id} banner={b} slug={data.slug} now={now} early={i === 0 && early === position} />
+          <LandingBannerCard
+            key={b.id}
+            banner={b}
+            slug={data.slug}
+            now={now}
+            early={i === 0 && early === position}
+            texts={cfg.texts}
+          />
         ))}
       </div>
     ) : null;
@@ -339,6 +361,7 @@ export function LandingView({
               rating: r.rating,
               text: r.text,
               by: r.name,
+              verified: false,
               photo: r.image_path ? mediaUrl(r.image_path, "site-media") : null,
               date: null as string | null,
             }))
@@ -347,7 +370,8 @@ export function LandingView({
                 id: r.id,
                 rating: r.rating,
                 text: r.body ?? "",
-                by: r.author + (r.is_verified ? " • Verified buyer" : ""),
+                by: r.author,
+                verified: r.is_verified,
                 photo: null,
                 date: bnDate(r.created_at),
               }))
@@ -377,6 +401,12 @@ export function LandingView({
                     ) : null}
                     <p data-part="item" className="text-xs" style={muted}>
                       {r.by}
+                      {r.verified && verified ? (
+                        <>
+                          {" • "}
+                          <span data-lp="review_verified">{verified}</span>
+                        </>
+                      ) : null}
                     </p>
                   </div>
                 </li>
@@ -449,7 +479,7 @@ export function LandingView({
             {head("custom_title", s.title, s)}
             <ul className="lp-grid grid grid-cols-2 gap-2 text-foreground sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
               {list.map((p) => (
-                <li key={p.id}>
+                <li key={p.id} data-lp="card">
                   <ProductCard product={toCardData(p)} />
                 </li>
               ))}
@@ -587,7 +617,7 @@ export function LandingView({
         </div>
       ) : null}
 
-      {cfg.header.show_logo || (cfg.header.show_call_button && callPhone) ? (
+      {cfg.header.show_logo || showCall ? (
         <header
           className="border-b border-[var(--lp-border)] backdrop-blur-sm"
           style={{ backgroundColor: `${theme.card_bg_color}F2` }}
@@ -600,14 +630,14 @@ export function LandingView({
             ) : (
               <span />
             )}
-            {cfg.header.show_call_button && callPhone ? (
+            {showCall ? (
               <a
                 href={`tel:${callPhone}`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lp-border)] px-3 py-1.5 text-xs font-semibold sm:text-sm"
                 style={{ color: theme.accent_color, backgroundColor: theme.card_bg_color }}
               >
                 <Phone className="size-3.5" aria-hidden />
-                <span>{callPhone}</span>
+                <span data-lp="call_button">{callText}</span>
               </a>
             ) : null}
           </div>
@@ -668,7 +698,11 @@ export function LandingView({
               {product.rating_count > 0 ? (
                 <div className="flex items-center justify-center gap-2 text-sm">
                   <Rating value={product.rating_avg} count={product.rating_count} className="text-sm" />
-                  <span style={muted}>Customer reviews</span>
+                  {ratingLabel ? (
+                    <span data-lp="rating_label" style={muted}>
+                      {ratingLabel}
+                    </span>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -689,6 +723,7 @@ export function LandingView({
                       evergreenHours={cfg.countdown.evergreen_hours}
                       storageKey={data.slug}
                       label={cfg.countdown.label}
+                      texts={cfg.texts}
                       accentColor={theme.cta_bg_color}
                       textColor={theme.cta_text_color}
                     />
@@ -697,7 +732,9 @@ export function LandingView({
               ) : null}
 
               {cfg.sections.show_stock_urgency && cfg.sections.urgency_text ? (
-                <p className="text-xs font-semibold text-amber-700 sm:text-sm">{cfg.sections.urgency_text}</p>
+                <p data-lp="urgency" className="text-xs font-semibold text-amber-700 sm:text-sm">
+                  {cfg.sections.urgency_text}
+                </p>
               ) : null}
 
               {hero.show_button || (waHref && hero.whatsapp_label) ? (
@@ -721,6 +758,7 @@ export function LandingView({
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
+                      data-lp="whatsapp"
                       className="lp-btn inline-flex h-12 items-center gap-2 rounded-xl bg-[#15803D] px-6 text-base font-bold text-white shadow-md sm:h-13"
                     >
                       <MessageCircle className="size-5" aria-hidden />
@@ -769,21 +807,19 @@ export function LandingView({
               {cfg.footer.custom_text}
             </p>
           ) : null}
-          <p>
-            © {brandName}.
-            {cfg.footer.show_policy_links ? (
-              <>
-                {" "}
-                <Link href="/return-refund-policy" className="underline">
-                  Return policy
-                </Link>{" "}
-                |{" "}
-                <Link href="/privacy-policy" className="underline">
-                  Privacy policy
-                </Link>
-              </>
-            ) : null}
-          </p>
+          {copyright || policies.length ? (
+            <p>
+              {copyright ? <span data-lp="footer_copy">{copyright}</span> : null}
+              {policies.map(([key, href], i) => (
+                <Fragment key={key}>
+                  {i ? " | " : " "}
+                  <Link href={href} data-lp={key} className="underline">
+                    {textOf(cfg.texts, key)}
+                  </Link>
+                </Fragment>
+              ))}
+            </p>
+          ) : null}
         </footer>
       ) : null}
 
@@ -794,7 +830,7 @@ export function LandingView({
         >
           <div className="min-w-0">
             {cfg.bar.show_name ? (
-              <p className="truncate text-[11px]" style={muted}>
+              <p data-lp="bar_name" className="truncate text-[11px]" style={muted}>
                 {productName}
               </p>
             ) : null}
@@ -814,17 +850,19 @@ export function LandingView({
                 <MessageCircle className="size-5" aria-hidden />
               </a>
             ) : null}
-            <a
-              href="#order"
-              data-lp="cta"
-              className={cn(
-                "lp-btn inline-flex h-11 items-center justify-center rounded-lg px-4 text-sm font-bold shadow-xs",
-                bare && "flex-1",
-              )}
-              style={cta}
-            >
-              {data.cta_label}
-            </a>
+            {barButton ? (
+              <a
+                href="#order"
+                data-lp="cta"
+                className={cn(
+                  "lp-btn inline-flex h-11 items-center justify-center rounded-lg px-4 text-sm font-bold shadow-xs",
+                  bare && "flex-1",
+                )}
+                style={cta}
+              >
+                <span data-lp="bar_button">{barButton}</span>
+              </a>
+            ) : null}
           </div>
         </div>
       ) : null}
