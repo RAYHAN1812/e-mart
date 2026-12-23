@@ -83,7 +83,7 @@ async function Content() {
         <h2 className="p-4 pb-2 text-sm font-medium">Pages</h2>
         <ul className="divide-y border-t">
           {(pages ?? []).map((p) => (
-            <li key={p.slug} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+            <li key={p.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
               <Link href={`/admin/content/pages/${p.slug}`} className="font-medium hover:underline">
                 {p.title}
               </Link>
