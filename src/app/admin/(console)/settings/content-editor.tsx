@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { SLOTS, type ContentDoc, type SlotDef, type SlotValue } from "@/lib/content/slots";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { tryAction } from "@/lib/try-action";
+import { whenLive } from "@/lib/when-live";
 import { discardContentDraft, publishContent, saveContentDraft } from "./content-actions";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -46,7 +47,7 @@ export function ContentEditor({
     });
   const run = (fn: () => Promise<{ ok?: string; error?: string }>, after?: () => void) =>
     start(async () => {
-      const r: { ok?: string; error?: string } = await tryAction(fn());
+      const r: { ok?: string; error?: string } = await whenLive(await tryAction(fn()));
       setMsg(r);
       if (r.ok) after?.();
     });
@@ -122,8 +123,7 @@ export function ContentEditor({
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        This editor covers {SLOTS.length} texts so far; other wording is still set in the code. See
-        docs/SITE_TEXT_EDITOR.md for the list and the plan.
+        An empty box shows nothing on the website. Header, footer and button texts are set in their own sections above.
       </p>
       {msg.error ? (
         <p role="alert" className="text-sm text-destructive">

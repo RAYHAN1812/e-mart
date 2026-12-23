@@ -13,7 +13,7 @@ import { rememberViewed } from "@/lib/stores/lists";
 import { takaOf, track } from "@/lib/tracking/data-layer";
 import { showToast } from "@/lib/stores/toast";
 import { discountPercent, formatBDT } from "@/lib/money";
-import { buttonColors, defaultUiSettings, type UiSettings } from "@/lib/ui-settings/defaults";
+import { buttonColors, buttonShape, defaultUiSettings, type UiSettings } from "@/lib/ui-settings/defaults";
 import { cn } from "@/lib/utils";
 
 type Flash = { variant_id: string; sale_price: Paisa; ends_at: string };
@@ -68,7 +68,7 @@ export function PurchasePanel({
   /** Whether the details tabs show on mobile (they hold the description on desktop). */
   detailsMobile?: boolean;
   /** Owner-set colours and texts of the order and cart buttons (admin Settings). */
-  colors?: Pick<UiSettings["buttons"], "order" | "cart" | "orderLabel" | "cartLabel">;
+  colors?: Pick<UiSettings["buttons"], "order" | "shape" | "cart" | "orderLabel" | "cartLabel">;
   priceStyle?: TextStyle;
   packageHeadingStyle?: TextStyle;
   orderButtonStyle?: TextStyle;
@@ -239,8 +239,8 @@ export function PurchasePanel({
           size="lg"
           variant="accent"
           lang={langOf(orderLabel)}
-          className="shine min-h-12 w-full rounded-xl font-sans text-base font-bold transition-transform active:scale-[0.98]"
-          style={{ ...buttonColors(colors?.order), ...buttonStyleCss(orderButtonStyle) }}
+          className="pbtn shine min-h-12 w-full rounded-xl font-sans text-base font-bold transition-transform active:scale-[0.98]"
+          style={{ ...buttonColors(colors?.order), ...buttonShape(colors?.shape), ...buttonStyleCss(orderButtonStyle) }}
           disabled={unavailable}
           onClick={() => add(true)}
         >
@@ -252,8 +252,8 @@ export function PurchasePanel({
           size="lg"
           variant="outline"
           lang={langOf(cartLabel)}
-          className="min-h-12 w-full rounded-xl border-2 border-primary font-sans text-base font-semibold text-primary transition-transform hover:bg-primary/5 active:scale-[0.98]"
-          style={{ ...buttonColors(colors?.cart), ...buttonStyleCss(cartButtonStyle) }}
+          className="pbtn min-h-12 w-full rounded-xl border-2 border-primary font-sans text-base font-semibold text-primary transition-transform hover:bg-primary/5 active:scale-[0.98]"
+          style={{ ...buttonColors(colors?.cart), ...buttonShape(colors?.shape), ...buttonStyleCss(cartButtonStyle) }}
           disabled={unavailable}
           onClick={() => add(false)}
         >
@@ -299,7 +299,7 @@ export function PurchasePanel({
       {/* Name (+ price beside it on mobile for regular products; the row wraps when the name is long) */}
       <div className="order-2 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 bg-transparent lg:col-start-2 lg:row-start-1 lg:block">
         {heading}
-        {!packageSelect && priceBlock ? <div className="shrink-0 lg:hidden">{priceBlock}</div> : null}
+        {!packageSelect && priceBlock ? <div className="t-amount shrink-0 lg:hidden">{priceBlock}</div> : null}
       </div>
 
       {/* Description: mobile only, before the buttons (desktop shows it in the details tabs) */}
@@ -310,7 +310,7 @@ export function PurchasePanel({
       {/* Single-price: Price + Contact Buttons + Variant Options */}
       {!packageSelect ? (
         <div className="order-3 min-w-0 space-y-4 lg:col-start-2 lg:row-start-2">
-          {priceBlock ? <div className="max-lg:hidden">{priceBlock}</div> : null}
+          {priceBlock ? <div className="t-amount max-lg:hidden">{priceBlock}</div> : null}
           {optionKeys.map((key) => {
             const values = [...new Set(variants.map((v) => v.options[key]).filter(Boolean))];
             return (
@@ -467,7 +467,7 @@ export function PurchasePanel({
 
       {/* Buy Buttons (plus Selected Price for package products) */}
       <div className="order-[6] min-w-0 space-y-3 lg:col-start-2 lg:row-start-3">
-        {packageSelect ? priceBlock : null}
+        {packageSelect && priceBlock ? <div className="t-amount">{priceBlock}</div> : null}
         {buyButtons}
       </div>
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteText } from "@/components/site-text";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { HomeButton } from "@/components/store/home-button";
 import { getCategories } from "@/lib/catalog/queries";
@@ -15,7 +16,11 @@ export default async function CategoriesPage() {
         <Breadcrumbs items={[{ name: "All categories", href: "/categories" }]} />
         <HomeButton />
       </div>
-      <h1 className="mt-3 mb-8 font-display text-4xl font-medium tracking-[-0.02em]">All categories</h1>
+      <SiteText
+        slot="categories.heading"
+        as="h1"
+        className="mt-3 mb-8 font-display text-4xl font-medium tracking-[-0.02em]"
+      />
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {roots.map((root) => (
           <li key={root.id} className="rounded-xl bg-surface p-5">

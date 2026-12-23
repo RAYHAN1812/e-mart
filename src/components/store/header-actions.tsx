@@ -23,10 +23,10 @@ export function HeaderActions() {
     <nav aria-label="Cart" className="flex items-center gap-1 sm:gap-2">
       <Link
         href="/cart"
-        className="flex items-center gap-1.5 rounded-md px-2 py-1.5 transition-colors hover:bg-secondary"
+        className="flex items-center gap-1.5 rounded-md px-2 py-1.5 transition-colors hover:bg-current/10"
       >
         <span className="relative">
-          <ShoppingBag className="size-7 text-primary" aria-hidden="true" />
+          <ShoppingBag className="size-7 text-[var(--header-text,var(--primary))]" aria-hidden="true" />
           <CountBadge n={cart} />
         </span>
         <span className="text-sm font-semibold max-lg:sr-only">Cart</span>

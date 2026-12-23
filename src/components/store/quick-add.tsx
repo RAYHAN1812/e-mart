@@ -8,7 +8,7 @@ import { langOf } from "@/lib/bn";
 import { Modal } from "./modal";
 
 const base =
-  "relative z-10 flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-accent px-2 text-[13px] leading-tight font-semibold whitespace-nowrap text-accent-foreground transition-[background-color,transform] duration-150 hover:bg-accent/90 active:scale-[0.98] sm:text-sm";
+  "t-btn relative z-10 flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-accent px-2 text-[13px] leading-tight font-semibold whitespace-nowrap text-accent-foreground transition-[background-color,transform] duration-150 hover:bg-accent/90 active:scale-[0.98] sm:text-sm";
 
 /**
  * The card's one order button. A product without options opens the order form over this page; a product

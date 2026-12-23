@@ -1,7 +1,9 @@
 "use server";
 import { revalidatePath, updateTag } from "next/cache";
+import type { Brand } from "@/config/brand";
+import { lookSignature } from "@/lib/look-signature";
 import { requirePermission } from "@/lib/auth/session";
-import { getBrand } from "@/lib/brand/get-brand";
+import { BRAND_CACHE_TAG, getBrand, mergeBrand } from "@/lib/brand/get-brand";
 import { contrastRatio } from "@/lib/brand/theme";
 import { saveSettings } from "@/lib/settings/write";
 import {
@@ -13,6 +15,7 @@ import {
   mergeUiSettings,
   gridLookSchema,
   uiSettingsSchema,
+  FOOTER_CONTRAST,
   type UiSettings,
 } from "@/lib/ui-settings/schema";
 import type { SettingsState } from "./actions";
@@ -21,7 +24,13 @@ const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => Number(s(f, k));
 
 /** Saves one form's part of the storefront display settings; the other parts stay as they are. */
-async function saveUi(f: FormData, part: Record<string, unknown>, ok: string): Promise<SettingsState> {
+async function saveUi(
+  f: FormData,
+  part: Record<string, unknown>,
+  ok: string,
+  /** The part of the brand row the same form edits. */
+  brand?: Partial<Brand>,
+): Promise<SettingsState> {
   const merge = (now: unknown) => ({ ...mergeUiSettings(now ?? null), ...part }) as UiSettings;
   // Checked against the built-in settings first: a value that isn't allowed is refused with a reason, never replaced.
   const parsed = uiSettingsSchema.safeParse(merge(null));
@@ -31,17 +40,35 @@ async function saveUi(f: FormData, part: Record<string, unknown>, ok: string): P
   }
   const error = await saveSettings(f.get("versions"), {
     [UI_SETTINGS_KEY]: { value: (now: unknown) => mergeUiSettings(merge(now)), isPublic: true },
+    ...(brand
+      ? {
+          brand: {
+            value: (now: unknown) => ({ ...mergeBrand((now as Partial<Brand>) ?? null), ...brand }),
+            isPublic: true,
+          },
+        }
+      : {}),
   });
   if (error) return { error };
   updateTag(UI_CACHE_TAG);
+  if (brand) updateTag(BRAND_CACHE_TAG);
   revalidatePath("/admin/settings");
-  return { ok };
+  return { ok, look: await lookSignature() };
 }
 
 /** Product button colours and the top announcement bar. */
 export async function saveLookSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
   await requirePermission("settings.write");
+  const shape = {
+    sizeDesktop: num(f, "shape_size_desktop"),
+    sizeMobile: num(f, "shape_size_mobile"),
+    weight: num(f, "shape_weight"),
+    radius: num(f, "shape_radius"),
+    height: num(f, "shape_height"),
+    padX: num(f, "shape_padX"),
+  };
   const buttons: Record<string, unknown> = {
+    shape: f.get("shape_default") === "on" ? null : shape,
     orderLabel: s(f, "orderLabel"),
     cartLabel: s(f, "cartLabel"),
     callLabel: s(f, "callLabel"),
@@ -82,6 +109,84 @@ export async function saveLookSettings(_: SettingsState, f: FormData): Promise<S
       },
     },
     "Saved. The storefront shows the new settings now.",
+  );
+}
+
+const on = (f: FormData, k: string) => f.get(k) === "on";
+/** A colour staff chose, or null while the box "Default" is ticked. */
+const colour = (f: FormData, k: string) => (on(f, `${k}_default`) ? null : s(f, k));
+function linkList(f: FormData, k: string): unknown {
+  try {
+    return JSON.parse(s(f, k));
+  } catch {
+    return undefined;
+  }
+}
+const LOW = "the text colour is too close to the background. Pick colours with more contrast.";
+
+/** The header on every storefront page. */
+export async function saveHeaderSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
+  await requirePermission("settings.write");
+  const { colors } = await getBrand();
+  const [bg, color, navBg, navColor] = ["bg", "color", "navBg", "navColor"].map((k) => colour(f, k));
+  if ((bg || color) && contrastRatio(bg ?? colors.panel, color ?? colors.ink) < 4.5) return { error: `Header: ${LOW}` };
+  if ((navBg || navColor) && contrastRatio(navBg ?? colors.primary, navColor ?? colors.primaryForeground) < 4.5)
+    return { error: `Menu bar: ${LOW}` };
+  return saveUi(
+    f,
+    {
+      header: {
+        ...{ bg, color, navBg, navColor },
+        logoDesktop: num(f, "logoDesktop"),
+        logoMobile: num(f, "logoMobile"),
+        heightDesktop: num(f, "heightDesktop"),
+        heightMobile: num(f, "heightMobile"),
+        layout: s(f, "layout"),
+        navAlign: s(f, "navAlign"),
+        sticky: on(f, "sticky"),
+        hidden: !on(f, "shown"),
+        search: on(f, "search"),
+        nav: on(f, "nav"),
+        categories: on(f, "categories"),
+        links: linkList(f, "links"),
+        bottomMenu: on(f, "bottomMenu"),
+      },
+    },
+    "Header saved. The website shows it now.",
+  );
+}
+
+/** The footer on every storefront page. A blank text shows nothing. */
+export async function saveFooterSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
+  await requirePermission("settings.write");
+  const { colors } = await getBrand();
+  const [bg, color] = ["bg", "color"].map((k) => colour(f, k));
+  if ((bg || color) && contrastRatio(bg ?? colors.primary, color ?? colors.primaryForeground) < FOOTER_CONTRAST)
+    return { error: `Footer: ${LOW}` };
+  const texts = ["quickHeading", "helpHeading", "categoriesHeading", "contactHeading", "priceNote", "copyright"];
+  return saveUi(
+    f,
+    {
+      footer: {
+        ...{ bg, color },
+        ...Object.fromEntries(texts.map((k) => [k, s(f, k)])),
+        hidden: !on(f, "shown"),
+        quickLinks: linkList(f, "quickLinks"),
+        helpLinks: linkList(f, "helpLinks"),
+        categories: on(f, "categories"),
+        contact: on(f, "contact"),
+        social: on(f, "social"),
+      },
+    },
+    "Footer saved. The website shows it now.",
+    {
+      about: s(f, "about").slice(0, 300),
+      footerHiddenCategories: s(f, "footerHiddenCategories")
+        .split(",")
+        .map((x) => x.trim().toLowerCase())
+        .filter(Boolean)
+        .slice(0, 50),
+    },
   );
 }
 

@@ -1,6 +1,6 @@
 import { langOf } from "@/lib/bn";
 import { styleCss, type TextStyle } from "@/lib/catalog/text-style";
-import { buttonColors, defaultUiSettings, type UiSettings } from "@/lib/ui-settings/schema";
+import { buttonColors, buttonShape, defaultUiSettings, type UiSettings } from "@/lib/ui-settings/schema";
 import { cn } from "@/lib/utils";
 import { whatsappLink } from "@/lib/whatsapp";
 
@@ -83,9 +83,10 @@ export function ContactButtons({
           href={wa}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#187A34] to-[#1B883A] px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98] sm:text-base"
+          className="pbtn inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#187A34] to-[#1B883A] px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98] sm:text-base"
           style={{
             ...buttonColors(buttons?.whatsapp),
+            ...buttonShape(buttons?.shape),
             ...styleCss({ ...whatsappStyle, bg: undefined, align: undefined }),
           }}
         >
@@ -98,9 +99,10 @@ export function ContactButtons({
           href={msgHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#006AFF] via-[#8E2DE2] to-[#D6296A] px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98] sm:text-base"
+          className="pbtn inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#006AFF] via-[#8E2DE2] to-[#D6296A] px-5 py-2.5 font-sans text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98] sm:text-base"
           style={{
             ...buttonColors(buttons?.messenger),
+            ...buttonShape(buttons?.shape),
             ...styleCss({ ...messengerStyle, bg: undefined, align: undefined }),
           }}
         >
@@ -111,8 +113,8 @@ export function ContactButtons({
       {callHref && callLabel ? (
         <a
           href={callHref}
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-primary px-5 py-2.5 font-sans text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:brightness-110 active:scale-[0.98] sm:text-base"
-          style={buttonColors(buttons?.call)}
+          className="pbtn inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-primary px-5 py-2.5 font-sans text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:brightness-110 active:scale-[0.98] sm:text-base"
+          style={{ ...buttonColors(buttons?.call), ...buttonShape(buttons?.shape) }}
         >
           <PhoneIcon className="size-5 shrink-0" />
           <span lang={langOf(callLabel)}>{callLabel}</span>

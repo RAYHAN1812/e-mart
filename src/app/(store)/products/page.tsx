@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SiteText } from "@/components/site-text";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { HomeButton } from "@/components/store/home-button";
 import { ProductListing } from "@/components/store/product-listing";
@@ -16,7 +17,11 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
         <Breadcrumbs items={[{ name: "All products", href: "/products" }]} />
         <HomeButton />
       </div>
-      <h1 className="mt-3 mb-8 font-display text-4xl font-medium tracking-[-0.02em]">All products</h1>
+      <SiteText
+        slot="products.heading"
+        as="h1"
+        className="mt-3 mb-8 font-display text-4xl font-medium tracking-[-0.02em]"
+      />
       <ProductListing base={{}} searchParams={searchParams} basePath="/products" customLook />
     </div>
   );

@@ -5,6 +5,7 @@ import { getBrand } from "@/lib/brand/get-brand";
 import { getCategories } from "@/lib/catalog/queries";
 import { getBanners, getNavigation, type Banner } from "@/lib/content/queries";
 import { getUiSettings } from "@/lib/ui-settings/get";
+import { cn } from "@/lib/utils";
 import { AnnouncementBar } from "./announcement-bar";
 import { CategoryMenu } from "./category-menu";
 import { HeaderActions } from "./header-actions";
@@ -38,53 +39,99 @@ export async function SiteHeader({
   const topLevel = categories.filter((c) => !c.parent_id);
   const chosen = topLevel.filter((c) => c.show_in_nav);
   const navCats = (chosen.length ? chosen : topLevel).slice(0, 3);
-  const headerNav = nav.filter((n) => n.menu === "header");
+  const h = ui.header;
+  const headerNav = h.links ?? nav.filter((n) => n.menu === "header");
   const roots = categories.filter((c) => !c.parent_id).map((c) => ({ slug: c.slug, name: c.name }));
+  const menu = <MobileMenu categories={categories} brandName={brand.name} links={h.links ?? []} />;
+  const logo = (
+    <Link href="/" aria-label={`${brand.name} home`} className="site-logo shrink-0">
+      <BrandLogo brand={brand} />
+    </Link>
+  );
+  const search = h.search ? (
+    <SearchBox className="hidden min-w-0 flex-1 md:block" categories={roots} placeholder={searchHint} />
+  ) : null;
   return (
     <>
       <AnnouncementBar lines={lines} phone={brand.contact.phone} ticker={ui.ticker} />
-      <StickyHeader>
-        <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5 sm:gap-5 sm:px-6">
-          <MobileMenu categories={categories} brandName={brand.name} />
-          <Link href="/" aria-label={`${brand.name} home`} className="shrink-0">
-            <BrandLogo brand={brand} />
-          </Link>
-          <SearchBox className="hidden flex-1 md:block" categories={roots} placeholder={searchHint} />
-          <div className="ml-auto md:ml-0">
-            <HeaderActions />
+      {h.hidden ? null : (
+        <StickyHeader
+          sticky={h.sticky}
+          colors={
+            {
+              ...(h.bg ? { backgroundColor: h.bg } : {}),
+              ...(h.color ? { color: h.color, "--header-text": h.color } : {}),
+              "--logo-m": h.logoMobile / 100,
+              "--logo-d": h.logoDesktop / 100,
+              "--header-m": `${h.heightMobile}px`,
+              "--header-d": `${h.heightDesktop}px`,
+            } as React.CSSProperties
+          }
+        >
+          <div
+            className={cn(
+              "site-header-row mx-auto max-w-[1440px] items-center gap-3 px-4 py-2.5 sm:gap-5 sm:px-6",
+              h.layout === "center" ? "grid grid-cols-[1fr_auto_1fr]" : "flex",
+            )}
+          >
+            {h.layout === "center" ? (
+              <>
+                <div className="flex min-w-0 items-center gap-3">
+                  {menu}
+                  {search}
+                </div>
+                {logo}
+              </>
+            ) : (
+              <>
+                {menu}
+                {logo}
+                {search}
+              </>
+            )}
+            <div className={cn("ml-auto", h.search && h.layout === "left" && "md:ml-0")}>
+              <HeaderActions />
+            </div>
           </div>
-        </div>
-        <div className="px-4 pb-2.5 md:hidden">
-          <SearchBox label="Search products on mobile" placeholder={searchHint} />
-        </div>
-        <nav aria-label="Main" className="hidden bg-primary text-primary-foreground lg:block">
-          <div className="mx-auto flex h-10 max-w-[1440px] items-center gap-6 px-6 text-sm">
-            <CategoryMenu categories={categories} />
-            <ul className="flex min-w-0 items-center gap-5 overflow-hidden">
-              {navCats.map((c) => (
-                <li key={c.slug}>
-                  <Link
-                    href={`/c/${c.slug}`}
-                    className="whitespace-nowrap text-primary-foreground/90 hover:text-white hover:underline"
-                  >
-                    {c.name}
-                  </Link>
-                </li>
-              ))}
-              {headerNav.map((n) => (
-                <li key={n.id}>
-                  <Link
-                    href={n.url}
-                    className="whitespace-nowrap text-primary-foreground/90 hover:text-white hover:underline"
-                  >
-                    {n.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </nav>
-      </StickyHeader>
+          {h.search ? (
+            <div className="px-4 pb-2.5 md:hidden">
+              <SearchBox label="Search products on mobile" placeholder={searchHint} />
+            </div>
+          ) : null}
+          {h.nav ? (
+            <nav
+              aria-label="Main"
+              className="hidden bg-primary text-primary-foreground lg:block"
+              style={{
+                ...(h.navBg ? { backgroundColor: h.navBg } : {}),
+                ...(h.navColor ? { color: h.navColor } : {}),
+              }}
+            >
+              <div className="mx-auto flex h-10 max-w-[1440px] items-center gap-6 px-6 text-sm">
+                {h.categories ? <CategoryMenu categories={categories} /> : null}
+                <ul
+                  className={cn(
+                    "flex min-w-0 flex-1 items-center gap-5 overflow-hidden",
+                    h.navAlign === "center" && "justify-center-safe",
+                    h.navAlign === "right" && "justify-end-safe",
+                  )}
+                >
+                  {[
+                    ...(h.categories ? navCats.map((c) => ({ label: c.name, url: `/c/${c.slug}` })) : []),
+                    ...headerNav,
+                  ].map((l, i) => (
+                    <li key={i}>
+                      <Link href={l.url} className="whitespace-nowrap opacity-90 hover:underline hover:opacity-100">
+                        {l.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </nav>
+          ) : null}
+        </StickyHeader>
+      )}
     </>
   );
 }

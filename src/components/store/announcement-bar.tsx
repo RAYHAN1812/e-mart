@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Link from "next/link";
-import { defaultUiSettings, type UiSettings } from "@/lib/ui-settings/schema";
+import { defaultUiSettings, type UiSettings } from "@/lib/ui-settings/defaults";
 import { langOf } from "@/lib/bn";
 import { cn } from "@/lib/utils";
 import { TickerPause } from "./ticker-pause";

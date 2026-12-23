@@ -67,9 +67,77 @@ export const gridLookSchema = z.object({
 });
 export type GridLook = z.infer<typeof gridLookSchema>;
 
+/** Pages of this shop, or a full https, phone or mail address. Nothing else can become a link. */
+const link = z.object({
+  label: line(40).min(1, "write the text of every link"),
+  url: z
+    .string()
+    .trim()
+    .max(300)
+    .regex(
+      /^(\/(?![/\\])[^\s\\]*|https:\/\/[^\s]+|tel:[+\d]+|mailto:[^\s]+)$/,
+      "start each link with / for a page of this shop, or with https://",
+    ),
+});
+export type SiteLink = z.infer<typeof link>;
+const links = z.array(link).max(10);
+
 export const uiSettingsSchema = z.object({
+  header: z.object({
+    /** null keeps the shop's own colours. */
+    bg: optColor,
+    color: optColor,
+    navBg: optColor,
+    navColor: optColor,
+    /** Percent of the normal size. */
+    logoDesktop: int(50, 200),
+    logoMobile: int(50, 160),
+    /** Smallest height of the logo row in px; 0 follows its content. */
+    heightDesktop: int(0, 160),
+    heightMobile: int(0, 120),
+    layout: z.enum(["left", "center"]),
+    navAlign: z.enum(["left", "center", "right"]),
+    sticky: z.boolean(),
+    hidden: z.boolean(),
+    search: z.boolean(),
+    /** The coloured bar with categories and links on computers. */
+    nav: z.boolean(),
+    categories: z.boolean(),
+    /** null: the links stored in navigation_items. */
+    links: links.nullable(),
+    /** The menu at the bottom of the screen on phones. */
+    bottomMenu: z.boolean(),
+  }),
+  footer: z.object({
+    bg: optColor,
+    color: optColor,
+    hidden: z.boolean(),
+    quickHeading: line(40),
+    quickLinks: links,
+    helpHeading: line(40),
+    helpLinks: links,
+    categoriesHeading: line(40),
+    categories: z.boolean(),
+    contactHeading: line(40),
+    contact: z.boolean(),
+    social: z.boolean(),
+    priceNote: line(120),
+    /** {year} is this year in Bangladesh. */
+    copyright: line(160),
+  }),
   grid: gridLookSchema.nullable(),
   buttons: z.object({
+    /** Size and shape of all five product page buttons; null keeps the built-in one. */
+    shape: z
+      .object({
+        sizeDesktop: int(12, 24),
+        sizeMobile: int(12, 22),
+        weight,
+        radius: int(0, 40),
+        height: int(40, 72),
+        padX: int(8, 48),
+      })
+      .nullable(),
     order: colorPair,
     cart: colorPair,
     whatsapp: colorPair,
@@ -128,6 +196,8 @@ const FIRST_TEXTS = {
 export function mergeUiSettings(stored: unknown): UiSettings {
   const s = (stored && typeof stored === "object" ? stored : {}) as Partial<UiSettings>;
   const merged = {
+    header: { ...defaultUiSettings.header, ...s.header },
+    footer: { ...defaultUiSettings.footer, ...s.footer },
     buttons: { ...defaultUiSettings.buttons, ...s.buttons },
     delivery: { ...defaultUiSettings.delivery, ...s.delivery },
     texts: { ...defaultUiSettings.texts, ...s.texts },

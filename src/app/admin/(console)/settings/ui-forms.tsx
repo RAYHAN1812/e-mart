@@ -1,11 +1,14 @@
 "use client";
 import { useState } from "react";
+import { AnnouncementBar } from "@/components/store/announcement-bar";
 import type { Brand } from "@/config/brand";
 import { contrastRatio } from "@/lib/brand/theme";
 import {
   BUTTON_KEYS,
   BUTTON_META,
+  buttonShape,
   defaultButton,
+  defaultButtonShape,
   fillTemplate,
   type ButtonKey,
   type UiSettings,
@@ -14,15 +17,25 @@ import { Area, area, field, Group, SettingsForm, Switch } from "./settings-form"
 import { saveLookSettings, saveMessageSettings } from "./ui-actions";
 
 type Colors = Brand["colors"];
+/** Setting, field name, label and limits (the same as in the schema). */
+const SHAPE = [
+  ["sizeDesktop", "shape_size_desktop", "Text size on computers (px)", 12, 24],
+  ["sizeMobile", "shape_size_mobile", "Text size on phones (px)", 12, 22],
+  ["height", "shape_height", "Smallest height (px)", 40, 72],
+  ["padX", "shape_padX", "Space at the sides (px)", 8, 48],
+  ["radius", "shape_radius", "Corner radius (px)", 0, 40],
+] as const;
 type Props = { ui: UiSettings; versions: string; readOnly: boolean };
 
 function ButtonColors({
   k,
   standard,
   value,
+  shape,
   onChange,
 }: {
   k: ButtonKey;
+  shape: UiSettings["buttons"]["shape"];
   /** The colours without a choice of staff. */
   standard: { bg: string; fg: string };
   value: { custom: boolean; bg: string; fg: string };
@@ -70,7 +83,13 @@ function ButtonColors({
       </div>
       <div
         className="flex min-h-10 items-center justify-center rounded-lg px-3 text-sm font-semibold"
-        style={{ backgroundColor: bg, color: fg, border: `1px solid ${bg}` }}
+        style={{
+          backgroundColor: bg,
+          color: fg,
+          border: `1px solid ${bg}`,
+          ...buttonShape(shape),
+          ...(shape ? { fontSize: shape.sizeDesktop || undefined } : {}),
+        }}
       >
         {meta.sample}
       </div>
@@ -83,16 +102,16 @@ function ButtonColors({
 }
 
 /** Product button colours and the announcement bar. */
-export function LookForm({ ui, versions, readOnly, colors }: Props & { colors: Colors }) {
+export function LookForm({ ui, versions, readOnly, colors, hotline }: Props & { colors: Colors; hotline: string }) {
   return (
     <SettingsForm action={saveLookSettings} versions={versions} label="Save buttons and top bar" readOnly={readOnly}>
-      <LookFields ui={ui} colors={colors} />
+      <LookFields ui={ui} colors={colors} hotline={hotline} />
     </SettingsForm>
   );
 }
 
 /** Kept apart from the form shell so "Undo changes" also puts these live-preview values back. */
-function LookFields({ ui, colors }: { ui: UiSettings; colors: Colors }) {
+function LookFields({ ui, colors, hotline }: { ui: UiSettings; colors: Colors; hotline: string }) {
   const [btn, setBtn] = useState(
     Object.fromEntries(
       BUTTON_KEYS.map((k) => {
@@ -101,6 +120,9 @@ function LookFields({ ui, colors }: { ui: UiSettings; colors: Colors }) {
       }),
     ) as Record<ButtonKey, { custom: boolean; bg: string; fg: string }>,
   );
+  const [shape, setShape] = useState(ui.buttons.shape);
+  const sh = shape ?? defaultButtonShape;
+  const [phone, setPhone] = useState(true);
   const [t, setT] = useState(ui.ticker);
   const [text, setText] = useState(ui.ticker.text);
   const customTicker = !!(t.bg || t.color);
@@ -110,7 +132,7 @@ function LookFields({ ui, colors }: { ui: UiSettings; colors: Colors }) {
     <>
       <Group
         title="Product button appearance"
-        hint="Button and text colour for each product-page button. Pick different colours for good contrast. Changes show on product pages right after you save."
+        hint="Size and shape for all five buttons, then button and text colour for each product-page button. Pick different colours for good contrast. Changes show on product pages right after you save."
       >
         <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
           {BUTTON_KEYS.map((k) => (
@@ -119,9 +141,51 @@ function LookFields({ ui, colors }: { ui: UiSettings; colors: Colors }) {
               k={k}
               standard={defaultButton(k, colors)}
               value={btn[k]}
+              shape={shape}
               onChange={(v) => setBtn((b) => ({ ...b, [k]: v }))}
             />
           ))}
+        </div>
+        <div className="grid gap-3 rounded-md border p-3 sm:col-span-2 sm:grid-cols-3">
+          <label className="flex items-center gap-2 text-xs sm:col-span-3">
+            <input
+              type="checkbox"
+              name="shape_default"
+              checked={!shape}
+              onChange={(e) => setShape(e.target.checked ? null : defaultButtonShape)}
+            />
+            Use the default size and shape
+          </label>
+          {SHAPE.map(([k, name, label, min, max]) => (
+            <label key={k} className="grid content-start gap-1 text-sm">
+              {label}
+              <input
+                className={field}
+                type="number"
+                name={name}
+                min={min}
+                max={max}
+                required
+                disabled={!shape}
+                value={Number.isNaN(sh[k]) ? "" : sh[k]}
+                onChange={(e) => setShape({ ...sh, [k]: e.target.valueAsNumber })}
+              />
+            </label>
+          ))}
+          <label className="grid content-start gap-1 text-sm">
+            Font weight
+            <select
+              className={field}
+              name="shape_weight"
+              disabled={!shape}
+              value={sh.weight}
+              onChange={(e) => setShape({ ...sh, weight: Number(e.target.value) as typeof sh.weight })}
+            >
+              {[400, 500, 600, 700, 800].map((w) => (
+                <option key={w}>{w}</option>
+              ))}
+            </select>
+          </label>
         </div>
         <label className="grid content-start gap-1 text-sm">
           Order button text *
@@ -292,21 +356,36 @@ function LookFields({ ui, colors }: { ui: UiSettings; colors: Colors }) {
             Hide the bar
           </label>
         </div>
-        <div
-          className={text.trim() ? "overflow-hidden rounded-md sm:col-span-2" : "hidden"}
-          style={{
-            backgroundColor: tBg,
-            color: tFg,
-            fontWeight: t.bold ? 600 : 400,
-            textAlign: t.align,
-            fontSize: t.sizeMobile,
-          }}
-        >
-          <p className={t.scroll ? "px-4 py-2 whitespace-nowrap" : "px-4 py-2"}>{text}</p>
+        <div className="min-w-0 space-y-2 sm:col-span-2">
+          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            Preview
+            {[true, false].map((p) => (
+              <button
+                key={String(p)}
+                type="button"
+                aria-pressed={phone === p}
+                onClick={() => setPhone(p)}
+                className="rounded border px-2 py-1 aria-pressed:bg-secondary aria-pressed:text-foreground"
+              >
+                {p ? "Phone" : "Computer"}
+              </button>
+            ))}
+            {t.hidden ? "The bar is hidden." : text.trim() ? null : "No text of its own: nothing to preview here."}
+          </p>
+          <div inert className="overflow-hidden rounded-md" style={phone ? { maxWidth: 390 } : undefined}>
+            <AnnouncementBar
+              lines={text.trim() ? [{ text }] : []}
+              phone={hotline}
+              ticker={{
+                ...t,
+                bg: tBg,
+                color: tFg,
+                sizeDesktop: phone ? t.sizeMobile : t.sizeDesktop,
+                sizeMobile: phone ? t.sizeMobile : t.sizeDesktop,
+              }}
+            />
+          </div>
         </div>
-        <p className="text-xs text-muted-foreground sm:col-span-2">
-          {text.trim() ? "Preview (mobile size)." : "No text of its own: nothing to preview here."}
-        </p>
       </Group>
     </>
   );

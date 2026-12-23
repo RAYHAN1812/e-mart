@@ -11,7 +11,29 @@ export function brandCssVariables(brand: Brand): Record<string, string> {
     "--brand-surface": c.surface,
     "--brand-ink": c.ink,
     "--brand-sale": c.sale,
+    "--brand-muted-text": c.muted,
+    "--brand-border": c.border,
+    "--brand-panel": c.panel,
   };
+}
+
+/** Why these colours can't be used together, or null. Checked in the form while choosing and again when saving. */
+export function colourProblem(c: Brand["colors"]): string | null {
+  const pairs: [string, string, string][] = [
+    [
+      c.primaryForeground,
+      c.primary,
+      "The text on the main colour is hard to read: the main colour is too light for it.",
+    ],
+    [c.primary, c.panel, "The main colour is too light: links and prices in it would be hard to read on the cards."],
+    [c.accentForeground, c.accent, "The text on the highlight colour is hard to read."],
+    ["#FFFFFF", c.sale, "The sale colour is too light for white text. Choose a darker shade."],
+    [c.ink, c.surface, "The main text is hard to read on the page background."],
+    [c.ink, c.panel, "The main text is hard to read on the cards."],
+    [c.muted, c.surface, "The secondary text is hard to read on the page background."],
+    [c.muted, c.panel, "The secondary text is hard to read on the cards."],
+  ];
+  return pairs.find(([a, b]) => contrastRatio(a, b) < 4.5)?.[2] ?? null;
 }
 
 /** Relative luminance contrast ratio (WCAG 2.x) between two hex colours. */

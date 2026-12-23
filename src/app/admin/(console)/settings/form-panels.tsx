@@ -3,6 +3,7 @@ import type { Brand } from "@/config/brand";
 import { canViewRisk } from "@/lib/auth/permissions";
 import { mergeBrand } from "@/lib/brand/get-brand";
 import { parseVerificationSettings, VERIFICATION_KEY } from "@/lib/checkout/verification-settings";
+import { getNavigation } from "@/lib/content/queries";
 import { parseContentDoc } from "@/lib/content/schema";
 import { CONTENT_DRAFT_KEY, CONTENT_KEY } from "@/lib/content/slots";
 import { steadfastConfigured } from "@/lib/couriers/steadfast";
@@ -12,8 +13,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { resolveTrackingConfig, TRACKING_KEY } from "@/lib/tracking/config";
 import { parseTypography, TYPOGRAPHY_KEY } from "@/lib/typography/catalog";
 import { mergeUiSettings, UI_SETTINGS_KEY } from "@/lib/ui-settings/schema";
+import { ColoursForm, FooterForm, HeaderForm } from "./appearance-forms";
 import { ContentEditor } from "./content-editor";
-import { CustomerMemoryForm, GeneralForm, PaymentsForm, SeoForm, ThemeForm, ZonesForm } from "./forms";
+import { CustomerMemoryForm, GeneralForm, PaymentsForm, SeoForm, ZonesForm } from "./forms";
 import { GridForm } from "./grid-form";
 import { Badge, Card, Facts, More, valueOf, type PanelProps } from "./panel-parts";
 import { QuickAction } from "./quick-action";
@@ -54,15 +56,24 @@ export function GeneralPanel({ rows, readOnly }: PanelProps) {
   );
 }
 
-export function AppearancePanel({ rows, readOnly }: PanelProps) {
+export async function AppearancePanel({ rows, readOnly }: PanelProps) {
   const { ui, versions } = uiOf(rows);
+  const { brand } = brandOf(rows);
+  const look = { ui, brand, readOnly };
+  const navLinks = (await getNavigation()).filter((n) => n.menu === "header").map(({ label, url }) => ({ label, url }));
   return (
     <>
-      <Card title="Theme, header and footer">
-        <ThemeForm {...brandOf(rows)} readOnly={readOnly} />
+      <Card title="Colours" hint="Used on every page of the shop. Pick a colour, look at the preview, then save.">
+        <ColoursForm {...brandOf(rows)} readOnly={readOnly} />
+      </Card>
+      <Card title="Header" hint="The logo row, search box and menu at the top of every page.">
+        <HeaderForm {...look} versions={versions} navLinks={navLinks} />
+      </Card>
+      <Card title="Footer" hint="The bottom of every page.">
+        <FooterForm {...look} versions={versionsOf(rows, UI_SETTINGS_KEY, "brand")} />
       </Card>
       <Card title="Product buttons and announcement bar">
-        <LookForm ui={ui} versions={versions} readOnly={readOnly} colors={brandOf(rows).brand.colors} />
+        <LookForm ui={ui} versions={versions} readOnly={readOnly} colors={brand.colors} hotline={brand.contact.phone} />
       </Card>
       <Card
         title="Product Card & Grid Customization"
@@ -71,8 +82,8 @@ export function AppearancePanel({ rows, readOnly }: PanelProps) {
         <GridForm saved={ui.grid} versions={versions} readOnly={readOnly} colors={brandOf(rows).brand.colors} />
       </Card>
       <Card
-        title="Fonts"
-        hint="Bengali and English fonts for the whole website. Preview first, then save. Reset goes back to the original fonts."
+        title="Fonts and text"
+        hint="Fonts for the whole website, and the size, weight, spacing and colour of each kind of text. Reset goes back to the original look."
       >
         <TypographyForm
           active={parseTypography(valueOf(rows, TYPOGRAPHY_KEY, null))}
@@ -83,7 +94,7 @@ export function AppearancePanel({ rows, readOnly }: PanelProps) {
       </Card>
       <Card
         title="Website text"
-        hint="Edit customer-facing wording across the site. Save a draft, preview desktop and mobile, then publish. Empty boxes keep the normal text."
+        hint="Edit customer-facing wording across the site. Save a draft, preview desktop and mobile, then publish. An empty box shows nothing."
       >
         <ContentEditor
           live={docOf(valueOf(rows, CONTENT_KEY, null))}
