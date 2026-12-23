@@ -48,7 +48,7 @@ async function Content() {
           You can give roles below your own. New emails get an invite to set a password.
         </p>
       </section>
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <div role="region" aria-label="Staff" tabIndex={0} className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full min-w-[700px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>

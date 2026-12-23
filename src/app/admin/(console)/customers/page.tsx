@@ -92,7 +92,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/customers">, "se
           Apply
         </button>
       </form>
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <div role="region" aria-label="Customers" tabIndex={0} className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>

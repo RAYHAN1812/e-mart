@@ -1,13 +1,12 @@
 "use client";
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
+import { pictureInput, ProductPictures, type Picture } from "@/components/admin/product-pictures";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { parseTakaToPaisa } from "@/lib/admin/product-validation";
-import { mediaUrl } from "@/lib/media";
-import { sendPhoto } from "@/lib/photo-upload";
-import { uploadProductImage } from "../../products/actions";
+import { tryAction } from "@/lib/try-action";
 import { createLandingProduct, type LandingProductResult } from "../actions";
 import type { PreviewProduct } from "./live-preview";
 
@@ -29,7 +28,8 @@ export function CreateLandingProduct({
   const [description, setDescription] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [status, setStatus] = useState<"active" | "draft">("active");
-  const [images, setImages] = useState<string[]>([]);
+  const [pictures, setPictures] = useState<Picture[]>([]);
+  const uploaded = useRef<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [track, setTrack] = useState(false);
   const [stock, setStock] = useState("0");
@@ -37,23 +37,7 @@ export function CreateLandingProduct({
   const [def, setDef] = useState(0);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
-  const fileRef = useRef<HTMLInputElement>(null);
 
-  const upload = async (files: FileList | null) => {
-    if (!files?.length) return;
-    setUploading(true);
-    setError("");
-    try {
-      for (const file of Array.from(files).slice(0, 10 - images.length)) {
-        const r = await sendPhoto(file, uploadProductImage);
-        if (r.error) setError(r.error);
-        else if (r.path) setImages((cur) => [...cur, r.path!].slice(0, 10));
-      }
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
-  };
   const setPkg = (i: number, patch: Partial<Pkg>) =>
     setPkgs((cur) => cur.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const movePkg = (i: number, d: -1 | 1) => {
@@ -66,16 +50,6 @@ export function CreateLandingProduct({
     });
     setDef((cur) => (cur === i ? j : cur === j ? i : cur));
   };
-  const moveImage = (i: number, d: -1 | 1) => {
-    const j = i + d;
-    if (j < 0 || j >= images.length) return;
-    setImages((cur) => {
-      const n = [...cur];
-      [n[i], n[j]] = [n[j]!, n[i]!];
-      return n;
-    });
-  };
-
   const submit = () =>
     start(async () => {
       setError("");
@@ -95,16 +69,18 @@ export function CreateLandingProduct({
           is_default: i === def,
         });
       }
-      const r: LandingProductResult = await createLandingProduct({
+      const send = createLandingProduct({
         name,
         description,
         category_id: categoryId,
         status,
-        images,
+        images: pictures.map(pictureInput),
+        unused_files: uploaded.current.filter((path) => !pictures.some((x) => x.storage_path === path)),
         track_stock: track,
         stock: Number(stock) || 0,
         packages,
       });
+      const r: LandingProductResult = await tryAction(send);
       if (r.error || !r.product) return setError(r.error ?? "The product couldn't be created.");
       onCreated(r.product, r.defaultVariantId ?? null);
     });
@@ -166,52 +142,15 @@ export function CreateLandingProduct({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label>Images (first one is the main image)</Label>
-        <div className="flex flex-wrap gap-2">
-          {images.map((path, i) => (
-            <div key={path} className="relative w-20 space-y-1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={mediaUrl(path) ?? ""} alt="" className="size-20 rounded border bg-white object-contain" />
-              <div className="flex justify-between">
-                <button
-                  type="button"
-                  aria-label="Move earlier"
-                  onClick={() => moveImage(i, -1)}
-                  disabled={off || i === 0}
-                >
-                  <ArrowUp className="size-3.5 -rotate-90" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Move later"
-                  onClick={() => moveImage(i, 1)}
-                  disabled={off || i === images.length - 1}
-                >
-                  <ArrowDown className="size-3.5 -rotate-90" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Remove image"
-                  onClick={() => setImages((c) => c.filter((_, j) => j !== i))}
-                  disabled={off}
-                >
-                  <X className="size-3.5 text-destructive" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          multiple
-          onChange={(e) => upload(e.target.files)}
-          disabled={off || uploading}
+      <fieldset className="space-y-2" disabled={off}>
+        <legend className="text-sm font-medium">Images (the first one is the main image)</legend>
+        <ProductPictures
+          pictures={pictures}
+          onChange={setPictures}
+          onUploaded={(path) => uploaded.current.push(path)}
+          onBusy={setUploading}
         />
-        {uploading ? <p className="text-xs text-muted-foreground">Uploading…</p> : null}
-      </div>
+      </fieldset>
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -340,7 +279,7 @@ export function CreateLandingProduct({
         </p>
       ) : null}
       <Button type="button" onClick={submit} disabled={off || uploading}>
-        {pending ? "Creating…" : "Create product and use it here"}
+        {pending ? "Creating…" : uploading ? "Adding pictures…" : "Create product and use it here"}
       </Button>
     </div>
   );

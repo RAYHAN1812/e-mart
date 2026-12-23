@@ -148,7 +148,12 @@ export async function CourierManagement({ searchParams, basePath, extraParams = 
         </p>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <div
+        role="region"
+        aria-label="Courier parcels"
+        tabIndex={0}
+        className="overflow-x-auto rounded-lg border bg-card"
+      >
         <table className="w-full min-w-[980px] text-left text-sm">
           <thead className="border-b bg-muted/40 text-xs font-medium tracking-wide text-muted-foreground uppercase">
             <tr>

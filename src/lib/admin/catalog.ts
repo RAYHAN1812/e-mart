@@ -114,7 +114,15 @@ export type EditableProduct = {
   seo_title: string;
   seo_description: string;
   variants: EditableVariant[];
-  images: { storage_path: string; alt: string }[];
+  images: {
+    id: string;
+    storage_path: string;
+    alt: string;
+    caption: string;
+    description: string;
+    width: number | null;
+    height: number | null;
+  }[];
   specs: { group_name: string; label: string; value: string }[];
 };
 
@@ -123,9 +131,9 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
   const { data } = await db
     .from("products")
     .select(
-      `id, name, slug, category_id, brand_id, short_description, description, status, is_featured, package_select, warranty, delivery_note, extra_delivery_fee, delivery_fee_inside, delivery_fee_outside, free_delivery_min_qty, seo_title, seo_description,
+      `id, name, slug, category_id, brand_id, short_description, description, status, is_featured, package_select, text_style, status_line, estimated_delivery_line, warranty, delivery_note, extra_delivery_fee, delivery_fee_inside, delivery_fee_outside, free_delivery_min_qty, seo_title, seo_description,
       variants:product_variants(id, sku, title, options, price, compare_at_price, is_default, is_active, position, inventory:inventory_levels(on_hand, reserved, low_stock_threshold, track_inventory)),
-      images:product_images(storage_path, alt, position), specs:product_specs(group_name, label, value, position)`,
+      images:product_images(id, storage_path, alt, caption, description, width, height, position), specs:product_specs(group_name, label, value, position)`,
     )
     .eq("id", id)
     .maybeSingle();
@@ -139,20 +147,12 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
   const cost = new Map(
     ((costs ?? []) as { variant_id: string; cost_price: number | null }[]).map((c) => [c.variant_id, c.cost_price]),
   );
-  // Read separately so the editor still opens if this column isn't in the database yet.
-  const styleRow = await db.from("products").select("text_style").eq("id", id).maybeSingle();
-  const text_style = styleRow.error ? {} : cleanStyles((styleRow.data as { text_style?: unknown } | null)?.text_style);
-  const linesRow = await db.from("products").select("status_line, estimated_delivery_line").eq("id", id).maybeSingle();
-  const lines = (linesRow.error ? null : linesRow.data) as {
-    status_line: string | null;
-    estimated_delivery_line: string | null;
-  } | null;
   const byPos = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
   return {
     ...data,
-    text_style,
-    status_line: lines?.status_line ?? "",
-    estimated_delivery_line: lines?.estimated_delivery_line ?? "",
+    text_style: cleanStyles(data.text_style),
+    status_line: data.status_line ?? "",
+    estimated_delivery_line: data.estimated_delivery_line ?? "",
     brand_id: data.brand_id,
     short_description: data.short_description ?? "",
     description: data.description ?? "",
@@ -168,9 +168,9 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
       low_stock_threshold: inventory?.low_stock_threshold ?? 5,
       track_inventory: inventory?.track_inventory ?? true,
     })),
-    images: (data.images as { storage_path: string; alt: string; position: number }[])
+    images: (data.images as (EditableProduct["images"][number] & { position: number })[])
       .sort(byPos)
-      .map(({ storage_path, alt }) => ({ storage_path, alt })),
+      .map(({ position: _p, ...i }) => ({ ...i, caption: i.caption ?? "", description: i.description ?? "" })),
     specs: (data.specs as { group_name: string; label: string; value: string; position: number }[])
       .sort(byPos)
       .map(({ group_name, label, value }) => ({ group_name, label, value })),

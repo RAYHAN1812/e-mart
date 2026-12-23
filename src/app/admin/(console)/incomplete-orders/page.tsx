@@ -110,7 +110,12 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
           Go
         </button>
       </form>
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <div
+        role="region"
+        aria-label="Incomplete orders"
+        tabIndex={0}
+        className="overflow-x-auto rounded-lg border bg-card"
+      >
         <table className="w-full min-w-[820px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>

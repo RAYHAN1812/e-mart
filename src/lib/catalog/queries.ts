@@ -149,7 +149,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
        category:categories!inner(id,parent_id,name,slug,description,image_path,position,seo_title,seo_description),
        brand:brands(name,slug),
        variants:product_variants(id,sku,title,options,price,compare_at_price,is_default,position,is_active,inventory:inventory_levels(on_hand,reserved,track_inventory)),
-       images:product_images(storage_path,alt,width,height,position),
+       images:product_images(storage_path,alt,caption,description,width,height,position),
        videos:product_videos(provider,url,title,position),
        specs:product_specs(group_name,label,value,position)`,
     )

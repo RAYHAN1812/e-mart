@@ -1,14 +1,17 @@
 "use server";
 import { cleanStyles } from "@/lib/catalog/text-style";
-import { productSchema, type ProductInput } from "@/lib/admin/product-validation";
+import { productSchema, type PictureInput, type ProductInput } from "@/lib/admin/product-validation";
 import { revalidatePath, updateTag } from "next/cache";
-import { checkImage } from "@/lib/uploads";
+import { getProductForEdit, type EditableProduct } from "@/lib/admin/catalog";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
+import { noteProblem } from "@/lib/monitor";
+import { missingPictures, removeUnusedPictures } from "@/lib/stored-media";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type { ProductInput };
-export type SaveState = { error?: string; savedId?: string };
+/** `product` is what is stored after the save, with the ids of new packages and pictures. */
+export type SaveState = { error?: string; savedId?: string; product?: EditableProduct };
 
 const friendly = (msg: string) =>
   msg.includes("products_slug_key")
@@ -19,59 +22,48 @@ const friendly = (msg: string) =>
         ? "You can't set opening stock. Ask someone with inventory access."
         : msg;
 
+/** Why these pictures can't be saved, or null. What the product already has may stay as it is. */
+async function pictureProblem(pictures: PictureInput[], before: string[]): Promise<string | null> {
+  const fresh = pictures.map((p) => p.storage_path).filter((path) => !before.includes(path));
+  if (!fresh.length) return null;
+  const missing = await missingPictures("product", fresh);
+  if (!missing.length) return null;
+  const n = pictures.findIndex((p) => p.storage_path === missing[0]) + 1;
+  return `Picture ${n} isn't in the shop's storage any more. Replace it or delete it, then save again.`;
+}
+
+/**
+ * Saves a product and answers with what is stored now. Everything in the database happens in one step, or not at all. Files
+ * of pictures that were deleted or replaced are removed afterwards, unless something else, such as an order, uses them.
+ */
 export async function saveProduct(input: ProductInput): Promise<SaveState> {
   await requirePermission("products.write");
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const { unused_files = [], text_style, ...p } = parsed.data;
   const db = await createSupabaseServerClient();
-  const { data, error } = await db.rpc("admin_save_product", { p: parsed.data });
+  let before: string[] = [];
+  if (p.images) {
+    try {
+      if (p.id) {
+        const { data } = await db.from("product_images").select("storage_path").eq("product_id", p.id).throwOnError();
+        before = data.map((i) => i.storage_path as string);
+      }
+      const problem = await pictureProblem(p.images, before);
+      if (problem) return { error: problem };
+    } catch (e) {
+      await noteProblem("media", "check product pictures", e);
+      return { error: "Nothing was saved: the pictures couldn't be checked. Try again in a minute." };
+    }
+  }
+  const { data, error } = await db.rpc("admin_save_product", {
+    p: { ...p, ...(text_style === undefined ? {} : { text_style: cleanStyles(text_style) }) },
+  });
   if (error) return { error: friendly(error.message) };
-  if (parsed.data.package_select !== undefined) {
-    const r = await db
-      .from("products")
-      .update({ package_select: parsed.data.package_select })
-      .eq("id", data as string);
-    if (r.error)
-      return { error: "Saved, but package selection could not be updated. Apply the latest database update." };
-  }
-  if (parsed.data.text_style !== undefined) {
-    const r = await db
-      .from("products")
-      .update({ text_style: cleanStyles(parsed.data.text_style) })
-      .eq("id", data as string);
-    if (r.error)
-      return { error: "Saved, but the text styling could not be updated. Apply the latest database update." };
-  }
-  if (parsed.data.status_line !== undefined || parsed.data.estimated_delivery_line !== undefined) {
-    // Blank clears the line (stored as NULL); the product page then hides it.
-    const r = await db
-      .from("products")
-      .update({
-        status_line: parsed.data.status_line?.trim() || null,
-        estimated_delivery_line: parsed.data.estimated_delivery_line?.trim() || null,
-      })
-      .eq("id", data as string);
-    if (r.error)
-      return {
-        error: "Saved, but the status and delivery lines could not be updated. Apply the latest database update.",
-      };
-  }
+  const savedId = data as string;
   updateTag(CATALOG_TAG);
-  return { savedId: data as string };
-}
-
-/** Uploads to the product-media bucket with the staff member's own session, so storage policies apply. */
-export async function uploadProductImage(form: FormData): Promise<{ path?: string; error?: string }> {
-  await requirePermission("products.write");
-  const img = await checkImage(form.get("file"));
-  if ("error" in img) return { error: img.error };
-  const path = `products/${crypto.randomUUID()}.${img.ext}`;
-  const db = await createSupabaseServerClient();
-  const { error } = await db.storage
-    .from("product-media")
-    .upload(path, img.file, { contentType: img.type, cacheControl: "31536000" });
-  if (error) return { error: "Upload failed. File storage may not be set up yet; you can paste an image URL instead." };
-  return { path };
+  await removeUnusedPictures("product", [...before, ...unused_files]);
+  return { savedId, product: (await getProductForEdit(savedId).catch(() => null)) ?? undefined };
 }
 
 /**
@@ -87,7 +79,7 @@ export async function deleteProduct(productId: string, confirm: string): Promise
   const { data: product } = await db.from("products").select("id, name").eq("id", productId).maybeSingle();
   if (!product) return { error: "This product no longer exists." };
   const { data: images } = await db.from("product_images").select("storage_path").eq("product_id", productId);
-  const paths = [...new Set((images ?? []).map((i) => i.storage_path as string))];
+  const paths = (images ?? []).map((i) => i.storage_path as string);
   const { error } = await db.from("products").delete().eq("id", productId);
   if (error) {
     return {
@@ -97,13 +89,8 @@ export async function deleteProduct(productId: string, confirm: string): Promise
           : "Couldn't delete the product.",
     };
   }
-  // Remove the image files only after the database delete worked, and never one another product still uses.
-  if (paths.length) {
-    const { data: still } = await db.from("product_images").select("storage_path").in("storage_path", paths);
-    const used = new Set((still ?? []).map((r) => r.storage_path as string));
-    const orphans = paths.filter((p) => !used.has(p));
-    if (orphans.length) await db.storage.from("product-media").remove(orphans);
-  }
+  // Only after the database delete worked. Files that another product or a past order shows stay.
+  await removeUnusedPictures("product", paths);
   updateTag(CATALOG_TAG);
   revalidatePath("/admin/products");
   return { ok: `Deleted "${product.name}". Past orders still show it.` };

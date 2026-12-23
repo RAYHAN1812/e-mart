@@ -40,11 +40,10 @@ test("a large phone photo uploads, smaller and without its hidden data", async (
   await page.goto("/admin/products/new");
   const photo = await phonePhoto(page);
   expect(photo.length).toBeGreaterThan(2 * 1024 * 1024);
-  const file = page.locator('input[type="file"]').first();
+  const file = page.getByLabel("Add pictures");
   const pictures = page.locator('img[src*="product-media"]');
   await file.setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: photo });
   await expect(pictures).toHaveCount(1, { timeout: 20_000 });
-  await expect(page.getByText("Upload image")).toBeVisible();
   const src = await pictures.first().getAttribute("src");
   const original = decodeURIComponent(src!.match(/url=([^&]+)/)?.[1] ?? src!);
   const stored = await (await page.request.get(original)).body();
@@ -58,13 +57,13 @@ test("a large phone photo uploads, smaller and without its hidden data", async (
   }, original);
   expect(width).toBe(2400);
 
-  // A file that isn't a picture, and a lost connection, both end with a message instead of a stuck button.
+  // A file that isn't a picture, and a lost connection, both end with a message and a way on.
   await file.setInputFiles({ name: "x.jpg", mimeType: "image/jpeg", buffer: Buffer.from("<script>alert(1)</script>") });
   await expect(page.getByText("Use a JPG, PNG, WebP or AVIF image.")).toBeVisible();
-  await page.route("**/admin/products/new", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
+  await page.route("**/admin/media", (r) => r.abort());
   await file.setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: photo });
   await expect(page.getByText("The picture couldn't be sent. Check your connection and try again.")).toBeVisible();
-  await expect(page.getByText("Upload image")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(2);
 });
 
 test("page scripts can't read the sign-in session, and an email link still signs in", async ({ page, context }) => {

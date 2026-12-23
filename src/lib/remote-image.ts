@@ -1,7 +1,7 @@
 import { lookup, type LookupAddress } from "node:dns";
 import { get, type RequestOptions } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
-import { checkImage, MAX_IMAGE_BYTES, tooBig } from "./uploads";
+import { checkImage, MAX_IMAGE_BYTES, tooBig, type CheckedImage } from "./uploads";
 
 const range = (family: "ipv4" | "ipv6", ...nets: [string, number][]) => {
   const list = new BlockList();
@@ -98,9 +98,7 @@ function assertPublic(u: URL) {
  * also after a redirect, may only go to a public address; at most 3 redirects, 4 MB, 8 seconds each. The bytes are
  * checked as a real image by checkImage before anything is saved.
  */
-export async function fetchRemoteImage(
-  raw: string,
-): Promise<{ file: File; type: string; ext: string } | { error: string }> {
+export async function fetchRemoteImage(raw: string): Promise<CheckedImage | { error: string }> {
   try {
     let url = new URL(raw.trim());
     for (let hop = 0; hop <= REDIRECTS; hop++) {

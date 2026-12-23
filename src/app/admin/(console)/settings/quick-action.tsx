@@ -1,10 +1,16 @@
 "use client";
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
-import { refreshStorefront, signOutOtherDevices, type SettingsState } from "./actions";
+import { tryAction } from "@/lib/try-action";
+import { deleteUnusedPictures, refreshStorefront, signOutOtherDevices, type SettingsState } from "./actions";
 import { checkTagManager } from "./tracking-actions";
 
-const ACTIONS = { refresh: refreshStorefront, signOut: signOutOtherDevices, checkTag: checkTagManager };
+const ACTIONS = {
+  refresh: refreshStorefront,
+  signOut: signOutOtherDevices,
+  checkTag: checkTagManager,
+  cleanPictures: deleteUnusedPictures,
+};
 
 /** A single button that does one thing and says how it went. */
 export function QuickAction({
@@ -16,7 +22,7 @@ export function QuickAction({
   label: string;
   question?: string;
 }) {
-  const [s, run, pending] = useActionState(async (): Promise<SettingsState> => ACTIONS[kind](), {});
+  const [s, run, pending] = useActionState((): Promise<SettingsState> => tryAction(ACTIONS[kind]()), {});
   return (
     <form
       action={run}

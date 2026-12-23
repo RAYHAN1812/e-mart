@@ -1,7 +1,7 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-export type ProblemKind = "page" | "order" | "courier" | "fraud_check" | "webhook";
+export type ProblemKind = "page" | "order" | "courier" | "fraud_check" | "webhook" | "media";
 
 /** An error in one line without anything personal or secret: no phone numbers, emails, keys, addresses of pages. */
 export function cleanMessage(error: unknown): string {

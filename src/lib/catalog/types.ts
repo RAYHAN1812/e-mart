@@ -77,7 +77,14 @@ export type ProductDetail = {
   category: Category;
   brand: { name: string; slug: string } | null;
   variants: ProductVariant[];
-  images: { storage_path: string; alt: string; width: number | null; height: number | null }[];
+  images: {
+    storage_path: string;
+    alt: string;
+    caption: string | null;
+    description: string | null;
+    width: number | null;
+    height: number | null;
+  }[];
   videos: { provider: string; url: string; title: string | null }[];
   specs: { group_name: string; label: string; value: string }[];
   flash: { variant_id: string; sale_price: Paisa; ends_at: string }[];

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { picturesSchema } from "@/lib/admin/product-validation";
 
 const packageSchema = z.object({
   label: z.string().trim().min(1, "Every package needs a label").max(80),
@@ -16,7 +17,9 @@ export const landingProductSchema = z
     description: z.string().trim().max(20000).default(""),
     category_id: z.string().uuid("Choose a category"),
     status: z.enum(["draft", "active"]),
-    images: z.array(z.string().trim().min(1).max(500)).max(10).default([]),
+    images: picturesSchema.default([]),
+    /** Files that were uploaded here but aren't used after all. */
+    unused_files: z.array(z.string().max(500)).max(200).default([]),
     track_stock: z.boolean().default(false),
     stock: z.coerce.number().int().min(0).max(1_000_000).default(0),
     packages: z.array(packageSchema).min(1, "Add at least one package or price").max(8),
