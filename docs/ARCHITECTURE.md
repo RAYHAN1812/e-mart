@@ -15,6 +15,15 @@ Browser ──► Vercel (Next.js 16, App Router, cache components)
    Couriers (Steadfast, Pathao) call our webhooks; we verify every call. Online payment is not built yet.
 ```
 
+## Many stores, one code base
+
+One repository, one Vercel project and one Supabase project **per store**. A store's name, contact details, colours, hidden
+categories, texts and every other setting are rows in its own database (`settings.brand` and the others); the code holds only
+neutral starting values (`src/config/brand.ts`) and `src/lib/repo-rules.test.ts` fails if a store's name or contact detail appears
+in `src`. Sessions are cookies named after each Supabase project, and every key is a per-project environment variable, so one
+store cannot sign in to or read another. Which database updates a store has had is recorded in its `schema_migrations`
+table. See [DEPLOYMENT.md](DEPLOYMENT.md) and [NEW_STORE.md](NEW_STORE.md).
+
 ## Layers
 
 - **Database is the source of truth for money and stock.** `compute_quote` prices a cart (database prices,
@@ -59,6 +68,6 @@ Browser ──► Vercel (Next.js 16, App Router, cache components)
 ## Other guides
 
 [Database](DATABASE_SCHEMA.md) · [Addresses](API.md) · [Couriers, history checks and tags](INTEGRATIONS.md) ·
-[Deploying and going back](DEPLOYMENT.md) · [Backup and recovery](BACKUP_AND_RECOVERY.md) ·
+[Deploying and going back](DEPLOYMENT.md) · [Another store](NEW_STORE.md) · [Backup and recovery](BACKUP_AND_RECOVERY.md) ·
 [Watching the shop](OPERATIONS.md) · [Customer data](PRIVACY_AND_DATA.md) · [Testing](TESTING.md) · [Speed](SPEED.md) ·
 [Load test](LOAD_TEST.md)

@@ -32,7 +32,8 @@ There is no staging copy with data. One needs a second Supabase project, which t
 
 ## Putting a change live
 
-Merging, running a database update and deploying each need the owner's yes.
+Merging, running a database update and deploying each need the owner's yes. For Sadid Mart, the one-time brand update in
+`supabase/data-updates` must run before the first deploy that has neutral defaults.
 
 1. The pull request is green: types, lint, formatting, unit tests, build, browser tests (checkout included), database tests, secret
    scan, database-update rules and `pnpm audit`. What each one covers: [TESTING.md](TESTING.md).
@@ -43,6 +44,24 @@ Merging, running a database update and deploying each need the owner's yes.
    The build reads the database; if it can't, it fails and the old version stays live.
 6. Check: `/api/health` is 200; home, one product, one landing page and the checkout open; the admin opens an order;
    Settings > Performance shows no new problem. Don't place a real order without the owner.
+
+## Several stores from one code base
+
+The code is shared; each store is its own Vercel project and its own Supabase project, with its own accounts, data and
+credentials. A store's name, contact details, colours, search wording, hidden categories and texts live in its own database
+(Admin > Settings), never in the code: a test fails if `src` names a store. Setting up another store:
+[NEW_STORE.md](NEW_STORE.md).
+
+- **Which updates has a store had?** `schema_migrations` records each update file by name and fingerprint (SHA-256 with LF line
+  endings, so text pasted from Windows matches). `scripts/release/apply-migrations.mjs` compares the files with that record.
+  The default is a **dry run** that changes nothing and lists what is pending. It stops, applying nothing, when a file was edited
+  after use, an applied file is gone, a name appears twice, or a new file sorts before one already applied.
+- **Applying** needs `--apply --i-have-approval` and `DATABASE_URL` of that one store, from your own computer. It runs each
+  file in its own transaction and records it. It is never run by CI or by a deploy.
+- **A store set up before tracking** (Sadid Mart): run `20261230000100_schema_migrations.sql` once in the SQL editor, then
+  `apply-migrations.mjs --baseline <last update it has>` as a dry run, check the list, then add `--apply --i-have-approval`.
+- **Release order for any store:** back up, database updates, merge, deploy by hand, check. A staging store comes first
+  (its `SITE_INDEXABLE=false` keeps search engines out).
 
 ## Database updates
 
