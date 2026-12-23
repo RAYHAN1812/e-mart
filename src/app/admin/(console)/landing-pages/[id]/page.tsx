@@ -13,6 +13,7 @@ import { fillPackPrices } from "@/lib/landing/packs";
 import { landingVariants } from "@/lib/landing/prices";
 import { rowToForm, type LandingFormValue, type StoredPage } from "@/lib/landing/form-value";
 import { currentTimeMs } from "@/lib/landing/layout";
+import { deliveryFees } from "@/lib/checkout/server";
 import { getCategoryOptions } from "@/lib/admin/catalog";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { duplicateLandingPage } from "../actions";
@@ -89,9 +90,10 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
   const { id } = await params;
   const sp = await searchParams;
   const db = await createSupabaseServerClient();
-  const [brand, categories, { data: productRows }] = await Promise.all([
+  const [brand, categories, fees, { data: productRows }] = await Promise.all([
     getBrand(),
     getCategoryOptions(),
+    deliveryFees(),
     db
       .from("products")
       .select(
@@ -194,6 +196,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
         brandPhone={brand.contact.phone}
         logo={<BrandLogo brand={brand} className="[&_img]:size-8 [&_span]:text-xl" />}
         page={page}
+        fees={fees}
         fontClassName={fontClasses(TYPO_FONT_IDS)}
       />
 

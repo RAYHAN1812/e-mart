@@ -37,7 +37,7 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   await page.goto("/checkout");
   await page.locator("#co-name").fill("Tracking Person");
   await page.locator("#co-phone").fill(phone);
-  await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
+  await page.getByRole("radio", { name: /ঢাকার ভিতরে/ }).check();
   await page.locator("#co-address").fill("Secret House 77, Dhanmondi");
   await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
   const begin = await eventNamed(page, "begin_checkout");

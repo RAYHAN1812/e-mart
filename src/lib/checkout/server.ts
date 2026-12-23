@@ -72,6 +72,16 @@ export async function enabledPaymentMethods() {
   return (await paymentSettings()).methods;
 }
 
+/** The landing page behind a checkout, kept by id because staff can change its address later. */
+async function landingPageOf(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  source: string | undefined,
+): Promise<{ landing_page_id?: string }> {
+  if (!source?.startsWith("landing:")) return {};
+  const { data } = await admin.from("landing_pages").select("id").eq("slug", source.slice(8)).maybeSingle();
+  return data ? { landing_page_id: data.id as string } : {};
+}
+
 /** The order already created for this checkout attempt, if any. */
 async function orderForCheckout(
   admin: ReturnType<typeof createSupabaseAdminClient>,
@@ -171,6 +181,7 @@ export async function placeOrder(
   const attribution: Record<string, string> = { ...(v.attribution ?? {}), checkout_key: v.checkoutKey };
   if (v.draftKey) attribution.draft_key = v.draftKey;
   if (v.source) attribution.source = v.source;
+  Object.assign(attribution, await landingPageOf(admin, v.source));
 
   const { data, error } = await admin.rpc("place_order", {
     p: {
@@ -254,7 +265,7 @@ async function holdCheckout(
     note: v.note ?? null,
     items: v.items,
     subtotal: quote.subtotal,
-    attribution: v.attribution ?? {},
+    attribution: { ...(v.attribution ?? {}), ...(await landingPageOf(admin, v.source)) },
     status: "held",
     checkout_key: v.checkoutKey,
     payment_method: v.payment,
@@ -334,7 +345,7 @@ export async function saveDraft(raw: unknown): Promise<boolean> {
     items: v.items,
     subtotal: quote?.subtotal ?? 0,
     quote,
-    attribution: { ...(v.attribution ?? {}), _at: String(at) },
+    attribution: { ...(v.attribution ?? {}), ...(await landingPageOf(admin, v.source)), _at: String(at) },
   };
   // Only ever changes an open draft: the checkout may have been submitted while the total was being worked out.
   // Two saves can cross on the way, so an older one never replaces a newer one.
@@ -377,7 +388,7 @@ export async function deliveryFees(): Promise<DeliveryFees | undefined> {
   return {
     inside: inside?.base_fee ?? null,
     outside: outside?.base_fee ?? null,
-    insideName: areaName(inside?.name, "Inside Dhaka city", "ঢাকার ভেতরে"),
+    insideName: areaName(inside?.name, "Inside Dhaka city", "ঢাকার ভিতরে"),
     outsideName: areaName(outside?.name, "Outside Dhaka", "ঢাকার বাইরে"),
   };
 }

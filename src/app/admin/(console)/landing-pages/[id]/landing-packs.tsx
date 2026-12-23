@@ -15,21 +15,25 @@ import type { PreviewProduct } from "./live-preview";
 type Pricing = LandingConfig["pricing"];
 
 /** An amount in taka. It keeps what was typed; an empty or wrong amount counts as not filled in. */
-function Money({
+export function Money({
   label,
   hint,
   value,
   disabled,
+  zero = false,
   onChange,
 }: {
   label: string;
   hint?: string;
+  /** 0 is an amount too: free. */
+  zero?: boolean;
   value: number | null;
   disabled: boolean;
   onChange: (paisa: number | null) => void;
 }) {
   const [text, setText] = useState(paisaToTaka(value));
-  const wrong = text.trim() !== "" && !takaToPaisa(text);
+  const amount = (t: string) => (zero ? takaToPaisa(t) : takaToPaisa(t) || null);
+  const wrong = text.trim() !== "" && amount(text) === null;
   return (
     <label className="grid content-start gap-1 text-xs font-medium">
       {label}
@@ -40,7 +44,7 @@ function Money({
         aria-invalid={wrong}
         onChange={(e) => {
           setText(e.target.value);
-          onChange(takaToPaisa(e.target.value) || null);
+          onChange(amount(e.target.value));
         }}
       />
       {wrong ? (
@@ -57,9 +61,12 @@ export function LandingPacksEditor({
   pricing,
   product,
   canWrite,
+  allFree,
   onChange,
 }: {
   pricing: Pricing;
+  /** This page delivers for free everywhere. */
+  allFree: boolean;
   product: PreviewProduct | null;
   canWrite: boolean;
   onChange: (patch: Partial<Pricing>) => void;
@@ -98,6 +105,7 @@ export function LandingPacksEditor({
 
   /** The same rule as checkout: this option is free to deliver, or enough pieces of the product are. */
   const deliveryIsFree = (t: PricingTier) => {
+    if (allFree) return true;
     const v = packVariant(t, product?.variants ?? []);
     const from = v?.free_delivery ? 1 : product?.free_delivery_min_qty;
     return Boolean(from && t.quantity && t.quantity >= from);
@@ -299,7 +307,7 @@ export function LandingPacksEditor({
                   <span className="text-muted-foreground">
                     {deliveryIsFree(t)
                       ? "Delivery is free: the page says so"
-                      : "Delivery is charged (free delivery is set in the product)"}
+                      : "Delivery is charged (see Delivery below)"}
                   </span>
                   {t.price && t.quantity && t.quantity > 1 ? (
                     <span className="text-muted-foreground">{formatBDT(Math.floor(t.price / t.quantity))} a piece</span>

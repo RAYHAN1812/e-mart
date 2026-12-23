@@ -73,7 +73,7 @@ async function checkout(browser: Browser, phone: string, clicks = 1) {
   await page.goto("/checkout");
   await page.locator("#co-name").fill("Verify Customer");
   await page.locator("#co-phone").fill(phone);
-  await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
+  await page.getByRole("radio", { name: /ঢাকার ভিতরে/ }).check();
   await page.locator("#co-address").fill("House 10, Road 5, Dhanmondi");
   const button = page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ });
   await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
@@ -188,7 +188,7 @@ test("rapid taps make one record, and shoppers never see scores", async ({ brows
   await a.goto("/checkout");
   await a.locator("#co-name").fill("Verify Customer");
   await a.locator("#co-phone").fill(phoneFor("300", "6"));
-  await a.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
+  await a.getByRole("radio", { name: /ঢাকার ভিতরে/ }).check();
   await a.locator("#co-address").fill("House 10, Road 5, Dhanmondi");
   await expect(a.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
   await a.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();

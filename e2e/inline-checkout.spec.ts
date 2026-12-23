@@ -38,13 +38,14 @@ async function success(page: Page, phone: string) {
   await expect(page.locator("form").filter({ has: page.getByLabel(/আপনার নাম/) })).toHaveCount(0);
   return order;
 }
-const purchases = (page: Page) =>
+const count = (page: Page, event: string) =>
   page.evaluate(
-    () =>
-      ((window as unknown as { dataLayer?: { event?: string }[] }).dataLayer ?? []).filter(
-        (e) => e.event === "purchase",
-      ).length,
+    (name) =>
+      ((window as unknown as { dataLayer?: { event?: string }[] }).dataLayer ?? []).filter((e) => e.event === name)
+        .length,
+    event,
   );
+const purchases = (page: Page) => count(page, "purchase");
 
 test("product page: the form opens under the buttons, and the order is confirmed on the same page", async ({
   page,
@@ -158,6 +159,12 @@ test("landing page of a product made in the editor: pack, order and thank-you on
         .fill(price);
     }
 
+    await page.getByLabel("Use own delivery charges on this page").check();
+    await page.getByLabel(/^Inside Dhaka/).fill("0");
+    await page.getByLabel(/^Outside Dhaka/).fill("55");
+    await page.getByLabel(/^Text when delivery is free/).fill("E2E free");
+    await page.getByLabel(/^Delivery text under/).fill("E2E delivery words");
+
     // Saved is not published: staff read that in words, and visitors get nothing yet.
     await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/landing-pages\/[0-9a-f-]{36}/);
@@ -165,7 +172,7 @@ test("landing page of a product made in the editor: pack, order and thank-you on
     await expect(page.getByText("Your changes are saved, but this page is not online yet.")).toBeVisible();
     expect((await page.request.get(`/lp/${slug}`)).status()).toBe(404);
     await page.getByRole("button", { name: "Publish", exact: true }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Visitors see it now" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Visitors see it now" })).toBeVisible({ timeout: 15_000 });
     // A missing address is remembered for five seconds.
     await expect
       .poll(async () => (await page.request.get(`/lp/${slug}`)).status(), { timeout: 10_000, intervals: [1000] })
@@ -178,6 +185,11 @@ test("landing page of a product made in the editor: pack, order and thank-you on
       const url = guest.url();
       const form = guest.locator("#order");
       await expect(guest.locator("#order")).toHaveCount(1);
+      // Looking at the page is not a checkout yet.
+      await expect.poll(() => count(guest, "view_landing_page")).toBe(1);
+      expect(await count(guest, "view_item")).toBe(1);
+      await expect(form.locator("dl")).toBeVisible();
+      expect(await count(guest, "begin_checkout")).toBe(0);
       await form.getByRole("button", { name: /E2E three/ }).click();
       await guest.evaluate(() => window.scrollTo(0, 0));
       await guest.locator('a[href="#order"]').filter({ visible: true }).first().click();
@@ -186,6 +198,19 @@ test("landing page of a product made in the editor: pack, order and thank-you on
       expect(guest.url()).toBe(url);
       await expect(form.getByRole("heading", { name: "চেকআউট" })).toHaveCount(1);
       await expect(form.getByRole("button", { name: /E2E three/ })).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(() => count(guest, "begin_checkout")).toBe(1);
+      expect(await count(guest, "select_item")).toBe(1);
+      for (const text of ["অর্ডার সারাংশ", "E2E delivery words"]) await expect(form.getByText(text)).toBeVisible();
+      // The page's own charges: free inside Dhaka in staff's words, ৳55 elsewhere.
+      await form.getByRole("radio", { name: /ঢাকার ভিতরে.*E2E free/ }).check();
+      await expect(form.locator("dl")).toContainText("E2E free");
+      await expect(confirm(form)).toContainText("৳1,350");
+      // Wrong and missing details are named in Bangla and nothing is sent.
+      await form.locator("#co-phone").fill("0171");
+      await confirm(form).click();
+      for (const text of ["আপনার নাম লিখুন", /সঠিক মোবাইল নম্বর দিন/, "আপনার সম্পূর্ণ ঠিকানা লিখুন"])
+        await expect(form.getByText(text)).toBeVisible();
+      await form.getByLabel("ডেলিভারি নোট (ঐচ্ছিক)").fill("E2E call first");
       const phone = newPhone(width > 1000 ? "019" : "016");
       await fill(form, "co", phone);
       // A refresh loses neither the pack nor what was typed.
@@ -194,6 +219,16 @@ test("landing page of a product made in the editor: pack, order and thank-you on
       await expect(form.locator("#co-address")).toHaveValue("House 7, Road 8, Rajshahi");
       await expect(form.getByRole("button", { name: /E2E three/ })).toHaveAttribute("aria-pressed", "true");
       await expect(form.locator("dl")).toContainText("৳1,350");
+      await expect(form.locator("dl")).toContainText("৳55");
+      await expect(form.locator("#co-note")).toHaveValue("E2E call first");
+      // Left like this it is an unfinished checkout of this page, not an order.
+      const [unfinished] = await query(
+        "select status, note, attribution->>'landing_page_id' page from public.checkout_drafts where phone = $1",
+        [phone],
+      );
+      expect(unfinished).toEqual({ status: "open", note: "E2E call first", page: editor.split("/").pop() });
+      expect(await orders(phone)).toHaveLength(0);
+      expect(await purchases(guest)).toBe(0);
       await expect(form.locator("[aria-busy=true]")).toHaveCount(0);
       await confirm(form).click();
       const order = await success(guest, phone);
@@ -203,6 +238,8 @@ test("landing page of a product made in the editor: pack, order and thank-you on
         title: "E2E three",
         quantity: 3,
         subtotal: 135_000,
+        fee: 5_500,
+        total: 140_500,
         source: `landing:${slug}`,
       });
       expect(await drafts(phone)).toEqual([{ status: "converted", source: `landing:${slug}`, order_id: order.id }]);

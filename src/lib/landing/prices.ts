@@ -1,4 +1,5 @@
-import type { LandingConfig } from "./config";
+import type { DeliveryFees } from "@/lib/checkout/types";
+import type { LandingConfig, LandingDelivery } from "./config";
 import { campaignOpen } from "./layout";
 import { MIN_PERCENT_OF_STORE_PRICE } from "./offer-guard";
 
@@ -58,5 +59,18 @@ export function landingVariants(
     };
   });
 }
+
+/** The charges beside the two delivery choices: the page's own where it has them. A closed area stays closed. */
+export function landingFees(fees: DeliveryFees | undefined, d: LandingDelivery): DeliveryFees | undefined {
+  if (!fees || !d.custom) return fees;
+  return {
+    ...fees,
+    inside: fees.inside === null ? null : (d.inside ?? fees.inside),
+    outside: fees.outside === null ? null : (d.outside ?? fees.outside),
+  };
+}
+
+/** Delivery costs nothing on this page, wherever the parcel goes. */
+export const alwaysFree = (d: LandingDelivery) => d.custom && d.inside === 0 && d.outside === 0;
 
 export const headlineVariant = (list: LandingVariant[]) => list.find((v) => v.available > 0) ?? list[0];

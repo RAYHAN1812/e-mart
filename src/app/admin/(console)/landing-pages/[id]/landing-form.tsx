@@ -23,6 +23,7 @@ import {
   Tag,
   Video,
   Trash2,
+  Truck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
@@ -73,6 +74,7 @@ import { LandingCampaignEditor } from "./landing-campaign";
 import { LandingHistory, type LandingVersion } from "./landing-history";
 import { LandingLayoutEditor } from "./landing-layout";
 import { LandingOffersEditor } from "./landing-offers";
+import { LandingDeliveryEditor } from "./landing-delivery";
 import { LandingPacksEditor } from "./landing-packs";
 import { LandingReviewsEditor } from "./landing-reviews";
 import { LandingTypographyEditor, TextStyle, withStyle } from "./landing-typography";
@@ -80,6 +82,9 @@ import { LandingLivePreview, type PreviewProduct } from "./live-preview";
 import { PanelActions, PanelContext } from "./panel-actions";
 import { OptionalColor, RichField, SectionLook } from "./section-options";
 import { ShowcasePictures } from "./showcase-pictures";
+
+import type { DeliveryFees } from "@/lib/checkout/types";
+import { alwaysFree } from "@/lib/landing/prices";
 
 type Builtin = (typeof BUILTIN_SECTIONS)[number];
 
@@ -95,6 +100,16 @@ const slugify = (s: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
+
+/** Asks for the page as a visitor would, without the staff sign-in. A new address can take a few seconds to be known. */
+async function opensForVisitors(slug: string) {
+  for (let i = 0; i < 5; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 2000));
+    const res = await fetch(`/lp/${slug}`, { cache: "no-store", credentials: "omit" }).catch(() => null);
+    if (res?.ok && (await res.text()).includes("lp-root")) return true;
+  }
+  return false;
+}
 
 const SHAPES = [
   [
@@ -166,6 +181,7 @@ export function LandingForm({
   logo,
   page,
   fontClassName = "",
+  fees,
 }: {
   initial: LandingFormValue;
   products: PreviewProduct[];
@@ -177,6 +193,8 @@ export function LandingForm({
   /** What is stored now. Updated by the server after every action. */
   page: { published: boolean; draftAt: string | null; liveSlug: string; versions: LandingVersion[] };
   fontClassName?: string;
+  /** What the shop charges for delivery now. */
+  fees?: DeliveryFees;
 }) {
   const router = useRouter();
   const [pending, startSave] = useTransition();
@@ -426,9 +444,20 @@ export function LandingForm({
       const r = dirty || !form.id ? await store(false) : { id: form.id, draftAt };
       if (!r) return;
       const res = await publishLandingPage(r.id, r.draftAt);
-      setMessage(res);
-      if (!res.error) setDraftAt(null);
+      if (res.error) {
+        setMessage(res);
+        return done(r.id);
+      }
+      const checking = { ok: "Published. Checking that visitors can open it…" };
+      setDraftAt(null);
+      setMessage(checking);
       done(r.id);
+      // Not waited for, so the editor can be used meanwhile. The last word is only said once the page really opened.
+      void opensForVisitors(res.slug!).then((opened) => {
+        const error = `It was published, but /lp/${res.slug} did not open when it was checked. Open the link yourself before you share it.`;
+        setMessage((m) => (m !== checking ? m : opened ? res : { error }));
+        if (!opened) showToast({ title: error }, 15000);
+      });
     });
   };
 
@@ -495,7 +524,7 @@ export function LandingForm({
                 page.published ? "bg-emerald-100 text-emerald-800" : "bg-secondary text-muted-foreground",
               )}
             >
-              {page.published ? "Online" : "Offline"}
+              {page.published ? "Published" : page.versions.length ? "Offline" : "Draft"}
             </span>
             {dirty ? (
               <span
@@ -1453,7 +1482,23 @@ export function LandingForm({
                 pricing={form.config.pricing}
                 product={selectedProduct}
                 canWrite={canWrite}
+                allFree={alwaysFree(form.config.delivery)}
                 onChange={(patch) => updateCfg("pricing", patch)}
+              />
+            </SectionCard>
+
+            <SectionCard
+              icon={Truck}
+              title="Delivery"
+              subtitle="Delivery charges and texts of this page only. The shop's own charges are not changed"
+              action={<PanelActions name="Delivery" preview="#order" />}
+            >
+              <LandingDeliveryEditor
+                key={round}
+                delivery={form.config.delivery}
+                fees={fees}
+                canWrite={canWrite}
+                onChange={(patch) => updateCfg("delivery", patch)}
               />
             </SectionCard>
 
@@ -2018,6 +2063,7 @@ export function LandingForm({
               brandPhone={brandPhone}
               logo={logo}
               fontClassName={fontClassName}
+              fees={fees}
             />
           </aside>
         </div>

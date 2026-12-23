@@ -4,11 +4,12 @@ import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useR
 import { createPortal } from "react-dom";
 import { LandingOrder } from "@/components/landing/landing-order";
 import { LandingView } from "@/components/landing/landing-view";
+import type { DeliveryFees } from "@/lib/checkout/types";
 import type { ProductCardRow } from "@/lib/catalog/types";
 import type { LandingConfig } from "@/lib/landing/config";
 import type { LandingFormValue } from "@/lib/landing/form-value";
 import { currentTimeMs, resolveLayout } from "@/lib/landing/layout";
-import { headlineVariant, landingVariants } from "@/lib/landing/prices";
+import { alwaysFree, headlineVariant, landingFees, landingVariants } from "@/lib/landing/prices";
 import { cn } from "@/lib/utils";
 import { headlinePackPrice, shownPacks } from "@/lib/landing/packs";
 import { previewBlockProducts, previewProduct, type PreviewProductDetail } from "../actions";
@@ -85,6 +86,7 @@ export function LandingLivePreview({
   brandPhone,
   logo,
   fontClassName = "",
+  fees,
 }: {
   form: LandingFormValue;
   product: PreviewProduct | null;
@@ -93,6 +95,7 @@ export function LandingLivePreview({
   logo: ReactNode;
   /** Font variable classes for every landing font, so a chosen font shows before saving. */
   fontClassName?: string;
+  fees?: DeliveryFees;
 }) {
   const [screen, setScreen] = useState<keyof typeof SCREENS>("mobile");
   const [everything, setEverything] = useState(false);
@@ -160,7 +163,7 @@ export function LandingLivePreview({
     name,
     undefined,
     undefined,
-    product?.free_delivery_min_qty,
+    alwaysFree(cfg.delivery) ? 1 : product?.free_delivery_min_qty,
   );
   const first = headlineVariant(variants);
 
@@ -261,6 +264,8 @@ export function LandingLivePreview({
                         ctaBgColor={cfg.theme.cta_bg_color}
                         ctaTextColor={cfg.theme.cta_text_color}
                         priceNote={cfg.sections.price_note}
+                        fees={landingFees(fees, cfg.delivery)}
+                        delivery={cfg.delivery}
                         preview
                       />
                     ) : (

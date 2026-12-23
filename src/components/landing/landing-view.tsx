@@ -109,10 +109,10 @@ export function LandingView({
   const callPhone = cfg.header.call_phone || phone;
 
   const pictures = cfg.showcase.images.length
-    ? cfg.showcase.images.map((i) => ({ url: mediaUrl(i.path, "site-media"), alt: i.alt }))
-    : product.images.slice(0, 8).map((i) => ({ url: mediaUrl(i.storage_path), alt: i.alt }));
+    ? cfg.showcase.images.map((i) => ({ url: mediaUrl(i.path, "site-media"), alt: i.alt, caption: i.alt }))
+    : product.images.slice(0, 8).map((i) => ({ url: mediaUrl(i.storage_path), alt: i.alt, caption: "" }));
   const showcase = pictures.flatMap((i): ShowcaseMediaItem[] =>
-    i.url ? [{ url: i.url, alt: i.alt || productName }] : [],
+    i.url ? [{ url: i.url, alt: i.alt || productName, caption: i.caption }] : [],
   );
 
   // The offer text and the page countdown belong to the campaign, like the landing prices.

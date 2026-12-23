@@ -429,6 +429,29 @@ const HERO_EXTRAS = {
   text_styles: {},
 };
 
+const deliveryCharge = z.number().int().min(0).max(1_000_000, "A delivery charge can be ৳10,000 at most").nullable();
+
+/** Delivery on this page. The database reads the same values from the published page (`quote_internal`). */
+const deliverySchema = z.object({
+  /** false: the shop's own charges apply. */
+  custom: z.boolean().default(false),
+  /** In paisa; 0 is free, null keeps the shop's charge for that area. */
+  inside: deliveryCharge.default(null),
+  outside: deliveryCharge.default(null),
+  /** Shown where delivery costs nothing. Empty: nothing is shown. */
+  free_text: z.string().trim().max(60).default("ফ্রি ডেলিভারি"),
+  /** Optional line under the delivery choices. */
+  note: z.string().trim().max(200).default(""),
+});
+export type LandingDelivery = z.infer<typeof deliverySchema>;
+export const DEFAULT_DELIVERY: LandingDelivery = {
+  custom: false,
+  inside: null,
+  outside: null,
+  free_text: "ফ্রি ডেলিভারি",
+  note: "",
+};
+
 export const landingConfigSchema = z.object({
   /**
    * true: a blank text is not shown. Pages saved before this rule showed a standard wording for some blanks;
@@ -558,6 +581,7 @@ export const landingConfigSchema = z.object({
       section_title: "প্যাকেজ নির্বাচন করুন",
       tiers: [],
     }),
+  delivery: deliverySchema.default(DEFAULT_DELIVERY),
   theme: themeSchema.default(DEFAULT_THEME),
   footer: z
     .object({
@@ -678,6 +702,7 @@ export function defaultLandingConfig(): LandingConfig {
       section_title: "প্যাকেজ নির্বাচন করুন",
       tiers: [],
     },
+    delivery: { ...DEFAULT_DELIVERY },
     theme: { ...DEFAULT_THEME },
     footer: {
       show: true,
@@ -766,6 +791,7 @@ export function normalizeLandingConfig(
       ...base.pricing,
       ...(isObj(obj.pricing) ? obj.pricing : {}),
     },
+    delivery: cleanDelivery(obj.delivery),
     theme: {
       ...base.theme,
       ...(isObj(obj.theme) ? obj.theme : {}),
@@ -829,6 +855,12 @@ function cleanCampaign(raw: unknown): LandingConfig["campaign"] {
   if (!isObj(raw)) return { name: "", starts_at: "", ends_at: "" };
   const r = campaignSchema.safeParse(raw);
   return r.success ? r.data : { name: "", starts_at: "", ends_at: "2000-01-01T00:00" };
+}
+
+/** An unreadable charge falls back to the shop's own, which is also what checkout does with it. */
+function cleanDelivery(raw: unknown): LandingDelivery {
+  const r = deliverySchema.safeParse({ ...DEFAULT_DELIVERY, ...(isObj(raw) ? raw : {}) });
+  return r.success ? r.data : { ...DEFAULT_DELIVERY };
 }
 
 function cleanTypography(raw: unknown): Record<string, ElementStyle> {

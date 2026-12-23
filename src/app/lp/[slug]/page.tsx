@@ -13,9 +13,10 @@ import { deliveryFees, enabledPaymentMethods } from "@/lib/checkout/server";
 import { publicEnv } from "@/lib/env";
 import { currentTimeMs, nextChange, resolveLayout, sectionLive } from "@/lib/landing/layout";
 import { headlinePackPrice, shownPacks } from "@/lib/landing/packs";
-import { headlineVariant, landingVariants } from "@/lib/landing/prices";
+import { alwaysFree, headlineVariant, landingFees, landingVariants } from "@/lib/landing/prices";
 import { getLandingPage, getLandingPagePreview, landingBlocks, variantCosts } from "@/lib/landing/queries";
 import { stripRichText } from "@/lib/landing/rich-text";
+import { getTrackingIds, trackId } from "@/lib/catalog/tracking-ids";
 import { landingFontIds } from "@/lib/landing/typography";
 import { mediaUrl } from "@/lib/media";
 
@@ -65,11 +66,12 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
   const lp = preview ? await getLandingPagePreview(slug) : await getLandingPage(slug);
   if (!lp?.product || lp.product.status !== "active") notFound();
 
-  const [product, brand, methods, fees] = await Promise.all([
+  const [product, brand, methods, fees, trackingIds] = await Promise.all([
     getProductBySlug(lp.product.slug),
     getBrand(),
     enabledPaymentMethods(),
     deliveryFees(),
+    getTrackingIds().catch((): Record<string, string> => ({})),
   ]);
   if (!product) notFound();
 
@@ -94,7 +96,7 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
     productName,
     flash,
     new Map(costs),
-    product.free_delivery_min_qty,
+    alwaysFree(cfg.delivery) ? 1 : product.free_delivery_min_qty,
   );
   const headline = headlineVariant(variants);
   const headlinePrice =
@@ -151,7 +153,9 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
           <LandingOrder
             variants={variants}
             methods={methods}
-            fees={fees}
+            fees={landingFees(fees, cfg.delivery)}
+            delivery={cfg.delivery}
+            product={{ id: trackId(trackingIds, product.id), name: product.name, category: product.category.name }}
             slug={lp.slug}
             pricingMode={cfg.pricing.mode}
             pricingTitle={cfg.pricing.section_title}

@@ -17,7 +17,7 @@ import {
   type CheckoutDraft,
 } from "@/lib/stores/checkout-memory";
 import { cn } from "@/lib/utils";
-import type { DeliveryFees } from "@/lib/checkout/types";
+import type { DeliveryFees, LandingDeliveryTexts } from "@/lib/checkout/types";
 import { AddressFields, simpleValues, type AddressValue } from "./address-fields";
 import { OrderSuccess, type Placed } from "./order-success";
 import { OrderSummary } from "./order-summary";
@@ -68,6 +68,8 @@ export function CheckoutForm({
   summaryPosition = "side",
   stayOnPage = false,
   idPrefix = "co",
+  landing,
+  started = true,
 }: {
   items: Item[];
   methods: Record<string, boolean>;
@@ -85,6 +87,10 @@ export function CheckoutForm({
   stayOnPage?: boolean;
   /** Keeps the fields of two forms on one page apart. */
   idPrefix?: string;
+  /** The form of a landing page: with a delivery note, and the page's own words about delivery. */
+  landing?: LandingDeliveryTexts;
+  /** false while the form only stands on the page and the shopper has not turned to it: no checkout is counted yet. */
+  started?: boolean;
 }) {
   const router = useRouter();
   const uiText = useUiText();
@@ -171,12 +177,13 @@ export function CheckoutForm({
     trackedRef.current = tracked;
   }, [tracked]);
   useEffect(() => {
-    if (tracked.length && !quote?.errors.length) track("begin_checkout", tracked, { key: `begin_checkout:${source}` });
-  }, [tracked, quote, source]);
+    if (started && tracked.length && !quote?.errors.length)
+      track("begin_checkout", tracked, { key: `begin_checkout:${source}` });
+  }, [tracked, quote, source, started]);
   useEffect(() => {
-    if (tracked.length && quote?.zone && address.district)
+    if (started && tracked.length && quote?.zone && address.district)
       track("add_shipping_info", tracked, { key: `add_shipping_info:${source}` });
-  }, [tracked, quote, address.district, source]);
+  }, [tracked, quote, address.district, source, started]);
   const removeLine = onRemove
     ? (variantId: string) => {
         const gone = quote?.lines.find((l) => l.variant_id === variantId);
@@ -380,7 +387,7 @@ export function CheckoutForm({
 
   const summary = (
     <div className="rounded-lg border bg-card p-4">
-      <h2 className="mb-4 font-sans text-xl font-bold">অর্ডারের সারসংক্ষেপ</h2>
+      <h2 className="mb-4 font-sans text-xl font-bold">{landing ? "অর্ডার সারাংশ" : "অর্ডারের সারসংক্ষেপ"}</h2>
       <OrderSummary
         quote={quote}
         items={items}
@@ -389,6 +396,7 @@ export function CheckoutForm({
         onQuantity={onQuantity}
         onRemove={removeLine}
         deliveryTime={uiText.deliveryTime}
+        freeText={landing?.freeText}
       />
     </div>
   );
@@ -465,7 +473,23 @@ export function CheckoutForm({
             simple
             idPrefix={idPrefix}
             fees={fees ? (liveFees ?? fees) : undefined}
+            landing={landing}
           />
+          {landing ? (
+            <div>
+              <Label htmlFor={`${idPrefix}-note`} className="text-base font-semibold">
+                ডেলিভারি নোট (ঐচ্ছিক)
+              </Label>
+              <textarea
+                id={`${idPrefix}-note`}
+                className="flex min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40 md:text-sm"
+                placeholder="ডেলিভারি নিয়ে কোনো নির্দেশনা থাকলে লিখুন"
+                value={contact.note}
+                maxLength={500}
+                onChange={(e) => setContact({ ...contact, note: e.target.value })}
+              />
+            </div>
+          ) : null}
         </section>
 
         {summaryPosition === "inline" ? summary : null}

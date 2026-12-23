@@ -13,6 +13,8 @@ export type TrackedItem = {
 };
 
 export type TrackEvent =
+  | "view_landing_page"
+  | "select_item"
   | "view_item"
   | "view_item_list"
   | "add_to_cart"

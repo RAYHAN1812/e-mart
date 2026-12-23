@@ -4,7 +4,7 @@ import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { dhakaAreas, divisions } from "@/lib/bd-locations";
 import { bnPlace } from "@/lib/bd-locations-bn";
-import type { DeliveryFees } from "@/lib/checkout/types";
+import type { DeliveryFees, LandingDeliveryTexts } from "@/lib/checkout/types";
 import { formatBDT } from "@/lib/money";
 
 export type AddressValue = { division: string; district: string; area: string; address: string };
@@ -44,6 +44,7 @@ export function AddressFields({
   idPrefix = "co",
   fees,
   simple = false,
+  landing,
 }: {
   value: AddressValue;
   onChange: (next: AddressValue) => void;
@@ -53,6 +54,8 @@ export function AddressFields({
   fees?: DeliveryFees;
   /** Checkout: only the two delivery-area choices and the full address, no division, district or area fields. */
   simple?: boolean;
+  /** An order form on a landing page, with that page's delivery texts. */
+  landing?: LandingDeliveryTexts;
 }) {
   const [scope, setScope] = useState<Scope>(() => (simple ? simpleScope(value) : scopeOf(value)));
   const division = divisions.find((d) => d.value === value.division);
@@ -83,9 +86,11 @@ export function AddressFields({
   });
   const scopeOnly = simple || (fees && !scope);
   const outsideChoice = ["outside", fees?.outsideName ?? "ঢাকার বাইরে", fees?.outside] as const;
-  const insideChoice = ["inside", fees?.insideName ?? "ঢাকার ভেতরে", fees?.inside] as const;
+  const insideChoice = ["inside", fees?.insideName ?? "ঢাকার ভিতরে", fees?.inside] as const;
   // An area without a charge is one the shop has switched off.
-  const choices = (simple ? [outsideChoice, insideChoice] : [insideChoice, outsideChoice]).filter((c) => c[2] !== null);
+  const choices = (simple && !landing ? [outsideChoice, insideChoice] : [insideChoice, outsideChoice]).filter(
+    (c) => c[2] !== null,
+  );
   const scopeRadios =
     fees || simple ? (
       <fieldset className="sm:col-span-3">
@@ -112,11 +117,14 @@ export function AddressFields({
               />
               <span className="flex-1 font-bold">{label}</span>
               {typeof fee === "number" ? (
-                <span className="tabular font-bold text-primary">{fee ? formatBDT(fee) : "ফ্রি"}</span>
+                <span className="tabular font-bold text-primary">
+                  {fee ? formatBDT(fee) : (landing?.freeText ?? "ফ্রি")}
+                </span>
               ) : null}
             </label>
           ))}
         </div>
+        {landing?.note ? <p className="mt-2 text-sm text-muted-foreground">{landing.note}</p> : null}
         {err("district")}
       </fieldset>
     ) : null;
