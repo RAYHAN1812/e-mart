@@ -16,7 +16,7 @@ import { getQuote } from "@/lib/checkout/server";
 import type { Quote } from "@/lib/checkout/types";
 import { formatBDT } from "@/lib/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { draftStatus, riskStatuses } from "../status";
+import { checkoutProgress, draftStatus, riskStatuses } from "../status";
 import { ConvertForm, DraftCommentForm, DraftStatusForm, HeldActions } from "./draft-forms";
 import { VerificationSummary } from "@/components/admin/verification-summary";
 import type { Verification } from "@/lib/checkout/verification";
@@ -61,7 +61,7 @@ type DraftRow = {
   payment_method: string | null;
   coupon_code: string | null;
   expected_total: number | null;
-  /** The price breakdown at the moment the customer submitted. Only on checkouts held for review. */
+  /** The price breakdown the customer saw: when they submitted (held for review), or at the last change they typed. */
   quote: Quote | null;
   reviewed_at: string | null;
   handled_by: string | null;
@@ -82,7 +82,9 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
   if (!d) notFound();
   // Held, approved and rejected checkouts contain fraud-check details: not for staff who cannot view risk.
   if (riskStatuses.includes(d.status) && !canViewRisk(ctx)) forbidden();
-  const submitted = d.quote;
+  const submitted = d.held_at ? d.quote : null;
+  const progress = checkoutProgress(d);
+  const unfinished = d.status === "open" || d.status === "dismissed";
   const [quote, { data: commentRows }] = await Promise.all([
     d.items.length ? getQuote(d.items, d.district ?? "", d.area ?? "", d.coupon_code ?? undefined) : null,
     // Empty until the comments migration is applied; the older staff note still shows.
@@ -135,35 +137,50 @@ async function Draft({ params }: Pick<PageProps<"/admin/incomplete-orders/[id]">
             {canWrite && d.status === "held" ? <HeldActions id={d.id} /> : null}
           </section>
         ) : null}
-        {d.status === "held" || d.status === "approved" || d.status === "rejected" ? (
-          <section className="rounded-lg border bg-card p-4 text-sm">
-            <h2 className="mb-2 font-medium">Submitted details</h2>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-              {[
-                ["Name", d.customer_name],
-                ["Phone", d.phone],
-                ["Address", d.address_line],
-                ["Area", [d.area, d.district, d.division].filter(Boolean).join(", ")],
-                ["Delivery note", d.note],
-                ["Payment", d.payment_method ? (paymentLabel[d.payment_method] ?? d.payment_method) : null],
-                ["Coupon", d.coupon_code],
-                ["Submitted", d.held_at ? bnDateTime(d.held_at) : null],
-                ["Total agreed by the customer", d.expected_total != null ? formatBDT(d.expected_total) : null],
-                [
-                  "Reviewed",
-                  d.reviewed_at
-                    ? `${bnDateTime(d.reviewed_at)}${d.handled_by ? ` by ${names.get(d.handled_by) ?? "staff"}` : ""}`
-                    : null,
-                ],
-              ].map(([k, v]) => (
-                <div key={k} className="contents">
-                  <dt className="text-muted-foreground">{k}</dt>
-                  <dd>{v || "–"}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        ) : null}
+        <section className="rounded-lg border bg-card p-4 text-sm">
+          <h2 className="mb-2 font-medium">{d.held_at ? "Submitted details" : "What the customer filled in"}</h2>
+          {unfinished ? (
+            <p className="mb-3 rounded-md bg-secondary p-3">
+              {progress.done} of {progress.total} details given.{" "}
+              {progress.missing.length ? (
+                <strong className="text-destructive">Missing: {progress.missing.join(", ")}.</strong>
+              ) : (
+                "Only the order button wasn’t pressed."
+              )}
+            </p>
+          ) : null}
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+            {[
+              ["Name", d.customer_name],
+              ["Phone", d.phone],
+              ["Address", d.address_line],
+              ["Area", [...new Set([d.area, d.district, d.division])].filter(Boolean).join(", ")],
+              ["Delivery note", d.note],
+              ...(d.held_at
+                ? [
+                    ["Payment", d.payment_method ? (paymentLabel[d.payment_method] ?? d.payment_method) : null],
+                    ["Coupon", d.coupon_code],
+                    ["Submitted", d.held_at ? bnDateTime(d.held_at) : null],
+                    ["Total agreed by the customer", d.expected_total != null ? formatBDT(d.expected_total) : null],
+                    [
+                      "Reviewed",
+                      d.reviewed_at
+                        ? `${bnDateTime(d.reviewed_at)}${d.handled_by ? ` by ${names.get(d.handled_by) ?? "staff"}` : ""}`
+                        : null,
+                    ],
+                  ]
+                : []),
+            ].map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd>
+                  {v ||
+                    (unfinished && k !== "Delivery note" ? <span className="text-destructive">Not given</span> : "–")}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
         {["held", "approved", "rejected"].includes(d.status) ? null : (
           <section className="rounded-lg border bg-card p-4">
             <h2 className="mb-3 font-medium">Check the details and create the order</h2>

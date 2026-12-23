@@ -126,7 +126,7 @@ export function OrderSummary({
       </ul>
       <dl lang="bn" className="space-y-1.5 border-t pt-3 text-sm">
         <div className="flex justify-between">
-          <dt>সাবটোটাল</dt>
+          <dt>পণ্যের মূল্য</dt>
           <dd className="tabular-nums">{formatBDT(subtotal)}</dd>
         </div>
         {quote.discount > 0 ? (

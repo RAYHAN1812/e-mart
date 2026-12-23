@@ -11,7 +11,8 @@ import { areaLabel, districtLabel } from "@/lib/bd-locations";
 import { bnDateTime, bnNum } from "@/lib/bn";
 import { formatBDT } from "@/lib/money";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { draftStatus, riskStatuses } from "./status";
+import type { Quote } from "@/lib/checkout/types";
+import { checkoutProgress, draftStatus, riskStatuses } from "./status";
 import { RowActions } from "./row-actions";
 import { can, canViewRisk } from "@/lib/auth/permissions";
 
@@ -24,8 +25,8 @@ export default function IncompleteOrdersPage({ searchParams }: PageProps<"/admin
       <div>
         <h1 className="text-xl font-semibold">Incomplete orders</h1>
         <p className="text-sm text-muted-foreground">
-          Checkouts held for review, and people who entered details but didn’t finish ordering. Call them to complete
-          the order.
+          Checkouts held for review, and people who entered details but didn’t press the order button. Call them to
+          complete the order. Nothing here is a confirmed order.
         </p>
       </div>
       <Suspense fallback={<Skeleton className="h-[60vh]" />}>
@@ -42,8 +43,10 @@ type Row = {
   district: string | null;
   area: string | null;
   address_line: string | null;
-  items: unknown[];
+  items: { quantity: number }[];
   subtotal: number;
+  /** The products and amounts the customer last saw. Not on checkouts saved before this was kept. */
+  quote: Pick<Quote, "lines" | "delivery_fee" | "total" | "zone"> | null;
   source: string;
   status: keyof typeof draftStatus;
   updated_at: string;
@@ -73,9 +76,12 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
   let query = db
     .from("checkout_drafts")
-    .select("id, customer_name, phone, district, area, address_line, items, subtotal, source, status, updated_at", {
-      count: "exact",
-    })
+    .select(
+      "id, customer_name, phone, district, area, address_line, items, subtotal, quote, source, status, updated_at",
+      {
+        count: "exact",
+      },
+    )
     .eq("status", status)
     .order("updated_at", { ascending: false })
     .range((page - 1) * PER, page * PER - 1);
@@ -121,12 +127,13 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
         tabIndex={0}
         className="overflow-x-auto rounded-lg border bg-card"
       >
-        <table className="w-full min-w-[820px] text-sm">
+        <table className="w-full min-w-[960px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-4 py-2.5 font-normal">Customer</th>
               <th className="px-4 py-2.5 font-normal">Address</th>
-              <th className="px-4 py-2.5 text-right font-normal">Items</th>
+              <th className="px-4 py-2.5 font-normal">Products</th>
+              <th className="px-4 py-2.5 text-right font-normal">Amount</th>
               <th className="px-4 py-2.5 font-normal">Source</th>
               <th className="px-4 py-2.5 font-normal">Last updated</th>
             </tr>
@@ -165,6 +172,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
                       WhatsApp follow-up
                     </a>
                   ) : null}
+                  {r.status === "open" || r.status === "dismissed" ? <Progress row={r} /> : null}
                   <div className="mt-2">
                     <RowActions id={r.id} canWrite={canWrite} status={r.status} />
                   </div>
@@ -172,21 +180,56 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
                 <td className="max-w-64 px-4 py-2 text-muted-foreground">
                   <span className="line-clamp-2">
                     {[
-                      r.address_line,
-                      r.area && r.district ? areaLabel(r.district, r.area) : r.area,
-                      r.district ? districtLabel(r.district) : null,
+                      ...new Set([
+                        r.address_line,
+                        r.area && r.district ? areaLabel(r.district, r.area) : r.area,
+                        r.district ? districtLabel(r.district) : null,
+                      ]),
                     ]
                       .filter(Boolean)
                       .join(", ") || "–"}
                   </span>
                 </td>
-                <td className="px-4 py-2 text-right tabular-nums">
-                  {bnNum(r.items.length)}
-                  <span className="block text-xs text-muted-foreground">{formatBDT(r.subtotal)}</span>
+                <td className="max-w-72 px-4 py-2">
+                  {r.quote?.lines.length ? (
+                    <ul className="space-y-1">
+                      {r.quote.lines.map((l) => (
+                        <li key={l.variant_id}>
+                          <span className="line-clamp-2">
+                            {l.name}
+                            {l.variant_title && l.variant_title !== "Default" ? ` (${l.variant_title})` : ""}
+                          </span>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {bnNum(l.quantity)} × {formatBDT(l.unit_price)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : r.items.length ? (
+                    `${bnNum(r.items.reduce((n, i) => n + i.quantity, 0))} pcs`
+                  ) : (
+                    <span className="text-muted-foreground">No product</span>
+                  )}
+                </td>
+                <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">
+                  {r.quote?.zone ? (
+                    <>
+                      <span className="font-medium">{formatBDT(r.quote.total)}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {r.quote.delivery_fee ? `incl. delivery ${formatBDT(r.quote.delivery_fee)}` : "free delivery"}
+                      </span>
+                    </>
+                  ) : (
+                    formatBDT(r.subtotal)
+                  )}
                 </td>
                 <td className="px-4 py-2">
                   <Badge tone="neutral">
-                    {r.source.startsWith("landing:") ? `Landing: ${r.source.slice(8)}` : "Checkout"}
+                    {r.source.startsWith("landing:")
+                      ? `Landing: ${r.source.slice(8)}`
+                      : r.source === "buy_now"
+                        ? "Order button"
+                        : "Checkout"}
                   </Badge>
                 </td>
                 <td className="px-4 py-2 text-muted-foreground">{bnDateTime(r.updated_at)}</td>
@@ -203,5 +246,19 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/incomplete-order
         <Pagination page={page} total={count ?? 0} perPage={PER} basePath="/admin/incomplete-orders" params={sp} />
       </div>
     </>
+  );
+}
+
+function Progress({ row }: { row: Row }) {
+  const p = checkoutProgress(row);
+  return (
+    <p className="mt-1 text-xs text-muted-foreground">
+      {p.done} of {p.total} details given
+      {p.missing.length ? (
+        <span className="block font-medium text-destructive">Missing: {p.missing.join(", ")}</span>
+      ) : (
+        <span className="block">Only the order button wasn’t pressed</span>
+      )}
+    </p>
   );
 }

@@ -34,7 +34,6 @@ const show = (variants: ReturnType<typeof variant>[], tiers: PricingTier[] = [])
       pricingMode={tiers.length ? "pax" : "regular"}
       methods={{}}
       slug="page"
-      ctaLabel="Order"
       preview
     />,
   );

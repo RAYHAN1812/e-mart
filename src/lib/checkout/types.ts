@@ -1,3 +1,13 @@
+import type { TrackedItem } from "@/lib/tracking/data-layer";
+
+/** The two choices of the order form. A charge of `null` means the shop doesn't deliver there now. */
+export type DeliveryFees = {
+  inside: number | null;
+  outside: number | null;
+  insideName: string;
+  outsideName: string;
+};
+
 export type QuoteLine = {
   variant_id: string;
   product_id: string;
@@ -34,4 +44,25 @@ export type Quote = {
   coupon: { id: string; code: string } | null;
   coupon_error: string | null;
   errors: { code: string; variant_id?: string; available?: number }[];
+};
+
+/** What a customer sees once their order is saved. */
+export type Receipt = {
+  /** The order number as customers know it. */
+  number: string;
+  heading: string;
+  message: string;
+  status: string;
+  lines: { name: string; variant: string; quantity: number; total: number }[];
+  subtotal: number;
+  discount: number;
+  delivery: number;
+  total: number;
+  /** The purchase event for ads and analytics; null when this order must not be counted. */
+  purchase: {
+    transactionId: string;
+    value: number;
+    shipping: number;
+    items: TrackedItem[];
+  } | null;
 };

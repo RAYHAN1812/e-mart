@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { defaultUiSettings } from "@/lib/ui-settings/defaults";
 import { whatsappLink } from "@/lib/whatsapp";
 import { ContactButtons, ContactFloat } from "./contact-buttons";
 
@@ -34,6 +35,17 @@ describe("contact buttons", () => {
     );
     expect(screen.getByText("হোয়াটসঅ্যাপ করুন: 01610607010")).toBeTruthy();
     expect(screen.queryByText("মেসেজ করতে ক্লিক করুন")).toBeNull();
+  });
+
+  it("a text left blank in Settings removes that button, unless the product has its own text", () => {
+    const buttons = { ...defaultUiSettings.buttons, whatsappLabel: "", messengerLabel: "", callLabel: "" };
+    const all = { whatsapp: "01610607010", messenger: "https://m.me/shop", phone: "01610607010", productName: "Mug" };
+    expect(render(<ContactButtons {...all} buttons={buttons} />).container.querySelector("a")).toBeNull();
+    cleanup();
+    expect(render(<ContactFloat {...all} buttons={buttons} />).container.querySelector("a")).toBeNull();
+    cleanup();
+    render(<ContactButtons {...all} buttons={buttons} whatsappStyle={{ text: "Ask" }} />);
+    expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
   it("renders nothing without a number or link, and the float is icon-only", () => {

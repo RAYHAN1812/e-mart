@@ -3,15 +3,23 @@ import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { takaOf, track, type TrackedItem } from "@/lib/tracking/data-layer";
-import { deliveryFeesAction, placeOrderAction, saveDraftAction } from "@/app/(store)/checkout/actions";
+import { deliveryFeesAction, placeOrderAction } from "@/app/(store)/checkout/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isBdPhone, quoteErrorText } from "@/lib/checkout/messages";
 import { formatBDT } from "@/lib/money";
 import { readAttribution, resetSessionId, sessionId } from "@/lib/stores/attribution";
+import {
+  forgetCheckouts,
+  rememberCheckout,
+  rememberedCheckout,
+  type CheckoutDraft,
+} from "@/lib/stores/checkout-memory";
 import { cn } from "@/lib/utils";
-import { AddressFields, simpleValues, type DeliveryFees, type AddressValue } from "./address-fields";
+import type { DeliveryFees } from "@/lib/checkout/types";
+import { AddressFields, simpleValues, type AddressValue } from "./address-fields";
+import { OrderSuccess, type Placed } from "./order-success";
 import { OrderSummary } from "./order-summary";
 import { useQuote } from "./use-quote";
 import { useUiText } from "@/components/ui-settings-provider";
@@ -27,6 +35,9 @@ const methodLabel: Record<string, string> = {
   rocket: "রকেট",
   sslcommerz: "কার্ড / ব্যাংক (SSLCommerz)",
 };
+
+/** The heading over an order form that sits inside another page. */
+export const CHECKOUT_HEADING = "mb-4 text-center font-sans text-2xl font-bold";
 
 /** What a shopper sees when the order was received but is waiting for our team. Never any detail about why. */
 export function ReceivedNotice({ message }: { message: string }) {
@@ -55,7 +66,8 @@ export function CheckoutForm({
   onRemove,
   prefill,
   summaryPosition = "side",
-  submitLabel = "অর্ডার নিশ্চিত করুন",
+  stayOnPage = false,
+  idPrefix = "co",
 }: {
   items: Item[];
   methods: Record<string, boolean>;
@@ -69,7 +81,10 @@ export function CheckoutForm({
   /** Saved details of a signed-in customer; the shopper can still change every field. */
   prefill?: { name: string; phone: string; email: string; address: AddressValue };
   summaryPosition?: "side" | "inline";
-  submitLabel?: string;
+  /** Shows the saved order here, in the place of the form, instead of opening the confirmation page. */
+  stayOnPage?: boolean;
+  /** Keeps the fields of two forms on one page apart. */
+  idPrefix?: string;
 }) {
   const router = useRouter();
   const uiText = useUiText();
@@ -79,11 +94,15 @@ export function CheckoutForm({
     email: "",
     note: "",
   });
-  const [address, setAddress] = useState<AddressValue>(
-    prefill?.address && (prefill.address.district === "Dhaka" || prefill.address.district === "Outside Dhaka")
-      ? prefill.address
-      : { ...simpleValues.outside, address: prefill?.address?.address ?? "" },
-  );
+  const [address, setAddress] = useState<AddressValue>(() => {
+    const saved = prefill?.address;
+    const offered = { Dhaka: fees?.inside !== null, "Outside Dhaka": fees?.outside !== null };
+    if (saved && offered[saved.district as keyof typeof offered]) return saved;
+    return {
+      ...(offered["Outside Dhaka"] ? simpleValues.outside : simpleValues.inside),
+      address: saved?.address ?? "",
+    };
+  });
   // Keep the fixed order of methodLabel, whatever order the server lists the methods in.
   const enabled = Object.keys(methodLabel).filter((k) => methods[k]);
   const [payment] = useState(enabled[0] ?? "cod");
@@ -93,6 +112,8 @@ export function CheckoutForm({
   const [early, setEarly] = useState(false);
   /** Set when the order was received but is waiting for a check by our team. Shown as plain text, no details. */
   const [received, setReceived] = useState("");
+  /** The saved order, when the customer stays on this page. */
+  const [placed, setPlaced] = useState<Placed | null>(null);
   const [placing, startPlacing] = useTransition();
   const itemsKey = JSON.stringify(items);
   const latest = useQuote(itemsKey, address.district, address.area);
@@ -111,14 +132,10 @@ export function CheckoutForm({
         ? "মোট দাম হিসাব হচ্ছে, একটু অপেক্ষা করুন।"
         : null;
   const draftKey = useRef<string | null>(null);
-  const checkoutKey = useRef<string | null>(null);
   /** An invisible field people never fill; simple bots do. */
   const trap = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    draftKey.current = sessionId(`sm.draft.${source}`);
-    checkoutKey.current = sessionId(`sm.checkout.${source}`);
-  }, [source]);
+  const feesRef = useRef(fees);
 
   // Prices on the inside/outside Dhaka choice, worked out for this order's products.
   const [liveFees, setLiveFees] = useState<DeliveryFees | undefined>(undefined);
@@ -181,39 +198,108 @@ export function CheckoutForm({
     : undefined;
 
   // Save what the shopper typed so staff can follow up if they leave (see the privacy note).
-  const draft = useMemo(
-    () => ({ ...contact, ...address, items: JSON.parse(itemsKey) as Item[] }),
+  const draftJson = useMemo(
+    () => JSON.stringify({ ...contact, ...address, items: JSON.parse(itemsKey) as Item[] } satisfies CheckoutDraft),
     [contact, address, itemsKey],
   );
+  /** The details the shop doesn't have yet, and the last ones it was sent. */
+  const unsent = useRef<string | null>(null);
+  const sent = useRef<string | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    if (!draftKey.current) return;
+  const restoring = useRef(false);
+  /** The order was placed or received: what is still in the form is no longer an unfinished one. */
+  const closed = useRef(false);
+  const saveNow = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      void saveDraftAction({
-        draftKey: draftKey.current!,
-        source,
-        name: draft.name,
-        phone: draft.phone,
-        email: draft.email,
-        division: draft.division,
-        district: draft.district,
-        area: draft.area,
-        address: draft.address,
-        note: draft.note,
-        items: draft.items,
-        attribution: readAttribution(),
+    const json = unsent.current;
+    const key = draftKey.current;
+    if (!json || !key) return;
+    unsent.current = null;
+    sent.current = json;
+    const details = JSON.parse(json) as CheckoutDraft;
+    // `keepalive` lets the request finish after the page is gone.
+    fetch("/api/checkout-draft", {
+      method: "POST",
+      keepalive: true,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...details, draftKey: key, at: Date.now(), source, attribution: readAttribution() }),
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        // Not when something newer was typed meanwhile, or the order was placed.
+        if (!unsent.current && rememberedCheckout(source)?.key === key)
+          rememberCheckout(source, { key, draft: details, sent: true });
+        if (details.phone.replace(/\D/g, "").length >= 11 && trackedRef.current.length)
+          track("checkout_incomplete", trackedRef.current, { key: `checkout_incomplete:${source}`, step: "details" });
       })
-        .then(() => {
-          if (draft.phone.replace(/\D/g, "").length >= 11 && trackedRef.current.length)
-            track("checkout_incomplete", trackedRef.current, { key: `checkout_incomplete:${source}`, step: "details" });
-        })
-        .catch(() => {});
-    }, 1200);
+      .catch(() => {
+        // Sent again with the next change, when the connection returns, or when the page is left.
+        if (sent.current !== json) return;
+        sent.current = null;
+        unsent.current ??= json;
+      });
+  }, [source]);
+
+  // A refresh or a closed tab must not cost the shopper what they typed.
+  useEffect(() => {
+    const kept = rememberedCheckout(source);
+    draftKey.current = kept?.key ?? crypto.randomUUID();
+    closed.current = false;
+    if (!kept) return;
+    const d = kept.draft;
+    restoring.current = true;
+    (kept.sent ? sent : unsent).current = JSON.stringify(d);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage can't be read while rendering on the server
+    setContact({ name: d.name, phone: d.phone, email: d.email, note: d.note });
+    setAddress((now) => {
+      const offered = d.district === "Dhaka" ? feesRef.current?.inside !== null : feesRef.current?.outside !== null;
+      return offered
+        ? { division: d.division, district: d.district, area: d.area, address: d.address }
+        : { ...now, address: d.address };
+    });
+  }, [source]);
+
+  useEffect(() => {
+    // The first look is at the form before the remembered details are in it.
+    if (restoring.current) {
+      restoring.current = false;
+      return;
+    }
+    if (closed.current || !draftKey.current || draftJson === sent.current) return;
+    const d = JSON.parse(draftJson) as CheckoutDraft;
+    if (![d.name, d.phone, d.email, d.address, d.note].some((x) => x.trim())) return;
+    unsent.current = draftJson;
+    rememberCheckout(source, { key: draftKey.current, draft: d, sent: false });
+    saveTimer.current = setTimeout(saveNow, 1200);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [draft, source]);
+  }, [draftJson, source, saveNow]);
+
+  // Leaving is often the last thing we hear of a shopper: send what is still waiting.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") saveNow();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", saveNow);
+    window.addEventListener("online", saveNow);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", saveNow);
+      window.removeEventListener("online", saveNow);
+      saveNow();
+    };
+  }, [saveNow]);
+
+  /** The order reached the shop: nothing is incomplete any more, and the next order starts empty. */
+  const closeDraft = () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    unsent.current = null;
+    closed.current = true;
+    forgetCheckouts();
+    resetSessionId(`sm.checkout.${source}`);
+  };
 
   const validate = useCallback(() => {
     const e: Record<string, string> = {};
@@ -232,7 +318,7 @@ export function CheckoutForm({
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length) {
-      document.getElementById(`co-${Object.keys(e)[0]}`)?.focus();
+      document.getElementById(`${idPrefix}-${Object.keys(e)[0]}`)?.focus();
       return;
     }
     setEarly(!!notYet);
@@ -241,7 +327,8 @@ export function CheckoutForm({
       // A lost connection must not throw the typed details away. The same checkout key is sent again on a retry, so an
       // order that did reach the server is returned, never placed twice.
       const res = await placeOrderAction({
-        checkoutKey: checkoutKey.current!,
+        // Read now, not when the form opened: another form on this page may have used up the first key.
+        checkoutKey: sessionId(`sm.checkout.${source}`),
         draftKey: draftKey.current ?? undefined,
         name: contact.name,
         phone: contact.phone,
@@ -263,15 +350,17 @@ export function CheckoutForm({
         return;
       }
       if (res.ok) {
-        resetSessionId(`sm.checkout.${source}`);
-        resetSessionId(`sm.draft.${source}`);
+        closeDraft();
         onPlaced?.();
+        if (stayOnPage) {
+          setPlaced(res);
+          return;
+        }
         router.push(`/order/${encodeURIComponent(res.number)}?t=${res.token}`);
         return;
       }
       if (res.pending) {
-        resetSessionId(`sm.checkout.${source}`);
-        resetSessionId(`sm.draft.${source}`);
+        closeDraft();
         if (onReceived) onReceived(res.error);
         else setReceived(res.error);
         return;
@@ -284,7 +373,7 @@ export function CheckoutForm({
 
   const fieldErr = (k: string) =>
     errors[k] ? (
-      <p id={`co-${k}-err`} className="mt-1 text-sm text-destructive">
+      <p id={`${idPrefix}-${k}-err`} className="mt-1 text-sm text-destructive">
         {errors[k]}
       </p>
     ) : null;
@@ -304,6 +393,7 @@ export function CheckoutForm({
     </div>
   );
 
+  if (placed) return <OrderSuccess placed={placed} />;
   if (received) return <ReceivedNotice message={received} />;
 
   return (
@@ -326,17 +416,17 @@ export function CheckoutForm({
         </div>
         <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">
           <div>
-            <Label htmlFor="co-name" className="text-base font-semibold">
+            <Label htmlFor={`${idPrefix}-name`} className="text-base font-semibold">
               আপনার নাম<span className="text-destructive">*</span>
             </Label>
             <Input
-              id="co-name"
+              id={`${idPrefix}-name`}
               autoComplete="name"
               className="h-12 text-base"
               placeholder="আপনার সম্পূর্ণ নাম লিখুন"
               value={contact.name}
               aria-invalid={!!errors.name}
-              aria-describedby={errors.name ? "co-name-err" : undefined}
+              aria-describedby={errors.name ? `${idPrefix}-name-err` : undefined}
               onChange={(e) => setContact({ ...contact, name: e.target.value })}
               maxLength={120}
               required
@@ -344,7 +434,7 @@ export function CheckoutForm({
             {fieldErr("name")}
           </div>
           <div>
-            <Label htmlFor="co-phone" className="text-base font-semibold">
+            <Label htmlFor={`${idPrefix}-phone`} className="text-base font-semibold">
               আপনার মোবাইল নম্বর<span className="text-destructive">*</span>
             </Label>
             <div className="flex">
@@ -352,7 +442,7 @@ export function CheckoutForm({
                 +88
               </span>
               <Input
-                id="co-phone"
+                id={`${idPrefix}-phone`}
                 type="tel"
                 inputMode="numeric"
                 autoComplete="tel"
@@ -360,7 +450,7 @@ export function CheckoutForm({
                 placeholder="১১ ডিজিটের মোবাইল নম্বর লিখুন"
                 value={contact.phone}
                 aria-invalid={!!errors.phone}
-                aria-describedby={errors.phone ? "co-phone-err" : undefined}
+                aria-describedby={errors.phone ? `${idPrefix}-phone-err` : undefined}
                 onChange={(e) => setContact({ ...contact, phone: e.target.value })}
                 maxLength={14}
                 required
@@ -373,6 +463,7 @@ export function CheckoutForm({
             onChange={setAddress}
             errors={errors}
             simple
+            idPrefix={idPrefix}
             fees={fees ? (liveFees ?? fees) : undefined}
           />
         </section>
@@ -402,7 +493,7 @@ export function CheckoutForm({
           disabled={placing || !items.length}
         >
           {placing ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          {placing ? "অর্ডার হচ্ছে…" : `${submitLabel}${quote?.zone ? ` (${formatBDT(quote.total)})` : ""}`}
+          {placing ? "অর্ডার হচ্ছে…" : `অর্ডার নিশ্চিত করুন${quote?.zone ? ` (${formatBDT(quote.total)})` : ""}`}
         </Button>
         {/* These open beside the form, so nothing typed is lost. */}
         <p className="text-center text-xs leading-relaxed text-muted-foreground">

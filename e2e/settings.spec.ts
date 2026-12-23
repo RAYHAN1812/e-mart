@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { defaultUiSettings } from "../src/lib/ui-settings/schema";
-import { ensureStaff, placeTestOrder, query, staffSignIn } from "./staff";
+import { ensureStaff, newPhone, placeTestOrder, query, staffSignIn } from "./staff";
 
 /** Admin → Settings, one test per section: change, save, reload, and check that the shop really behaves differently. */
 test.skip(!process.env.E2E_AUTH || !process.env.E2E_DB_URL, "Needs the local stack with staff accounts");
@@ -18,7 +18,7 @@ const setting = async (key: string) =>
   (await query("select value from public.settings where key = $1", [key]))[0]?.value;
 
 let before: { key: string; value: unknown; is_public: boolean }[] = [];
-let zones: { id: string; base_fee: string }[] = [];
+let zones: { id: string; base_fee: string; name: string; is_active: boolean }[] = [];
 test.beforeAll(async () => {
   await ensureStaff({
     [staff.owner]: "super_admin",
@@ -26,7 +26,7 @@ test.beforeAll(async () => {
     [staff.support]: "support_agent",
   });
   before = await query("select key, value, is_public from public.settings");
-  zones = await query("select id, base_fee from public.delivery_zones");
+  zones = await query("select id, base_fee, name, is_active from public.delivery_zones");
 });
 test.afterAll(async ({ browser }) => {
   if (!before.length) return;
@@ -37,7 +37,10 @@ test.afterAll(async ({ browser }) => {
       JSON.stringify(r.value),
     ]);
   for (const z of zones)
-    await query("update public.delivery_zones set base_fee = $2 where id = $1 and base_fee <> $2", [z.id, z.base_fee]);
+    await query(
+      "update public.delivery_zones set base_fee = $2, name = $3, is_active = $4 where id = $1 and (base_fee, name, is_active) is distinct from ($2, $3, $4)",
+      [z.id, z.base_fee, z.name, z.is_active],
+    );
   // The shop keeps copies of these settings; refresh them so later tests see the restored ones.
   const page = await (await browser.newContext()).newPage();
   await signIn(page);
@@ -167,8 +170,13 @@ test("appearance: every button and top bar setting is saved and used by the shop
   await expect(look.getByRole("alert")).toContainText("too close");
   await look.locator('[name="call_fg"]').fill("#ffffee");
   await look.locator('[name="callLabel"]').fill("E2E call");
-  await look.locator('[name="whatsappLabel"]').fill("");
-  await look.locator('[name="messengerLabel"]').fill("");
+  const labels = {
+    orderLabel: "E2E order",
+    cartLabel: "E2E cart",
+    whatsappLabel: "E2E chat",
+    messengerLabel: "E2E msg",
+  };
+  for (const [key, text] of Object.entries(labels)) await look.locator(`[name="${key}"]`).fill(text);
   await look.locator('[name="ticker_text"]').fill("E2E bar text");
   await look.locator('[name="ticker_default"]').uncheck();
   await look.locator('[name="ticker_bg"]').fill("#101010");
@@ -180,7 +188,7 @@ test("appearance: every button and top bar setting is saved and used by the shop
   await save();
   await page.reload();
   await expect(look.locator('[name="messenger_bg"]')).toHaveValue(colours.messenger);
-  await expect(look.locator('[name="whatsappLabel"]')).toHaveValue("");
+  await expect(look.locator('[name="whatsappLabel"]')).toHaveValue("E2E chat");
   // "Undo changes" puts the saved values back.
   // Tried again until the reloaded page answers to typing.
   const undo = look.getByRole("button", { name: "Undo changes" });
@@ -202,8 +210,8 @@ test("appearance: every button and top bar setting is saved and used by the shop
   await shop.goto("/product/sample-table-lamp");
   const main = shop.locator("main");
   const buttons = {
-    order: main.getByRole("button", { name: "অর্ডার করুন", exact: true }).first(),
-    cart: main.getByRole("button", { name: "কার্টে যোগ করুন", exact: true }).first(),
+    order: main.getByRole("button", { name: "E2E order", exact: true }).first(),
+    cart: main.getByRole("button", { name: "E2E cart", exact: true }).first(),
     whatsapp: main.locator('a[href^="https://wa.me/"].w-full'),
     messenger: main.locator('a[href="https://m.me/e2e-shop"].w-full'),
     call: main.locator('a[href="tel:01712345678"].w-full'),
@@ -213,8 +221,8 @@ test("appearance: every button and top bar setting is saved and used by the shop
     await expect(button, key).toHaveCSS("color", rgb("#ffffee"));
   }
   await expect(buttons.whatsapp).toHaveAttribute("href", /8801812345678/);
-  await expect(buttons.whatsapp).toHaveText("01812345678");
-  await expect(buttons.messenger).toHaveText("Messenger"); // only for screen readers
+  await expect(buttons.whatsapp).toHaveText("E2E chat: 01812345678");
+  await expect(buttons.messenger).toHaveText("E2E msg");
   await expect(buttons.call).toHaveText("E2E call");
 
   const bar = shop.getByRole("complementary", { name: "Announcement" });
@@ -238,17 +246,33 @@ test("appearance: every button and top bar setting is saved and used by the shop
   // Scrolling again, bold, with the hotline; the call button goes with its text; the order button is standard again.
   for (const box of ["bold", "scroll", "hotline"]) await look.locator(`[name="ticker_${box}"]`).check();
   await look.locator('[name="ticker_speed"]').fill("77");
-  await look.locator('[name="callLabel"]').fill("");
+  for (const key of ["callLabel", "whatsappLabel", "messengerLabel"]) await look.locator(`[name="${key}"]`).fill("");
   await look.locator('[name="order_default"]').check();
   await save();
   await shop.reload();
   await expect(bar.locator(".announcement-track")).toHaveCSS("animation-duration", "77s");
   await expect(inside).toHaveCSS("font-weight", "600");
   await expect(bar).toContainText("01712345678");
-  await expect(buttons.call).toHaveCount(0);
+  for (const key of ["call", "whatsapp", "messenger"] as const) await expect(buttons[key], key).toHaveCount(0);
   // The colour boxes show the colour the shop really uses.
   await expect(buttons.order).toHaveCSS("background-color", rgb(await look.locator('[name="order_bg"]').inputValue()));
   await expect(buttons.cart).toHaveCSS("background-color", rgb(colours.cart));
+
+  // The cart button goes with its text too. The order button always keeps one, and still opens the form.
+  await look.locator('[name="cartLabel"]').fill("");
+  await save();
+  await shop.reload();
+  await expect(buttons.cart).toHaveCount(0);
+  await buttons.order.click();
+  await expect(shop.locator("#co-name")).toBeVisible();
+  await look.locator('[name="orderLabel"]').evaluate((e: HTMLInputElement) => (e.required = false));
+  await look.locator('[name="orderLabel"]').fill("");
+  await look.getByRole("button", { name: "Save buttons and top bar" }).click();
+  await expect(look.getByRole("alert")).toContainText("write a text");
+  // The later tests press the standard buttons.
+  await look.locator('[name="orderLabel"]').fill("অর্ডার করুন");
+  await look.locator('[name="cartLabel"]').fill("কার্টে যোগ করুন");
+  await save();
 
   // Without its own text the bar shows the announcements from Content, and nothing when there are none.
   await look.locator('[name="ticker_text"]').fill("");
@@ -325,8 +349,8 @@ test("checkout: delivery charges and messages are used by the real checkout", as
   const fee = charges.getByLabel(/^Charge for/).first();
   await fee.fill("-5");
   await charges.getByRole("button", { name: "Save delivery charges" }).click();
-  await expect(charges.getByRole("alert")).toContainText("Check the delivery charges");
-  expect(await query("select id, base_fee from public.delivery_zones")).toEqual(zones);
+  await expect(charges.getByRole("alert")).toContainText("Check the names, delivery charges");
+  expect(await query("select id, base_fee, name, is_active from public.delivery_zones")).toEqual(zones);
   const all = await charges.getByLabel(/^Charge for/).count();
   for (let i = 0; i < all; i++)
     await charges
@@ -351,6 +375,77 @@ test("checkout: delivery charges and messages are used by the real checkout", as
   await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
   await expect(page.getByText(/৭৭|77/).first()).toBeVisible();
   await expect(page.getByText(/Settings test \d/).first()).toBeVisible();
+});
+
+test("checkout: delivery areas can be renamed, made free and switched off, and the shop follows at once", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await open(page, "checkout");
+  page.on("dialog", (d) => d.accept());
+  const charges = formWith(page, "zone");
+  const ids = Object.fromEntries(
+    (await query("select code, id from public.delivery_zones")).map((z) => [z.code, z.id as string]),
+  );
+  const box = (field: string, code: string) => charges.locator(`[name="${field}-${ids[code]}"]`);
+  const save = async (answer = "Delivery charges saved.") => {
+    await charges.getByRole("button", { name: "Save delivery charges" }).click();
+    await expect(charges.getByRole(answer.startsWith("Delivery") ? "status" : "alert")).toContainText(answer);
+  };
+  const shop = await (await browser.newContext()).newPage();
+  const openForm = async () => {
+    await shop.goto("/product/sample-silicone-phone-case");
+    await shop
+      .getByRole("button", { name: /^অর্ডার করুন$/ })
+      .first()
+      .click();
+    await expect(shop.locator("#co-name")).toBeVisible();
+  };
+  const sums = shop.locator("dl").filter({ hasText: "সর্বমোট" });
+
+  await box("fee", "dhaka_city").fill("0");
+  await box("name", "dhaka_city").fill("E2E শহর");
+  await box("fee", "outside_dhaka").fill("131");
+  await save();
+  await page.reload();
+  await expect(box("name", "dhaka_city")).toHaveValue("E2E শহর");
+  await openForm();
+  await expect(shop.locator("label", { hasText: "ঢাকার বাইরে" })).toContainText("৳131");
+  await expect(sums).toContainText("৳131");
+  const city = shop.locator("label", { hasText: "E2E শহর" });
+  await expect(city).toContainText("ফ্রি");
+  await city.click();
+  await expect(sums).toContainText(/ডেলিভারি চার্জ \(E2E শহর\)\s*ফ্রি/);
+
+  // Switched off while this shopper has the form open: the order is refused, not charged for another area.
+  await box("active", "dhaka_city").uncheck();
+  await save();
+  const phone = newPhone("013");
+  await shop.locator("#co-name").fill("E2E Area");
+  await shop.locator("#co-phone").fill(phone);
+  await shop.locator("#co-address").fill("House 1, Road 2, Dhaka");
+  await shop.getByRole("button", { name: /^অর্ডার নিশ্চিত করুন/ }).click();
+  await expect(shop.getByText(/এই এলাকায় এখন ডেলিভারি দেওয়া হচ্ছে না/).first()).toBeVisible();
+  expect(await query("select 1 from public.orders where phone = $1", [phone])).toHaveLength(0);
+  await openForm();
+  await expect(shop.getByRole("radio")).toHaveCount(1);
+  await expect(shop.getByRole("radio", { name: /ঢাকার বাইরে/ })).toBeChecked();
+
+  // The other way round, and never both.
+  await box("active", "outside_dhaka").uncheck();
+  await save("Keep delivery on");
+  await box("active", "dhaka_city").check();
+  await save();
+  await openForm();
+  await expect(shop.getByRole("radio")).toHaveCount(1);
+  await expect(shop.getByRole("radio", { name: /E2E শহর/ })).toBeChecked();
+  await expect(sums).toContainText("ফ্রি");
+  await box("active", "outside_dhaka").check();
+  await box("name", "dhaka_city").fill("Inside Dhaka city");
+  await save();
+  await shop.context().close();
 });
 
 test("checkout: a message left empty is not shown, and no standard text takes its place", async ({ page }) => {

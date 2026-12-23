@@ -139,7 +139,7 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
           type: "list",
           items: [
             "When you order: your name, mobile number, delivery address, your email if you give one, and what you ordered. We need this to deliver the order, help you afterwards and keep our accounts.",
-            "When you start an order but don't finish it: what you typed, so we can contact you and help you complete it.",
+            "When you start an order but don't finish it: what you typed, so we can contact you and help you complete it. Your own browser also remembers it for a day, so it is still there when you come back.",
             "When you make an account: your email, saved addresses and orders.",
             "How the order is paid and whether it is paid. We never see or store your card number or mobile wallet PIN.",
             "When we message you about an order: what we sent and when.",

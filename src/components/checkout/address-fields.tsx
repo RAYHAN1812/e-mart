@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { dhakaAreas, divisions } from "@/lib/bd-locations";
 import { bnPlace } from "@/lib/bd-locations-bn";
+import type { DeliveryFees } from "@/lib/checkout/types";
 import { formatBDT } from "@/lib/money";
 
 export type AddressValue = { division: string; district: string; area: string; address: string };
@@ -13,7 +14,6 @@ const selectClass =
 
 /** Dhaka district areas outside the city, charged as "outside Dhaka". */
 export const dhakaOuterAreas = new Set(["savar", "keraniganj", "dhamrai", "nawabganj", "dohar"]);
-export type DeliveryFees = { inside: number; outside: number };
 type Scope = "" | "inside" | "outside";
 
 function scopeOf(v: AddressValue): Scope {
@@ -82,13 +82,16 @@ export function AddressFields({
     "aria-describedby": errors[k] ? `${idPrefix}-${k}-err` : undefined,
   });
   const scopeOnly = simple || (fees && !scope);
-  const outsideChoice = ["outside", "ঢাকার বাইরে", fees?.outside] as const;
-  const insideChoice = ["inside", "ঢাকার ভেতরে", fees?.inside] as const;
-  const choices = simple ? [outsideChoice, insideChoice] : [insideChoice, outsideChoice];
+  const outsideChoice = ["outside", fees?.outsideName ?? "ঢাকার বাইরে", fees?.outside] as const;
+  const insideChoice = ["inside", fees?.insideName ?? "ঢাকার ভেতরে", fees?.inside] as const;
+  // An area without a charge is one the shop has switched off.
+  const choices = (simple ? [outsideChoice, insideChoice] : [insideChoice, outsideChoice]).filter((c) => c[2] !== null);
   const scopeRadios =
     fees || simple ? (
       <fieldset className="sm:col-span-3">
-        <legend className="mb-2 font-semibold">ডেলিভারি এলাকা</legend>
+        <legend className="mb-2 font-semibold">
+          ডেলিভারি এলাকা<span className="text-destructive">*</span>
+        </legend>
         <div className="grid gap-2">
           {choices.map(([k, label, fee], i) => (
             <label
@@ -108,7 +111,9 @@ export function AddressFields({
                 required
               />
               <span className="flex-1 font-bold">{label}</span>
-              {fee !== undefined ? <span className="tabular font-bold text-primary">{formatBDT(fee)}</span> : null}
+              {typeof fee === "number" ? (
+                <span className="tabular font-bold text-primary">{fee ? formatBDT(fee) : "ফ্রি"}</span>
+              ) : null}
             </label>
           ))}
         </div>

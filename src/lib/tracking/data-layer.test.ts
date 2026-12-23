@@ -31,18 +31,19 @@ describe("track", () => {
     expect((window as W).dataLayer!.filter((e) => e.event === "purchase")).toHaveLength(1);
   });
 
-  it("adds delivery, VAT and coupon to a purchase, and nothing about the person", () => {
-    track("purchase", [item], { transaction_id: "SM-2", value: 370, shipping: 70, tax: 0, coupon: "EID", key: "p2" });
+  it("sends a purchase in the owner's exact format, also from a landing page", () => {
+    history.replaceState(null, "", "/lp/eid-offer");
+    track("purchase", [item], { transaction_id: "SM-2", value: 370, shipping: 70, key: "p2" });
+    history.replaceState(null, "", "/");
     const e = (window as W).dataLayer!.find((x) => x.event === "purchase")!;
     expect(e.ecommerce).toEqual({
       currency: "BDT",
       value: 370,
       transaction_id: "SM-2",
       shipping: 70,
-      tax: 0,
-      coupon: "EID",
       items: [item],
     });
+    expect(e.source).toBe("store");
     expect(Object.keys(e).sort()).toEqual(["ecommerce", "event", "source"]);
   });
 

@@ -220,14 +220,21 @@ export function ZonesForm({ zones, readOnly }: { zones: Zone[]; readOnly: boolea
               <th className="py-1.5 font-normal">Charge (৳)</th>
               <th className="py-1.5 font-normal">Free over (৳)</th>
               <th className="py-1.5 font-normal">Days</th>
-              <th className="py-1.5 font-normal">Active</th>
+              <th className="py-1.5 font-normal">Deliver here</th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {zones.map((z) => (
               <tr key={z.id}>
                 <td className="py-2">
-                  {z.name}
+                  <input
+                    name={`name-${z.id}`}
+                    defaultValue={z.name}
+                    maxLength={60}
+                    required
+                    className="h-8 w-40 rounded-md border border-input bg-background px-2 text-sm"
+                    aria-label={`Name of ${z.name}`}
+                  />
                   {z.is_default ? (
                     <span className="block text-xs text-muted-foreground">Used for any area not listed</span>
                   ) : null}
@@ -272,10 +279,8 @@ export function ZonesForm({ zones, readOnly }: { zones: Zone[]; readOnly: boolea
                     type="checkbox"
                     name={`active-${z.id}`}
                     defaultChecked={z.is_active}
-                    disabled={z.is_default}
                     aria-label={`${z.name} active`}
                   />
-                  {z.is_default ? <input type="hidden" name={`active-${z.id}`} value="on" /> : null}
                 </td>
               </tr>
             ))}

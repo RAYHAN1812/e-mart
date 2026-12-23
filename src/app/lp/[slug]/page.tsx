@@ -153,7 +153,6 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
             methods={methods}
             fees={fees}
             slug={lp.slug}
-            ctaLabel={lp.cta_label}
             pricingMode={cfg.pricing.mode}
             pricingTitle={cfg.pricing.section_title}
             tiers={shownPacks(cfg.pricing)}

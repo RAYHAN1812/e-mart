@@ -386,7 +386,7 @@ export function LandingView({
             style={{ ...cardStyle, borderColor: theme.accent_color }}
           >
             {s.title || s.subtitle || s.body_html ? (
-              <div className="lp-text mb-5 space-y-1 text-center">
+              <div className="lp-text mb-5 space-y-1 text-center [[data-lp-ordered]_&]:hidden">
                 {s.title ? (
                   <h2
                     data-lp="order_title"
@@ -722,7 +722,7 @@ export function LandingView({
 
       {cfg.sections.show_sticky_bar ? (
         <div
-          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-2 border-t border-[var(--lp-border)] px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] sm:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-2 border-t border-[var(--lp-border)] px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] sm:hidden [[data-lp-ordered]_&]:hidden"
           style={{ backgroundColor: theme.card_bg_color }}
         >
           <div className="min-w-0">

@@ -22,9 +22,11 @@ import {
   Sparkles,
   Tag,
   Video,
+  Trash2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { ActionButton } from "@/components/admin/action-button";
 import { CardHead } from "@/components/admin/card-delete";
 import { PictureField, stillUploading, WAIT_FOR_PICTURE } from "@/components/admin/picture-field";
 import { SHAPES as PHOTO_SHAPES } from "@/components/admin/photo-editor";
@@ -56,6 +58,7 @@ import { formatBDT } from "@/lib/money";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { cn } from "@/lib/utils";
 import {
+  deleteLandingPage,
   discardLandingDraft,
   publishLandingPage,
   restoreLandingVersion,
@@ -484,7 +487,7 @@ export function LandingForm({
     <PanelContext value={{ canWrite, canSave: canWrite && (dirty || !form.id), pending }}>
       <form ref={formRef} onSubmit={saveDraft} className="scroll-mt-20 space-y-5">
         <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <h1 className="text-base font-bold sm:text-lg">{form.id ? "Edit landing page" : "New landing page"}</h1>
             <span
               className={cn(
@@ -507,7 +510,22 @@ export function LandingForm({
               </span>
             ) : null}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {form.id && canWrite ? (
+            // In the top right corner on every screen; on a phone the other buttons go below.
+            <ActionButton
+              action={deleteLandingPage}
+              fields={{ id: form.id }}
+              question="Delete this landing page for good? Its link stops working."
+              yes="Delete"
+              variant="ghost"
+              disabled={pending}
+              aria-label="Delete landing page"
+              className="ml-auto text-destructive sm:order-3 sm:ml-0"
+            >
+              <Trash2 className="size-4" aria-hidden /> Delete
+            </ActionButton>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
             {dirty ? (
               <Button
                 type="button"
@@ -556,6 +574,17 @@ export function LandingForm({
           >
             {message.ok}
           </p>
+        ) : null}
+        {form.id && !dirty && (draftAt || !page.published) ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-300 bg-sky-50 px-4 py-2.5 text-sm text-sky-950">
+            <p>
+              Your changes are saved, but{" "}
+              {page.published ? "the website still shows the last published page." : "this page is not online yet."}
+            </p>
+            <Button type="button" size="sm" disabled={pending || !canWrite} onClick={publish}>
+              Put on the website
+            </Button>
+          </div>
         ) : null}
 
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">

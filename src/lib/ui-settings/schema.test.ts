@@ -59,4 +59,11 @@ describe("ui settings", () => {
     const grid = { ...defaultGridLook, cols: { desktop: 6, tablet: 3, mobile: 1 } };
     expect(mergeUiSettings({ ...defaultUiSettings, grid }).grid?.cols).toEqual({ desktop: 6, tablet: 3, mobile: 1 });
   });
+
+  it("renews the first standard thank-you texts and leaves staff's own alone", () => {
+    const old = { thanksHeading: "ধন্যবাদ, আপনার অর্ডার গ্রহণ করা হয়েছে!", confirmMessage: "Our own words" };
+    const m = mergeUiSettings({ texts: old });
+    expect(m.texts.thanksHeading).toBe(defaultUiSettings.texts.thanksHeading);
+    expect(m.texts.confirmMessage).toBe("Our own words");
+  });
 });
