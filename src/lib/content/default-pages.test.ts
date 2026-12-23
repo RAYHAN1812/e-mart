@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultBrand } from "@/config/brand";
+import { UNFINISHED_DAYS } from "@/lib/checkout/retention";
 import { blocksToText } from "./blocks";
 import { defaultPage, pageTitles } from "./default-pages";
 
@@ -31,6 +32,7 @@ describe("starting texts of the information pages", () => {
     for (const who of ["Steadfast", "FraudChecker.link", "Vercel", "Supabase", "Google and Meta", "courier"])
       expect(page).toContain(who);
     expect(page).toContain("start an order but don't finish it");
+    expect(page).toContain(`didn't finish is deleted ${UNFINISHED_DAYS} days after your last change`);
     expect(page).toContain("random number");
   });
 
