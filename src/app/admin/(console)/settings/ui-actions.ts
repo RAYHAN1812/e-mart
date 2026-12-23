@@ -181,14 +181,19 @@ export async function saveFooterSettings(_: SettingsState, f: FormData): Promise
     "Footer saved. The website shows it now.",
     {
       about: s(f, "about").slice(0, 300),
-      footerHiddenCategories: s(f, "footerHiddenCategories")
-        .split(",")
-        .map((x) => x.trim().toLowerCase())
-        .filter(Boolean)
-        .slice(0, 50),
+      footerHiddenCategories: slugList(s(f, "footerHiddenCategories")),
+      hiddenCategories: slugList(s(f, "hiddenCategories")),
     },
   );
 }
+
+/** "kitchen, baby-bibs" as a list of web-address parts. */
+const slugList = (text: string) =>
+  text
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean)
+    .slice(0, 50);
 
 /** Order, delivery and confirmation wording. */
 export async function saveMessageSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
