@@ -9,6 +9,13 @@ import { CATALOG_TAG } from "@/lib/catalog/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const MAX_ROWS = 2000;
+type Variant = {
+  id: string;
+  sku: string;
+  price: number;
+  compare_at_price: number | null;
+  inventory: { on_hand: number } | null;
+};
 
 /** Updates price, compare-at price and stock by SKU. Stock is set to the given count through a logged adjustment. */
 export async function importPriceStock(_: FormState, form: FormData): Promise<FormState> {
@@ -24,24 +31,20 @@ export async function importPriceStock(_: FormState, form: FormData): Promise<Fo
   if (wantsStock && !can(ctx, "inventory.write")) return { error: "You don't have permission to change stock." };
 
   const db = await createSupabaseServerClient();
-  const { data: variants } = await db
-    .from("product_variants")
-    .select("id, sku, price, compare_at_price, inventory:inventory_levels(on_hand)")
-    .in(
-      "sku",
-      rows.map((r) => r.sku),
-    );
-  const bySku = new Map(
-    (variants ?? []).map((v) => [
-      String(v.sku).toLowerCase(),
-      v as unknown as {
-        id: string;
-        price: number;
-        compare_at_price: number | null;
-        inventory: { on_hand: number } | null;
-      },
-    ]),
-  );
+  const bySku = new Map<string, Variant>();
+  // In groups: the SKUs travel in the address, which may not get too long.
+  for (let i = 0; i < rows.length; i += 200) {
+    const { data, error } = await db
+      .from("product_variants")
+      .select("id, sku, price, compare_at_price, inventory:inventory_levels(on_hand)")
+      .in(
+        "sku",
+        rows.slice(i, i + 200).map((r) => r.sku),
+      )
+      .returns<Variant[]>();
+    if (error) return { error: "Couldn't read the products, so nothing was changed. Try again." };
+    for (const v of data) bySku.set(v.sku.toLowerCase(), v);
+  }
   const problems: string[] = [];
   let priced = 0;
   let stocked = 0;
@@ -58,8 +61,12 @@ export async function importPriceStock(_: FormState, form: FormData): Promise<Fo
       continue;
     }
     if (price !== v.price || compareAt !== v.compare_at_price) {
-      const { error } = await db.from("product_variants").update({ price, compare_at_price: compareAt }).eq("id", v.id);
-      if (error) problems.push(`Line ${r.line}: price not updated`);
+      const { data, error } = await db
+        .from("product_variants")
+        .update({ price, compare_at_price: compareAt })
+        .eq("id", v.id)
+        .select("id");
+      if (error || !data.length) problems.push(`Line ${r.line}: price not updated`);
       else priced++;
     }
     if (r.stock !== undefined) {

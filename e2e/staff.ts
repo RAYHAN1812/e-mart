@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import pg from "pg";
 
 /** Runs one statement on the local test database. */
@@ -33,18 +33,26 @@ export async function staffSignIn(page: Page, email: string) {
   await page.waitForURL(/\/admin(?!\/login)/);
 }
 
+/** The sample product that the test orders buy. */
+export const VARIANT = "074773eb-de14-518b-8e35-d6472da08a1f";
+
 /** Places a cash-on-delivery order for the sample product, the way the server does, and returns its number. */
 export async function placeTestOrder(phone: string): Promise<string> {
   const c = new pg.Client({ connectionString: process.env.E2E_DB_URL });
   await c.connect();
   try {
+    // So many tests order it that it could sell out halfway.
+    await c.query(
+      "update public.inventory_levels set on_hand = reserved + 20 where variant_id = $1 and on_hand - reserved < 5",
+      [VARIANT],
+    );
     await c.query("begin; set local role service_role");
     const { rows } = await c.query("select public.place_order($1::jsonb) ->> 'number' as n", [
       JSON.stringify({
         customer: { name: "E2E Buyer", phone },
         address: { division: "Dhaka", district: "Dhaka", area: "dhanmondi", address_line: "House 1, Road 2" },
         payment_method: "cod",
-        items: [{ variant_id: "074773eb-de14-518b-8e35-d6472da08a1f", quantity: 1 }],
+        items: [{ variant_id: VARIANT, quantity: 1 }],
       }),
     ]);
     await c.query("commit");
@@ -53,6 +61,27 @@ export async function placeTestOrder(phone: string): Promise<string> {
     await c.end();
   }
 }
+
+/** What a form of the admin says when its save never reached the shop. */
+export const NO_ANSWER = /No answer from the shop/;
+
+/** Lets the next saves fail the way a lost connection does. Returns how to bring it back. */
+export async function loseConnection(page: Page) {
+  const cut = (route: Route) => (route.request().method() === "POST" ? route.abort() : route.fallback());
+  await page.route("**/admin/**", cut);
+  return () => page.unroute("**/admin/**", cut);
+}
+
+/** Answers the question a button of the admin asks first. */
+export const confirm = (page: Page, name: string) =>
+  page.getByRole("alertdialog").getByRole("button", { name, exact: true }).click();
+
+/** A phone number no other test uses. The start picks the answers of the stand-in couriers (scripts/mock-providers.mjs). */
+export const newPhone = (start = "017") =>
+  start +
+  String(Math.random())
+    .slice(2, 13 - start.length)
+    .padEnd(11 - start.length, "0");
 
 /** A picture in one colour with a black top left corner, made in the browser. */
 export async function picture(page: Page, colour: string, width = 600, height = 600) {

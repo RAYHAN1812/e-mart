@@ -90,10 +90,11 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
       )
       .eq("status", "active")
       .order("name")
-      .limit(1000),
+      .limit(1000)
+      .throwOnError(),
   ]);
 
-  const products = mapProducts((productRows ?? []) as unknown as ProductQueryRow[]);
+  const products = mapProducts(productRows as unknown as ProductQueryRow[]);
 
   const preselectedProduct = typeof sp.product === "string" ? products.find((p) => p.id === sp.product) : undefined;
 
@@ -118,8 +119,9 @@ async function Editor({ params, searchParams }: PageProps<"/admin/landing-pages/
   if (id !== "new") {
     if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
     const [{ data }, { data: draft }, { data: history }, staff] = await Promise.all([
-      db.from("landing_pages").select("*").eq("id", id).maybeSingle(),
-      db.from("landing_page_drafts").select("data, updated_at").eq("landing_page_id", id).maybeSingle(),
+      db.from("landing_pages").select("*").eq("id", id).maybeSingle().throwOnError(),
+      // Without this an unread draft would look like no draft, and the next save would replace it.
+      db.from("landing_page_drafts").select("data, updated_at").eq("landing_page_id", id).maybeSingle().throwOnError(),
       db
         .from("landing_page_versions")
         .select("id, version, action, restored_from, created_at, created_by, title:data->>title")

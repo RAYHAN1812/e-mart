@@ -53,12 +53,14 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/inventory">, "se
       .select(
         "variant_id, on_hand, reserved, low_stock_threshold, track_inventory, variant:product_variants!inner(sku, title, is_active, product:products!inner(id, name, status))",
       )
-      .eq("variant.is_active", true),
+      .eq("variant.is_active", true)
+      .throwOnError(),
     db
       .from("stock_movements")
       .select("id, reason, on_hand_change, reserved_change, note, created_at, variant:product_variants(sku)")
       .order("created_at", { ascending: false })
-      .limit(15),
+      .limit(15)
+      .throwOnError(),
   ]);
   let rows = ((data ?? []) as unknown as Row[]).map((r) => ({ ...r, available: r.on_hand - r.reserved }));
   if (q)
@@ -91,7 +93,7 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/inventory">, "se
             {l}
           </Link>
         ))}
-        <form className="ml-auto" role="search">
+        <form key={q} className="ml-auto" role="search">
           {filter !== "all" ? <input type="hidden" name="filter" value={filter} /> : null}
           <input
             name="q"

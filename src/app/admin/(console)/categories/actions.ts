@@ -72,13 +72,18 @@ export async function saveCategory(_: FormState, form: FormData): Promise<FormSt
     const { count } = await q;
     if ((count ?? 0) >= 3) return { error: "Only 3 categories can be in the navigation bar. Turn one off first." };
   }
-  const { error } = id
+  const { data, error } = id
     ? await db
         .from("categories")
         .update({ ...row, parent_id, image_path: picture.path })
         .eq("id", id)
-    : await db.from("categories").insert({ ...row, parent_id, image_path: picture.path });
+        .select("id")
+    : await db
+        .from("categories")
+        .insert({ ...row, parent_id, image_path: picture.path })
+        .select("id");
   if (error) return { error: dbError(error.message) };
+  if (!data.length) return { error: "This category was deleted meanwhile." };
   await removeUnusedPictures("category", [...uploadsIn("category", form.getAll("uploaded")), old?.image_path]);
   updateTag(CATALOG_TAG);
   revalidatePath("/admin/categories");

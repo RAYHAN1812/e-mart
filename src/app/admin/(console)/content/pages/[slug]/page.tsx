@@ -34,7 +34,8 @@ async function Content({ params }: Pick<PageProps<"/admin/content/pages/[slug]">
     .from("pages")
     .select("slug, title, body, seo_title, seo_description, is_published")
     .eq("slug", slug)
-    .maybeSingle();
+    .maybeSingle()
+    .throwOnError();
   if (!page) notFound();
   const blocks = parseBlocks(page.body);
   const template = blocks.length === 0;

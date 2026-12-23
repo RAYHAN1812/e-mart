@@ -1,3 +1,4 @@
+import { ClearLink } from "@/components/admin/clear-link";
 import { displayOrderNumber } from "@/lib/order-number";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
@@ -91,6 +92,7 @@ export async function CourierManagement({ searchParams, basePath, extraParams = 
       </nav>
 
       <form
+        key={JSON.stringify(filters)}
         action={basePath}
         method="get"
         role="search"
@@ -129,14 +131,10 @@ export async function CourierManagement({ searchParams, basePath, extraParams = 
         >
           Apply
         </button>
-        {filters.q || filters.courier !== "all" ? (
-          <Link
-            href={buildHref({ q: undefined, courier: undefined, page: undefined })}
-            className="h-9 px-2 text-sm leading-9 text-muted-foreground hover:text-foreground"
-          >
-            Clear
-          </Link>
-        ) : null}
+        <ClearLink
+          href={buildHref({ q: undefined, courier: undefined, page: undefined })}
+          show={!!filters.q || filters.courier !== "all"}
+        />
       </form>
 
       {error ? (

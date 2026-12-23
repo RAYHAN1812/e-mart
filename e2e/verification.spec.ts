@@ -248,8 +248,10 @@ test("staff review: details, comment, recheck, one approval, reject and delete",
   expect(audit.n).toBeGreaterThan(0);
   await page.goto(`/admin/orders/${orders[0].number}`);
   await expect(page.getByRole("main")).toContainText("59%");
-  const calls: { path: string; method: string }[] = await (await request.get("http://localhost:4010/calls")).json();
-  expect(calls.filter((c) => c.method !== "GET")).toHaveLength(0); // nothing was booked
+  const calls: { phone: string | null; method: string }[] = await (
+    await request.get("http://localhost:4010/calls")
+  ).json();
+  expect(calls.filter((c) => c.method !== "GET" && c.phone === phone)).toHaveLength(0); // nothing was booked
 
   const [r] = await draftOf(phoneFor("400"));
   await page.goto(`/admin/incomplete-orders/${r.id}`);

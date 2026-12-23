@@ -48,7 +48,8 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
       "*, addresses(id, label, address_line, area, district, is_default), notes:customer_notes(id, kind, body, created_at)",
     )
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle()
+    .throwOnError();
   if (!c) notFound();
   const { data: orders } = can(ctx, "orders.read")
     ? await db
@@ -57,6 +58,7 @@ async function Content({ params }: Pick<PageProps<"/admin/customers/[id]">, "par
         .eq("customer_id", id)
         .order("placed_at", { ascending: false })
         .limit(50)
+        .throwOnError()
     : { data: [] };
   const notes = [...(c.notes as { id: string; kind: string; body: string; created_at: string }[])].sort((a, b) =>
     b.created_at.localeCompare(a.created_at),

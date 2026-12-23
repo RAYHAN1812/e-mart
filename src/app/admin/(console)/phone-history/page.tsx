@@ -30,7 +30,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/admin/phone
   const phone = q ? normalizePhone(q) : null;
   return (
     <>
-      <form className="flex gap-2">
+      <form key={q} className="flex gap-2">
         <input
           name="phone"
           defaultValue={q}

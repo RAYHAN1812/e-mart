@@ -35,8 +35,8 @@ async function Content() {
   const ctx = await requirePermission("staff.manage");
   const db = await createSupabaseServerClient();
   const [{ data: members }, { data: roles }] = await Promise.all([
-    db.rpc("admin_staff_list"),
-    db.from("roles").select("key, name, description, rank").order("rank", { ascending: false }),
+    db.rpc("admin_staff_list").throwOnError(),
+    db.from("roles").select("key, name, description, rank").order("rank", { ascending: false }).throwOnError(),
   ]);
   const myRank = ((members ?? []) as Member[]).find((m) => m.user_id === ctx.userId)?.role_rank ?? 0;
   const grantable = (roles ?? []).filter((r) => myRank === 100 || r.rank < myRank);

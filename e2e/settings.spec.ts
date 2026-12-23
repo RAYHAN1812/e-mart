@@ -138,6 +138,53 @@ test("appearance: theme and announcement bar reach the shop without changing eac
   await expect(page.getByText("Settings test footer")).toBeVisible();
 });
 
+test("appearance: fonts and website texts reach the shop only when they are saved or published", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await open(page, "appearance");
+  const guest = await (await browser.newContext()).newPage();
+  const font = async () => {
+    await guest.goto("/");
+    return guest.evaluate(() => getComputedStyle(document.body).fontFamily);
+  };
+  const fonts = formWith(page, "bengali");
+  await fonts.locator('[name="bengali"]').selectOption("anek-bangla");
+  await fonts.locator('[name="english"]').selectOption("poppins");
+  await fonts.getByRole("button", { name: "Save fonts" }).click();
+  await expect(fonts.getByRole("status")).toBeVisible();
+  expect(await setting("site.typography")).toEqual({ bengali: "anek-bangla", english: "poppins" });
+  expect(await font()).toMatch(/Poppins.*Anek/i);
+  await fonts.getByRole("button", { name: "Reset to original" }).click();
+  await expect(fonts.locator('[name="english"]')).toHaveValue("default");
+  expect(await font()).not.toMatch(/Poppins|Anek/i);
+
+  const text = page.getByLabel("Notice under the hero");
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await text.fill("Settings test notice");
+  await press("Save draft");
+  await expect(page.getByText("Draft saved. Visitors still see the published version.")).toBeVisible();
+  await guest.goto("/");
+  await expect(guest.getByText("Settings test notice")).toHaveCount(0);
+  await page.reload();
+  await expect(text).toHaveValue("Settings test notice");
+  await press("Publish");
+  await expect(page.getByText("Published. The website shows these texts now.")).toBeVisible();
+  await guest.goto("/");
+  await expect(guest.getByText("Settings test notice")).toBeVisible();
+
+  await text.fill("Only a draft");
+  await press("Save draft");
+  await expect(page.getByText("Draft saved. Visitors still see the published version.")).toBeVisible();
+  await press("Discard changes");
+  await expect(page.getByText("Draft discarded.")).toBeVisible();
+  await expect(text).toHaveValue("Settings test notice");
+  await page.reload();
+  await expect(text).toHaveValue("Settings test notice");
+  await guest.context().close();
+});
+
 test("checkout: delivery charges and messages are used by the real checkout", async ({ page }) => {
   test.setTimeout(90_000);
   await signIn(page);

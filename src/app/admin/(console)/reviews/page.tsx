@@ -49,8 +49,9 @@ async function Content({ searchParams }: Pick<PageProps<"/admin/reviews">, "sear
     .select("id, product_id, rating, title, body, is_verified, reply, created_at, product:products(name, slug)")
     .eq("status", status)
     .order("created_at", { ascending: false })
-    .limit(100);
-  const rows = (data ?? []) as unknown as Row[];
+    .limit(100)
+    .throwOnError();
+  const rows = data as unknown as Row[];
   return (
     <>
       <nav aria-label="Review status" className="flex gap-1">

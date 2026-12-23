@@ -5,6 +5,7 @@ import { Answer } from "@/components/admin/action-form";
 import { useSend } from "@/components/admin/use-send";
 import { Button } from "@/components/ui/button";
 import { orderStatusLabel, type OrderStatus } from "@/lib/order-status";
+import { showToast } from "@/lib/stores/toast";
 import {
   addOrderNote,
   bookShipment,
@@ -128,7 +129,10 @@ export function CourierBooking({
   number: string;
   couriers: { id: "steadfast" | "pathao"; name: string; ready: boolean; missing?: string[] }[];
 }) {
-  const { state, pending, form } = useSend(bookShipment);
+  // The booked parcel takes the place of these buttons, so the answer is shown in the corner.
+  const { state, pending, form } = useSend(bookShipment, {
+    onOk: (answer) => showToast({ title: answer.ok! }, 8000),
+  });
   return (
     <div className="space-y-3">
       <form {...form} className="grid gap-2 sm:grid-cols-2">

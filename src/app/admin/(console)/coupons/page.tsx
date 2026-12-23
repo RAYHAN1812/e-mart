@@ -42,10 +42,10 @@ async function Content() {
   const ctx = await requirePermission("marketing.read");
   const db = await createSupabaseServerClient();
   const [{ data }, { data: cats }] = await Promise.all([
-    db.from("coupons").select("*").order("created_at", { ascending: false }),
-    db.from("categories").select("id, name").order("name"),
+    db.from("coupons").select("*").order("created_at", { ascending: false }).throwOnError(),
+    db.from("categories").select("id, name").order("name").throwOnError(),
   ]);
-  const rows = (data ?? []) as CouponRow[];
+  const rows = data as CouponRow[];
   const write = can(ctx, "marketing.write");
   const now = new Date().toISOString();
   const state = (c: CouponRow) =>

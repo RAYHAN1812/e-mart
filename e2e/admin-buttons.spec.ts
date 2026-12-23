@@ -1,5 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ensureStaff, placeTestOrder, query, staffSignIn } from "./staff";
+import {
+  confirm,
+  ensureStaff,
+  loseConnection,
+  newPhone as phone,
+  NO_ANSWER,
+  placeTestOrder,
+  query,
+  staffSignIn,
+} from "./staff";
 
 /** Every kind of button in the admin: it does its job, says how it ended, and nothing is lost when it doesn't work. */
 test.skip(!process.env.E2E_AUTH || !process.env.E2E_DB_URL, "Needs the local stack with staff accounts");
@@ -17,17 +26,6 @@ const signIn = (page: Page, role: keyof typeof ROLES) => staffSignIn(page, accou
 test.beforeAll(({}, info) =>
   ensureStaff(Object.fromEntries(Object.entries(ROLES).map(([k, r]) => [account(k, info.project.name), r]))),
 );
-
-const NO_ANSWER = /No answer from the shop/;
-/** Lets the next saves fail the way a lost connection does. Returns how to bring it back. */
-async function loseConnection(page: Page) {
-  const cut = (route: import("@playwright/test").Route) =>
-    route.request().method() === "POST" ? route.abort() : route.fallback();
-  await page.route("**/admin/**", cut);
-  return () => page.unroute("**/admin/**", cut);
-}
-const phone = () => `017${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
-const confirm = (page: Page, name: string) => page.getByRole("alertdialog").getByRole("button", { name }).click();
 
 const PAGES = [
   "/admin",

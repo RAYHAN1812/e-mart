@@ -8,12 +8,12 @@ import { refundStatusLabel, refundStatusTone } from "./status";
 /** Refunds for one order, with a request form for staff who can refund. */
 export async function OrderRefunds({ ctx, orderId, total }: { ctx: StaffContext; orderId: string; total: number }) {
   const db = await createSupabaseServerClient();
-  const { data } = await db
+  const { data: rows } = await db
     .from("refunds")
     .select("id, amount, reason, status")
     .eq("order_id", orderId)
-    .order("created_at");
-  const rows = data ?? [];
+    .order("created_at")
+    .throwOnError();
   const committed = rows.filter((r) => r.status !== "failed").reduce((s, r) => s + Number(r.amount), 0);
   const canRefund = can(ctx, "orders.refund");
   if (!rows.length && !canRefund) return null;

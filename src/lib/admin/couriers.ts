@@ -202,7 +202,11 @@ export async function listCourierManagement(filters: CourierListFilters): Promis
     not_sent: notSentCount,
   };
 
-  const term = filters.q?.replace(/[,()*%]/g, "").trim() || "";
+  const term =
+    filters.q
+      ?.trim()
+      .replace(/^#/, "")
+      .replace(/[,()*%]/g, "") || "";
   const matchedOrderIds = new Set<string>();
   let restrictByOrderIds: string[] | null = null;
 

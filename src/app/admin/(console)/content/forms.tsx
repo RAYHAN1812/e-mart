@@ -47,6 +47,9 @@ export function PageForm({
       <label className="flex items-center gap-2">
         <input type="checkbox" name="is_published" defaultChecked={page.is_published} /> Published
       </label>
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Without the tick, visitors see the starting template instead of your text.
+      </p>
       <div className="flex items-center gap-3">
         <SubmitButton pendingText="Saving…">Save page</SubmitButton>
         <a href={`/${page.slug}`} target="_blank" className="text-primary hover:underline">

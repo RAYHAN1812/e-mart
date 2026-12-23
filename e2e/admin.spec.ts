@@ -139,7 +139,8 @@ test("a purchase order adds stock when it is received", async ({ page, isMobile 
   test.skip(isMobile, "Admin is tested on desktop");
   const c = new pg.Client({ connectionString: process.env.E2E_DB_URL });
   await c.connect();
-  const sku = "SMP-JUTE-TOTE-DEFAULT";
+  // A product no other test orders or restocks: they run at the same time.
+  const sku = "SMP-ELECTRIC-K-DEFAULT";
   const before = async () =>
     (
       await c.query(

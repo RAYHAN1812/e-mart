@@ -62,7 +62,7 @@ export async function saveVideoProject(_: FormState, form: FormData): Promise<Fo
   const s = cur.status as VideoStatus;
   if (!["draft", "ready_for_review", "approved", "failed"].includes(s))
     return { error: "This project can't be edited now." };
-  const { error } = await db
+  const { data: saved, error } = await db
     .from("video_projects")
     .update({
       caption: p.data.caption,
@@ -72,8 +72,11 @@ export async function saveVideoProject(_: FormState, form: FormData): Promise<Fo
       approved_at: null,
       error: null,
     })
-    .eq("id", p.data.id);
-  if (error) return { error: "Couldn't save." };
+    .eq("id", p.data.id)
+    // Not when a colleague published it a moment ago.
+    .eq("status", s)
+    .select("id");
+  if (error || !saved.length) return { error: "Couldn't save. Reload the page and try again." };
   done();
   return { ok: p.data.video_url ? "Saved. Review it, then approve." : "Saved." };
 }
