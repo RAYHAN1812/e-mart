@@ -251,6 +251,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                 product_name: string;
                 variant_id?: string | null;
                 unit_price: number;
+                line_total: number;
                 quantity: number;
                 variant_title: string;
               }) => ({
@@ -259,6 +260,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                 variant_id: String(i.variant_id ?? ""),
                 quantity: i.quantity,
                 unit_price: Number(i.unit_price),
+                line_total: Number(i.line_total),
                 variants: (variantRows ?? [])
                   .filter((v) => v.product_id === i.product_id && (v.is_active || v.id === i.variant_id))
                   .map((v) => ({ id: v.id as string, title: v.title as string })),

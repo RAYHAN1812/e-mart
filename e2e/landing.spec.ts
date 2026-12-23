@@ -161,6 +161,7 @@ test("sections can be added, designed, duplicated, moved by dragging and removed
     .getByRole("button", { name: /^Delete .*Eid offer strip/ })
     .last()
     .click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(strip).toHaveCount(1);
 
   const place = () =>
@@ -418,26 +419,69 @@ test("pictures: upload, reorder, replace and remove reach the page, and a bad li
   expect(await shown()).toEqual([-1, -1, -1]);
 });
 
-test("packages, reviews and questions: visitors see what staff show, in their order, and pay the package", async ({
+test("packages, reviews and questions: visitors see what staff show, in their order, and pay the pack staff wrote", async ({
   page,
 }) => {
   const id = await pageId();
-  const [variant] = await query(
-    "select v.price from public.product_variants v join public.landing_pages l on l.product_id = v.product_id where l.id = $1 and v.is_active order by v.position limit 1",
-    [id],
-  );
+  const variants = () =>
+    query(
+      "select v.id, v.title, v.price, v.position from public.product_variants v join public.landing_pages l on l.product_id = v.product_id where l.id = $1 order by v.id",
+      [id],
+    );
+  const before = await variants();
+  const unit = Math.max(...before.map((v) => Number(v.price))) / 100;
+  // Not a multiple of three, and above the shop price: exactly what staff wrote is charged.
+  const price = Math.round(unit * 3) + 100;
   await page.goto(`/admin/landing-pages/${id}`);
   await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
-  await page.getByRole("button", { name: /^Pax Pricing/ }).click();
-  for (const name of ["E2E single", "E2E family"]) {
-    await page.getByRole("button", { name: "Add Pricing Tier" }).click();
-    await page.getByPlaceholder("Label (e.g. 2 Pack)").last().fill(name);
+  await page.getByRole("button", { name: /^Packs/ }).click();
+  const packs = page.locator("[data-pack]");
+  // Nothing is made or filled in by itself.
+  await expect(packs).toHaveCount(0);
+  await page.getByRole("button", { name: "Add pack" }).click();
+  await expect(packs).toHaveCount(1);
+  for (const name of ["Title", "Badge (optional)", "Quantity (pieces)", "Description (optional)"])
+    await expect(packs.first().getByLabel(name)).toHaveValue("");
+  for (const name of [/^Selling price/, /^Original price/])
+    await expect(packs.first().getByLabel(name)).toHaveValue("");
+  const fill = async (n: number, title: string, quantity: number, selling: number) => {
+    await packs.nth(n).getByLabel("Title").fill(title);
+    await packs.nth(n).getByLabel("Quantity (pieces)").fill(String(quantity));
+    // Unfinished packs can't go live.
+    await expect(packs.nth(n).locator("[data-pack-problem]")).toContainText("selling price");
+    await packs
+      .nth(n)
+      .getByLabel(/^Selling price/)
+      .fill(String(selling));
+    await expect(packs.nth(n).locator("[data-pack-problem]")).toHaveCount(0);
+  };
+  await fill(0, "E2E single", 1, Math.round(unit));
+  await page.getByRole("button", { name: "Add pack" }).click();
+  await fill(1, "E2E family", 3, price);
+  await packs
+    .nth(1)
+    .getByLabel(/^Original price/)
+    .fill(String(price + 500));
+  await packs.nth(1).getByLabel("Badge (optional)").fill("E2E badge");
+  await packs.nth(1).getByLabel("Description (optional)").fill("E2E note");
+  await page.getByLabel("Select pack 2 first").check();
+  // A copy is its own pack: changing and hiding it leaves the first one alone.
+  await page.getByRole("button", { name: "Duplicate pack 1" }).click();
+  await expect(packs).toHaveCount(3);
+  await packs.nth(1).getByLabel("Title").fill("E2E hidden");
+  await page.getByLabel("Show pack 2").uncheck();
+  await expect(packs.first().getByLabel("Title")).toHaveValue("E2E single");
+  await page.getByRole("button", { name: "Move pack 3 up" }).click();
+  await page.getByRole("button", { name: "Move pack 2 up" }).click();
+  // Delete sits in the top right corner of its card, also on a phone, and asks first.
+  for (const width of [1366, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const card = (await packs.first().boundingBox())!;
+    const del = (await page.getByRole("button", { name: "Delete pack 1" }).boundingBox())!;
+    expect(card.x + card.width - (del.x + del.width)).toBeLessThan(20);
+    expect(del.y - card.y).toBeLessThan(20);
   }
-  await page.getByLabel("Quantity", { exact: true }).last().fill("3");
-  await expect(page.getByPlaceholder("Subtitle (e.g. Family Pack)").last()).toHaveValue("Bundle of 3");
-  await expect(page.getByText("Delivery is charged")).toHaveCount(1);
-  await expect(page.getByText("Delivery is free")).toHaveCount(1);
-  await page.getByRole("button", { name: "Move package up" }).last().click();
+  await page.setViewportSize({ width: 1366, height: 900 });
   for (const [i, who] of ["Rahim", "Karim"].entries()) {
     await page.getByRole("button", { name: "Add review" }).click();
     await page.getByLabel(`Review ${i + 1} customer name`).fill(`E2E ${who}`);
@@ -457,7 +501,8 @@ test("packages, reviews and questions: visitors see what staff show, in their or
 
   let v = await visit(page);
   const packages = v.guest.locator("#order button:has([data-lp=package])");
-  await expect(packages).toHaveText([/E2E family.*Free Delivery/, /E2E single(?!.*Free Delivery)/]);
+  await expect(packages).toHaveText([/E2E badge.*E2E family.*E2E note/, /^E2E single৳[\d,]+$/]);
+  await expect(packages.first()).toHaveAttribute("aria-pressed", "true");
   await expect(v.guest.getByText("E2E words of Karim")).toBeVisible();
   await expect(v.guest.getByText("E2E words of Rahim")).toHaveCount(0);
   await expect(v.guest.getByText("E2E question 1")).toHaveCount(0);
@@ -465,10 +510,12 @@ test("packages, reviews and questions: visitors see what staff show, in their or
   await v.guest.getByText("E2E question 2").click();
   await expect(v.guest.getByText("E2E answer 2")).toBeVisible();
 
-  // Three pieces at the shop's own price, shown on the page and saved in the order.
+  // The price follows the chosen pack.
+  const shown = v.guest.locator("#order .lp-price").last();
+  await packages.last().click();
+  await expect(shown).toContainText(Math.round(unit).toLocaleString("en-IN"));
   await packages.first().click();
-  const total = (3 * Number(variant.price)) / 100;
-  await expect(v.guest.locator("#order .lp-price").last()).toContainText(total.toLocaleString("en-IN"));
+  await expect(shown).toContainText(price.toLocaleString("en-IN"));
   const form = v.guest.locator("#order");
   await form.locator("#co-name").fill("E2E Package");
   await form.locator("#co-phone").fill("01712345679");
@@ -477,20 +524,33 @@ test("packages, reviews and questions: visitors see what staff show, in their or
   await form.locator("button[type=submit]").click();
   await v.guest.waitForURL(/\/order\//, { timeout: 20_000 });
   const [order] = await query(
-    "select o.subtotal, o.delivery_fee, i.quantity from public.orders o join public.order_items i on i.order_id = o.id where o.attribution->>'source' = $1 order by o.placed_at desc limit 1",
+    "select o.subtotal, i.quantity, i.variant_title, i.line_total from public.orders o join public.order_items i on i.order_id = o.id where o.attribution->>'source' = $1 order by o.placed_at desc limit 1",
     [`landing:${SLUG}`],
   );
-  expect([Number(order.subtotal), Number(order.delivery_fee), order.quantity]).toEqual([
-    3 * Number(variant.price),
-    0,
+  expect([Number(order.subtotal), Number(order.line_total), order.quantity, order.variant_title]).toEqual([
+    price * 100,
+    price * 100,
     3,
+    "E2E family",
   ]);
+  await expect(v.guest.getByText("E2E family").first()).toBeVisible();
+  // The product itself was never touched.
+  expect(await variants()).toEqual(before);
   await v.close();
 
-  await page.getByLabel("Show to shoppers").first().uncheck();
-  await page.getByRole("button", { name: "Remove package" }).last().click();
-  await page.getByRole("button", { name: "Delete review 2" }).click();
-  await page.getByRole("button", { name: "Remove question" }).last().click();
+  const remove = async (name: string) => {
+    await page.getByRole("button", { name: `Delete ${name}` }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  };
+  await page.getByRole("button", { name: "Delete pack 2" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(packs).toHaveCount(3);
+  await remove("pack 2");
+  await expect(packs).toHaveCount(2);
+  await expect(packs.first().getByLabel("Title")).toHaveValue("E2E family");
+  await page.getByLabel("Show pack 1").uncheck();
+  await remove("review 2");
+  await remove("question 2");
   await publish(page);
   v = await visit(page);
   await expect(v.guest.locator("#order")).toBeVisible();
@@ -563,6 +623,7 @@ test("banners, chosen products, words and letters reach visitors, on the screens
   const [kept] = await query("select name from public.products where slug = 'sample-portable-speaker'");
   expect(kept.name).not.toContain("E2E");
   await rows.first().getByRole("button", { name: "Delete banner" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await rows.first().getByLabel("Show", { exact: true }).uncheck();
   await publish(page);
   const later = await visit(page);

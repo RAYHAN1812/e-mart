@@ -486,8 +486,9 @@ export function PurchasePanel({
             lang="bn"
             tabIndex={showBar ? 0 : -1}
             onClick={() => add(true)}
+            style={buttonColors(colors?.order)}
           >
-            <ShoppingBag /> অর্ডার করুন
+            <ShoppingBag /> {orderLabel}
           </Button>
         </div>
       </div>

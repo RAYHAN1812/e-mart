@@ -138,10 +138,10 @@ test("sections: add a picture and the brands, hide, move and remove", async ({ p
   await expect(guest.getByRole("heading", { name: "Hear about offers first" })).toHaveCount(0);
   await guest.context().close();
 
-  await list.getByRole("button", { name: "Remove Brands: E2E brands" }).click();
+  await list.getByRole("button", { name: "Delete Brands: E2E brands" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
-  await list.getByRole("button", { name: "Remove Brands: E2E brands" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await list.getByRole("button", { name: "Delete Brands: E2E brands" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await list.getByRole("checkbox", { name: /^Show Newsletter/ }).check();
   // An emptied title is not replaced by the standard one, also after a refresh.
   const newsletter = list
@@ -222,8 +222,8 @@ test("announcements, a category banner and the popup reach the right pages", asy
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   await guest.context().close();
 
-  await popup.getByRole("button", { name: "Remove E2E popup" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await popup.getByRole("button", { name: "Delete E2E popup" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await publish(page);
 });
 

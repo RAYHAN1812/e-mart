@@ -1,24 +1,36 @@
 "use client";
 import { useState } from "react";
+import type { Brand } from "@/config/brand";
 import { contrastRatio } from "@/lib/brand/theme";
-import { BUTTON_KEYS, BUTTON_META, fillTemplate, type ButtonKey, type UiSettings } from "@/lib/ui-settings/defaults";
+import {
+  BUTTON_KEYS,
+  BUTTON_META,
+  defaultButton,
+  fillTemplate,
+  type ButtonKey,
+  type UiSettings,
+} from "@/lib/ui-settings/defaults";
 import { Area, area, field, Group, SettingsForm, Switch } from "./settings-form";
 import { saveLookSettings, saveMessageSettings } from "./ui-actions";
 
+type Colors = Brand["colors"];
 type Props = { ui: UiSettings; versions: string; readOnly: boolean };
 
 function ButtonColors({
   k,
+  standard,
   value,
   onChange,
 }: {
   k: ButtonKey;
+  /** The colours without a choice of staff. */
+  standard: { bg: string; fg: string };
   value: { custom: boolean; bg: string; fg: string };
   onChange: (v: { custom: boolean; bg: string; fg: string }) => void;
 }) {
   const meta = BUTTON_META[k];
-  const bg = value.custom ? value.bg : meta.bg;
-  const fg = value.custom ? value.fg : meta.fg;
+  const bg = value.custom ? value.bg : standard.bg;
+  const fg = value.custom ? value.fg : standard.fg;
   const ratio = contrastRatio(bg, fg);
   return (
     <div className="grid gap-2 rounded-md border p-3">
@@ -56,7 +68,6 @@ function ButtonColors({
           />
         </label>
       </div>
-      {/* Disabled colour inputs are not submitted; keep the values for a saved custom pair. */}
       <div
         className="flex min-h-10 items-center justify-center rounded-lg px-3 text-sm font-semibold"
         style={{ backgroundColor: bg, color: fg, border: `1px solid ${bg}` }}
@@ -64,36 +75,37 @@ function ButtonColors({
         {meta.sample}
       </div>
       <p className={ratio < 3 ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
-        Contrast {ratio.toFixed(1)}:1 {ratio < 3 ? "(too low, pick different colours)" : "(good)"}
+        Contrast {ratio.toFixed(1)}:1{" "}
+        {ratio < 3 ? "(too low, pick different colours)" : ratio < 4.5 ? "(readable, more is better)" : "(good)"}
       </p>
     </div>
   );
 }
 
 /** Product button colours and the announcement bar. */
-export function LookForm({ ui, versions, readOnly }: Props) {
+export function LookForm({ ui, versions, readOnly, colors }: Props & { colors: Colors }) {
   return (
     <SettingsForm action={saveLookSettings} versions={versions} label="Save buttons and top bar" readOnly={readOnly}>
-      <LookFields ui={ui} />
+      <LookFields ui={ui} colors={colors} />
     </SettingsForm>
   );
 }
 
 /** Kept apart from the form shell so "Undo changes" also puts these live-preview values back. */
-function LookFields({ ui }: { ui: UiSettings }) {
+function LookFields({ ui, colors }: { ui: UiSettings; colors: Colors }) {
   const [btn, setBtn] = useState(
     Object.fromEntries(
       BUTTON_KEYS.map((k) => {
         const p = ui.buttons[k];
-        return [k, { custom: !!p, bg: p?.bg ?? BUTTON_META[k].bg, fg: p?.fg ?? BUTTON_META[k].fg }];
+        return [k, { custom: !!p, ...defaultButton(k, colors), ...p }];
       }),
     ) as Record<ButtonKey, { custom: boolean; bg: string; fg: string }>,
   );
   const [t, setT] = useState(ui.ticker);
   const [text, setText] = useState(ui.ticker.text);
   const customTicker = !!(t.bg || t.color);
-  const tBg = t.bg ?? "#006B43";
-  const tFg = t.color ?? "#FFFFFF";
+  const tBg = t.bg ?? colors.primary;
+  const tFg = t.color ?? colors.primaryForeground;
   return (
     <>
       <Group
@@ -102,10 +114,26 @@ function LookFields({ ui }: { ui: UiSettings }) {
       >
         <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
           {BUTTON_KEYS.map((k) => (
-            <ButtonColors key={k} k={k} value={btn[k]} onChange={(v) => setBtn((b) => ({ ...b, [k]: v }))} />
+            <ButtonColors
+              key={k}
+              k={k}
+              standard={defaultButton(k, colors)}
+              value={btn[k]}
+              onChange={(v) => setBtn((b) => ({ ...b, [k]: v }))}
+            />
           ))}
         </div>
-        <label className="grid gap-1 text-sm">
+        <label className="grid content-start gap-1 text-sm">
+          WhatsApp button text
+          <input className={field} name="whatsappLabel" defaultValue={ui.buttons.whatsappLabel} maxLength={40} />
+          <span className="text-xs text-muted-foreground">Leave blank to show only the icon and the number.</span>
+        </label>
+        <label className="grid content-start gap-1 text-sm">
+          Messenger button text
+          <input className={field} name="messengerLabel" defaultValue={ui.buttons.messengerLabel} maxLength={40} />
+          <span className="text-xs text-muted-foreground">Leave blank to show only the icon.</span>
+        </label>
+        <label className="grid content-start gap-1 text-sm">
           Call button text
           <input className={field} name="callLabel" defaultValue={ui.buttons.callLabel} maxLength={40} />
           <span className="text-xs text-muted-foreground">Leave blank to remove the call button.</span>
@@ -132,7 +160,11 @@ function LookFields({ ui }: { ui: UiSettings }) {
             name="ticker_default"
             checked={!customTicker}
             onChange={(e) =>
-              setT({ ...t, bg: e.target.checked ? null : "#006B43", color: e.target.checked ? null : "#FFFFFF" })
+              setT({
+                ...t,
+                bg: e.target.checked ? null : colors.primary,
+                color: e.target.checked ? null : colors.primaryForeground,
+              })
             }
           />
           Use the brand colours
@@ -145,7 +177,7 @@ function LookFields({ ui }: { ui: UiSettings }) {
               name="ticker_bg"
               value={tBg}
               disabled={!customTicker}
-              onChange={(e) => setT({ ...t, bg: e.target.value, color: t.color ?? "#FFFFFF" })}
+              onChange={(e) => setT({ ...t, bg: e.target.value, color: t.color ?? colors.primaryForeground })}
               className="h-9 w-16 cursor-pointer rounded border"
             />
           </label>
@@ -156,7 +188,7 @@ function LookFields({ ui }: { ui: UiSettings }) {
               name="ticker_color"
               value={tFg}
               disabled={!customTicker}
-              onChange={(e) => setT({ ...t, color: e.target.value, bg: t.bg ?? "#006B43" })}
+              onChange={(e) => setT({ ...t, color: e.target.value, bg: t.bg ?? colors.primary })}
               className="h-9 w-16 cursor-pointer rounded border"
             />
           </label>

@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import type { PricingTier } from "@/lib/landing/config";
 import { LandingOrder } from "./landing-order";
 
-const variant = (id: string, available: number, free_from: number | null = null) => ({
+const variant = (id: string, available: number, free_from: number | null = null, is_default = false) => ({
   id,
   title: id,
   price: 100_000,
   compare_at_price: null,
   available,
   free_from,
+  is_default,
 });
 const tier = (label: string, variant_id: string, quantity: number, more: Partial<PricingTier> = {}): PricingTier => ({
   id: label,
@@ -18,6 +19,8 @@ const tier = (label: string, variant_id: string, quantity: number, more: Partial
   badge: "",
   variant_id,
   quantity,
+  price: null,
+  original_price: null,
   free_delivery_badge: false,
   is_default: false,
   enabled: true,
@@ -63,5 +66,24 @@ describe("landing page packages", () => {
   it("say so when nothing is left", () => {
     show([variant("a", 0)]);
     expect(screen.getByText("Sorry, this product is out of stock.")).toBeInTheDocument();
+  });
+
+  it("with a price staff wrote show exactly that, whatever the product costs", () => {
+    show(
+      [variant("other", 9), variant("main", 9, null, true)],
+      [
+        tier("Family", "", 3, { price: 79_900, original_price: 120_000, badge: "Popular", subtitle: "For a month" }),
+        tier("Plain", "", 1, { price: 30_000, is_default: true }),
+      ],
+    );
+    expect(pack("Plain")).toHaveAttribute("aria-pressed", "true");
+    // Nothing is added to a pack whose optional fields are empty.
+    expect(pack("Plain").textContent).toBe("Plain৳300");
+    expect(pack("Family")).toHaveTextContent("Popular");
+    expect(pack("Family")).toHaveTextContent("For a month");
+    expect(pack("Family")).toHaveTextContent("৳799");
+    expect(pack("Family")).toHaveTextContent("৳1,200");
+    fireEvent.click(pack("Family"));
+    expect(screen.getByText("Family • 3 pcs")).toBeInTheDocument();
   });
 });

@@ -10,21 +10,20 @@ export const bdPhone = z
   .transform((v) => v.replace(/[\s-]/g, "").replace(/^\+?88/, ""))
   .pipe(z.string().regex(/^01[3-9]\d{8}$/, "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)"));
 
-export const cartItems = z
-  .array(
-    z.object({
-      variant_id: z.string().uuid(),
-      quantity: z.number().int().min(1).max(99),
-      /** Slug of the landing page the shopper ordered from. The database applies that page's own price only if it is valid. */
-      landing: z
-        .string()
-        .max(80)
-        .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
-        .optional(),
-    }),
-  )
-  .min(1, "কার্ট খালি")
-  .max(50);
+const cartItem = z.object({
+  variant_id: z.string().uuid(),
+  quantity: z.number().int().min(1).max(99),
+  /** Slug of the landing page the shopper ordered from. The database applies that page's own price only if it is valid. */
+  landing: z
+    .string()
+    .max(80)
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+    .optional(),
+  /** Id of the pack chosen on that page. The database reads its price and quantity from the published page. */
+  pack: z.string().min(1).max(60).optional(),
+});
+
+export const cartItems = z.array(cartItem).min(1, "কার্ট খালি").max(50);
 
 export const paymentMethods = ["cod", "bkash", "nagad", "rocket", "sslcommerz"] as const;
 
@@ -70,7 +69,7 @@ export const draftSchema = z.object({
   area: z.string().trim().max(120).optional(),
   address: z.string().trim().max(300).optional(),
   note: z.string().trim().max(1000).optional(),
-  items: z.array(z.object({ variant_id: z.string().uuid(), quantity: z.number().int().min(1).max(99) })).max(50),
+  items: z.array(cartItem).max(50),
   attribution: z.record(z.string(), z.string().max(300)).optional(),
 });
 export type DraftInput = z.input<typeof draftSchema>;

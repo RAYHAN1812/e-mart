@@ -6,6 +6,7 @@ import type { DeliveryFees } from "@/components/checkout/address-fields";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import type { PricingTier } from "@/lib/landing/config";
 import type { LandingVariant as Variant } from "@/lib/landing/prices";
+import { packVariant } from "@/lib/landing/packs";
 import { formatBDT } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +15,8 @@ const isFree = (v: Variant, qty: number) => v.free_from !== null && qty >= v.fre
 
 /**
  * Variant / Pax Tier selector + full order form in one block for landing pages.
- * Prices always come from real database product variants (`compute_quote` / `place_order`).
+ * Prices always come from real database product variants (`compute_quote` / `place_order`),
+ * or from the pack staff priced on this page, which the database reads again when ordering.
  */
 export function LandingOrder({
   variants,
@@ -58,21 +60,22 @@ export function LandingOrder({
     pricingMode === "pax"
       ? tiers
           .map((t) => {
-            const matched = (t.variant_id ? variants.find((x) => x.id === t.variant_id) : null) ?? firstInStock;
-            if (!matched) return null;
-            const qty = Math.max(1, Math.min(10, t.quantity || 1));
+            // A pack staff priced sends the option they chose (or the default). Older ones fall back to one in stock.
+            const matched = packVariant(t, variants) ?? (t.price ? undefined : firstInStock);
+            if (!matched || !t.quantity) return null;
+            const qty = t.quantity;
             const unit = matched.sale_price ?? matched.price;
             const compareUnit =
               matched.compare_at_price && matched.compare_at_price > unit ? matched.compare_at_price : null;
-            const total = unit * qty;
-            const compareTotal = compareUnit ? compareUnit * qty : null;
+            const total = t.price ?? unit * qty;
+            const compareTotal = t.price ? (t.original_price ?? null) : compareUnit ? compareUnit * qty : null;
             return {
               ...t,
               variant: matched,
               quantity: qty,
               total,
               compareTotal,
-              savings: compareTotal ? compareTotal - total : 0,
+              savings: compareTotal && compareTotal > total ? compareTotal - total : 0,
               // Only what checkout really does, never a promise typed into the page.
               freeDelivery: isFree(matched, qty),
               outOfStock: matched.available < qty,
@@ -103,6 +106,8 @@ export function LandingOrder({
   const max = Math.min(activeVariant.available, 10);
   const unitPrice = activeVariant.sale_price ?? activeVariant.price;
   const showPaxCards = pricingMode === "pax" && resolvedTiers.length > 0;
+  // A pack with its own price is sold as it is: the shopper picks a pack, not a number of pieces.
+  const chosen = showPaxCards ? resolvedTiers.find((t) => t.id === selectedTierId && t.price) : undefined;
   const accent = accentColor || "#006B43";
 
   return (
@@ -146,7 +151,9 @@ export function LandingOrder({
                       <p data-lp="package" className="font-bold text-foreground">
                         {t.label}
                       </p>
-                      {t.subtitle ? <p className="text-xs text-muted-foreground">{t.subtitle}</p> : null}
+                      {t.subtitle ? (
+                        <p className="text-xs whitespace-pre-line text-muted-foreground">{t.subtitle}</p>
+                      ) : null}
                     </div>
                     <span
                       className={cn(
@@ -225,13 +232,21 @@ export function LandingOrder({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 text-foreground">
         <div>
           <p className="text-xs font-medium text-muted-foreground">
-            {qty > 1 ? `${qty} × ${formatBDT(unitPrice)}` : "Selected price"}
+            {chosen
+              ? `${chosen.label}${qty > 1 ? ` • ${qty} pcs` : ""}`
+              : qty > 1
+                ? `${qty} × ${formatBDT(unitPrice)}`
+                : "Selected price"}
           </p>
           <div className="flex items-baseline gap-2">
             <p data-lp="price" className="lp-price text-2xl font-extrabold">
-              {formatBDT(unitPrice * qty)}
+              {formatBDT(chosen ? chosen.total : unitPrice * qty)}
             </p>
-            {activeVariant.compare_at_price && activeVariant.compare_at_price > unitPrice ? (
+            {chosen ? (
+              chosen.compareTotal ? (
+                <p className="text-sm text-muted-foreground line-through">{formatBDT(chosen.compareTotal)}</p>
+              ) : null
+            ) : activeVariant.compare_at_price && activeVariant.compare_at_price > unitPrice ? (
               <p className="text-sm text-muted-foreground line-through">
                 {formatBDT(activeVariant.compare_at_price * qty)}
               </p>
@@ -269,8 +284,10 @@ export function LandingOrder({
         ) : (
           <UiTextProvider deliveryTime={showDeliveryTime ? uiText.deliveryTime : ""}>
             <CheckoutForm
-              items={[{ variant_id: activeVariant.id, quantity: qty, landing: slug }]}
-              onQuantity={(_, q) => setQty(Math.max(1, Math.min(max, q)))}
+              items={[
+                { variant_id: activeVariant.id, quantity: qty, landing: slug, ...(chosen ? { pack: chosen.id } : {}) },
+              ]}
+              onQuantity={chosen ? undefined : (_, q) => setQty(Math.max(1, Math.min(max, q)))}
               methods={methods}
               fees={fees}
               source={`landing:${slug}`}

@@ -62,13 +62,13 @@ export function AppearancePanel({ rows, readOnly }: PanelProps) {
         <ThemeForm {...brandOf(rows)} readOnly={readOnly} />
       </Card>
       <Card title="Product buttons and announcement bar">
-        <LookForm ui={ui} versions={versions} readOnly={readOnly} />
+        <LookForm ui={ui} versions={versions} readOnly={readOnly} colors={brandOf(rows).brand.colors} />
       </Card>
       <Card
         title="Product Card & Grid Customization"
         hint="Controls the product cards and grid on the All Products page for every product, old and new. Display only: prices, discounts and ordering are never changed."
       >
-        <GridForm saved={ui.grid} versions={versions} readOnly={readOnly} />
+        <GridForm saved={ui.grid} versions={versions} readOnly={readOnly} colors={brandOf(rows).brand.colors} />
       </Card>
       <Card
         title="Fonts"

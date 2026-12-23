@@ -393,7 +393,7 @@ test("a product made from the landing page editor gets its pictures too", async 
     .setInputFiles([await picture(page, "red", 350, 200), await picture(page, "navy", 350, 200)]);
   await expect(cards(page).getByRole("img")).toHaveCount(2);
   await cards(page).nth(1).getByRole("button", { name: "Make main" }).click();
-  await page.getByLabel("Price", { exact: true }).fill("450");
+  await page.getByLabel("Price (৳) *", { exact: true }).fill("450");
   await page.getByRole("button", { name: "Create product and use it here" }).click();
   await expect(page.getByLabel("Add pictures")).toHaveCount(0);
   const [made] = await query("select id, slug from public.products where name = $1", [name]);

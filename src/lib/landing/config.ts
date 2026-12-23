@@ -133,13 +133,24 @@ export const trustItemSchema = z.object({
   subtitle: z.string().trim().max(120).optional().default(""),
 });
 
+export const MAX_PACKS = 50;
+export const MAX_PACK_QUANTITY = 99;
+
+/** One pack card, written by staff for one landing page. Unfinished packs can be kept in a draft. */
 export const pricingTierSchema = z.object({
   id: z.string().min(1).max(60),
-  label: z.string().trim().min(1).max(80),
-  subtitle: z.string().trim().max(140).optional().default(""),
+  label: z.string().trim().max(80).default(""),
+  /** The optional description. */
+  subtitle: z.string().trim().max(300).optional().default(""),
   badge: z.string().trim().max(40).optional().default(""),
+  /** Which product option is sent. Empty: the product's default option. */
   variant_id: z.string().uuid().optional().or(z.literal("")),
-  quantity: z.coerce.number().int().min(1).max(10).default(1),
+  /** Pieces in the pack; null while staff haven't written it. */
+  quantity: z.coerce.number().int().min(1).max(MAX_PACK_QUANTITY).nullable().default(1),
+  /** What the whole pack costs, in paisa. null only on older pages, where the price came from the product. */
+  price: z.number().int().min(1).max(999_999_999).nullable().default(null),
+  /** Struck-through price of the whole pack, in paisa. */
+  original_price: z.number().int().min(1).max(999_999_999).nullable().default(null),
   free_delivery_badge: z.boolean().optional().default(false),
   is_default: z.boolean().optional().default(false),
   /** false hides the package from shoppers without deleting it. */
@@ -540,7 +551,7 @@ export const landingConfigSchema = z.object({
     .object({
       mode: z.enum(["regular", "pax"]).default("regular"),
       section_title: z.string().trim().max(120).optional().default("প্যাকেজ নির্বাচন করুন"),
-      tiers: z.array(pricingTierSchema).max(8).default([]),
+      tiers: z.array(pricingTierSchema).max(MAX_PACKS).default([]),
     })
     .default({
       mode: "regular",

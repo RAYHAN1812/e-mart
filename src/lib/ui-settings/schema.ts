@@ -75,7 +75,10 @@ export const uiSettingsSchema = z.object({
     whatsapp: colorPair,
     messenger: colorPair,
     call: colorPair,
+    /** A blank call label removes the button; the other two keep a working button with only its icon and number. */
     callLabel: line(40),
+    whatsappLabel: line(40),
+    messengerLabel: line(40),
   }),
   /** Optional "delivery time" line (checkout summary, landing page order form). */
   delivery: z.object({ enabled: z.boolean() }),

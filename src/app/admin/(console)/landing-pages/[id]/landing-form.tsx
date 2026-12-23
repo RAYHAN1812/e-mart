@@ -21,11 +21,11 @@ import {
   ShieldCheck,
   Sparkles,
   Tag,
-  Trash2,
   Video,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { CardHead } from "@/components/admin/card-delete";
 import { PictureField, stillUploading, WAIT_FOR_PICTURE } from "@/components/admin/picture-field";
 import { SHAPES as PHOTO_SHAPES } from "@/components/admin/photo-editor";
 import { FEATURE_ICON_LABELS, TRUST_ICON_LABELS } from "@/components/landing/landing-icons";
@@ -43,7 +43,6 @@ import {
   type LandingConfig,
   type LandingFeature,
   type LayoutSection,
-  type PricingTier,
   type TrustIcon,
   type TrustItem,
 } from "@/lib/landing/config";
@@ -71,6 +70,7 @@ import { LandingCampaignEditor } from "./landing-campaign";
 import { LandingHistory, type LandingVersion } from "./landing-history";
 import { LandingLayoutEditor } from "./landing-layout";
 import { LandingOffersEditor } from "./landing-offers";
+import { LandingPacksEditor } from "./landing-packs";
 import { LandingReviewsEditor } from "./landing-reviews";
 import { LandingTypographyEditor, TextStyle, withStyle } from "./landing-typography";
 import { LandingLivePreview, type PreviewProduct } from "./live-preview";
@@ -80,9 +80,11 @@ import { ShowcasePictures } from "./showcase-pictures";
 
 type Builtin = (typeof BUILTIN_SECTIONS)[number];
 
-/** The words a new package starts with. They follow the quantity until staff write their own. */
-const packWords = (n: number) =>
-  n === 1 ? { label: "1 Pack", subtitle: "Single item" } : { label: `${n} Pack Offer`, subtitle: `Bundle of ${n}` };
+/** Packs stay when another product is chosen, but no longer point at an option of the previous one. */
+const withoutOptions = (config: LandingConfig): LandingConfig => ({
+  ...config,
+  pricing: { ...config.pricing, tiers: config.pricing.tiers.map((t) => ({ ...t, variant_id: "" })) },
+});
 
 const slugify = (s: string) =>
   s
@@ -345,46 +347,6 @@ export function LandingForm({
     updateCfg("features", { items: next });
   };
 
-  /** The same rule as checkout: the package is free to deliver, or enough pieces of the product are. */
-  const deliveryIsFree = (t: PricingTier) => {
-    const v = selectedProduct?.variants.find((x) => x.id === t.variant_id) ?? selectedProduct?.variants[0];
-    const from = v?.free_delivery ? 1 : selectedProduct?.free_delivery_min_qty;
-    return Boolean(from && t.quantity >= from);
-  };
-
-  const addTier = () => {
-    const firstVar = selectedProduct?.variants[0];
-    const tierCount = form.config.pricing.tiers.length + 1;
-    const tier: PricingTier = {
-      id: makeId("tier"),
-      ...packWords(tierCount),
-      badge: "",
-      variant_id: firstVar?.id ?? "",
-      quantity: tierCount,
-      free_delivery_badge: false,
-      is_default: tierCount === 1,
-      enabled: true,
-    };
-    updateCfg("pricing", { tiers: [...form.config.pricing.tiers, tier].slice(0, 8) });
-  };
-
-  const moveTier = (idx: number, d: -1 | 1) => {
-    const next = [...form.config.pricing.tiers];
-    const j = idx + d;
-    if (j < 0 || j >= next.length) return;
-    [next[idx], next[j]] = [next[j]!, next[idx]!];
-    updateCfg("pricing", { tiers: next });
-  };
-
-  const updateTier = (idx: number, patch: Partial<PricingTier>) => {
-    const next = form.config.pricing.tiers.map((t, i) => {
-      if (patch.is_default === true)
-        return i === idx ? { ...t, ...patch, is_default: true } : { ...t, is_default: false };
-      return i === idx ? { ...t, ...patch } : t;
-    });
-    updateCfg("pricing", { tiers: next });
-  };
-
   const addFaq = () => {
     setForm((prev) => ({ ...prev, faqs: [...prev.faqs, { q: "", a: "" }].slice(0, 20) }));
   };
@@ -634,35 +596,15 @@ export function LandingForm({
                     <CreateLandingProduct
                       categories={categories}
                       canWrite={canWrite}
-                      onCreated={(p, defaultVariantId) => {
+                      onCreated={(p) => {
                         setProducts((cur) => [p, ...cur]);
                         setSource("existing");
                         setForm((prev) => ({
                           ...prev,
                           product_id: p.id,
+                          config: withoutOptions(prev.config),
                           slug: prev.slug || slugify(p.slug),
                           title: prev.title || p.name.slice(0, 120),
-                          config: {
-                            ...prev.config,
-                            pricing:
-                              p.variants.length > 1
-                                ? {
-                                    ...prev.config.pricing,
-                                    mode: "pax",
-                                    tiers: p.variants.slice(0, 8).map((v) => ({
-                                      id: makeId("tier"),
-                                      label: v.title,
-                                      subtitle: "",
-                                      badge: "",
-                                      variant_id: v.id,
-                                      quantity: 1,
-                                      free_delivery_badge: false,
-                                      enabled: true,
-                                      is_default: defaultVariantId ? v.id === defaultVariantId : v === p.variants[0],
-                                    })),
-                                  }
-                                : { ...prev.config.pricing, mode: "regular", tiers: [] },
-                          },
                         }));
                       }}
                     />
@@ -683,6 +625,7 @@ export function LandingForm({
                       setForm((prev) => ({
                         ...prev,
                         product_id: e.target.value,
+                        config: withoutOptions(prev.config),
                         slug: prev.slug || (p ? slugify(p.slug) : ""),
                         title: prev.title || (p ? p.name.slice(0, 120) : ""),
                       }));
@@ -1274,78 +1217,72 @@ export function LandingForm({
               ) : (
                 <div className="space-y-3">
                   {form.config.features.items.map((item, idx) => (
-                    <div
-                      key={item.id}
-                      className="grid gap-2.5 rounded-lg border bg-secondary/20 p-3 sm:grid-cols-[120px_1fr_auto]"
-                    >
-                      <select
-                        className={fieldCls}
-                        value={item.icon}
-                        aria-label="Feature icon"
-                        onChange={(e) => updateFeature(idx, { icon: e.target.value as FeatureIcon })}
+                    <div key={item.id} className="space-y-2.5 rounded-lg border bg-secondary/20 p-3">
+                      <CardHead
+                        name={`feature ${idx + 1}`}
+                        question="Delete this feature?"
                         disabled={!canWrite}
+                        onDelete={() =>
+                          updateCfg("features", { items: form.config.features.items.filter((_, i) => i !== idx) })
+                        }
                       >
-                        {FEATURE_ICON_LABELS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="space-y-2">
-                        <Input
-                          value={item.title}
-                          onChange={(e) => updateFeature(idx, { title: e.target.value })}
-                          placeholder="Feature title (e.g. 100% Waterproof & Durable)"
-                          maxLength={160}
+                        <span>Feature {idx + 1}</span>
+                        <div className="flex gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="size-8 p-0"
+                            disabled={idx === 0 || !canWrite}
+                            onClick={() => moveFeature(idx, -1)}
+                            aria-label="Move feature up"
+                          >
+                            <ArrowUp className="size-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="size-8 p-0"
+                            disabled={idx === form.config.features.items.length - 1 || !canWrite}
+                            onClick={() => moveFeature(idx, 1)}
+                            aria-label="Move feature down"
+                          >
+                            <ArrowDown className="size-3.5" />
+                          </Button>
+                        </div>
+                      </CardHead>
+                      <div className="grid gap-2.5 sm:grid-cols-[120px_1fr]">
+                        <select
+                          className={fieldCls}
+                          value={item.icon}
+                          aria-label="Feature icon"
+                          onChange={(e) => updateFeature(idx, { icon: e.target.value as FeatureIcon })}
                           disabled={!canWrite}
-                        />
-                        <Input
-                          value={item.description ?? ""}
-                          onChange={(e) => updateFeature(idx, { description: e.target.value })}
-                          placeholder="Optional short description"
-                          maxLength={400}
-                          disabled={!canWrite}
-                          className="text-xs"
-                        />
-                      </div>
-                      <div className="flex items-start gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="size-8 p-0"
-                          disabled={idx === 0 || !canWrite}
-                          onClick={() => moveFeature(idx, -1)}
-                          aria-label="Move feature up"
                         >
-                          <ArrowUp className="size-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="size-8 p-0"
-                          disabled={idx === form.config.features.items.length - 1 || !canWrite}
-                          onClick={() => moveFeature(idx, 1)}
-                          aria-label="Move feature down"
-                        >
-                          <ArrowDown className="size-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="size-8 p-0 text-destructive"
-                          disabled={!canWrite}
-                          onClick={() =>
-                            updateCfg("features", {
-                              items: form.config.features.items.filter((_, i) => i !== idx),
-                            })
-                          }
-                          aria-label="Remove feature"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
+                          {FEATURE_ICON_LABELS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="space-y-2">
+                          <Input
+                            value={item.title}
+                            onChange={(e) => updateFeature(idx, { title: e.target.value })}
+                            placeholder="Feature title (e.g. 100% Waterproof & Durable)"
+                            maxLength={160}
+                            disabled={!canWrite}
+                          />
+                          <Input
+                            value={item.description ?? ""}
+                            onChange={(e) => updateFeature(idx, { description: e.target.value })}
+                            placeholder="Optional short description"
+                            maxLength={400}
+                            disabled={!canWrite}
+                            className="text-xs"
+                          />
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -1478,190 +1415,17 @@ export function LandingForm({
             {/* 💰 Pricing Configuration */}
             <SectionCard
               icon={Tag}
-              title="Pricing Configuration"
-              subtitle="Choose Regular single-price checkout or Pax (quantity-based tier/bundle) cards backed by real database variants"
+              title="Packs and prices"
+              subtitle="Sell at one price, or in packs you write yourself. Only this page changes, never the product"
               action={<PanelActions name="Pricing" preview="#order" />}
             >
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  disabled={!canWrite}
-                  onClick={() => updateCfg("pricing", { mode: "regular" })}
-                  className={cn(
-                    "rounded-xl border-2 p-3.5 text-left transition-colors",
-                    form.config.pricing.mode === "regular"
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-black/25",
-                  )}
-                >
-                  <p className="text-sm font-bold">Regular Pricing (Single Price)</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Shows the product’s normal price & optional variant buttons
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  disabled={!canWrite}
-                  onClick={() => updateCfg("pricing", { mode: "pax" })}
-                  className={cn(
-                    "rounded-xl border-2 p-3.5 text-left transition-colors",
-                    form.config.pricing.mode === "pax"
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-black/25",
-                  )}
-                >
-                  <p className="text-sm font-bold">Pax Pricing (Quantity-based Tiers)</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Bundle cards like “1 Pack”, “2 Pack (Best Value)”, linked to real variants
-                  </p>
-                </button>
-              </div>
-
-              {form.config.pricing.mode === "pax" ? (
-                <div className="space-y-3 rounded-lg border bg-secondary/20 p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Input
-                      value={form.config.pricing.section_title ?? ""}
-                      onChange={(e) => updateCfg("pricing", { section_title: e.target.value })}
-                      placeholder="Heading above the packages (empty: not shown)"
-                      aria-label="Heading above the packages"
-                      className="h-9 max-w-xs"
-                      disabled={!canWrite}
-                    />
-                    <Button type="button" variant="outline" size="sm" onClick={addTier} disabled={!canWrite}>
-                      <Plus className="mr-1 size-3.5" />
-                      Add Pricing Tier
-                    </Button>
-                  </div>
-
-                  {form.config.pricing.tiers.length === 0 ? (
-                    <p className="rounded border border-dashed p-4 text-center text-xs text-muted-foreground">
-                      Add tiers to let buyers pick bundles. Each package takes its price from the product variant it is
-                      linked to (shown in brackets); names, notes and badges here only change this landing page, never
-                      the main product.
-                    </p>
-                  ) : (
-                    <div className="space-y-3">
-                      {form.config.pricing.tiers.map((tier, idx) => (
-                        <div key={tier.id} className="space-y-2.5 rounded-lg border bg-background p-3">
-                          <div className="grid gap-2 sm:grid-cols-3">
-                            <Input
-                              value={tier.label}
-                              onChange={(e) => updateTier(idx, { label: e.target.value })}
-                              placeholder="Label (e.g. 2 Pack)"
-                              disabled={!canWrite}
-                            />
-                            <Input
-                              value={tier.subtitle ?? ""}
-                              onChange={(e) => updateTier(idx, { subtitle: e.target.value })}
-                              placeholder="Subtitle (e.g. Family Pack)"
-                              disabled={!canWrite}
-                            />
-                            <Input
-                              value={tier.badge ?? ""}
-                              onChange={(e) => updateTier(idx, { badge: e.target.value })}
-                              placeholder="Badge (e.g. Most Popular)"
-                              disabled={!canWrite}
-                            />
-                          </div>
-                          <div className="grid items-center gap-2 sm:grid-cols-[1fr_90px_auto]">
-                            <select
-                              className={fieldCls}
-                              value={tier.variant_id ?? ""}
-                              onChange={(e) => updateTier(idx, { variant_id: e.target.value })}
-                              disabled={!canWrite}
-                              aria-label="Linked product variant"
-                            >
-                              <option value="">Default variant</option>
-                              {(selectedProduct?.variants ?? []).map((v) => (
-                                <option key={v.id} value={v.id}>
-                                  {v.title} ({formatBDT(v.price)})
-                                </option>
-                              ))}
-                            </select>
-                            <Input
-                              type="number"
-                              min={1}
-                              max={10}
-                              value={tier.quantity}
-                              onChange={(e) => {
-                                const quantity = Math.max(1, Math.min(10, Number(e.target.value) || 1));
-                                const [was, now] = [packWords(tier.quantity), packWords(quantity)];
-                                updateTier(idx, {
-                                  quantity,
-                                  label: tier.label === was.label ? now.label : tier.label,
-                                  subtitle: tier.subtitle === was.subtitle ? now.subtitle : tier.subtitle,
-                                });
-                              }}
-                              aria-label="Quantity"
-                              disabled={!canWrite}
-                            />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="text-destructive"
-                              aria-label="Remove package"
-                              onClick={() =>
-                                updateCfg("pricing", {
-                                  tiers: form.config.pricing.tiers.filter((_, i) => i !== idx),
-                                })
-                              }
-                              disabled={!canWrite}
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                          </div>
-                          <div className="flex flex-wrap gap-5 text-xs">
-                            <label className="flex items-center gap-1.5">
-                              <input
-                                type="checkbox"
-                                checked={tier.enabled !== false}
-                                onChange={(e) => updateTier(idx, { enabled: e.target.checked })}
-                                disabled={!canWrite}
-                              />
-                              Show to shoppers
-                            </label>
-                            <span className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                aria-label="Move package up"
-                                disabled={!canWrite || idx === 0}
-                                onClick={() => moveTier(idx, -1)}
-                              >
-                                <ChevronUp className="size-4" />
-                              </button>
-                              <button
-                                type="button"
-                                aria-label="Move package down"
-                                disabled={!canWrite || idx === form.config.pricing.tiers.length - 1}
-                                onClick={() => moveTier(idx, 1)}
-                              >
-                                <ChevronDown className="size-4" />
-                              </button>
-                            </span>
-                            <span className="text-muted-foreground">
-                              {deliveryIsFree(tier)
-                                ? "Delivery is free: the page says so"
-                                : "Delivery is charged (free delivery is set in the product)"}
-                            </span>
-                            <label className="flex items-center gap-1.5">
-                              <input
-                                type="radio"
-                                name="lp-default-tier"
-                                checked={Boolean(tier.is_default)}
-                                onChange={() => updateTier(idx, { is_default: true })}
-                                disabled={!canWrite}
-                              />
-                              Pre-selected default
-                            </label>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : null}
+              <LandingPacksEditor
+                key={round}
+                pricing={form.config.pricing}
+                product={selectedProduct}
+                canWrite={canWrite}
+                onChange={(patch) => updateCfg("pricing", patch)}
+              />
             </SectionCard>
 
             {/* 🎨 Styling & Colors */}
@@ -1961,60 +1725,59 @@ export function LandingForm({
                   </Button>
                 </div>
                 {form.config.trust.items.map((t, i) => (
-                  <div key={i} className="grid gap-2 sm:grid-cols-[110px_1fr_1fr_auto]">
-                    <select
-                      className={fieldCls}
-                      value={t.icon}
-                      aria-label="Trust icon"
-                      onChange={(e) => {
-                        const next = form.config.trust.items.map((x, idx) =>
-                          idx === i ? { ...x, icon: e.target.value as TrustIcon } : x,
-                        );
-                        updateCfg("trust", { items: next });
-                      }}
+                  <div key={i} className="space-y-2 rounded-lg border bg-secondary/20 p-3">
+                    <CardHead
+                      name={`trust badge ${i + 1}`}
+                      question="Delete this badge?"
                       disabled={!canWrite}
-                    >
-                      {TRUST_ICON_LABELS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                    <Input
-                      value={t.title}
-                      onChange={(e) => {
-                        const next: TrustItem[] = form.config.trust.items.map((x, idx) =>
-                          idx === i ? { ...x, title: e.target.value } : x,
-                        );
-                        updateCfg("trust", { items: next });
-                      }}
-                      placeholder="Title"
-                      disabled={!canWrite}
-                    />
-                    <Input
-                      value={t.subtitle ?? ""}
-                      onChange={(e) => {
-                        const next: TrustItem[] = form.config.trust.items.map((x, idx) =>
-                          idx === i ? { ...x, subtitle: e.target.value } : x,
-                        );
-                        updateCfg("trust", { items: next });
-                      }}
-                      placeholder="Subtitle"
-                      disabled={!canWrite}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive"
-                      aria-label="Remove trust badge"
-                      onClick={() =>
+                      onDelete={() =>
                         updateCfg("trust", { items: form.config.trust.items.filter((_, idx) => idx !== i) })
                       }
-                      disabled={!canWrite}
                     >
-                      <Trash2 className="size-3.5" />
-                    </Button>
+                      Badge {i + 1}
+                    </CardHead>
+                    <div className="grid gap-2 sm:grid-cols-[110px_1fr_1fr]">
+                      <select
+                        className={fieldCls}
+                        value={t.icon}
+                        aria-label="Trust icon"
+                        onChange={(e) => {
+                          const next = form.config.trust.items.map((x, idx) =>
+                            idx === i ? { ...x, icon: e.target.value as TrustIcon } : x,
+                          );
+                          updateCfg("trust", { items: next });
+                        }}
+                        disabled={!canWrite}
+                      >
+                        {TRUST_ICON_LABELS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      <Input
+                        value={t.title}
+                        onChange={(e) => {
+                          const next: TrustItem[] = form.config.trust.items.map((x, idx) =>
+                            idx === i ? { ...x, title: e.target.value } : x,
+                          );
+                          updateCfg("trust", { items: next });
+                        }}
+                        placeholder="Title"
+                        disabled={!canWrite}
+                      />
+                      <Input
+                        value={t.subtitle ?? ""}
+                        onChange={(e) => {
+                          const next: TrustItem[] = form.config.trust.items.map((x, idx) =>
+                            idx === i ? { ...x, subtitle: e.target.value } : x,
+                          );
+                          updateCfg("trust", { items: next });
+                        }}
+                        placeholder="Subtitle"
+                        disabled={!canWrite}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -2044,18 +1807,13 @@ export function LandingForm({
                 <div className="space-y-3">
                   {form.faqs.map((faq, i) => (
                     <div key={i} className="space-y-2 rounded-lg border bg-secondary/20 p-3">
-                      <div className="flex items-center gap-2">
-                        <Input
-                          value={faq.q}
-                          onChange={(e) =>
-                            setForm((p) => ({
-                              ...p,
-                              faqs: p.faqs.map((x, idx) => (idx === i ? { ...x, q: e.target.value } : x)),
-                            }))
-                          }
-                          placeholder="Question (e.g. ডেলিভারি চার্জ কত?)"
-                          disabled={!canWrite}
-                        />
+                      <CardHead
+                        name={`question ${i + 1}`}
+                        question="Delete this question and its answer?"
+                        disabled={!canWrite}
+                        onDelete={() => setForm((p) => ({ ...p, faqs: p.faqs.filter((_, idx) => idx !== i) }))}
+                      >
+                        <span>Question {i + 1}</span>
                         <label className="flex items-center gap-1 text-xs whitespace-nowrap">
                           <input
                             type="checkbox"
@@ -2095,18 +1853,18 @@ export function LandingForm({
                             <Icon className="size-4" />
                           </Button>
                         ))}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive"
-                          aria-label="Remove question"
-                          onClick={() => setForm((p) => ({ ...p, faqs: p.faqs.filter((_, idx) => idx !== i) }))}
-                          disabled={!canWrite}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </div>
+                      </CardHead>
+                      <Input
+                        value={faq.q}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            faqs: p.faqs.map((x, idx) => (idx === i ? { ...x, q: e.target.value } : x)),
+                          }))
+                        }
+                        placeholder="Question (e.g. ডেলিভারি চার্জ কত?)"
+                        disabled={!canWrite}
+                      />
                       <textarea
                         value={faq.a}
                         onChange={(e) =>

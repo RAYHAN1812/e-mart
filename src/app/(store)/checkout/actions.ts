@@ -19,7 +19,7 @@ import { pauseMessage } from "@/lib/store-status/status";
 const tooManyOrders = "অনেকবার চেষ্টা করা হয়েছে। কয়েক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।";
 
 export async function quoteAction(
-  items: { variant_id: string; quantity: number; landing?: string }[],
+  items: { variant_id: string; quantity: number; landing?: string; pack?: string }[],
   district: string,
   area: string,
   coupon?: string,
@@ -36,7 +36,7 @@ export async function quoteAction(
  * Uses the same database calculation as the order itself, so per-product charges and offers are included.
  */
 export async function deliveryFeesAction(
-  items: { variant_id: string; quantity: number; landing?: string }[],
+  items: { variant_id: string; quantity: number; landing?: string; pack?: string }[],
   coupon?: string,
 ) {
   const parsed = cartItems.safeParse(items);
