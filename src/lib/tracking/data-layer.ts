@@ -111,9 +111,8 @@ export function track(
   extra: {
     value?: number;
     transaction_id?: string;
-    /** Taka, for purchases: the delivery charge and the tax. Neither is part of `value`. */
+    /** Taka, for purchases: the delivery charge. It is not part of `value`. */
     shipping?: number;
-    tax?: number;
     key?: string;
     persist?: boolean;
     step?: string;
@@ -152,7 +151,6 @@ export function track(
       value,
       ...(extra.transaction_id ? { transaction_id: extra.transaction_id } : {}),
       ...(extra.shipping != null ? { shipping: extra.shipping } : {}),
-      ...(extra.tax != null ? { tax: extra.tax } : {}),
       items,
     },
   });
