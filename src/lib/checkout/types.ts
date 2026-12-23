@@ -64,8 +64,10 @@ export type Receipt = {
   /** The purchase event for ads and analytics; null when this order must not be counted. */
   purchase: {
     transactionId: string;
+    /** The products only, without delivery and tax. */
     value: number;
     shipping: number;
+    tax: number;
     items: TrackedItem[];
   } | null;
 };

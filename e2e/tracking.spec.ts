@@ -51,7 +51,7 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
   await db.connect();
   const { rows } = await db.query(
-    `select o.number, o.grand_total::int as total, o.delivery_fee::int as fee, i.product_name as name, i.quantity,
+    `select o.number, o.subtotal::int as subtotal, o.tax_total::int as tax, o.delivery_fee::int as fee, i.product_name as name, i.quantity,
        i.unit_price::int as price, p.public_id::text as item
      from orders o join order_items i on i.order_id = o.id join products p on p.id = i.product_id where o.phone = $1`,
     [phone],
@@ -59,13 +59,14 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   expect(bought[0].ecommerce).toMatchObject({
     transaction_id: rows[0].number,
     currency: "BDT",
-    value: rows[0].total / 100,
+    value: rows[0].subtotal / 100,
     shipping: rows[0].fee / 100,
+    tax: rows[0].tax / 100,
   });
   // The whole entry, as Google Tag Manager reads it.
   expect(bought[0]).toMatchObject({ event: "purchase", source: "store" });
   expect(Object.keys(bought[0].ecommerce!).sort()).toEqual(
-    ["currency", "items", "shipping", "transaction_id", "value"].sort(),
+    ["currency", "items", "shipping", "tax", "transaction_id", "value"].sort(),
   );
   expect(bought[0].ecommerce!.items).toEqual([
     {

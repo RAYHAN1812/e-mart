@@ -24,6 +24,7 @@ export function OrderSuccess({ placed }: { placed: Placed }) {
         transaction_id: p.transactionId,
         value: p.value,
         shipping: p.shipping,
+        tax: p.tax,
         persist: true,
       });
   }, [receipt]);
