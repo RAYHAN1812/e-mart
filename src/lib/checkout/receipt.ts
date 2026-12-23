@@ -24,8 +24,6 @@ export type PlacedOrder = {
   discount_total: number;
   delivery_fee: number;
   tax_total: number;
-  /** The product prices already contain the tax. */
-  tax_included: boolean;
   placed_at: string;
   grand_total: number;
   delivery_min_days: number;
@@ -65,7 +63,7 @@ export async function getReceipt(
   const { data: o } = await db
     .from("orders")
     .select(
-      "number, status, payment_method, payment_status, customer_name, phone, district, area, address_line, subtotal, discount_total, delivery_fee, tax_total, tax_included, placed_at, grand_total, delivery_min_days, delivery_max_days, order_items(product_id, product_name, variant_title, quantity, line_total)",
+      "number, status, payment_method, payment_status, customer_name, phone, district, area, address_line, subtotal, discount_total, delivery_fee, tax_total, placed_at, grand_total, delivery_min_days, delivery_max_days, order_items(product_id, product_name, variant_title, quantity, line_total)",
     )
     .eq("number", number)
     .eq("tracking_token", token)
@@ -107,9 +105,8 @@ export async function getReceipt(
       purchase: shouldTrackPurchase(o, currentTimeMs())
         ? {
             transactionId: o.number,
-            value: takaOf(o.subtotal - (o.tax_included ? o.tax_total : 0)),
+            value: takaOf(o.subtotal),
             shipping: takaOf(o.delivery_fee),
-            tax: takaOf(o.tax_total),
             items: o.order_items.map((i, n) => ({
               item_id: (i.product_id && trackIds[i.product_id]) || i.product_id || `${o.number}-${n + 1}`,
               item_name: i.product_name,

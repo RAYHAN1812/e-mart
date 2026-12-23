@@ -170,7 +170,6 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
       value: o.subtotal / 100,
       transaction_id: o.number,
       shipping: o.fee / 100,
-      tax: o.tax / 100,
       items: [
         {
           item_id: o.item,
