@@ -142,7 +142,12 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
           <li className="p-8 text-center text-muted-foreground">No products match these filters.</li>
         ) : null}
       </ul>
-      <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
+      <div
+        role="region"
+        aria-label="Products"
+        tabIndex={0}
+        className="hidden overflow-x-auto rounded-lg border bg-card md:block"
+      >
         <table className="w-full min-w-[760px] text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>

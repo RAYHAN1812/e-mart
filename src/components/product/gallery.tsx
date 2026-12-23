@@ -64,7 +64,7 @@ export function ProductGallery({
   return (
     <div className="flex flex-col-reverse gap-3">
       {media.length > 1 ? (
-        <ul className="flex gap-2 overflow-x-auto pb-1" aria-label="Product media">
+        <ul className="-m-1 flex gap-2 overflow-x-auto p-1" aria-label="Product media">
           {media.map((m, i) => (
             <li key={`${m.kind}-${i}`}>
               <button
@@ -87,133 +87,135 @@ export function ProductGallery({
           ))}
         </ul>
       ) : null}
-      <div className="relative flex-1">
-        {current.kind === "image" ? (
-          <>
-            <div
-              className="relative aspect-square cursor-zoom-in touch-pan-y overflow-hidden rounded-2xl bg-white"
-              onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
-              onTouchEnd={(e) => {
-                if (touch.current === null) return;
-                const dx = e.changedTouches[0].clientX - touch.current;
-                if (Math.abs(dx) > 40 && media.length > 1) show(index + (dx < 0 ? 1 : -1));
-                touch.current = null;
-              }}
-              onPointerMove={(e) => {
-                if (e.pointerType !== "mouse") return;
-                const r = e.currentTarget.getBoundingClientRect();
-                setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
-              }}
-              onPointerEnter={(e) => {
-                if (e.pointerType === "mouse") setHover(true);
-              }}
-              onPointerLeave={() => {
-                setZoom(null);
-                setHover(false);
-              }}
-              onClick={() => setOpen(true)}
-            >
-              <Image
-                key={current.url}
-                src={current.url}
-                alt={current.alt}
-                fill
-                preload
-                fetchPriority="high"
-                sizes="(min-width: 1024px) 45vw, 100vw"
-                className="animate-in object-contain transition-transform duration-200 fade-in-0 zoom-in-[1.02] motion-reduce:transition-none"
-                style={zoom ? { transform: "scale(2)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
-              />
-            </div>
-            {media.length > 1 ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => show(index - 1)}
-                  aria-label="Previous image"
-                  className="absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
-                >
-                  <ChevronLeft className="size-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => show(index + 1)}
-                  aria-label="Next image"
-                  className="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
-                >
-                  <ChevronRight className="size-5" />
-                </button>
-                <div className="tabular absolute bottom-3 left-3 flex items-center rounded-full bg-black/55 pr-2.5 text-xs font-medium text-white backdrop-blur motion-reduce:pl-2.5">
+      <div className="flex-1">
+        <div className="relative">
+          {current.kind === "image" ? (
+            <>
+              <div
+                className="relative aspect-square cursor-zoom-in touch-pan-y overflow-hidden rounded-2xl bg-white"
+                onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+                onTouchEnd={(e) => {
+                  if (touch.current === null) return;
+                  const dx = e.changedTouches[0].clientX - touch.current;
+                  if (Math.abs(dx) > 40 && media.length > 1) show(index + (dx < 0 ? 1 : -1));
+                  touch.current = null;
+                }}
+                onPointerMove={(e) => {
+                  if (e.pointerType !== "mouse") return;
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
+                }}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "mouse") setHover(true);
+                }}
+                onPointerLeave={() => {
+                  setZoom(null);
+                  setHover(false);
+                }}
+                onClick={() => setOpen(true)}
+              >
+                <Image
+                  key={current.url}
+                  src={current.url}
+                  alt={current.alt}
+                  fill
+                  preload
+                  fetchPriority="high"
+                  sizes="(min-width: 1024px) 45vw, 100vw"
+                  className="animate-in object-contain transition-transform duration-200 fade-in-0 zoom-in-[1.02] motion-reduce:transition-none"
+                  style={zoom ? { transform: "scale(2)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
+                />
+              </div>
+              {media.length > 1 ? (
+                <>
                   <button
                     type="button"
-                    onClick={() => setStopped(!stopped)}
-                    aria-label={stopped ? "Play the pictures" : "Pause the pictures"}
-                    className="grid size-7 place-items-center rounded-full motion-reduce:hidden"
+                    onClick={() => show(index - 1)}
+                    aria-label="Previous image"
+                    className="absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
                   >
-                    {stopped ? <Play className="size-3 fill-current" /> : <Pause className="size-3 fill-current" />}
+                    <ChevronLeft className="size-5" />
                   </button>
-                  <span className="py-1.5">
-                    {bnNum(index + 1)} / {bnNum(media.length)}
-                  </span>
-                </div>
-              </>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="absolute right-3 bottom-3 grid size-10 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
-              aria-label="View full size"
-            >
-              <ZoomIn className="size-5" />
-            </button>
-            <Modal
-              open={open}
-              onClose={() => setOpen(false)}
-              label={current.alt}
-              backdropClassName="bg-black/85"
-              className="inset-0 grid place-items-center p-4"
-            >
-              <div className="flex h-full max-h-[90dvh] w-full max-w-4xl flex-col gap-3">
-                <div className="relative min-h-0 flex-1 touch-pinch-zoom overflow-auto">
-                  <Image src={current.url} alt={current.alt} fill sizes="100vw" className="object-contain" />
-                </div>
-                <div className="max-h-[30dvh] overflow-y-auto text-center text-white">
-                  <Words image={current} />
-                </div>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => show(index + 1)}
+                    aria-label="Next image"
+                    className="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
+                  >
+                    <ChevronRight className="size-5" />
+                  </button>
+                  <div className="tabular absolute bottom-3 left-3 flex items-center rounded-full bg-black/55 pr-2.5 text-xs font-medium text-white backdrop-blur motion-reduce:pl-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setStopped(!stopped)}
+                      aria-label={stopped ? "Play the pictures" : "Pause the pictures"}
+                      className="grid size-7 place-items-center rounded-full motion-reduce:hidden"
+                    >
+                      {stopped ? <Play className="size-3 fill-current" /> : <Pause className="size-3 fill-current" />}
+                    </button>
+                    <span className="py-1.5">
+                      {bnNum(index + 1)} / {bnNum(media.length)}
+                    </span>
+                  </div>
+                </>
+              ) : null}
               <button
                 type="button"
-                onClick={() => setOpen(false)}
-                className="absolute top-4 right-4 grid size-11 place-items-center rounded-full bg-white text-foreground"
-                aria-label="Close"
+                onClick={() => setOpen(true)}
+                className="absolute right-3 bottom-3 grid size-10 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-105 hover:bg-white"
+                aria-label="View full size"
               >
-                <X className="size-5" />
+                <ZoomIn className="size-5" />
               </button>
-            </Modal>
-          </>
-        ) : (
-          <div className="aspect-video overflow-hidden rounded-xl bg-black">
-            {embedUrl(current) ? (
-              <iframe
-                src={embedUrl(current)!}
-                title={current.alt}
-                className="size-full"
-                allow="encrypted-media; picture-in-picture"
-                allowFullScreen
-                loading="lazy"
-              />
-            ) : (
-              <a
-                href={current.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="grid size-full place-items-center text-white underline"
+              <Modal
+                open={open}
+                onClose={() => setOpen(false)}
+                label={current.alt}
+                backdropClassName="bg-black/85"
+                className="inset-0 grid place-items-center p-4"
               >
-                Watch video
-              </a>
-            )}
-          </div>
-        )}
+                <div className="flex h-full max-h-[90dvh] w-full max-w-4xl flex-col gap-3">
+                  <div className="relative min-h-0 flex-1 touch-pinch-zoom overflow-auto">
+                    <Image src={current.url} alt={current.alt} fill sizes="100vw" className="object-contain" />
+                  </div>
+                  <div className="max-h-[30dvh] overflow-y-auto text-center text-white">
+                    <Words image={current} />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="absolute top-4 right-4 grid size-11 place-items-center rounded-full bg-white text-foreground"
+                  aria-label="Close"
+                >
+                  <X className="size-5" />
+                </button>
+              </Modal>
+            </>
+          ) : (
+            <div className="aspect-video overflow-hidden rounded-xl bg-black">
+              {embedUrl(current) ? (
+                <iframe
+                  src={embedUrl(current)!}
+                  title={current.alt}
+                  className="size-full"
+                  allow="encrypted-media; picture-in-picture"
+                  allowFullScreen
+                  loading="lazy"
+                />
+              ) : (
+                <a
+                  href={current.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="grid size-full place-items-center text-white underline"
+                >
+                  Watch video
+                </a>
+              )}
+            </div>
+          )}
+        </div>
         {images.some((i) => i.caption || i.description) ? (
           // All in one place, so the page below doesn't jump when the next picture has fewer words.
           <div className="mt-3 grid text-center">

@@ -81,7 +81,7 @@ async function Po({ params }: Pick<PageProps<"/admin/suppliers/po/[id]">, "param
           {po.notes || "—"}
         </div>
       </section>
-      <section className="overflow-x-auto rounded-lg border bg-card">
+      <section aria-label="Products on this order" tabIndex={0} className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
