@@ -26,19 +26,23 @@ const sql = async (q: string) => {
 };
 const roleId = (key: string) => `(select id from public.roles where key = '${key}')`;
 
-it("a store with no Super Admin yet can still add staff and its first owner", async () => {
+/** Empties the staff table the way the database owner would: on purpose, in one transaction. */
+const clearStaff = async () => {
+  await c.query("begin");
+  await c.query("set local app.allow_last_super_admin_change = 'on'");
   await c.query("delete from public.staff_members");
+  await c.query("commit");
+};
+
+it("a store with no Super Admin yet can still add staff and then its first owner", async () => {
+  await clearStaff();
   await expect(
     c.query(`insert into public.staff_members (user_id, role_id) values ('${admin}', ${roleId("administrator")})`),
   ).resolves.toBeTruthy();
-  await c.query("delete from public.staff_members");
-  await createUser(c, "first-owner@test.local", "super_admin");
-  await c.query("delete from public.staff_members where user_id <> (select user_id from public.staff_members limit 1)");
-  // reset to a known state: one owner, one administrator
-  await c.query("delete from public.staff_members");
-  await c.query("delete from auth.users where email like '%@test.local'");
-  owner = await createUser(c, "owner2@test.local", "super_admin");
-  admin = await createUser(c, "admin2@test.local", "administrator");
+  await expect(sql(`update public.staff_members set active = false where user_id = '${admin}'`)).resolves.toBeTruthy();
+  await clearStaff();
+  await c.query(`insert into public.staff_members (user_id, role_id) values ('${owner}', ${roleId("super_admin")})`);
+  await c.query(`insert into public.staff_members (user_id, role_id) values ('${admin}', ${roleId("administrator")})`);
 });
 
 it("the last Super Admin cannot be switched off, changed to another role or deleted", async () => {
@@ -87,13 +91,16 @@ it("the role and its permissions are protected", async () => {
   await expect(sql(`update public.roles set rank = 40 where key = 'order_manager'`)).resolves.toBeTruthy();
 });
 
-it("a signed-in Super Admin cannot lift the guard by setting the override", async () => {
-  await expect(
-    as(c, { role: "service_role" }, async () => {
-      await c.query("select set_config('app.allow_last_super_admin_change', 'on', true)");
-      return c.query(`update public.staff_members set active = false where user_id = '${owner}'`);
-    }),
-  ).rejects.toThrow(/one active Super Admin/);
+it("a signed-in user cannot lift the guard by setting the override", async () => {
+  // The website reaches the database as `authenticator` and then switches role; only a `postgres` login may override.
+  await c.query("begin");
+  await c.query("set local session authorization authenticator");
+  await c.query("set local role service_role");
+  await c.query("select set_config('app.allow_last_super_admin_change', 'on', true)");
+  await expect(c.query(`update public.staff_members set active = false where user_id = '${owner}'`)).rejects.toThrow(
+    /one active Super Admin/,
+  );
+  await c.query("rollback");
 });
 
 it("the database owner can override it deliberately, in one transaction", async () => {
