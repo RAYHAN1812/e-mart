@@ -14,10 +14,14 @@ export const TYPO_ELEMENTS = [
   { key: "description", label: "Product description" },
   { key: "reviews_title", label: "Reviews heading" },
   { key: "order_title", label: "Order form heading" },
+  { key: "package", label: "Package names" },
+  { key: "price", label: "Prices" },
   { key: "faq_title", label: "FAQ heading" },
   { key: "faq_item", label: "FAQ questions" },
   { key: "custom_title", label: "Custom section headings" },
   { key: "custom_body", label: "Custom section text" },
+  { key: "banner_title", label: "Banner headings" },
+  { key: "banner_text", label: "Banner text" },
   { key: "footer", label: "Footer text" },
 ] as const;
 

@@ -36,6 +36,7 @@ export function LandingOrder({
   ctaTextColor,
   priceNote,
   showDeliveryTime = true,
+  preview = false,
 }: {
   variants: Variant[];
   methods: Record<string, boolean>;
@@ -52,6 +53,8 @@ export function LandingOrder({
   priceNote?: string;
   /** false hides the delivery-time line in the order summary. */
   showDeliveryTime?: boolean;
+  /** Preview for staff: shows packages and prices, but no order can be placed. */
+  preview?: boolean;
 }) {
   const inStock = variants.filter((v) => v.available > 0);
   const firstInStock = inStock[0] ?? variants[0];
@@ -135,7 +138,7 @@ export function LandingOrder({
                   {t.badge ? (
                     <span
                       className="absolute -top-2.5 right-3 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs"
-                      style={{ backgroundColor: accent }}
+                      style={{ backgroundColor: "var(--lp-secondary)" }}
                     >
                       {t.badge}
                     </span>
@@ -143,7 +146,9 @@ export function LandingOrder({
 
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-0.5">
-                      <p className="font-bold text-foreground">{t.label}</p>
+                      <p data-lp="package" className="font-bold text-foreground">
+                        {t.label}
+                      </p>
                       {t.subtitle ? <p className="text-xs text-muted-foreground">{t.subtitle}</p> : null}
                     </div>
                     <span
@@ -159,7 +164,9 @@ export function LandingOrder({
 
                   <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-black/5 pt-2.5">
                     <div>
-                      <span className="text-lg font-extrabold text-sale">{formatBDT(t.total)}</span>
+                      <span data-lp="price" className="lp-price text-lg font-extrabold">
+                        {formatBDT(t.total)}
+                      </span>
                       {t.compareTotal ? (
                         <span className="ml-1.5 text-xs text-muted-foreground line-through">
                           {formatBDT(t.compareTotal)}
@@ -220,7 +227,9 @@ export function LandingOrder({
             {qty > 1 ? `${qty} × ${formatBDT(unitPrice)}` : "Selected price"}
           </p>
           <div className="flex items-baseline gap-2">
-            <p className="text-2xl font-extrabold text-sale">{formatBDT(unitPrice * qty)}</p>
+            <p data-lp="price" className="lp-price text-2xl font-extrabold">
+              {formatBDT(unitPrice * qty)}
+            </p>
             {activeVariant.compare_at_price && activeVariant.compare_at_price > unitPrice ? (
               <p className="text-sm text-muted-foreground line-through">
                 {formatBDT(activeVariant.compare_at_price * qty)}
@@ -252,17 +261,23 @@ export function LandingOrder({
             "[&_button[type=submit]]:bg-[var(--lp-cta-bg)] [&_button[type=submit]]:text-[var(--lp-cta-text)] [&_button[type=submit]]:hover:opacity-90",
         )}
       >
-        <UiTextProvider deliveryTime={showDeliveryTime ? uiText.deliveryTime : ""}>
-          <CheckoutForm
-            items={[{ variant_id: activeVariant.id, quantity: qty, landing: slug }]}
-            onQuantity={(_, q) => setQty(Math.max(1, Math.min(max, q)))}
-            methods={methods}
-            fees={fees}
-            source={`landing:${slug}`}
-            summaryPosition="inline"
-            submitLabel={ctaLabel}
-          />
-        </UiTextProvider>
+        {preview ? (
+          <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+            Preview only. The order form appears here on the live page.
+          </p>
+        ) : (
+          <UiTextProvider deliveryTime={showDeliveryTime ? uiText.deliveryTime : ""}>
+            <CheckoutForm
+              items={[{ variant_id: activeVariant.id, quantity: qty, landing: slug }]}
+              onQuantity={(_, q) => setQty(Math.max(1, Math.min(max, q)))}
+              methods={methods}
+              fees={fees}
+              source={`landing:${slug}`}
+              summaryPosition="inline"
+              submitLabel={ctaLabel}
+            />
+          </UiTextProvider>
+        )}
       </div>
     </div>
   );

@@ -10,12 +10,14 @@ import {
   ExternalLink,
   Eye,
   HelpCircle,
+  History,
   ImagePlus,
   LayoutGrid,
   Megaphone,
   Palette,
   Plus,
   RotateCcw,
+  Search,
   ShieldCheck,
   Sparkles,
   Tag,
@@ -23,15 +25,15 @@ import {
   Upload,
   Video,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { FEATURE_ICON_LABELS, TRUST_ICON_LABELS } from "@/components/landing/landing-icons";
 import { RichTextEditor } from "@/components/landing/rich-text-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  DEFAULT_THEME,
   DEFAULT_TRUST_ITEMS,
   LANDING_THEME_PRESETS,
   readableTextColor,
@@ -39,40 +41,35 @@ import {
   type LandingConfig,
   type LandingFeature,
   type PricingTier,
-  type ShowcaseImage,
   type TrustIcon,
   type TrustItem,
 } from "@/lib/landing/config";
+import { contrastRatio } from "@/lib/landing/section-style";
+import type { LandingFormValue } from "@/lib/landing/form-value";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
+import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { cn } from "@/lib/utils";
-import { importLandingImageUrl, saveLandingPageConfig, uploadLandingImage } from "../actions";
+import {
+  discardLandingDraft,
+  publishLandingPage,
+  restoreLandingVersion,
+  saveLandingDraft,
+  unpublishLandingPage,
+  type LandingSaveState,
+} from "../actions";
 import { CreateLandingProduct } from "./create-product";
 import { areaCls, ColorInput, fieldCls, makeId, SectionCard } from "./form-bits";
+import { ImageField, storeImage } from "./image-field";
 import { LandingBannersEditor } from "./landing-banners";
+import { LandingCampaignEditor } from "./landing-campaign";
+import { LandingHistory, type LandingVersion } from "./landing-history";
 import { LandingLayoutEditor } from "./landing-layout";
 import { LandingOffersEditor } from "./landing-offers";
 import { LandingReviewsEditor } from "./landing-reviews";
 import { LandingTypographyEditor } from "./landing-typography";
 import { LandingLivePreview, type PreviewProduct } from "./live-preview";
-
-export type LandingFormValue = {
-  id?: string;
-  product_id: string;
-  slug: string;
-  title: string;
-  headline: string;
-  subheadline: string;
-  hero_image_path: string;
-  video_url: string;
-  faqs: { q: string; a: string; enabled?: boolean }[];
-  offer_text: string;
-  offer_ends_at: string;
-  cta_label: string;
-  show_reviews: boolean;
-  is_published: boolean;
-  config: LandingConfig;
-};
+import { OptionalColor } from "./section-options";
 
 const slugify = (s: string) =>
   s
@@ -81,6 +78,66 @@ const slugify = (s: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
 
+const SHAPES = [
+  [
+    "radius",
+    "Corners",
+    [
+      ["auto", "Standard"],
+      ["none", "Square"],
+      ["small", "Slightly round"],
+      ["large", "Very round"],
+    ],
+  ],
+  [
+    "shadow",
+    "Shadows",
+    [
+      ["auto", "Standard"],
+      ["none", "None"],
+      ["soft", "Soft"],
+      ["strong", "Strong"],
+    ],
+  ],
+  [
+    "width",
+    "Page width",
+    [
+      ["narrow", "Narrow"],
+      ["normal", "Normal"],
+      ["wide", "Wide"],
+    ],
+  ],
+  [
+    "spacing",
+    "Space between sections",
+    [
+      ["compact", "Small"],
+      ["normal", "Normal"],
+      ["relaxed", "Large"],
+    ],
+  ],
+  [
+    "button_shape",
+    "Button shape",
+    [
+      ["auto", "Rounded"],
+      ["square", "Square"],
+      ["pill", "Pill"],
+    ],
+  ],
+  [
+    "button_hover",
+    "Button when pointed at",
+    [
+      ["lift", "Rises"],
+      ["darken", "Darker"],
+      ["grow", "Grows"],
+      ["none", "No change"],
+    ],
+  ],
+] as const;
+
 export function LandingForm({
   initial,
   products: initialProducts,
@@ -88,6 +145,8 @@ export function LandingForm({
   canWrite,
   brandName,
   brandPhone,
+  logo,
+  page,
   fontClassName = "",
 }: {
   initial: LandingFormValue;
@@ -96,34 +155,36 @@ export function LandingForm({
   canWrite: boolean;
   brandName: string;
   brandPhone?: string | null;
+  logo: ReactNode;
+  /** What is stored now. Updated by the server after every action. */
+  page: { published: boolean; draftAt: string | null; liveSlug: string; versions: LandingVersion[] };
   fontClassName?: string;
 }) {
   const router = useRouter();
   const [pending, startSave] = useTransition();
-  const [uploadingBanner, setUploadingBanner] = useState(false);
   const [uploadingShowcase, setUploadingShowcase] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveOk, setSaveOk] = useState<string | null>(null);
+  const [message, setMessage] = useState<LandingSaveState | null>(null);
   const [copiedUtm, setCopiedUtm] = useState(false);
   const [utmSource, setUtmSource] = useState("facebook");
   const [utmCampaign, setUtmCampaign] = useState("");
   const [showcaseUrlDraft, setShowcaseUrlDraft] = useState("");
 
-  const bannerInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const showcaseInputRef = useRef<HTMLInputElement>(null);
 
-  const [form, setForm] = useState<LandingFormValue>(() => ({
-    ...initial,
-    config: {
-      ...initial.config,
-      hero: {
-        ...initial.config.hero,
-        title_html: initial.config.hero.title_html || initial.headline,
-        subtitle_html: initial.config.hero.subtitle_html || initial.subheadline,
-      },
-    },
-  }));
+  const [form, setForm] = useState<LandingFormValue>(initial);
+  /** The content last read from or stored on the server, and the save time of the draft it belongs to. */
+  const [saved, setSaved] = useState<LandingFormValue>(initial);
+  const [draftAt, setDraftAt] = useState(page.draftAt);
+  const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(saved), [form, saved]);
+  useUnsavedWarning(dirty && canWrite);
+  // Boxes that keep their own text (prices, rich text) are drawn again when other content is loaded.
+  const [round, setRound] = useState(0);
+  const load = (value: LandingFormValue) => {
+    setForm(value);
+    setRound((n) => n + 1);
+  };
 
   const [products, setProducts] = useState(initialProducts);
   const [source, setSource] = useState<"existing" | "new">("existing");
@@ -142,83 +203,31 @@ export function LandingForm({
     }));
   };
 
-  const handleBannerUpload = async (files: FileList | null) => {
-    const file = files?.[0];
-    if (!file) return;
-    setUploadError(null);
-    setUploadingBanner(true);
-    try {
-      const fd = new FormData();
-      fd.set("file", file);
-      const res = await uploadLandingImage(fd);
-      if (res.error) setUploadError(res.error);
-      else if (res.path) setForm((prev) => ({ ...prev, hero_image_path: res.path! }));
-    } finally {
-      setUploadingBanner(false);
-      if (bannerInputRef.current) bannerInputRef.current.value = "";
-    }
-  };
-
-  const handleShowcaseUpload = async (files: FileList | null) => {
-    if (!files?.length) return;
+  const addShowcase = async (from: (File | string)[], replaceAt?: number) => {
     setUploadError(null);
     setUploadingShowcase(true);
     try {
-      const uploaded: ShowcaseImage[] = [];
-      for (const file of Array.from(files)) {
-        const fd = new FormData();
-        fd.set("file", file);
-        const res = await uploadLandingImage(fd);
-        if (res.error) {
-          setUploadError(res.error);
-        } else if (res.path) {
-          uploaded.push({ path: res.path, alt: selectedProduct?.name ?? "" });
+      for (const one of from) {
+        const r = await storeImage(one);
+        if ("error" in r) {
+          setUploadError(r.error);
+          continue;
         }
+        setForm((prev) => {
+          const list = prev.config.showcase.images;
+          const images =
+            replaceAt === undefined
+              ? [...list, { path: r.image.path, alt: selectedProduct?.name ?? "" }].slice(0, 20)
+              : list.map((x, i) => (i === replaceAt ? { ...x, path: r.image.path } : x));
+          return { ...prev, config: { ...prev.config, showcase: { ...prev.config.showcase, images } } };
+        });
+        if (typeof one === "string") setShowcaseUrlDraft("");
       }
-      if (uploaded.length) {
-        setForm((prev) => ({
-          ...prev,
-          config: {
-            ...prev.config,
-            showcase: {
-              ...prev.config.showcase,
-              images: [...prev.config.showcase.images, ...uploaded].slice(0, 20),
-            },
-          },
-        }));
-      }
+    } catch {
+      setUploadError("Couldn't add that picture. Try again.");
     } finally {
       setUploadingShowcase(false);
       if (showcaseInputRef.current) showcaseInputRef.current.value = "";
-    }
-  };
-
-  const addShowcaseByUrl = async () => {
-    const url = showcaseUrlDraft.trim();
-    if (!url) return;
-    setUploadError(null);
-    setUploadingShowcase(true);
-    try {
-      // The server downloads the image and stores it with the shop's own images, so it can be shown on the page.
-      const res = await importLandingImageUrl(url);
-      if (res.error || !res.path) {
-        setUploadError(res.error ?? "Couldn't add that image.");
-        return;
-      }
-      const path = res.path;
-      setForm((prev) => ({
-        ...prev,
-        config: {
-          ...prev.config,
-          showcase: {
-            ...prev.config.showcase,
-            images: [...prev.config.showcase.images, { path, alt: selectedProduct?.name ?? "" }].slice(0, 20),
-          },
-        },
-      }));
-      setShowcaseUrlDraft("");
-    } finally {
-      setUploadingShowcase(false);
     }
   };
 
@@ -305,99 +314,188 @@ export function LandingForm({
     } catch {}
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaveError(null);
-    setSaveOk(null);
-    startSave(async () => {
-      const cleanFaqs = form.faqs.filter((f) => f.q.trim() && f.a.trim());
-      const cleanFeatures = form.config.features.items.filter((f) => f.title.trim());
-      const cleanTrust = form.config.trust.items.filter((t) => t.title.trim());
-      const res = await saveLandingPageConfig({
-        id: form.id,
-        product_id: form.product_id,
-        slug: form.slug,
-        title: form.title,
-        headline: form.headline,
-        subheadline: form.subheadline,
-        hero_image_path: form.hero_image_path,
-        video_url: form.video_url,
-        offer_text: form.offer_text,
-        offer_ends_at: form.offer_ends_at,
-        cta_label: form.cta_label,
-        show_reviews: form.show_reviews && form.config.sections.show_reviews,
-        is_published: form.is_published,
-        faqs: cleanFaqs,
+  /** Stores the form as a draft. Returns the page id and draft time to publish, or null when it was refused. */
+  const store = async (announce = true) => {
+    const { config, ...rest } = form;
+    const res = await saveLandingDraft(
+      {
+        ...rest,
+        show_reviews: form.show_reviews && config.sections.show_reviews,
+        faqs: form.faqs.filter((f) => f.q.trim() && f.a.trim()),
         config: {
-          ...form.config,
-          features: { ...form.config.features, items: cleanFeatures },
-          trust: { ...form.config.trust, items: cleanTrust },
+          ...config,
+          features: { ...config.features, items: config.features.items.filter((f) => f.title.trim()) },
+          trust: { ...config.trust, items: config.trust.items.filter((t) => t.title.trim()) },
         },
-      });
-      if (res.error) {
-        setSaveError(res.error);
-        return;
+      },
+      draftAt,
+    );
+    if (announce || res.error) setMessage(res);
+    if (res.error || !res.id) return null;
+    setSaved(form);
+    setDraftAt(res.draftAt ?? null);
+    return { id: res.id, draftAt: res.draftAt ?? null };
+  };
+
+  const done = (id: string) => (form.id ? router.refresh() : router.replace(`/admin/landing-pages/${id}`));
+  const FAILED: LandingSaveState = { error: "Couldn't reach the server. Your text is still here, try again." };
+  const run = (work: () => Promise<void>) =>
+    startSave(async () => {
+      setMessage(null);
+      try {
+        await work();
+      } catch {
+        setMessage(FAILED);
       }
-      setSaveOk(res.ok ?? "Saved.");
-      if (!form.id && res.id) {
-        router.replace(`/admin/landing-pages/${res.id}?saved=1`);
-      } else {
-        router.refresh();
-      }
+    });
+
+  const saveDraft = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    run(async () => {
+      const r = await store();
+      if (r) done(r.id);
     });
   };
 
-  const bannerPreviewUrl = mediaUrl(form.hero_image_path, "site-media");
+  const publish = () => {
+    if (!formRef.current?.reportValidity()) return;
+    const moved = page.published && form.slug !== page.liveSlug;
+    const text = moved
+      ? `Publish now? The page moves to /lp/${form.slug}. The old link /lp/${page.liveSlug}, also in running ads, will stop working.`
+      : "Publish now? Visitors will see this content straight away.";
+    if (!window.confirm(text)) return;
+    run(async () => {
+      const r = dirty || !form.id ? await store(false) : { id: form.id, draftAt };
+      if (!r) return;
+      const res = await publishLandingPage(r.id, r.draftAt);
+      setMessage(res);
+      if (!res.error) setDraftAt(null);
+      done(r.id);
+    });
+  };
+
+  const takeOffline = () => {
+    if (!form.id || !window.confirm("Take this page offline? Its link, also in running ads, will stop working."))
+      return;
+    const id = form.id;
+    run(async () => {
+      setMessage(await unpublishLandingPage(id));
+      router.refresh();
+    });
+  };
+
+  const discardDraft = () => {
+    if (!form.id || !draftAt || !window.confirm("Delete the unpublished draft and go back to the published page?"))
+      return;
+    const id = form.id;
+    run(async () => {
+      const res = await discardLandingDraft(id, draftAt);
+      setMessage(res);
+      if (!res.value) return;
+      setDraftAt(null);
+      setSaved(res.value);
+      load(res.value);
+      router.refresh();
+    });
+  };
+
+  const restore = (v: LandingVersion, mode: "live" | "editor") => {
+    const text =
+      mode === "live"
+        ? `Put version ${v.version} back online now? Visitors will see it straight away.`
+        : `Open version ${v.version} in the editor?${dirty ? " Your unsaved changes will be replaced." : ""}`;
+    if (!form.id || !window.confirm(text)) return;
+    const id = form.id;
+    run(async () => {
+      const res = await restoreLandingVersion(id, v.id, mode);
+      setMessage(res);
+      if (res.error) return;
+      if (res.value) return load(res.value);
+      // Without a draft the editor shows the published page, so it follows the version now online.
+      if (!draftAt && !dirty) {
+        const opened = await restoreLandingVersion(id, v.id, "editor");
+        if (opened.value) {
+          setSaved(opened.value);
+          load(opened.value);
+        }
+      }
+      router.refresh();
+    });
+  };
+
+  const liveVersion = page.published ? (page.versions[0]?.version ?? null) : null;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Top Sticky Action Bar */}
-      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-lg font-bold">{form.id ? "Edit Landing Page" : "Create Landing Page"}</h1>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border bg-secondary/40 px-3 py-1 text-xs font-semibold">
-            <input
-              type="checkbox"
-              checked={form.is_published}
-              onChange={(e) => setForm((p) => ({ ...p, is_published: e.target.checked }))}
-              disabled={!canWrite}
-              className="accent-primary"
-            />
-            <span className={form.is_published ? "text-emerald-700" : "text-muted-foreground"}>
-              {form.is_published ? "Active (Live)" : "Draft"}
-            </span>
-          </label>
-        </div>
-
+    <form ref={formRef} onSubmit={saveDraft} className="space-y-5">
+      <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur">
         <div className="flex flex-wrap items-center gap-2">
-          {form.id && form.slug ? (
+          <h1 className="text-base font-bold sm:text-lg">{form.id ? "Edit landing page" : "New landing page"}</h1>
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-1 text-xs font-semibold",
+              page.published ? "bg-emerald-100 text-emerald-800" : "bg-secondary text-muted-foreground",
+            )}
+          >
+            {page.published ? "Online" : "Offline"}
+          </span>
+          {dirty ? (
+            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900" role="status">
+              Unsaved changes
+            </span>
+          ) : draftAt ? (
+            <span className="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-semibold text-sky-900" role="status">
+              Draft not published
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {dirty ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={pending}
+              onClick={() => window.confirm("Undo all changes since the last save?") && load(saved)}
+            >
+              <RotateCcw className="mr-1.5 size-3.5" />
+              Undo changes
+            </Button>
+          ) : null}
+          {form.id ? (
             <Button asChild type="button" variant="outline" size="sm">
-              <a href={`/lp/${form.slug}?preview=1`} target="_blank" rel="noreferrer">
+              <a href={`/lp/${page.liveSlug}?preview=1`} target="_blank" rel="noreferrer">
                 <ExternalLink className="mr-1.5 size-3.5" />
-                Preview
+                {draftAt ? "Preview draft" : "Preview"}
               </a>
             </Button>
           ) : null}
-          <Button asChild type="button" variant="ghost" size="sm">
-            <Link href="/admin/landing-pages">Cancel</Link>
+          <Button type="submit" variant="outline" size="sm" disabled={pending || !canWrite || (!dirty && !!form.id)}>
+            {pending ? "Working…" : "Save draft"}
           </Button>
-          <Button type="submit" size="sm" disabled={pending || !canWrite}>
-            {pending ? "Saving…" : form.id ? "Save Changes" : "Publish / Save"}
+          <Button
+            type="button"
+            size="sm"
+            disabled={pending || !canWrite || (page.published && !dirty && !draftAt)}
+            onClick={publish}
+          >
+            Publish
           </Button>
         </div>
       </div>
 
-      {saveError ? (
+      {message?.error ? (
         <p
           role="alert"
           className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
         >
-          {saveError}
+          {message.error}
         </p>
-      ) : null}
-      {saveOk ? (
-        <p className="rounded-lg border border-emerald-500/30 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
-          {saveOk}
+      ) : message?.ok ? (
+        <p
+          role="status"
+          className="rounded-lg border border-emerald-500/30 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
+        >
+          {message.ok}
         </p>
       ) : null}
       {uploadError ? (
@@ -409,7 +507,7 @@ export function LandingForm({
         </p>
       ) : null}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
         {/* Left: All Builder Sections */}
         <div className="space-y-5">
           {/* Product & URL Basics */}
@@ -548,7 +646,7 @@ export function LandingForm({
 
               <div className="space-y-1">
                 <Label htmlFor="lp-title">
-                  SEO / Browser Title <span className="text-destructive">*</span>
+                  Browser title <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="lp-title"
@@ -558,18 +656,6 @@ export function LandingForm({
                   disabled={!canWrite}
                   maxLength={120}
                   placeholder="Special Offer - Hand Gloves"
-                />
-              </div>
-
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="lp-seo-desc">Meta Description (Optional)</Label>
-                <Input
-                  id="lp-seo-desc"
-                  value={form.config.seo.meta_description ?? ""}
-                  onChange={(e) => updateCfg("seo", { meta_description: e.target.value })}
-                  disabled={!canWrite}
-                  maxLength={300}
-                  placeholder="Short description shown when sharing this link on Facebook or WhatsApp"
                 />
               </div>
             </div>
@@ -601,6 +687,76 @@ export function LandingForm({
                   </Button>
                 </div>
               </div>
+            ) : null}
+          </SectionCard>
+
+          <SectionCard
+            icon={Search}
+            title="Search and sharing"
+            subtitle="How the page looks on Google, Facebook and WhatsApp"
+          >
+            <div className="space-y-1">
+              <Label htmlFor="lp-seo-desc">Description (optional)</Label>
+              <textarea
+                id="lp-seo-desc"
+                rows={2}
+                className={areaCls}
+                value={form.config.seo.meta_description}
+                onChange={(e) => updateCfg("seo", { meta_description: e.target.value })}
+                disabled={!canWrite}
+                maxLength={300}
+                placeholder="Empty uses the hero subtitle"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                {form.config.seo.meta_description.length} characters. Google usually shows about 155.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="lp-og-title">Title when shared (optional)</Label>
+              <Input
+                id="lp-og-title"
+                value={form.config.seo.og_title}
+                onChange={(e) => updateCfg("seo", { og_title: e.target.value })}
+                disabled={!canWrite}
+                maxLength={120}
+                placeholder="Empty uses the hero title"
+              />
+            </div>
+            <ImageField
+              label="Picture when shared"
+              hint="Best at 1200 × 630. Empty uses the banner picture."
+              value={form.config.seo.og_image_path}
+              canWrite={canWrite}
+              onChange={(p) => updateCfg("seo", { og_image_path: p.path })}
+            />
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={form.config.seo.index}
+                disabled={!canWrite}
+                onChange={(e) => updateCfg("seo", { index: e.target.checked })}
+              />
+              <span>
+                Let Google list this page
+                <span className="block text-xs text-muted-foreground">
+                  Leave this off for ad pages that repeat a product page, so the two don&apos;t compete.
+                </span>
+              </span>
+            </label>
+            {form.config.seo.index ? (
+              <label className="grid gap-1 text-xs">
+                Main address for search engines
+                <select
+                  className={fieldCls}
+                  value={form.config.seo.canonical}
+                  disabled={!canWrite}
+                  onChange={(e) => updateCfg("seo", { canonical: e.target.value as "self" | "product" })}
+                >
+                  <option value="self">This landing page</option>
+                  <option value="product">The product page in the shop</option>
+                </select>
+              </label>
             ) : null}
           </SectionCard>
 
@@ -698,6 +854,7 @@ export function LandingForm({
                 Hero Title <span className="text-destructive">*</span> (Rich Text)
               </Label>
               <RichTextEditor
+                key={round}
                 id="lp-hero-title"
                 value={form.config.hero.title_html ?? ""}
                 onChange={(html) => updateCfg("hero", { title_html: html })}
@@ -711,6 +868,7 @@ export function LandingForm({
             <div className="space-y-1.5">
               <Label htmlFor="lp-hero-sub">Hero Subtitle (Rich Text)</Label>
               <RichTextEditor
+                key={round}
                 id="lp-hero-sub"
                 value={form.config.hero.subtitle_html ?? ""}
                 onChange={(html) => updateCfg("hero", { subtitle_html: html })}
@@ -775,52 +933,13 @@ export function LandingForm({
             title="Media Section (Banner Image OR YouTube Video)"
             subtitle="Add a banner image, a YouTube/Facebook video, or both"
           >
-            <div className="space-y-2">
-              <Label>Banner Image (Max 5MB • JPG, PNG, WebP, AVIF • Recommended: 1920×1080px)</Label>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  ref={bannerInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/avif"
-                  className="hidden"
-                  onChange={(e) => handleBannerUpload(e.target.files)}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={uploadingBanner || !canWrite}
-                  onClick={() => bannerInputRef.current?.click()}
-                >
-                  <Upload className="mr-1.5 size-3.5" />
-                  {uploadingBanner ? "Uploading…" : "Upload Banner"}
-                </Button>
-                <Input
-                  value={form.hero_image_path}
-                  onChange={(e) => setForm((p) => ({ ...p, hero_image_path: e.target.value }))}
-                  disabled={!canWrite}
-                  placeholder="Or paste image URL / storage path (blank uses product image)"
-                  className="min-w-52 flex-1"
-                />
-                {form.hero_image_path ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setForm((p) => ({ ...p, hero_image_path: "" }))}
-                    className="text-destructive"
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                ) : null}
-              </div>
-              {bannerPreviewUrl ? (
-                <div className="overflow-hidden rounded-lg border bg-white p-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={bannerPreviewUrl} alt="Banner preview" className="max-h-48 w-full object-contain" />
-                </div>
-              ) : null}
-            </div>
+            <ImageField
+              label="Banner picture"
+              hint="JPG, PNG, WebP or AVIF up to 5 MB, best at 1920 × 1080. Empty uses the product's own picture."
+              value={form.hero_image_path}
+              canWrite={canWrite}
+              onChange={(p) => setForm((prev) => ({ ...prev, hero_image_path: p.path }))}
+            />
 
             <div className="space-y-2 border-t pt-4">
               <Label htmlFor="lp-video">YouTube or Facebook Video URL</Label>
@@ -946,6 +1065,7 @@ export function LandingForm({
             <div className="space-y-1.5">
               <Label htmlFor="lp-feat-title">Features Section Title (Rich Text)</Label>
               <RichTextEditor
+                key={round}
                 id="lp-feat-title"
                 value={form.config.features.title_html ?? ""}
                 onChange={(html) => updateCfg("features", { title_html: html })}
@@ -1051,6 +1171,7 @@ export function LandingForm({
             <div className="space-y-1.5">
               <Label htmlFor="lp-showcase-title">Showcase Section Title (Rich Text)</Label>
               <RichTextEditor
+                key={round}
                 id="lp-showcase-title"
                 value={form.config.showcase.title_html ?? ""}
                 onChange={(html) => updateCfg("showcase", { title_html: html })}
@@ -1068,7 +1189,7 @@ export function LandingForm({
                 accept="image/jpeg,image/png,image/webp,image/avif"
                 multiple
                 className="hidden"
-                onChange={(e) => handleShowcaseUpload(e.target.files)}
+                onChange={(e) => void addShowcase([...(e.target.files ?? [])])}
               />
               <Button
                 type="button"
@@ -1091,8 +1212,8 @@ export function LandingForm({
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={addShowcaseByUrl}
-                disabled={!canWrite || uploadingShowcase}
+                onClick={() => void addShowcase([showcaseUrlDraft.trim()])}
+                disabled={!canWrite || uploadingShowcase || !showcaseUrlDraft.trim()}
               >
                 Add URL
               </Button>
@@ -1146,6 +1267,26 @@ export function LandingForm({
                           </button>
                         </div>
                       </div>
+                      <label
+                        className={cn(
+                          "flex h-8 cursor-pointer items-center justify-center gap-1 rounded-md border bg-background text-xs focus-within:ring-2 focus-within:ring-ring",
+                          (!canWrite || uploadingShowcase) && "pointer-events-none opacity-50",
+                        )}
+                      >
+                        <Upload className="size-3" aria-hidden /> Replace
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/avif"
+                          className="sr-only"
+                          aria-label={`Replace image ${i + 1}`}
+                          disabled={!canWrite || uploadingShowcase}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (file) void addShowcase([file], i);
+                          }}
+                        />
+                      </label>
                       <Input
                         value={img.alt ?? ""}
                         onChange={(e) => {
@@ -1220,6 +1361,18 @@ export function LandingForm({
             </div>
           </SectionCard>
 
+          <SectionCard
+            icon={Clock}
+            title="Campaign dates"
+            subtitle="When the landing prices, offer text and page countdown are on. Afterwards normal prices return by themselves"
+          >
+            <LandingCampaignEditor
+              value={form.config.campaign}
+              canWrite={canWrite}
+              onChange={(p) => updateCfg("campaign", p)}
+            />
+          </SectionCard>
+
           {/* Landing-only prices */}
           <SectionCard
             icon={Tag}
@@ -1227,6 +1380,7 @@ export function LandingForm({
             subtitle="A price for this page only. The store product price is not changed"
           >
             <LandingOffersEditor
+              key={`${round}:${form.product_id}`}
               variants={selectedProduct?.variants ?? []}
               items={form.config.offers.items}
               canWrite={canWrite}
@@ -1427,17 +1581,7 @@ export function LandingForm({
                 variant="ghost"
                 size="sm"
                 onClick={() => {
-                  const brandPreset = LANDING_THEME_PRESETS[0]!;
-                  updateCfg("theme", {
-                    preset: brandPreset.id,
-                    bg_color: brandPreset.bg_color,
-                    card_bg_color: brandPreset.card_bg_color,
-                    text_color: brandPreset.text_color,
-                    muted_color: brandPreset.muted_color,
-                    cta_bg_color: brandPreset.cta_bg_color,
-                    cta_text_color: brandPreset.cta_text_color,
-                    accent_color: brandPreset.accent_color,
-                  });
+                  updateCfg("theme", DEFAULT_THEME);
                 }}
               >
                 <RotateCcw className="mr-1 size-3.5" />
@@ -1544,6 +1688,55 @@ export function LandingForm({
                 onChange={(v) => updateCfg("theme", { preset: "custom", cta_text_color: v })}
                 disabled={!canWrite}
               />
+              <ColorInput
+                id="lp-muted-color"
+                label="Soft Text Color"
+                hint="Small and supporting text"
+                value={form.config.theme.muted_color}
+                onChange={(v) => updateCfg("theme", { preset: "custom", muted_color: v })}
+                disabled={!canWrite}
+              />
+              {(
+                [
+                  ["secondary_color", "Secondary colour (badges)", "#0F766E"],
+                  ["price_color", "Price colour", "#C81E1E"],
+                  ["border_color", "Border colour", "#D5DED9"],
+                ] as const
+              ).map(([key, label, start]) => (
+                <OptionalColor
+                  key={key}
+                  id={`lp-${key}`}
+                  label={label}
+                  value={form.config.theme[key]}
+                  start={start}
+                  disabled={!canWrite}
+                  onChange={(v) => updateCfg("theme", { [key]: v })}
+                />
+              ))}
+            </div>
+            {contrastRatio(form.config.theme.cta_bg_color, form.config.theme.cta_text_color) < 4.5 ? (
+              <p role="status" className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">
+                The order button text is hard to read on this colour.
+              </p>
+            ) : null}
+            <div className="grid gap-3 border-t pt-4 sm:grid-cols-3">
+              {SHAPES.map(([key, label, options]) => (
+                <label key={key} className="grid gap-1 text-xs">
+                  {label}
+                  <select
+                    className={fieldCls}
+                    value={form.config.theme[key]}
+                    disabled={!canWrite}
+                    onChange={(e) => updateCfg("theme", { [key]: e.target.value } as Partial<LandingConfig["theme"]>)}
+                  >
+                    {options.map(([v, t]) => (
+                      <option key={v} value={v}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
             </div>
           </SectionCard>
 
@@ -1567,9 +1760,10 @@ export function LandingForm({
             subtitle="Add, edit, delete, turn on or off and reorder the sections under the hero"
           >
             <LandingLayoutEditor
+              key={round}
               config={form.config}
               canWrite={canWrite}
-              onError={setUploadError}
+              products={products}
               onChange={({ sections, show }) =>
                 setForm((p) => ({
                   ...p,
@@ -1867,19 +2061,49 @@ export function LandingForm({
               </div>
             ) : null}
           </SectionCard>
+
+          {form.id ? (
+            <SectionCard icon={History} title="History" subtitle="Every publish is kept. Go back to any of them">
+              <LandingHistory
+                versions={page.versions}
+                liveVersion={liveVersion}
+                busy={pending}
+                canWrite={canWrite}
+                onRestore={restore}
+              />
+              {canWrite ? (
+                <div className="flex flex-wrap gap-2">
+                  {draftAt && page.published ? (
+                    <Button type="button" variant="outline" size="sm" disabled={pending} onClick={discardDraft}>
+                      Discard draft
+                    </Button>
+                  ) : null}
+                  {page.published ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive"
+                      disabled={pending}
+                      onClick={takeOffline}
+                    >
+                      Take page offline
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+            </SectionCard>
+          ) : null}
         </div>
 
         {/* Right: Sticky Live Preview */}
-        <aside className="xl:sticky xl:top-20">
+        <aside className="xl:sticky xl:top-34">
           <LandingLivePreview
+            form={form}
+            product={selectedProduct}
             brandName={brandName}
             brandPhone={brandPhone}
-            product={selectedProduct}
-            config={form.config}
-            ctaLabel={form.cta_label}
-            offerText={form.offer_text}
-            heroImagePath={form.hero_image_path}
-            videoUrl={form.video_url}
+            logo={logo}
             fontClassName={fontClassName}
           />
         </aside>

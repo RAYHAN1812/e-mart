@@ -8,6 +8,8 @@ const hexColor = z
   .regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit hex color like #006B43")
   .transform((v) => v.toUpperCase());
 
+const optionalHex = hexColor.nullable().default(null);
+
 const safeMediaPath = z
   .string()
   .trim()
@@ -165,11 +167,17 @@ const safeLink = z
     "Use #order, a site path like /products, or an https:// link",
   );
 
+const isRealDateTime = (v: string) => {
+  const d = new Date(`${v}:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 16) === v;
+};
+
 /** Local Dhaka time as typed in a datetime-local box: 2026-12-25T18:30. Empty means no limit. */
 const dhakaDateTime = z
   .string()
   .trim()
   .regex(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/, "Use a date and time")
+  .refine((v) => !v || isRealDateTime(v), "That date does not exist")
   .optional()
   .default("");
 
@@ -197,14 +205,69 @@ export type ElementStyle = z.infer<typeof elementStyleSchema>;
 
 /** Sections the page can show. The order form and the hero cannot be removed. */
 export const BUILTIN_SECTIONS = ["media", "trust", "features", "showcase", "description", "reviews", "faq"] as const;
-export const SECTION_TYPES = [...BUILTIN_SECTIONS, "order", "text", "image"] as const;
+/** Sections staff add themselves, as many as they like. */
+export const CUSTOM_SECTIONS = ["text", "image", "products"] as const;
+export const SECTION_TYPES = [...BUILTIN_SECTIONS, "order", ...CUSTOM_SECTIONS] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
+export const isCustomSection = (t: SectionType) => (CUSTOM_SECTIONS as readonly string[]).includes(t);
+
+const columns = (max: number) => z.coerce.number().int().min(1).max(max).nullable().default(null);
+
+/** Look of one section. Every value is optional; empty keeps the page's own look. */
+export const sectionStyleSchema = z.object({
+  bg_color: optionalHex,
+  text_color: optionalHex,
+  bg_image_path: safeMediaPath.optional().default(""),
+  /** How strongly the background colour covers the background picture, in percent. */
+  bg_overlay: z.coerce.number().int().min(0).max(95).default(50),
+  /** true: the background runs edge to edge. false: it stays inside the content width. */
+  full_bleed: z.boolean().default(true),
+  padding: z.enum(["auto", "none", "small", "medium", "large"]).default("auto"),
+  width: z.enum(["auto", "narrow", "normal", "wide"]).default("auto"),
+  align: z.enum(["auto", "left", "center", "right"]).default("auto"),
+  show_on: z.enum(["all", "mobile", "desktop"]).default("all"),
+  /** Cards per row, for sections that show cards. */
+  cols_mobile: columns(2),
+  cols_tablet: columns(4),
+  cols_desktop: columns(6),
+});
+export type SectionStyle = z.infer<typeof sectionStyleSchema>;
+export const DEFAULT_SECTION_STYLE: SectionStyle = {
+  bg_color: null,
+  text_color: null,
+  bg_image_path: "",
+  bg_overlay: 50,
+  full_bleed: true,
+  padding: "auto",
+  width: "auto",
+  align: "auto",
+  show_on: "all",
+  cols_mobile: null,
+  cols_tablet: null,
+  cols_desktop: null,
+};
+
+/** Where a product block takes its products from. Every source is real shop data. */
+export const PRODUCT_SOURCES = ["featured", "best", "newest", "related", "sale", "picked"] as const;
+export type ProductSource = (typeof PRODUCT_SOURCES)[number];
+
+const imageSize = z.coerce.number().int().min(1).max(20000).nullable().default(null);
+
 export const layoutSectionSchema = z.object({
   id: z.string().min(1).max(60),
   type: z.enum(SECTION_TYPES),
   enabled: z.boolean().default(true),
-  // Used by custom "text" and "image" sections only.
+  /** Heading. On a built-in section it replaces the standard heading. */
   title: z.string().trim().max(160).optional().default(""),
+  /** Line under the heading of the order form and product blocks. */
+  subtitle: z.string().trim().max(240).optional().default(""),
+  style: sectionStyleSchema.default(DEFAULT_SECTION_STYLE),
+  /** Dhaka time. Outside this window the section is hidden. Ignored for the order form. */
+  starts_at: dhakaDateTime,
+  ends_at: dhakaDateTime,
+  product_source: z.enum(PRODUCT_SOURCES).default("featured"),
+  product_limit: z.coerce.number().int().min(1).max(12).default(4),
+  product_ids: z.array(z.string().uuid()).max(12).default([]),
   body_html: z
     .string()
     .max(4000)
@@ -213,6 +276,9 @@ export const layoutSectionSchema = z.object({
     .transform((v) => sanitizeRichText(v, 4000)),
   image_path: safeMediaPath.optional().default(""),
   image_alt: z.string().trim().max(200).optional().default(""),
+  /** Size of the picture in pixels, so the page keeps its place while it loads. */
+  image_w: imageSize,
+  image_h: imageSize,
   button_label: z.string().trim().max(60).optional().default(""),
   button_url: safeLink.optional().default(""),
 });
@@ -233,24 +299,108 @@ export const offerSchema = z.object({
 export type LandingOffer = z.infer<typeof offerSchema>;
 
 export const BANNER_POSITIONS = ["top", "after_hero", "before_order"] as const;
-export const bannerSchema = z.object({
-  id: z.string().min(1).max(60),
-  enabled: z.boolean().default(true),
-  image_path: safeMediaPath.refine((v) => v.length > 0, "Banner image required"),
-  alt: z.string().trim().max(200).optional().default(""),
-  link_url: safeLink.optional().default(""),
-  position: z.enum(BANNER_POSITIONS).default("after_hero"),
-  device: z.enum(["all", "mobile", "desktop"]).default("all"),
-  starts_at: dhakaDateTime,
-  ends_at: dhakaDateTime,
-  /** Optional countdown under this banner only; independent of the page-level countdown. */
-  countdown_enabled: z.boolean().default(false),
-  countdown_label: z.string().trim().max(80).optional().default(""),
-  /** Dhaka time. Empty start: shows as soon as the banner is live. Empty end: counts down to the banner's own end. */
-  countdown_starts_at: dhakaDateTime,
-  countdown_ends_at: dhakaDateTime,
-});
+export const bannerSchema = z
+  .object({
+    id: z.string().min(1).max(60),
+    enabled: z.boolean().default(true),
+    image_path: safeMediaPath.optional().default(""),
+    image_w: imageSize,
+    image_h: imageSize,
+    /** Shown instead of the main picture on phones. */
+    mobile_image_path: safeMediaPath.optional().default(""),
+    mobile_w: imageSize,
+    mobile_h: imageSize,
+    alt: z.string().trim().max(200).optional().default(""),
+    heading: z.string().trim().max(160).optional().default(""),
+    description: z.string().trim().max(400).optional().default(""),
+    button_label: z.string().trim().max(60).optional().default(""),
+    bg_color: optionalHex,
+    text_color: optionalHex,
+    link_url: safeLink.optional().default(""),
+    position: z.enum(BANNER_POSITIONS).default("after_hero"),
+    device: z.enum(["all", "mobile", "desktop"]).default("all"),
+    starts_at: dhakaDateTime,
+    ends_at: dhakaDateTime,
+    /** Optional countdown under this banner only; independent of the page-level countdown. */
+    countdown_enabled: z.boolean().default(false),
+    countdown_label: z.string().trim().max(80).optional().default(""),
+    /** Dhaka time. Empty start: shows as soon as the banner is live. Empty end: counts down to the banner's own end. */
+    countdown_starts_at: dhakaDateTime,
+    countdown_ends_at: dhakaDateTime,
+  })
+  .refine((b) => Boolean(b.image_path || b.heading), "A banner needs a picture or a heading");
 export type LandingBanner = z.infer<typeof bannerSchema>;
+
+export const DEFAULT_THEME = {
+  preset: "brand",
+  bg_color: "#F7FAF8",
+  card_bg_color: "#FFFFFF",
+  text_color: "#112018",
+  muted_color: "#52635A",
+  cta_bg_color: "#FF7900",
+  cta_text_color: "#1A1A1A",
+  accent_color: "#006B43",
+  secondary_color: null as string | null,
+  border_color: null as string | null,
+  price_color: null as string | null,
+  radius: "auto" as const,
+  shadow: "auto" as const,
+  width: "normal" as const,
+  spacing: "normal" as const,
+  button_shape: "auto" as const,
+  button_hover: "lift" as const,
+};
+/** `secondary_color`, `border_color` and `price_color`: empty follows the accent, a soft line and the shop's price red. */
+export const themeSchema = z.object({
+  preset: z.string().trim().max(40).optional().default("brand"),
+  bg_color: hexColor.default(DEFAULT_THEME.bg_color),
+  card_bg_color: hexColor.default(DEFAULT_THEME.card_bg_color),
+  text_color: hexColor.default(DEFAULT_THEME.text_color),
+  muted_color: hexColor.default(DEFAULT_THEME.muted_color),
+  cta_bg_color: hexColor.default(DEFAULT_THEME.cta_bg_color),
+  cta_text_color: hexColor.default(DEFAULT_THEME.cta_text_color),
+  accent_color: hexColor.default(DEFAULT_THEME.accent_color),
+  secondary_color: optionalHex,
+  border_color: optionalHex,
+  price_color: optionalHex,
+  radius: z.enum(["auto", "none", "small", "large"]).catch("auto").default("auto"),
+  shadow: z.enum(["auto", "none", "soft", "strong"]).catch("auto").default("auto"),
+  width: z.enum(["narrow", "normal", "wide"]).catch("normal").default("normal"),
+  spacing: z.enum(["compact", "normal", "relaxed"]).catch("normal").default("normal"),
+  button_shape: z.enum(["auto", "square", "pill"]).catch("auto").default("auto"),
+  button_hover: z.enum(["lift", "darken", "grow", "none"]).catch("lift").default("lift"),
+});
+export type LandingTheme = z.infer<typeof themeSchema>;
+
+/**
+ * A limited-time offer. Outside the window (Dhaka time) the landing prices, offer text and page countdown are off, here
+ * and at checkout (`landing_campaign_open` in the database). Empty dates mean no limit.
+ */
+export const campaignSchema = z
+  .object({
+    name: z.string().trim().max(80).optional().default(""),
+    starts_at: dhakaDateTime,
+    ends_at: dhakaDateTime,
+  })
+  .refine((c) => !c.starts_at || !c.ends_at || c.starts_at < c.ends_at, "The campaign must end after it starts");
+
+export const seoSchema = z.object({
+  meta_description: z.string().trim().max(300).optional().default(""),
+  /** Title and picture used when the link is shared. Empty uses the hero title and picture. */
+  og_title: z.string().trim().max(120).optional().default(""),
+  og_image_path: safeMediaPath.optional().default(""),
+  /** Off keeps the page out of search results, the right choice for a copy of a product page made for ads. */
+  index: z.boolean().default(false),
+  /** Which address search engines should treat as the original when the page may be indexed. */
+  canonical: z.enum(["self", "product"]).default("self"),
+});
+export const DEFAULT_SEO: z.infer<typeof seoSchema> = {
+  meta_description: "",
+  og_title: "",
+  og_image_path: "",
+  index: false,
+  canonical: "self",
+};
 
 export const landingConfigSchema = z.object({
   header: z
@@ -360,27 +510,7 @@ export const landingConfigSchema = z.object({
       section_title: "প্যাকেজ নির্বাচন করুন",
       tiers: [],
     }),
-  theme: z
-    .object({
-      preset: z.string().trim().max(40).optional().default("brand"),
-      bg_color: hexColor.default("#F7FAF8"),
-      card_bg_color: hexColor.default("#FFFFFF"),
-      text_color: hexColor.default("#112018"),
-      muted_color: hexColor.default("#52635A"),
-      cta_bg_color: hexColor.default("#FF7900"),
-      cta_text_color: hexColor.default("#1A1A1A"),
-      accent_color: hexColor.default("#006B43"),
-    })
-    .default({
-      preset: "brand",
-      bg_color: "#F7FAF8",
-      card_bg_color: "#FFFFFF",
-      text_color: "#112018",
-      muted_color: "#52635A",
-      cta_bg_color: "#FF7900",
-      cta_text_color: "#1A1A1A",
-      accent_color: "#006B43",
-    }),
+  theme: themeSchema.default(DEFAULT_THEME),
   footer: z
     .object({
       show: z.boolean().default(true),
@@ -423,11 +553,8 @@ export const landingConfigSchema = z.object({
       price_note: "",
       show_delivery_time: true,
     }),
-  seo: z
-    .object({
-      meta_description: z.string().trim().max(300).optional().default(""),
-    })
-    .default({ meta_description: "" }),
+  seo: seoSchema.default(DEFAULT_SEO),
+  campaign: campaignSchema.default({ name: "", starts_at: "", ends_at: "" }),
   reviews: z.object({ items: z.array(landingReviewSchema).max(30).default([]) }).default({ items: [] }),
   /** Style per element key (see TYPO_ELEMENTS). Unknown keys are dropped. */
   typography: z.record(z.string(), elementStyleSchema).default({}),
@@ -498,16 +625,7 @@ export function defaultLandingConfig(): LandingConfig {
       section_title: "প্যাকেজ নির্বাচন করুন",
       tiers: [],
     },
-    theme: {
-      preset: "brand",
-      bg_color: "#F7FAF8",
-      card_bg_color: "#FFFFFF",
-      text_color: "#112018",
-      muted_color: "#52635A",
-      cta_bg_color: "#FF7900",
-      cta_text_color: "#1A1A1A",
-      accent_color: "#006B43",
-    },
+    theme: { ...DEFAULT_THEME },
     footer: {
       show: true,
       custom_text: "",
@@ -527,9 +645,8 @@ export function defaultLandingConfig(): LandingConfig {
       price_note: "",
       show_delivery_time: true,
     },
-    seo: {
-      meta_description: "",
-    },
+    seo: { ...DEFAULT_SEO },
+    campaign: { name: "", starts_at: "", ends_at: "" },
     reviews: { items: [] },
     typography: {},
     layout: { sections: [] },
@@ -611,6 +728,7 @@ export function normalizeLandingConfig(
       ...base.seo,
       ...(isObj(obj.seo) ? obj.seo : {}),
     },
+    campaign: cleanCampaign(obj.campaign),
     reviews: {
       ...base.reviews,
       ...(isObj(obj.reviews) ? obj.reviews : {}),
@@ -648,6 +766,15 @@ function cleanList<T>(raw: unknown, schema: z.ZodType<T>, max: number): T[] {
     if (r.success) out.push(r.data);
   }
   return out;
+}
+
+/**
+ * A campaign that can't be read is treated as ended, never as open-ended: checkout refuses the landing price for it too.
+ */
+function cleanCampaign(raw: unknown): LandingConfig["campaign"] {
+  if (!isObj(raw)) return { name: "", starts_at: "", ends_at: "" };
+  const r = campaignSchema.safeParse(raw);
+  return r.success ? r.data : { name: "", starts_at: "", ends_at: "2000-01-01T00:00" };
 }
 
 function cleanTypography(raw: unknown): Record<string, ElementStyle> {

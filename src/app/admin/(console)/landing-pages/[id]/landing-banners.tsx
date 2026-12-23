@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { BANNER_POSITIONS, type LandingBanner } from "@/lib/landing/config";
 import { bannerLive, currentTimeMs } from "@/lib/landing/layout";
 import { mediaUrl } from "@/lib/media";
-import { importLandingImageUrl, uploadLandingImage } from "../actions";
-import { fieldCls, makeId } from "./form-bits";
+import { areaCls, fieldCls, makeId } from "./form-bits";
+import { ImageField, storeImage } from "./image-field";
+import { OptionalColor } from "./section-options";
 
 const POSITION_LABEL: Record<(typeof BANNER_POSITIONS)[number], string> = {
   top: "Top of the page, above the hero",
@@ -22,6 +23,31 @@ function status(b: LandingBanner, now: number): { text: string; cls: string } {
   if (!Number.isNaN(start) && now < start) return { text: "Scheduled", cls: "bg-amber-100 text-amber-900" };
   return { text: "Ended", cls: "bg-secondary text-muted-foreground" };
 }
+
+const BLANK: Omit<LandingBanner, "id"> = {
+  enabled: true,
+  image_path: "",
+  image_w: null,
+  image_h: null,
+  mobile_image_path: "",
+  mobile_w: null,
+  mobile_h: null,
+  alt: "",
+  heading: "",
+  description: "",
+  button_label: "",
+  bg_color: null,
+  text_color: null,
+  link_url: "",
+  position: "after_hero",
+  device: "all",
+  starts_at: "",
+  ends_at: "",
+  countdown_enabled: false,
+  countdown_label: "",
+  countdown_starts_at: "",
+  countdown_ends_at: "",
+};
 
 /** Several banners per page, each with its own position, device, link and Dhaka-time schedule. */
 export function LandingBannersEditor({
@@ -46,52 +72,17 @@ export function LandingBannersEditor({
     [next[i], next[j]] = [next[j]!, next[i]!];
     onChange(next);
   };
-  const add = (path: string) =>
-    onChange(
-      [
-        ...items,
-        {
-          id: makeId("ban"),
-          enabled: true,
-          image_path: path,
-          alt: "",
-          link_url: "",
-          position: "after_hero" as const,
-          device: "all" as const,
-          starts_at: "",
-          ends_at: "",
-          countdown_enabled: false,
-          countdown_label: "",
-          countdown_starts_at: "",
-          countdown_ends_at: "",
-        },
-      ].slice(0, 10),
-    );
-  const upload = async (files: FileList | null) => {
-    const file = files?.[0];
-    if (!file) return;
+  const add = (p: Partial<LandingBanner>) => onChange([...items, { ...BLANK, id: makeId("ban"), ...p }].slice(0, 10));
+  const addImage = async (from: File | string) => {
     onError(null);
     setBusy(true);
     try {
-      const fd = new FormData();
-      fd.set("file", file);
-      const r = await uploadLandingImage(fd);
-      if (r.path) add(r.path);
-      else onError(r.error ?? "Upload failed.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const addUrl = async () => {
-    if (!url.trim()) return;
-    onError(null);
-    setBusy(true);
-    try {
-      const r = await importLandingImageUrl(url.trim());
-      if (r.path) {
-        add(r.path);
-        setUrl("");
-      } else onError(r.error ?? "Couldn't add that image.");
+      const r = await storeImage(from);
+      if ("error" in r) return onError(r.error);
+      add({ image_path: r.image.path, image_w: r.image.w, image_h: r.image.h });
+      setUrl("");
+    } catch {
+      onError("Couldn't add that picture. Try again.");
     } finally {
       setBusy(false);
     }
@@ -110,8 +101,9 @@ export function LandingBannersEditor({
             className="sr-only"
             data-testid="banner-upload"
             onChange={(e) => {
-              void upload(e.target.files);
+              const file = e.target.files?.[0];
               e.target.value = "";
+              if (file) void addImage(file);
             }}
           />
         </label>
@@ -122,8 +114,23 @@ export function LandingBannersEditor({
           className="min-w-48 flex-1"
           disabled={!canWrite || busy}
         />
-        <Button type="button" variant="secondary" size="sm" onClick={addUrl} disabled={!canWrite || busy}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => void addImage(url)}
+          disabled={!canWrite || busy || !url.trim()}
+        >
           <Plus className="mr-1 size-3.5" /> Add link
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => add({ heading: "Special offer", bg_color: "#006B43", text_color: "#FFFFFF" })}
+          disabled={!canWrite || busy || items.length >= 10}
+        >
+          <Plus className="mr-1 size-3.5" /> Text banner
         </Button>
       </div>
       {items.length === 0 ? (
@@ -189,6 +196,74 @@ export function LandingBannersEditor({
                     <Trash2 className="size-4" />
                   </Button>
                 </div>
+              </div>
+              <div className="grid gap-3 lg:grid-cols-2">
+                <ImageField
+                  label="Banner picture"
+                  value={b.image_path}
+                  canWrite={canWrite}
+                  onChange={(p) => patch(i, { image_path: p.path, image_w: p.w, image_h: p.h })}
+                />
+                <ImageField
+                  label="Phone picture"
+                  hint="Optional. Shown instead on phones."
+                  value={b.mobile_image_path}
+                  canWrite={canWrite}
+                  onChange={(p) => patch(i, { mobile_image_path: p.path, mobile_w: p.w, mobile_h: p.h })}
+                />
+              </div>
+              {!b.image_path && !b.heading ? (
+                <p role="status" className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">
+                  Add a picture or a heading, or this banner can&apos;t be saved.
+                </p>
+              ) : null}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input
+                  value={b.heading}
+                  maxLength={160}
+                  disabled={!canWrite}
+                  placeholder="Heading (optional)"
+                  aria-label="Banner heading"
+                  onChange={(e) => patch(i, { heading: e.target.value })}
+                />
+                <Input
+                  value={b.button_label}
+                  maxLength={60}
+                  disabled={!canWrite}
+                  placeholder="Button text (optional)"
+                  aria-label="Banner button text"
+                  onChange={(e) => patch(i, { button_label: e.target.value })}
+                />
+                <textarea
+                  value={b.description}
+                  maxLength={400}
+                  rows={2}
+                  disabled={!canWrite}
+                  placeholder="Description (optional)"
+                  aria-label="Banner description"
+                  className={`${areaCls} sm:col-span-2`}
+                  onChange={(e) => patch(i, { description: e.target.value })}
+                />
+                {b.heading || b.description || b.button_label ? (
+                  <>
+                    <OptionalColor
+                      id={`${b.id}-bg`}
+                      label="Background colour"
+                      value={b.bg_color}
+                      start="#006B43"
+                      disabled={!canWrite}
+                      onChange={(bg_color) => patch(i, { bg_color })}
+                    />
+                    <OptionalColor
+                      id={`${b.id}-ink`}
+                      label="Text colour"
+                      value={b.text_color}
+                      start="#FFFFFF"
+                      disabled={!canWrite}
+                      onChange={(text_color) => patch(i, { text_color })}
+                    />
+                  </>
+                ) : null}
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="grid gap-1 text-xs">
@@ -294,7 +369,7 @@ export function LandingBannersEditor({
                   ) : null}
                 </div>
                 <label className="grid gap-1 text-xs">
-                  Link when tapped (optional)
+                  Link of the banner or its button (empty: order form)
                   <Input
                     value={b.link_url}
                     disabled={!canWrite}

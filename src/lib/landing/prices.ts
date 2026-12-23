@@ -1,0 +1,56 @@
+import type { LandingConfig } from "./config";
+import { campaignOpen } from "./layout";
+import { MIN_PERCENT_OF_STORE_PRICE } from "./offer-guard";
+
+type StoreVariant = {
+  id: string;
+  title: string;
+  price: number;
+  compare_at_price: number | null;
+  available: number;
+  options?: Record<string, string> | null;
+};
+
+export type LandingVariant = {
+  id: string;
+  title: string;
+  price: number;
+  compare_at_price: number | null;
+  available: number;
+  sale_price?: number;
+  free_delivery: boolean;
+};
+
+/**
+ * Prices the landing page shows, by the same rules checkout applies in the database: the page's own price counts only
+ * while the campaign runs, when it is lower than the normal or flash-sale price, and not below the safety floor.
+ */
+export function landingVariants(
+  variants: StoreVariant[],
+  cfg: LandingConfig,
+  nowMs: number,
+  productName: string,
+  flash: ReadonlyMap<string, number> = new Map(),
+  /** Cost prices, server only. Checkout never sells below cost, so such an offer is not shown either. */
+  costs: ReadonlyMap<string, number> = new Map(),
+): LandingVariant[] {
+  const open = campaignOpen(cfg, nowMs);
+  const offers = new Map(cfg.offers.items.filter((o) => open && o.enabled).map((o) => [o.variant_id, o]));
+  return variants.map((v) => {
+    const found = offers.get(v.id);
+    const floor = Math.max(costs.get(v.id) ?? 0, Math.ceil((v.price * MIN_PERCENT_OF_STORE_PRICE) / 100));
+    const offer = found && found.price >= floor ? found : undefined;
+    const normal = flash.get(v.id) ?? v.price;
+    return {
+      id: v.id,
+      title: v.title === "Default" ? productName : v.title,
+      price: v.price,
+      compare_at_price: offer?.original_price ?? v.compare_at_price,
+      available: v.available,
+      sale_price: offer && offer.price < normal ? offer.price : flash.get(v.id),
+      free_delivery: v.options?._free_delivery === "1",
+    };
+  });
+}
+
+export const headlineVariant = (list: LandingVariant[]) => list.find((v) => v.available > 0) ?? list[0];
