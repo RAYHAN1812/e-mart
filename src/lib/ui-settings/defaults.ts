@@ -47,7 +47,11 @@ export const defaultGridLook: GridLook = {
     regular: { size: 18, sizeMobile: 18, weight: 700, color: null },
     sale: { size: 18, sizeMobile: 18, weight: 700, color: null },
     original: { size: 14, sizeMobile: 14, weight: 400, color: null },
+    align: "left",
   },
+  image: { ratio: "1/1", fit: "contain", padding: 4, radius: 6 },
+  discount: { show: true, bg: null, fg: null },
+  pages: "products",
   button: {
     bg: null,
     fg: null,

@@ -38,8 +38,15 @@ const WEIGHTS = [400, 500, 600, 700, 800] as const;
 function editable(saved: GridLook | null): GridLook {
   if (!saved) return defaultGridLook;
   const fill = (p: GridLook["price"]["sale"]) => ({ ...p, sizeMobile: p.sizeMobile ?? Math.min(32, p.size) });
-  const { regular, sale, original } = saved.price;
-  return { ...saved, price: { regular: fill(regular), sale: fill(sale), original: fill(original) } };
+  const { regular, sale, original, align } = saved.price;
+  const { image, discount, pages } = defaultGridLook;
+  return {
+    ...saved,
+    price: { regular: fill(regular), sale: fill(sale), original: fill(original), align: align ?? "left" },
+    image: saved.image ?? image,
+    discount: saved.discount ?? discount,
+    pages: saved.pages ?? pages,
+  };
 }
 
 type Path = string[];
@@ -95,7 +102,15 @@ function Num({ label, path, min, max }: { label: string; path: Path; min: number
   );
 }
 
-function Pick({ label, path, options }: { label: string; path: Path; options: { v: string | number; t: string }[] }) {
+function Pick({
+  label,
+  path,
+  options,
+}: {
+  label: string;
+  path: Path;
+  options: { v: string | number | boolean; t: string }[];
+}) {
   const { look, set, readOnly } = useGrid();
   return (
     <label className="grid gap-1 text-xs">
@@ -104,10 +119,10 @@ function Pick({ label, path, options }: { label: string; path: Path; options: { 
         className={input}
         disabled={readOnly}
         value={String(getAt(look, path))}
-        onChange={(e) => set(path, typeof options[0].v === "number" ? Number(e.target.value) : e.target.value)}
+        onChange={(e) => set(path, options.find((o) => String(o.v) === e.target.value)!.v)}
       >
         {options.map((o) => (
-          <option key={o.v} value={o.v}>
+          <option key={String(o.v)} value={String(o.v)}>
             {o.t}
           </option>
         ))}
@@ -196,6 +211,7 @@ export function GridForm({
     const resetting = f.get("intent") === "reset";
     const r: SettingsState = await whenLive(
       await tryAction(resetting ? resetGridSettings(prev, f) : saveGridSettings(prev, f)),
+      "/products",
     );
     if (r.ok) {
       if (resetting) setLook(defaultGridLook);
@@ -213,6 +229,8 @@ export function GridForm({
     "button.fg": order.fg,
     "card.bg": "#FFFFFF",
     "card.border": "#E5E7EB",
+    "discount.bg": colors.sale,
+    "discount.fg": "#FFFFFF",
   };
   const { orderLabel } = useUiText();
   const width = mode === "mobile" ? 390 : mode === "tablet" ? 768 : 1100;
@@ -224,6 +242,14 @@ export function GridForm({
         <form onSubmit={keepValues(action)} className="space-y-3">
           <input type="hidden" name="versions" value={versions} />
           <input type="hidden" name="look" value={JSON.stringify(look)} />
+          <Pick
+            label="Where this look is used"
+            path={["pages"]}
+            options={[
+              { v: "products", t: "Only the All Products page (/products)" },
+              { v: "all", t: "All Products, home page, categories, search and offers" },
+            ]}
+          />
           <Group title="Grid layout">
             <Pick
               label="Desktop columns"
@@ -263,6 +289,50 @@ export function GridForm({
             <Pick
               label="Alignment"
               path={["title", "align"]}
+              options={[
+                { v: "left", t: "Left" },
+                { v: "center", t: "Centre" },
+                { v: "right", t: "Right" },
+              ]}
+            />
+          </Group>
+          <Group title="Product picture">
+            <Pick
+              label="Shape"
+              path={["image", "ratio"]}
+              options={[
+                { v: "1/1", t: "Square 1:1" },
+                { v: "4/5", t: "Tall 4:5" },
+                { v: "3/4", t: "Tall 3:4" },
+                { v: "4/3", t: "Wide 4:3" },
+                { v: "16/9", t: "Wide 16:9" },
+              ]}
+            />
+            <Pick
+              label="Display"
+              path={["image", "fit"]}
+              options={[
+                { v: "contain", t: "Whole picture" },
+                { v: "cover", t: "Fill the box" },
+              ]}
+            />
+            <Num label="Space around (px)" path={["image", "padding"]} min={0} max={24} />
+            <Num label="Corners (px)" path={["image", "radius"]} min={0} max={32} />
+          </Group>
+          <Group title="Discount label">
+            <Pick
+              label="Show"
+              path={["discount", "show"]}
+              options={[
+                { v: true, t: "Shown" },
+                { v: false, t: "Hidden" },
+              ]}
+            />
+            <Color label="Background" path={["discount", "bg"]} />
+            <Color label="Text colour" path={["discount", "fg"]} />
+            <Pick
+              label="Price alignment, desktop and tablet"
+              path={["price", "align"]}
               options={[
                 { v: "left", t: "Left" },
                 { v: "center", t: "Centre" },
@@ -359,8 +429,13 @@ export function GridForm({
           )}
           <p className="text-xs text-muted-foreground">
             {saved
-              ? "A custom look is saved and live on All Products."
-              : "No custom look is saved yet: the store uses its built-in card. Nothing changes until you press Save."}
+              ? saved.pages === "all"
+                ? "A custom look is saved and live on every product list of the shop. "
+                : "A custom look is saved and live on the All Products page only. The home page and categories keep the built-in card. "
+              : "No custom look is saved yet: the store uses its built-in card. Nothing changes until you press Save. "}
+            <a href="/products" target="_blank" className="font-medium text-primary underline underline-offset-4">
+              Open All Products
+            </a>
           </p>
         </form>
 

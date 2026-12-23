@@ -25,6 +25,8 @@ import {
   type Banner,
   type HomeSection,
 } from "@/lib/content/queries";
+import { shopLook } from "@/lib/ui-settings/grid-style";
+import { getUiSettings } from "@/lib/ui-settings/get";
 import { slidesOf } from "@/lib/content/slides";
 import { OpenAt } from "@/components/store/open-at";
 import { Pagination } from "@/components/store/pagination";
@@ -64,6 +66,9 @@ async function Hero({ banners }: { banners?: Banner[] }) {
     </>
   );
 }
+
+/** The owner's Product Card & Grid look, when it is for the whole shop. */
+const homeLook = async () => shopLook((await getUiSettings()).grid);
 
 /** A section the admin adds: one wide picture, with its words and link. */
 function WidePicture({ title, config }: { title: string | null; config: Record<string, unknown> }) {
@@ -208,7 +213,7 @@ async function Flash({ title }: { title: string }) {
         href="/flash-sale"
         aside={<Countdown endsAt={ends} />}
       />
-      <ProductRail products={items} />
+      <ProductRail products={items} look={await homeLook()} />
     </section>
   );
 }
@@ -221,7 +226,7 @@ async function Rail({ title, href, kind }: { title: string; href: string; kind: 
   return (
     <section>
       <SectionHeading title={title} href={href} />
-      <ProductRail products={items} />
+      <ProductRail products={items} look={await homeLook()} />
     </section>
   );
 }
@@ -237,7 +242,7 @@ async function ProductList({ title, config }: { title: string; config: Record<st
   return (
     <section>
       <SectionHeading title={title} href={href} />
-      <ProductRail products={items} />
+      <ProductRail products={items} look={await homeLook()} />
     </section>
   );
 }
@@ -252,7 +257,7 @@ async function AllProducts({ title, page }: { title: string; page: number }) {
     <section id="all-products" className="rounded-lg border bg-card p-3 sm:p-5">
       <OpenAt id="all-products" />
       <SectionHeading title={title} />
-      <ProductGrid products={items} />
+      <ProductGrid products={items} look={await homeLook()} />
       <div className="mt-5">
         <Pagination page={page} total={total} perPage={ALL_PER_PAGE} basePath="/" anchor="all-products" />
       </div>
@@ -266,7 +271,7 @@ async function Trending({ title }: { title: string }) {
   return (
     <section>
       <SectionHeading title={title} href="/products?sort=best" />
-      <ProductRail products={items} />
+      <ProductRail products={items} look={await homeLook()} />
     </section>
   );
 }
@@ -277,7 +282,7 @@ async function Recommended({ title }: { title: string }) {
   return (
     <section>
       <SectionHeading title={title} />
-      <RecommendedRail fallback={items} />
+      <RecommendedRail fallback={items} look={await homeLook()} />
     </section>
   );
 }

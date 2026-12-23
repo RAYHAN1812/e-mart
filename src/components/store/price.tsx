@@ -12,6 +12,8 @@ export function Price({
   textStyle,
   priceCss,
   compareCss,
+  offCss,
+  showOff = true,
 }: {
   price: Paisa;
   compareAt?: Paisa | null;
@@ -21,6 +23,9 @@ export function Price({
   /** Owner-set card look (Settings): inline overrides for the price and the struck-through old price. */
   priceCss?: CSSProperties;
   compareCss?: CSSProperties;
+  offCss?: CSSProperties;
+  /** false leaves out the "20% off" label; the old price stays. */
+  showOff?: boolean;
 }) {
   const off = compareAt ? discountPercent(compareAt, price) : 0;
   const alignClass =
@@ -64,9 +69,14 @@ export function Price({
           <s className="text-sm text-muted-foreground sm:text-base" style={compareCss}>
             {formatBDT(compareAt)}
           </s>
-          <span className="rounded-full bg-sale/10 px-2.5 py-0.5 text-xs font-semibold text-sale sm:text-sm">
-            {bnNum(off)}% off
-          </span>
+          {showOff ? (
+            <span
+              className="rounded-full bg-sale/10 px-2.5 py-0.5 text-xs font-semibold text-sale sm:text-sm"
+              style={offCss}
+            >
+              {bnNum(off)}% off
+            </span>
+          ) : null}
         </>
       ) : null}
     </div>

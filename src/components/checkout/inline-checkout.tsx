@@ -59,7 +59,6 @@ export function InlineCheckout({
       idPrefix={idPrefix}
       summaryPosition={summaryPosition}
       onPlaced={onPlaced}
-      stayOnPage
     />
   );
 }

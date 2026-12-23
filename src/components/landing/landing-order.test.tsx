@@ -28,6 +28,7 @@ const tier = (label: string, variant_id: string, quantity: number, more: Partial
   price: null,
   original_price: null,
   free_delivery_badge: false,
+  free_delivery: false,
   is_default: false,
   enabled: true,
   ...more,

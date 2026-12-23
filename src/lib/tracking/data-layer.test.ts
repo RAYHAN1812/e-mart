@@ -41,6 +41,7 @@ describe("track", () => {
       value: 300,
       transaction_id: "SM-2",
       shipping: 70,
+      tax: 0,
       items: [item],
     });
     expect(e.source).toBe("store");

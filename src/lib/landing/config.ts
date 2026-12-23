@@ -160,7 +160,10 @@ export const pricingTierSchema = z.object({
   price: z.number().int().min(1).max(999_999_999).nullable().default(null),
   /** Struck-through price of the whole pack, in paisa. */
   original_price: z.number().int().min(1).max(999_999_999).nullable().default(null),
+  /** An older badge that promised nothing at checkout. Not shown any more. */
   free_delivery_badge: z.boolean().optional().default(false),
+  /** Checkout charges no delivery for this pack. The database reads it from the published page. */
+  free_delivery: z.boolean().optional().default(false),
   is_default: z.boolean().optional().default(false),
   /** false hides the package from shoppers without deleting it. */
   enabled: z.boolean().optional().default(true),

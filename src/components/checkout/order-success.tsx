@@ -6,6 +6,7 @@ import { displayOrderNumber } from "@/lib/order-number";
 import { textOf, type LandingTexts } from "@/lib/landing/texts";
 import { formatBDT } from "@/lib/money";
 import { track } from "@/lib/tracking/data-layer";
+import { Button } from "@/components/ui/button";
 import { ReceiptLines } from "./receipt-lines";
 
 export type Placed = { number: string; token: string; total: number; receipt: Receipt | null };
@@ -87,16 +88,11 @@ export function OrderSuccess({
         </p>
       )}
       {link ? (
-        <p className="text-center text-sm">
-          <a
-            data-lp="thanks_link"
-            href={`/order/${encodeURIComponent(placed.number)}?t=${placed.token}`}
-            target="_blank"
-            className="font-medium text-primary underline underline-offset-4"
-          >
+        <Button asChild size="lg" className="w-full">
+          <a data-lp="thanks_link" href={`/order/${encodeURIComponent(placed.number)}?t=${placed.token}`}>
             {link}
           </a>
-        </p>
+        </Button>
       ) : null}
     </section>
   );

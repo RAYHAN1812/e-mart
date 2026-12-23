@@ -103,7 +103,7 @@ export function LandingOrder({
               compareTotal,
               savings: compareTotal && compareTotal > total ? compareTotal - total : 0,
               // Only what checkout really does, never a promise typed into the page.
-              freeDelivery: isFree(matched, qty),
+              freeDelivery: t.free_delivery || isFree(matched, qty),
               outOfStock: matched.available < qty,
             };
           })
@@ -211,13 +211,14 @@ export function LandingOrder({
   const showPaxCards = pricingMode === "pax" && resolvedTiers.length > 0;
   // A pack with its own price is sold as it is: the shopper picks a pack, not a number of pieces.
   const chosen = showPaxCards ? resolvedTiers.find((t) => t.id === selectedTierId && t.price) : undefined;
+  const freeNow = chosen ? chosen.freeDelivery : isFree(activeVariant, qty);
   const heading = design ? design.heading : "চেকআউট";
   const accent = accentColor || "#006B43";
   /** What the database will answer for this choice, worked out here because a draft has no prices there yet. */
   const previewQuote = (district: string): Quote => {
     const price = chosen ? chosen.total : unitPrice * qty;
     const inside = district === "Dhaka";
-    const charge = isFree(activeVariant, qty) ? 0 : ((inside ? fees?.inside : fees?.outside) ?? 0);
+    const charge = freeNow ? 0 : ((inside ? fees?.inside : fees?.outside) ?? 0);
     return {
       lines: [
         {
@@ -439,7 +440,7 @@ export function LandingOrder({
             </p>
           ) : null}
         </div>
-        {isFree(activeVariant, qty) && freeBadge ? (
+        {freeNow && freeBadge ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
             <Truck className="size-3.5" aria-hidden />
             <span data-lp="free_badge">{freeBadge}</span>
@@ -491,7 +492,6 @@ export function LandingOrder({
             fees={fees}
             source={`landing:${slug}`}
             summaryPosition="inline"
-            stayOnPage
             landing={deliveryTexts}
             texts={own}
             shownName={shownName || undefined}

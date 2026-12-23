@@ -79,7 +79,7 @@ export function ProductCard({
       data-price={product.price}
     >
       {/* The title's link covers the whole card, so the picture opens the product too. */}
-      <div className="relative aspect-square overflow-hidden rounded-md bg-white">
+      <div data-card-image="" className="relative aspect-square overflow-hidden rounded-md bg-white" style={css?.image}>
         <Image
           src={product.imageUrl}
           alt={product.imageAlt}
@@ -91,10 +91,15 @@ export function ProductCard({
             "object-contain p-1 transition-transform duration-300 group-hover:scale-[1.04]",
             soldOut && "opacity-60 grayscale",
           )}
+          style={css?.picture}
         />
         <div className="absolute top-1.5 left-1.5 flex flex-col items-start gap-1">
-          {off >= 5 ? (
-            <span className="tabular rounded-sm bg-sale px-1.5 py-0.5 text-[11px] font-bold text-white">
+          {off >= 5 && css?.showDiscount !== false ? (
+            <span
+              data-card-discount=""
+              className="tabular rounded-sm bg-sale px-1.5 py-0.5 text-[11px] font-bold text-white"
+              style={css?.discount}
+            >
               −{bnNum(off)}%
             </span>
           ) : null}
@@ -132,6 +137,8 @@ export function ProductCard({
             className={cn("[&>span:first-child]:text-lg", css && "pc-price")}
             priceCss={css?.price}
             compareCss={css?.original}
+            offCss={css?.discount}
+            showOff={css?.showDiscount}
           />
         </div>
         {css && product.rating ? <Rating value={product.rating.value} count={product.rating.count} /> : null}

@@ -7,6 +7,8 @@ let c: Client;
 const KETTLE_PRODUCT = "00000000-0000-4000-c000-000000000002";
 type Q = {
   subtotal: number;
+  total: number;
+  delivery_fee: number;
   lines: { unit_price: number; line_total: number; quantity: number; variant_title: string; pack: string | null }[];
   errors: { code: string }[];
 };
@@ -14,6 +16,7 @@ const packs = [
   { id: "three", label: "Family pack", quantity: 3, price: 79900, enabled: true },
   { id: "dear", label: "Gift box", quantity: 1, price: 999900, enabled: true, variant_id: ids.kettle },
   { id: "hidden", label: "Old", quantity: 2, price: 50000, enabled: false },
+  { id: "free", label: "Free pack", quantity: 2, price: 60000, enabled: true, free_delivery: true },
   { id: "unfinished", label: "Later", quantity: 2, price: null, enabled: true },
 ];
 
@@ -102,6 +105,31 @@ describe("landing page packs at checkout", () => {
     );
   });
 
+  it("bring free delivery only when staff ticked it on that pack, and say so on the order", async () => {
+    const paid = await quote(item("three", 3));
+    expect(paid.delivery_fee).toBeGreaterThan(0);
+    const free = await quote(item("free", 2));
+    expect([free.delivery_fee, free.total]).toEqual([0, 60000]);
+    // The browser can't ask for it: not by a flag, not by naming the free pack with other pieces.
+    expect((await quote(item("three", 3, { free_delivery: true }))).delivery_fee).toBe(paid.delivery_fee);
+    expect(await codes(item("free", 3))).toEqual(["pack_changed"]);
+    const saved = async (pack: string, quantity: number, phone: string) => {
+      const r = await placeOrder(c, orderPayload({ phone, items: [item(pack, quantity, { free_delivery: true })] }));
+      const { rows } = await c.query(
+        `select i.variant_title, i.free_delivery, o.delivery_fee::int fee, o.grand_total::int total
+         from public.order_items i join public.orders o on o.id = i.order_id where o.id = $1`,
+        [r.order_id],
+      );
+      return rows;
+    };
+    expect(await saved("free", 2, "01711111121")).toEqual([
+      { variant_title: "Free pack", free_delivery: true, fee: 0, total: 60000 },
+    ]);
+    expect(await saved("three", 3, "01711111122")).toEqual([
+      { variant_title: "Family pack", free_delivery: false, fee: paid.delivery_fee, total: 79900 + paid.delivery_fee },
+    ]);
+  });
+
   it("leave placed orders alone when the pack is deleted", async () => {
     await c.query(
       `update public.landing_pages set config = '{"pricing":{"mode":"pax","tiers":[]}}' where slug = 'kettle-packs'`,
@@ -109,6 +137,6 @@ describe("landing page packs at checkout", () => {
     expect(await codes(item("three", 3))).toEqual(["pack_changed"]);
     expect(
       (await c.query("select count(*)::int n from public.order_items where variant_title = 'Family pack'")).rows[0].n,
-    ).toBe(1);
+    ).toBe(2);
   });
 });

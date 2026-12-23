@@ -170,6 +170,7 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
       value: o.subtotal / 100,
       transaction_id: o.number,
       shipping: o.fee / 100,
+      tax: 0,
       items: [
         {
           item_id: o.item,
@@ -190,7 +191,7 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
   expect(closed.map((d) => [d.status, d.order_id])).toEqual([["converted", o.id]]);
 
   // Opening the order's own page, refreshing it, and coming back to the shop never count it again.
-  await page.goto((await page.getByRole("link", { name: "অর্ডারের বিবরণ দেখুন" }).getAttribute("href"))!);
+  await page.goto((await page.getByRole("link", { name: "আমার অর্ডার দেখুন" }).getAttribute("href"))!);
   await expect(page.getByText(/অর্ডার নম্বর/).first()).toBeVisible();
   await page.waitForTimeout(1_000);
   expect(await purchases(page)).toEqual([]);

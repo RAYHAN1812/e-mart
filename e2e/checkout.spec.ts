@@ -28,8 +28,20 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   await fillAddress(page);
   await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
   await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
-  await expect(page).toHaveURL(/\/order\/(SM-|\d)/, { timeout: 20_000 });
-  await expect(page.getByRole("heading", { name: /সফলভাবে গ্রহণ করা হয়েছে/ })).toBeVisible();
+  // The confirmation takes the place of the form, as on landing pages, and a refresh keeps it.
+  const done = page.locator("[data-order-success]");
+  await expect(done).toBeVisible({ timeout: 20_000 });
+  const [{ number }] = await query("select number from orders where phone = $1", [p]);
+  await expect(done.getByRole("heading", { name: /সফলভাবে গ্রহণ করা হয়েছে/ })).toBeVisible();
+  await expect(done).toContainText(new RegExp(`অর্ডার নম্বর: #?${number}`));
+  await expect(page.locator("#co-name")).toHaveCount(0);
+  await page.reload();
+  await expect(done).toContainText(new RegExp(`অর্ডার নম্বর: #?${number}`));
+  expect(await query("select 1 from orders where phone = $1", [p])).toHaveLength(1);
+  // Its button opens this order's own page.
+  await done.getByRole("link", { name: "আমার অর্ডার দেখুন" }).click();
+  await expect(page).toHaveURL(new RegExp(`/order/${number}\\?t=`));
+  await expect(page.getByText(new RegExp(`অর্ডার নম্বর: #?${number}`)).filter({ visible: true })).toBeVisible();
 
   const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
   await db.connect();
@@ -231,5 +243,63 @@ test("package selection: must pick a package, price follows the pick, order save
   } finally {
     await db.query("delete from products where slug = $1", [slug]);
     await db.end();
+  }
+});
+
+test("only the package staff marked has free delivery: ৳0 in the total, on the order and in the purchase event", async ({
+  browser,
+}) => {
+  const [v] = await query(
+    `select v.id, v.product_id from product_variants v join products p on p.id = v.product_id
+     where p.slug = 'sample-canvas-sneakers' and v.is_active order by v.title limit 1`,
+  );
+  await query(`update product_variants set options = options || '{"_free_delivery":"1"}' where id = $1`, [v.id]);
+  try {
+    const [plain] = await query(
+      `select v.id, v.product_id from product_variants v join products p on p.id = v.product_id
+       where p.slug = 'sample-steel-water-bottle'`,
+    );
+    for (const [chosen, free] of [
+      [v, true],
+      [plain, false],
+    ] as const) {
+      // One device can't order twice within seconds, so each order comes from its own.
+      const page = await (await browser.newContext()).newPage();
+      await page.goto("/");
+      await page.evaluate((line) => localStorage.setItem("pasara.cart.v1", JSON.stringify([line])), {
+        variantId: chosen.id as string,
+        productId: chosen.product_id as string,
+        quantity: 1,
+      });
+      await page.goto("/checkout");
+      const p = phone();
+      await page.locator("#co-name").fill("E2E Free");
+      await page.locator("#co-phone").fill(p);
+      await fillAddress(page);
+      const totals = page.locator("dl");
+      await expect(totals).toContainText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/);
+      if (free) await expect(totals).toContainText("ফ্রি ডেলিভারি ৳0");
+      else await expect(totals).not.toContainText("ফ্রি");
+      await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
+      const done = page.locator("[data-order-success]");
+      await expect(done).toBeVisible({ timeout: 20_000 });
+      const [o] = await query(
+        `select o.delivery_fee::int fee, o.subtotal::int subtotal, o.grand_total::int total, i.free_delivery
+         from orders o join order_items i on i.order_id = o.id where o.phone = $1`,
+        [p],
+      );
+      expect([o.free_delivery, o.fee === 0, o.total]).toEqual([free, free, o.subtotal + o.fee]);
+      const sent = await page.evaluate(() =>
+        (
+          window as unknown as { dataLayer: { event?: string; ecommerce?: Record<string, unknown> }[] }
+        ).dataLayer.filter((e) => e.event === "purchase"),
+      );
+      expect(sent.map((e) => [e.ecommerce!.shipping, e.ecommerce!.tax, e.ecommerce!.value])).toEqual([
+        [o.fee / 100, 0, o.subtotal / 100],
+      ]);
+      await page.context().close();
+    }
+  } finally {
+    await query(`update product_variants set options = options - '_free_delivery' where id = $1`, [v.id]);
   }
 });

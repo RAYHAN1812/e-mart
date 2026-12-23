@@ -1,6 +1,5 @@
 "use client";
 import { Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { takaOf, track, type TrackedItem } from "@/lib/tracking/data-layer";
 import { deliveryFeesAction, placeOrderAction } from "@/app/(store)/checkout/actions";
@@ -102,7 +101,6 @@ export function CheckoutForm({
   onRemove,
   prefill,
   summaryPosition = "side",
-  stayOnPage = false,
   idPrefix = "co",
   landing,
   started = true,
@@ -115,7 +113,7 @@ export function CheckoutForm({
   methods: Record<string, boolean>;
   source?: string;
   fees?: DeliveryFees;
-  onPlaced?: () => void;
+  onPlaced?: (placed: Placed) => void;
   /** Called instead of showing the notice here, when the page that owns the cart wants to show it itself. */
   onReceived?: (message: string) => void;
   onQuantity?: (variantId: string, quantity: number) => void;
@@ -123,8 +121,6 @@ export function CheckoutForm({
   /** Saved details of a signed-in customer; the shopper can still change every field. */
   prefill?: { name: string; phone: string; email: string; address: AddressValue };
   summaryPosition?: "side" | "inline";
-  /** Shows the saved order here, in the place of the form, instead of opening the confirmation page. */
-  stayOnPage?: boolean;
   /** Keeps the fields of two forms on one page apart. */
   idPrefix?: string;
   /** The form of a landing page: with a delivery note, and the page's own words about delivery. */
@@ -141,7 +137,6 @@ export function CheckoutForm({
    */
   preview?: (district: string) => Quote;
 }) {
-  const router = useRouter();
   const uiText = useUiText();
   const [contact, setContact] = useState({
     name: prefill?.name ?? "",
@@ -418,12 +413,8 @@ export function CheckoutForm({
       }
       if (res.ok) {
         closeDraft();
-        onPlaced?.();
-        if (stayOnPage) {
-          setPlaced(res);
-          return;
-        }
-        router.push(`/order/${encodeURIComponent(res.number)}?t=${res.token}`);
+        setPlaced(res);
+        onPlaced?.(res);
         return;
       }
       if (res.pending) {

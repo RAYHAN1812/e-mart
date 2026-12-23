@@ -2,6 +2,9 @@
 import type { CSSProperties } from "react";
 import type { GridLook } from "./defaults";
 
+/** The look of product lists outside All Products: only when the owner chose it for the whole shop. */
+export const shopLook = (look: GridLook | null) => (look?.pages === "all" ? look : null);
+
 export type GridMode = "mobile" | "tablet" | "desktop";
 
 const SHADOW = {
@@ -39,6 +42,7 @@ export function gridListProps(look: GridLook, mode?: GridMode) {
     "--b-fs-d": px(look.button.sizeDesktop),
     "--b-h-m": px(look.button.heightMobile),
     "--b-h-d": px(look.button.heightDesktop),
+    "--p-al": p.align === "center" ? "center" : p.align === "right" ? "flex-end" : "flex-start",
     "--c-sh": SHADOW[look.card.shadow],
     "--c-tr": `${look.card.transition}ms`,
   } as CSSProperties;
@@ -51,6 +55,8 @@ export function cardLook(look: GridLook, hasDiscount: boolean) {
   const t = look.title;
   const pr = hasDiscount ? look.price.sale : look.price.regular;
   const b = look.button;
+  const i = look.image;
+  const d = look.discount;
   return {
     card: {
       padding: px(c.padding),
@@ -60,6 +66,14 @@ export function cardLook(look: GridLook, hasDiscount: boolean) {
       ...(c.bg ? { backgroundColor: c.bg } : {}),
       ...(c.border ? { borderColor: c.border } : {}),
     } as CSSProperties,
+    /** The box around the picture, and the picture itself. */
+    image: (i ? { aspectRatio: i.ratio, borderRadius: px(i.radius) } : {}) as CSSProperties,
+    picture: (i ? { objectFit: i.fit, padding: px(i.padding) } : {}) as CSSProperties,
+    discount: {
+      ...(d?.bg ? { backgroundColor: d.bg } : {}),
+      ...(d?.fg ? { color: d.fg } : {}),
+    } as CSSProperties,
+    showDiscount: d?.show !== false,
     title: {
       fontSize: "var(--t-fs)",
       fontWeight: t.weight,

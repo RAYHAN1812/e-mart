@@ -17,6 +17,7 @@ const pack = (more: Partial<PricingTier> = {}): PricingTier => ({
   price: 100_000,
   original_price: null,
   free_delivery_badge: false,
+  free_delivery: false,
   is_default: false,
   enabled: true,
   ...more,

@@ -192,6 +192,8 @@ export function track(
       value,
       ...(extra.transaction_id ? { transaction_id: extra.transaction_id } : {}),
       ...(extra.shipping != null ? { shipping: extra.shipping } : {}),
+      // Prices already hold any tax, and the client's structure asks for the field.
+      ...(event === "purchase" ? { tax: 0 } : {}),
       items,
     },
   });
