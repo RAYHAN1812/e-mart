@@ -83,7 +83,7 @@ async function checkout(browser: Browser, phone: string, clicks = 1) {
   return page;
 }
 
-const accepted = (page: Page) => expect(page).toHaveURL(/\/order\/(SM-|\d)/, { timeout: 25_000 });
+const accepted = (page: Page) => expect(page.locator("[data-order-success]")).toBeVisible({ timeout: 25_000 });
 const received = (page: Page) =>
   expect(page.getByText(/আপনার অর্ডারের অনুরোধ গ্রহণ করা হয়েছে/)).toBeVisible({ timeout: 25_000 });
 

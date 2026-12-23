@@ -7,6 +7,7 @@ import { mediaUrl } from "@/lib/media";
 import { areaText, rawText, textOf, type LandingTexts } from "@/lib/landing/texts";
 import { formatBDT } from "@/lib/money";
 import { MAX_QTY } from "@/lib/stores/cart";
+import { cn } from "@/lib/utils";
 import { defaultUiSettings, fillTemplate } from "@/lib/ui-settings/defaults";
 
 export function OrderSummary({
@@ -171,12 +172,12 @@ export function OrderSummary({
               <dt data-lp="sum_delivery">{textOf(texts, "sum_delivery", { area })}</dt>
               <dd
                 data-lp={!hasZone ? "sum_choose_area" : quote.delivery_fee === 0 ? "sum_free" : "sum_delivery"}
-                className="tabular-nums"
+                className={cn("tabular-nums", hasZone && quote.delivery_fee === 0 && "font-semibold text-success")}
               >
                 {!hasZone
                   ? textOf(texts, "sum_choose_area")
                   : quote.delivery_fee === 0
-                    ? free
+                    ? `${free} ${formatBDT(0)}`
                     : formatBDT(quote.delivery_fee)}
               </dd>
             </>

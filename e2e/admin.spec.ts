@@ -158,7 +158,7 @@ test("a price and a delivery charge typed by hand reach the product page, the ch
       shop.locator("main").getByText(amount, { exact: true }).filter({ visible: true }).first(),
     ).toBeVisible();
     await shop.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
-    await expect(shop).toHaveURL(/\/order\//, { timeout: 20_000 });
+    await expect(shop.locator("[data-order-success]")).toBeVisible({ timeout: 20_000 });
     await expect(shop.getByText(amount).filter({ visible: true }).first()).toBeVisible();
     const [order] = await query(
       "select number, delivery_fee::int fee, grand_total::int total from orders where phone = $1",

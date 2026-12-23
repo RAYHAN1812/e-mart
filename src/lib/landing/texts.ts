@@ -36,7 +36,7 @@ export const LANDING_TEXTS = {
   sum_subtotal: "পণ্যের মূল্য",
   sum_discount: "ছাড়",
   sum_delivery: "ডেলিভারি চার্জ ({area})",
-  sum_free: "ফ্রি",
+  sum_free: "ফ্রি ডেলিভারি",
   sum_choose_area: "জেলা নির্বাচন করুন",
   sum_offer: "ফ্রি ডেলিভারি অফার প্রযোজ্য",
   sum_time: "{shop}",
@@ -50,7 +50,7 @@ export const LANDING_TEXTS = {
   thanks_message: "{shop}",
   thanks_number: "অর্ডার নম্বর: {number}",
   thanks_status: "{shop}",
-  thanks_link: "অর্ডারের বিবরণ দেখুন",
+  thanks_link: "আমার অর্ডার দেখুন",
   received_heading: "ধন্যবাদ!",
   received_message: "{shop}",
 

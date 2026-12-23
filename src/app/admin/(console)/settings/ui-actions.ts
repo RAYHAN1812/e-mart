@@ -231,7 +231,13 @@ export async function saveGridSettings(_: SettingsState, f: FormData): Promise<S
     return {
       error: "Order button: the text colour is too close to the button colour. Pick colours with more contrast.",
     };
-  return saveUi(f, { grid: parsed.data }, "Saved. The All Products page shows the new look now.");
+  return saveUi(
+    f,
+    { grid: parsed.data },
+    parsed.data.pages === "all"
+      ? "Saved. Every product list of the shop shows the new look now."
+      : "Saved. The All Products page shows the new look now.",
+  );
 }
 
 /** Goes back to the built-in card and grid look. */

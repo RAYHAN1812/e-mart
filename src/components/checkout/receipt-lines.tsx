@@ -45,7 +45,7 @@ export function ReceiptLines({
         ) : null}
         <div data-lp="sum_delivery" className="flex justify-between">
           <dt>{textOf(texts, "sum_delivery", { area: "" })}</dt>
-          <dd>{r.delivery ? formatBDT(r.delivery) : textOf(texts, "sum_free")}</dd>
+          <dd>{r.delivery ? formatBDT(r.delivery) : `${textOf(texts, "sum_free")} ${formatBDT(0)}`.trim()}</dd>
         </div>
         <div data-lp="sum_total" className="flex justify-between text-base font-bold">
           <dt>{textOf(texts, "sum_total")}</dt>

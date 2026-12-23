@@ -765,11 +765,16 @@ test("a renamed page leaves no copy at the old address and can be taken offline"
   await button(page, "Publish").click();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
   // The address check remembers a page for up to a minute, so look at what the visitor sees, not at the status code.
-  let v = await visit(page);
-  await expect(v.guest.getByRole("heading", { name: "First headline" })).toHaveCount(0);
-  await expect(v.guest.getByRole("heading", { name: "Page not found" })).toBeVisible();
-  await v.close();
-  v = await visit(page, `/lp/${SLUG}-moved`);
+  await expect(async () => {
+    const old = await visit(page);
+    try {
+      await expect(old.guest.getByRole("heading", { name: "Page not found" })).toBeVisible({ timeout: 2_000 });
+      await expect(old.guest.getByRole("heading", { name: "First headline" })).toHaveCount(0);
+    } finally {
+      await old.close();
+    }
+  }).toPass({ timeout: 15_000 });
+  let v = await visit(page, `/lp/${SLUG}-moved`);
   await expect(v.guest.getByRole("heading", { name: "First headline" })).toBeVisible();
   await v.close();
   await button(page, "Take page offline").click();

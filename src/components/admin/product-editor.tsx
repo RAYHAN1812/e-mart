@@ -388,7 +388,7 @@ export function ProductEditor({
         ...(isPackageMode && rawQty ? { _qty: rawQty } : {}),
         ...(isPackageMode && v.note.trim() ? { _note: v.note.trim() } : {}),
         ...(isPackageMode && v.badge.trim() ? { _badge: v.badge.trim() } : {}),
-        ...(isPackageMode && v.free ? { _free_delivery: "1" } : {}),
+        ...(v.free ? { _free_delivery: "1" } : {}),
       };
 
       parsedVariants.push({
@@ -682,7 +682,7 @@ export function ProductEditor({
                         : `Variant ${i + 1}`}
                       {v.id ? "" : " (new)"}
                     </span>
-                    {v.free && isPackageMode ? (
+                    {v.free ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
                         <Truck className="size-3" aria-hidden="true" /> Free delivery
                       </span>
@@ -893,6 +893,16 @@ export function ProductEditor({
                       />
                       Track stock
                     </label>
+                    {isPackageMode ? null : (
+                      <label className="flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={v.free}
+                          onChange={(e) => setVariant(i, { free: e.target.checked })}
+                        />
+                        Free delivery
+                      </label>
+                    )}
                     {v.id ? (
                       <span className="text-muted-foreground">
                         In stock: {v.on_hand ?? 0}

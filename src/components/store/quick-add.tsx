@@ -5,6 +5,7 @@ import { ShoppingBag, X } from "lucide-react";
 import { useInlineCheckout } from "@/components/checkout/use-inline-checkout";
 import { useUiText } from "@/components/ui-settings-provider";
 import { langOf } from "@/lib/bn";
+import { cn } from "@/lib/utils";
 import { Modal } from "./modal";
 
 const base =
@@ -39,7 +40,8 @@ export function QuickAdd({
   const orderLabel = text || shop.orderLabel;
   const { Form, load } = useInlineCheckout();
   const [open, setOpen] = useState(false);
-  if (soldOut) return null;
+  // An open form stays: ordering the last piece makes the card sold out while the shopper reads the confirmation.
+  if (soldOut && !open) return null;
   const label = `${orderLabel}: ${name}`;
   const content = (
     <>
@@ -47,7 +49,7 @@ export function QuickAdd({
       <span className="truncate">{orderLabel}</span>
     </>
   );
-  if (hasOptions || !variantId)
+  if (!variantId || (hasOptions && !open))
     return (
       <Link href={`/product/${slug}`} lang={langOf(orderLabel)} aria-label={label} className={base} style={style}>
         {content}
@@ -60,7 +62,7 @@ export function QuickAdd({
         lang={langOf(orderLabel)}
         aria-label={label}
         aria-haspopup="dialog"
-        className={base}
+        className={cn(base, soldOut && "hidden")}
         style={style}
         onClick={() => {
           load({ variantId, productId });

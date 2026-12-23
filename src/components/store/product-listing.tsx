@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { takaOf } from "@/lib/tracking/data-layer";
 import { FilterSidebar, MobileFilters, SortSelect } from "./listing-controls";
 import { Pagination } from "./pagination";
+import { shopLook } from "@/lib/ui-settings/grid-style";
 import { getUiSettings } from "@/lib/ui-settings/get";
 import { ProductGrid } from "./product-grid";
 
@@ -32,11 +33,7 @@ async function Results({
   const parsed = parseFilters(params);
   const filters = { ...parsed, ...base, sort: parsed.sort ?? defaultSort, perPage: PER_PAGE };
   if (base.q === undefined && filters.q === undefined) delete filters.q;
-  const [{ items, total }, ids, ui] = await Promise.all([
-    listProducts(filters),
-    getTrackingIds(),
-    customLook ? getUiSettings() : null,
-  ]);
+  const [{ items, total }, ids, ui] = await Promise.all([listProducts(filters), getTrackingIds(), getUiSettings()]);
   const page = filters.page ?? 1;
   const emptyText = (await siteTextValue("listing.empty")) ?? "";
   return (
@@ -58,7 +55,12 @@ async function Results({
         />
       ) : null}
       {items.length ? (
-        <ProductGrid products={items} className="xl:grid-cols-4 2xl:grid-cols-5" look={ui?.grid} first={4} />
+        <ProductGrid
+          products={items}
+          className="xl:grid-cols-4 2xl:grid-cols-5"
+          look={customLook ? ui.grid : shopLook(ui.grid)}
+          first={4}
+        />
       ) : (
         <EmptyState />
       )}
@@ -101,7 +103,7 @@ export async function ProductListing({
   searchParams: Promise<SP>;
   basePath: string;
   defaultSort?: ProductFilters["sort"];
-  /** Apply the owner-saved Product Card & Grid look (used by All Products). */
+  /** All Products always has the owner-saved Product Card & Grid look; other lists only when it is for the whole shop. */
   customLook?: boolean;
 }) {
   const brands = await getBrands();

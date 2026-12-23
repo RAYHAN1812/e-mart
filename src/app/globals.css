@@ -385,6 +385,48 @@
 .pgl.pgl-desktop {
   grid-template-columns: repeat(var(--g-cd), minmax(0, 1fr));
 }
+.pgl:not(.pgl-mobile) .pc-price {
+  justify-content: flex-start;
+}
+@media (min-width: 640px) {
+  .pgl:not(.pgl-mobile) .pc-price {
+    justify-content: var(--p-al);
+  }
+}
+.pgl.pgl-tablet .pc-price,
+.pgl.pgl-desktop .pc-price {
+  justify-content: var(--p-al);
+}
+/* A row of products on the home page: it slides on phones, and from small screens up it is the grid staff set. */
+.pgl.pgl-rail {
+  margin-inline: -1rem;
+  padding: 0 1rem 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 1rem;
+}
+.pgl.pgl-rail > li {
+  scroll-snap-align: start;
+}
+@media (max-width: 639px) {
+  .pgl.pgl-rail {
+    display: flex;
+  }
+  .pgl.pgl-rail > li {
+    flex: 0 0 44vw;
+  }
+}
+@media (min-width: 640px) {
+  .pgl.pgl-rail {
+    margin-inline: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .pgl.pgl-rail > li:nth-child(n + 7) {
+    display: none;
+  }
+}
 .pgl .pcard {
   transition: box-shadow var(--c-tr);
 }
@@ -420,6 +462,7 @@
   .pgl:not(.pgl-mobile) .pc-price {
     flex-direction: row;
     align-items: baseline;
+    gap: 0.25rem 0.625rem;
     white-space: normal;
     text-align: left;
   }
@@ -435,6 +478,7 @@
 .pgl.pgl-desktop .pc-price {
   flex-direction: row;
   align-items: baseline;
+  gap: 0.25rem 0.625rem;
   white-space: normal;
   text-align: left;
 }

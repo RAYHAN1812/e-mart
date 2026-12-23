@@ -14,6 +14,7 @@ import { ProductGallery } from "@/components/product/gallery";
 import { ProductTabs } from "@/components/product/product-tabs";
 import { ContactButtons, ContactFloat } from "@/components/product/contact-buttons";
 import { getUiSettings } from "@/lib/ui-settings/get";
+import { shopLook } from "@/lib/ui-settings/grid-style";
 import { ProductInfoLines } from "@/components/product/info-lines";
 import { PurchasePanel } from "@/components/product/purchase-panel";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
@@ -332,7 +333,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
             href={`/c/${product.category.slug}`}
             linkLabel={`More in ${product.category.name}`}
           />
-          <ProductRail products={related} />
+          <ProductRail products={related} look={shopLook(ui.grid)} />
         </Reveal>
       ) : null}
 

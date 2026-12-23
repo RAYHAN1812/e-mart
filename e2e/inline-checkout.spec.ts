@@ -85,7 +85,7 @@ test("product page: the form opens under the buttons, and the order is confirmed
   expect(order.total).toBe(order.subtotal + order.fee);
   expect(await purchases(page)).toBe(1);
   // The details page of the same order doesn't count the sale again.
-  await page.goto((await page.getByRole("link", { name: "অর্ডারের বিবরণ দেখুন" }).getAttribute("href"))!);
+  await page.goto((await page.getByRole("link", { name: "আমার অর্ডার দেখুন" }).getAttribute("href"))!);
   await expect(page.getByText(new RegExp(`অর্ডার নম্বর: #?${order.number}`))).toBeVisible();
   expect(await purchases(page)).toBe(0);
   expect(problems).toEqual([]);
@@ -149,6 +149,7 @@ test("landing page of a product made in the editor: pack, order and thank-you on
     for (const [n, title, quantity, price] of [
       [0, "E2E one", "1", "500"],
       [1, "E2E three", "3", "1350"],
+      [2, "E2E free pack", "2", "950"],
     ] as const) {
       await page.getByRole("button", { name: "Add pack" }).click();
       await packs.nth(n).getByLabel("Title").fill(title);
@@ -159,6 +160,7 @@ test("landing page of a product made in the editor: pack, order and thank-you on
         .fill(price);
     }
 
+    await page.getByLabel("Free delivery for pack 3").check();
     await page.getByLabel("Use own delivery charges on this page").check();
     await page.getByLabel(/^Inside Dhaka/).fill("0");
     await page.getByLabel(/^Outside Dhaka/).fill("55");
@@ -220,6 +222,14 @@ test("landing page of a product made in the editor: pack, order and thank-you on
       await expect(form.getByRole("button", { name: /E2E three/ })).toHaveAttribute("aria-pressed", "true");
       await expect(form.locator("dl")).toContainText("৳1,350");
       await expect(form.locator("dl")).toContainText("৳55");
+      // The pack with free delivery takes the charge away, and going back brings it back.
+      const free = form.getByRole("button", { name: /E2E free pack/ });
+      await expect(free).toContainText("E2E free");
+      await free.click();
+      await expect(form.locator("dl")).toContainText("E2E free ৳0");
+      await expect(confirm(form)).toContainText("৳950");
+      await form.getByRole("button", { name: /E2E three/ }).click();
+      await expect(confirm(form)).toContainText("৳1,405");
       await expect(form.locator("#co-note")).toHaveValue("E2E call first");
       // Left like this it is an unfinished checkout of this page, not an order.
       const [unfinished] = await query(

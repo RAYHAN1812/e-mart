@@ -51,6 +51,7 @@ const when = (iso: string) =>
 
 type Item = {
   id: string;
+  free_delivery?: boolean;
   product_name: string;
   variant_title: string;
   sku: string;
@@ -283,6 +284,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                   <p className="truncate font-medium">{i.product_name}</p>
                   <p className="text-xs text-muted-foreground">
                     {i.variant_title !== "Default" ? `${i.variant_title}, ` : ""}SKU {i.sku}
+                    {i.free_delivery ? <span className="font-medium text-success"> · Free delivery</span> : null}
                   </p>
                 </div>
                 <span className="tabular text-muted-foreground">

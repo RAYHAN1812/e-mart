@@ -179,6 +179,7 @@ test("every card setting is used on /products at each screen size, and Undo brin
         "Vertical padding (px)": 3,
       },
     ],
+    ["Product picture", { "Space around (px)": 7, "Corners (px)": 11 }],
     ["Card", { "Border width (px)": 3, "Corner radius (px)": 15, "Hover transition (ms)": 350, "Padding (px)": 13 }],
   ];
   for (const [name, boxes] of numbers)
@@ -194,6 +195,11 @@ test("every card setting is used on /products at each screen size, and Undo brin
   await group("Original (previous) price, shown struck through").getByLabel("Weight").selectOption("500");
   await group("Order button (অর্ডার করুন)").getByLabel("Font weight").selectOption("800");
   await group("Card").getByLabel("Hover shadow").selectOption("strong");
+  await group("Product picture").getByLabel("Shape").selectOption("4/3");
+  await group("Product picture").getByLabel("Display").selectOption("cover");
+  await group("Discount label").getByLabel("Price alignment, desktop and tablet").selectOption("center");
+  await colour("Discount label", "Background", "#770077");
+  await colour("Discount label", "Text colour", "#eeffff");
   await colour("Product title", "Text colour", "#110011");
   await colour("Regular price (no discount)", "Colour", "#220022");
   await colour("Sale price (discounted products)", "Colour", "#330033");
@@ -230,6 +236,14 @@ test("every card setting is used on /products at each screen size, and Undo brin
       title: await css(card.locator(".pc-name"), [...font, "text-align", "line-height"]),
       regular: await css(list.locator("li:not(:has(s)) .pc-price > span:first-child"), font),
       sale: await css(list.locator("li:has(s) .pc-price > span:first-child"), font),
+      image: await css(card.locator("[data-card-image]"), ["border-radius"]),
+      shape: await card
+        .locator("[data-card-image]")
+        .first()
+        .evaluate((e) => Math.round((e.clientWidth / e.clientHeight) * 10) / 10),
+      picture: await css(card.locator("[data-card-image] img"), ["object-fit", "padding-top"]),
+      discount: await css(list.locator("[data-card-discount]"), ["background-color", "color"]),
+      align: await css(card.locator(".pc-price"), ["justify-content", "column-gap"]),
       original: await css(list.locator("li s"), [...font, "text-decoration-line"]),
       button: await css(card.locator('[aria-label^="অর্ডার করুন"]'), [
         ...font,
@@ -260,6 +274,11 @@ test("every card setting is used on /products at each screen size, and Undo brin
     },
     regular: { "font-size": phone ? "13px" : "25px", "font-weight": "500", color: "rgb(34, 0, 34)" },
     sale: { "font-size": phone ? "14px" : "27px", "font-weight": "600", color: "rgb(51, 0, 51)" },
+    image: { "border-radius": "11px" },
+    shape: 1.3,
+    picture: { "object-fit": "cover", "padding-top": "7px" },
+    discount: { "background-color": "rgb(119, 0, 119)", color: "rgb(238, 255, 255)" },
+    align: { "justify-content": phone ? expect.any(String) : "center", "column-gap": phone ? "0px" : "10px" },
     original: {
       "font-size": phone ? "11px" : "17px",
       "font-weight": "500",
@@ -331,6 +350,21 @@ test("every card setting is used on /products at each screen size, and Undo brin
   expect(await columns(shop)).toBe(3);
   await shop.goto("/");
   await expect(shop.getByText("E2E Buy")).toHaveCount(0);
+  // For the whole shop, without discount labels: the home page takes the look too.
+  await form.getByLabel("Where this look is used").selectOption("all");
+  await group("Discount label").getByLabel("Show").selectOption("false");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form.getByText("You have unsaved changes.")).toBeHidden();
+  for (const path of ["/", "/products", "/offers"]) {
+    await shop.goto(path);
+    await expect(shop.locator("ul.pgl .t-btn").first(), path).toHaveText("E2E Buy");
+    await expect(shop.locator("[data-card-discount]")).toHaveCount(0);
+    for (const width of [390, 1366]) {
+      await shop.setViewportSize({ width, height: 900 });
+      expect(await shop.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
+    }
+  }
+  await form.getByLabel("Where this look is used").selectOption("products");
   await words.fill("");
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form.getByText("You have unsaved changes.")).toBeHidden();

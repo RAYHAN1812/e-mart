@@ -76,7 +76,7 @@ test("courier: a refused booking can be tried again, a double press books once, 
   expect(await shipments()).toEqual([{ status: "failed", booked: false, all_to_collect: true, order: "confirmed" }]);
 
   await box.getByRole("button", { name: "Book with Steadfast" }).dblclick();
-  await expect(page.getByText("Booked with Steadfast and marked as shipped.")).toBeVisible();
+  await expect(page.getByText("Booked with Steadfast and marked as shipped.").first()).toBeVisible();
   await expect(box.getByRole("button", { name: /Book with/ })).toHaveCount(0);
   expect(await bookings()).toBe(2);
   expect((await shipments())[1]).toEqual({ status: "in_review", booked: true, all_to_collect: true, order: "shipped" });

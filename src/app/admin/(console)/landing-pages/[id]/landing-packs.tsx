@@ -92,6 +92,7 @@ export function LandingPacksEditor({
         price: null,
         original_price: null,
         free_delivery_badge: false,
+        free_delivery: false,
         is_default: false,
         enabled: true,
       },
@@ -105,7 +106,7 @@ export function LandingPacksEditor({
 
   /** The same rule as checkout: this option is free to deliver, or enough pieces of the product are. */
   const deliveryIsFree = (t: PricingTier) => {
-    if (allFree) return true;
+    if (allFree || t.free_delivery) return true;
     const v = packVariant(t, product?.variants ?? []);
     const from = v?.free_delivery ? 1 : product?.free_delivery_min_qty;
     return Boolean(from && t.quantity && t.quantity >= from);
@@ -303,6 +304,17 @@ export function LandingPacksEditor({
                       disabled={!canWrite}
                     />
                     Selected when the page opens
+                  </label>
+                  <label className="flex items-center gap-1.5 font-medium">
+                    <input
+                      type="checkbox"
+                      className="accent-primary"
+                      aria-label={`Free delivery for ${name}`}
+                      checked={Boolean(t.free_delivery)}
+                      onChange={(e) => patch(idx, { free_delivery: e.target.checked })}
+                      disabled={!canWrite}
+                    />
+                    Free delivery
                   </label>
                   <span className="text-muted-foreground">
                     {deliveryIsFree(t)

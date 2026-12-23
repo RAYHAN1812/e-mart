@@ -43,7 +43,7 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   expect(begin).toHaveLength(1);
   expect((await events(page)).filter((e) => e.event === "purchase")).toHaveLength(0);
   await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
-  await expect(page).toHaveURL(/\/order\/(SM-|\d)/, { timeout: 20_000 });
+  await expect(page.locator("[data-order-success]")).toBeVisible({ timeout: 20_000 });
 
   const bought = await eventNamed(page, "purchase");
   expect(bought).toHaveLength(1);
@@ -60,11 +60,12 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
     currency: "BDT",
     value: rows[0].subtotal / 100,
     shipping: rows[0].fee / 100,
+    tax: 0,
   });
   // The whole entry, as Google Tag Manager reads it.
   expect(bought[0]).toMatchObject({ event: "purchase", source: "store" });
   expect(Object.keys(bought[0].ecommerce!).sort()).toEqual(
-    ["currency", "items", "shipping", "transaction_id", "value"].sort(),
+    ["currency", "items", "shipping", "tax", "transaction_id", "value"].sort(),
   );
   expect(bought[0].ecommerce!.items).toEqual([
     {
@@ -85,10 +86,10 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   expect((await events(page)).filter((e) => e.event === "purchase")).toHaveLength(0);
 
   // On another device nothing is remembered, so the order itself decides: a sale that failed is never reported.
-  const link = page.url();
+  const link = (await page.getByRole("link", { name: "আমার অর্ডার দেখুন" }).getAttribute("href"))!;
   const elsewhere = async () => {
     const other = await (await page.context().browser()!.newContext()).newPage();
-    await other.goto(link);
+    await other.goto(new URL(link, page.url()).href);
     await expect(other.getByText(rows[0].number).first()).toBeVisible();
     await other.waitForTimeout(500);
     const sales = (await events(other)).filter((e) => e.event === "purchase").length;

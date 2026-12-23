@@ -41,7 +41,27 @@ export const gridLookSchema = z.object({
     lineHeight: int(100, 200),
     align: z.enum(["left", "center", "right"]),
   }),
-  price: z.object({ regular: priceLook, sale: priceLook, original: priceLook }),
+  price: z.object({
+    regular: priceLook,
+    sale: priceLook,
+    original: priceLook,
+    /** Tablet and desktop: on phones the price stands at the right of the name. */
+    align: z.enum(["left", "center", "right"]).optional(),
+  }),
+  /** Added later, like every optional part here: a look saved before it existed keeps the built-in picture. */
+  image: z
+    .object({
+      ratio: z.enum(["1/1", "4/5", "3/4", "4/3", "16/9"]),
+      /** contain shows the whole picture, cover fills the box and cuts the edges. */
+      fit: z.enum(["contain", "cover"]),
+      padding: int(0, 24),
+      radius: int(0, 32),
+    })
+    .optional(),
+  /** The "−20%" label on the picture and "20% off" beside the price. */
+  discount: z.object({ show: z.boolean(), bg: optColor, fg: optColor }).optional(),
+  /** "all": the home page, categories, search and offers use this look too. Landing pages never do. */
+  pages: z.enum(["products", "all"]).optional(),
   button: z.object({
     bg: optColor,
     fg: optColor,

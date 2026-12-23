@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { defaultGridLook } from "@/lib/ui-settings/defaults";
 import { ProductCard } from "./product-card";
@@ -27,6 +27,17 @@ describe("ProductCard", () => {
     expect(screen.getByText("Out of stock")).toBeInTheDocument();
     rerender(<ProductCard product={{ ...base, stock: 2 }} />);
     expect(screen.getByText("Only 2 left")).toBeInTheDocument();
+  });
+  it("keeps the open order form when its order sold the last piece, and hides the order button", () => {
+    const one = { ...base, variantId: "v1", variantCount: 1, stock: 1 };
+    const { rerender } = render(<ProductCard product={one} />);
+    fireEvent.click(screen.getByRole("button", { name: /^অর্ডার করুন/ }));
+    const form = screen.getByRole("dialog", { name: "চেকআউট" });
+    rerender(<ProductCard product={{ ...one, stock: 0 }} />);
+    expect(screen.getByRole("dialog", { name: "চেকআউট" })).toBe(form);
+    fireEvent.click(screen.getByRole("button", { name: "বন্ধ করুন" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^অর্ডার করুন/ })).toBeNull();
   });
   it("links to the product page", () => {
     render(<ProductCard product={base} />);

@@ -43,9 +43,17 @@ export function ProductGrid({
 }
 
 /** Horizontal scroller on mobile, grid from small screens up. */
-export function ProductRail({ products }: { products: ProductCardRow[] }) {
+export function ProductRail({ products, look }: { products: ProductCardRow[]; look?: GridLook | null }) {
+  const custom = look ? gridListProps(look) : null;
   return (
-    <ul className="-mx-4 flex snap-x snap-mandatory [scrollbar-width:none] gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 xl:grid-cols-6 sm:[&>li:nth-child(n+7)]:hidden">
+    <ul
+      style={custom?.style}
+      className={
+        custom
+          ? `${custom.className} pgl-rail`
+          : "-mx-4 flex snap-x snap-mandatory [scrollbar-width:none] gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 xl:grid-cols-6 sm:[&>li:nth-child(n+7)]:hidden"
+      }
+    >
       {products.map((p, i) => (
         <li
           key={p.id}
@@ -53,7 +61,7 @@ export function ProductRail({ products }: { products: ProductCardRow[] }) {
           style={{ "--i": i + 1 } as React.CSSProperties}
           className="w-[44vw] shrink-0 snap-start sm:w-auto"
         >
-          <ProductCard product={toCardData(p)} />
+          <ProductCard product={toCardData(p)} look={look} />
         </li>
       ))}
     </ul>

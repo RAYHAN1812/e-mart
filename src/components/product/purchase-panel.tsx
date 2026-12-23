@@ -311,6 +311,15 @@ export function PurchasePanel({
       {!packageSelect ? (
         <div className="order-3 min-w-0 space-y-4 lg:col-start-2 lg:row-start-2">
           {priceBlock ? <div className="t-amount max-lg:hidden">{priceBlock}</div> : null}
+          {variant?.options._free_delivery === "1" ? (
+            <p
+              lang="bn"
+              className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900"
+            >
+              <Truck className="size-3.5" aria-hidden="true" />
+              ফ্রি ডেলিভারি
+            </p>
+          ) : null}
           {optionKeys.map((key) => {
             const values = [...new Set(variants.map((v) => v.options[key]).filter(Boolean))];
             return (

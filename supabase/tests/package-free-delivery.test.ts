@@ -43,6 +43,13 @@ describe("per-package free delivery", () => {
     ]);
     const r = await placeOrder(c, orderPayload());
     expect(r.grand_total).toBe(165000);
+    const { rows } = await c.query("select free_delivery from public.order_items where order_id = $1", [r.order_id]);
+    expect(rows).toEqual([{ free_delivery: true }]);
+    // The admin reads it as the signed-in staff member.
+    const can = await c.query(
+      "select has_column_privilege('authenticated', 'public.order_items', 'free_delivery', 'select') ok",
+    );
+    expect(can.rows[0].ok).toBe(true);
   });
 
   it("does not affect other packages", async () => {
