@@ -57,13 +57,23 @@ export function CookieSettingsButton({ className, gtmId = "" }: { className?: st
   );
 }
 
-export function TrackingScripts({ gtmId = "", ecommerce = true }: { gtmId?: string; ecommerce?: boolean }) {
+export function TrackingScripts({
+  gtmId = "",
+  ecommerce = true,
+  serverEvents = false,
+}: {
+  gtmId?: string;
+  ecommerce?: boolean;
+  /** The server reports events to Meta too. */
+  serverEvents?: boolean;
+}) {
   // Read by track(). A layout effect runs before any page's own (passive) effects, so the first event already sees it.
   useLayoutEffect(() => {
-    const w = window as Window & { __smEcom?: boolean; __smGtm?: boolean };
+    const w = window as Window & { __smEcom?: boolean; __smGtm?: boolean; __smCapi?: boolean };
     w.__smEcom = ecommerce;
     w.__smGtm = !!gtmId;
-  }, [ecommerce, gtmId]);
+    w.__smCapi = serverEvents;
+  }, [ecommerce, gtmId, serverEvents]);
   const choice = useSyncExternalStore(subscribe, read, () => "pending" as const);
   const ready = choice !== "pending";
   // Runs before the lazily loaded tags, so they start with the right consent state.

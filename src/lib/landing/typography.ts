@@ -32,7 +32,7 @@ const KEYS = new Set<string>(TYPO_ELEMENTS.map((e) => e.key));
 const MOBILE = "(max-width: 639.98px)";
 const DESKTOP = "(min-width: 640px)";
 
-const stack = (id: string) => `var(--f-${id}), var(--font-body), ui-sans-serif, system-ui, sans-serif`;
+export const fontStack = (id: string) => `var(--f-${id}), var(--font-body), ui-sans-serif, system-ui, sans-serif`;
 
 /** The texts of one section that can have their own style. The page marks them with data-part. */
 export const TEXT_PARTS = {
@@ -58,6 +58,13 @@ export const PARTS_OF: Record<SectionType, readonly TextPart[]> = {
   text: [...HEAD, "button"],
   image: [...HEAD, "button"],
   products: [...HEAD, "button"],
+  specs: [...HEAD, "item", "item_text", "button"],
+  box: [...HEAD, "item", "item_text", "button"],
+  steps: [...HEAD, "item", "item_text", "button"],
+  compare: [...HEAD, "item", "item_text", "button"],
+  cards: [...HEAD, "item", "item_text", "button"],
+  split: [...HEAD, "button"],
+  video: [...HEAD, "button"],
 };
 /** Id the page gives the hero, which is not in the list of sections. */
 export const HERO_ID = "hero";
@@ -76,7 +83,7 @@ const deviceRules = (d: Device) =>
 /** The rules of one text. `!important` on the colour: the page sets its standard colours on the elements themselves. */
 function styleRules(sel: string, st: ElementStyle): string[] {
   const out: string[] = [];
-  const shared = [st.font ? `font-family:${stack(st.font)}` : "", st.color ? `color:${st.color}!important` : ""]
+  const shared = [st.font ? `font-family:${fontStack(st.font)}` : "", st.color ? `color:${st.color}!important` : ""]
     .filter(Boolean)
     .join(";");
   if (shared) out.push(`${sel}{${shared}}`);
@@ -121,5 +128,5 @@ export function landingTypographyCss(
 /** Font ids used by the saved typography, so the page loads only those faces. */
 export function landingFontIds(cfg: LandingConfig): string[] {
   const all = [cfg.typography, ...styledSections(cfg).map((s) => s.text_styles)].flatMap((t) => Object.values(t));
-  return [...new Set(all.flatMap((st) => (st.font ? [st.font] : [])))];
+  return [...new Set([...all.map((st) => st.font), cfg.checkout.font].filter((f) => f !== null))];
 }

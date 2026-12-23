@@ -11,12 +11,16 @@ export function SectionBox({
   theme,
   children,
 }: {
-  section: Pick<LayoutSection, "id" | "style"> & { type: LayoutSection["type"] | "hero" };
+  section: Pick<LayoutSection, "id" | "style"> & { variant?: LayoutSection["variant"] } & {
+    type: LayoutSection["type"] | "hero";
+  };
   theme: LandingTheme;
   children: ReactNode;
 }) {
   const st = s.style;
-  const width = WIDTH_CLASS[st.width === "auto" ? theme.width : st.width];
+  // A picture can fill the whole width of the screen.
+  const edge = s.type === "image" && s.variant === "full";
+  const width = edge ? "px-0" : WIDTH_CLASS[st.width === "auto" ? theme.width : st.width];
   const own = hasBackground(st);
   const picture = st.bg_image_path ? mediaUrl(st.bg_image_path, "site-media") : null;
   const color = st.text_color ? ({ color: st.text_color } as CSSProperties) : undefined;
@@ -29,7 +33,10 @@ export function SectionBox({
         aria-hidden
         data-bg=""
         className="absolute inset-0 -z-10"
-        style={{ backgroundColor: st.bg_color ?? "#000000", opacity: picture ? st.bg_overlay / 100 : 1 }}
+        style={{
+          backgroundColor: st.bg_color ?? (picture ? "#000000" : "transparent"),
+          opacity: picture ? st.bg_overlay / 100 : 1,
+        }}
       />
     </>
   ) : null;
@@ -41,6 +48,7 @@ export function SectionBox({
       data-section={s.type}
       // The order form is always reachable, so its "Order" links and screens setting can't hide it.
       id={isOrder ? "order" : undefined}
+      data-pad={!own || st.full_bleed ? "" : undefined}
       className={cn(
         "relative scroll-mt-4",
         own && st.full_bleed && "isolate",
@@ -50,9 +58,13 @@ export function SectionBox({
       style={color}
     >
       {own && st.full_bleed ? backdrop : null}
-      <div className={cn("mx-auto w-full px-4", width)}>
+      <div data-wrap="" data-body={own && !st.full_bleed ? undefined : ""} className={cn("mx-auto w-full px-4", width)}>
         {own && !st.full_bleed ? (
-          <div className={cn("relative isolate overflow-hidden rounded-2xl px-4 sm:px-8", paddingClass(st))}>
+          <div
+            data-pad=""
+            data-body=""
+            className={cn("relative isolate overflow-hidden rounded-2xl px-4 sm:px-8", paddingClass(st))}
+          >
             {backdrop}
             {children}
           </div>

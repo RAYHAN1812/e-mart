@@ -1,13 +1,14 @@
 "use client";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { takaOf, track, type TrackedItem } from "@/lib/tracking/data-layer";
 import { deliveryFeesAction, placeOrderAction } from "@/app/(store)/checkout/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isBdPhone, quoteErrorText } from "@/lib/checkout/messages";
+import type { CheckoutField, LandingCheckout } from "@/lib/landing/config";
 import { formatBDT } from "@/lib/money";
 import { readAttribution, resetSessionId, sessionId } from "@/lib/stores/attribution";
 import {
@@ -17,7 +18,7 @@ import {
   type CheckoutDraft,
 } from "@/lib/stores/checkout-memory";
 import { cn } from "@/lib/utils";
-import type { DeliveryFees, LandingDeliveryTexts } from "@/lib/checkout/types";
+import type { DeliveryFees, LandingDeliveryTexts, Quote } from "@/lib/checkout/types";
 import { AddressFields, simpleValues, type AddressValue } from "./address-fields";
 import { OrderSuccess, type Placed } from "./order-success";
 import { OrderSummary } from "./order-summary";
@@ -38,6 +39,8 @@ const methodLabel: Record<string, string> = {
 
 /** The heading over an order form that sits inside another page. */
 export const CHECKOUT_HEADING = "mb-4 text-center font-sans text-2xl font-bold";
+
+const STANDARD_ORDER: CheckoutField[] = ["name", "phone", "address", "area", "note"];
 
 /** What a shopper sees when the order was received but is waiting for our team. Never any detail about why. */
 export function ReceivedNotice({ message }: { message: string }) {
@@ -70,6 +73,8 @@ export function CheckoutForm({
   idPrefix = "co",
   landing,
   started = true,
+  design,
+  preview,
 }: {
   items: Item[];
   methods: Record<string, boolean>;
@@ -91,6 +96,12 @@ export function CheckoutForm({
   landing?: LandingDeliveryTexts;
   /** false while the form only stands on the page and the shopper has not turned to it: no checkout is counted yet. */
   started?: boolean;
+  /** Wording, order and optional fields of a landing page's form. Its colours and sizes are CSS (section-style.ts). */
+  design?: LandingCheckout;
+  /**
+   * For staff: the form looks and answers like the real one, with this total, but it saves, counts and orders nothing.
+   */
+  preview?: (district: string) => Quote;
 }) {
   const router = useRouter();
   const uiText = useUiText();
@@ -122,10 +133,11 @@ export function CheckoutForm({
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [placing, startPlacing] = useTransition();
   const itemsKey = JSON.stringify(items);
-  const latest = useQuote(itemsKey, address.district, address.area);
+  const latest = useQuote(preview ? "[]" : itemsKey, address.district, address.area);
   const { setQuote, quoting } = latest;
   // An amount worked out for another district must not stand on the order button.
-  const quote = latest.failed ? null : latest.quote;
+  const quote = preview ? preview(address.district) : latest.failed ? null : latest.quote;
+  const inert = !!preview;
   const inSync =
     !!quote && quote.lines.every((l) => items.find((i) => i.variant_id === l.variant_id)?.quantity === l.quantity);
   const calculating = !latest.failed && !quote?.errors.length && (!quote?.zone || quoting || !inSync);
@@ -147,7 +159,7 @@ export function CheckoutForm({
   const [liveFees, setLiveFees] = useState<DeliveryFees | undefined>(undefined);
   useEffect(() => {
     const parsed = JSON.parse(itemsKey) as Item[];
-    if (!parsed.length || !fees) return;
+    if (!parsed.length || !fees || inert) return;
     let alive = true;
     // Only the amounts beside the two choices; without an answer the shop's usual charges stay there.
     deliveryFeesAction(parsed)
@@ -158,7 +170,7 @@ export function CheckoutForm({
     return () => {
       alive = false;
     };
-  }, [itemsKey, fees]);
+  }, [itemsKey, fees, inert]);
 
   // Tracking: one event each, no personal details. The quote comes from the database, so prices are real.
   const tracked: TrackedItem[] = useMemo(
@@ -177,13 +189,13 @@ export function CheckoutForm({
     trackedRef.current = tracked;
   }, [tracked]);
   useEffect(() => {
-    if (started && tracked.length && !quote?.errors.length)
+    if (started && !inert && tracked.length && !quote?.errors.length)
       track("begin_checkout", tracked, { key: `begin_checkout:${source}` });
-  }, [tracked, quote, source, started]);
+  }, [tracked, quote, source, started, inert]);
   useEffect(() => {
-    if (started && tracked.length && quote?.zone && address.district)
+    if (started && !inert && tracked.length && quote?.zone && address.district)
       track("add_shipping_info", tracked, { key: `add_shipping_info:${source}` });
-  }, [tracked, quote, address.district, source, started]);
+  }, [tracked, quote, address.district, source, started, inert]);
   const removeLine = onRemove
     ? (variantId: string) => {
         const gone = quote?.lines.find((l) => l.variant_id === variantId);
@@ -249,6 +261,8 @@ export function CheckoutForm({
 
   // A refresh or a closed tab must not cost the shopper what they typed.
   useEffect(() => {
+    // Without a key nothing typed is remembered or sent.
+    if (inert) return;
     const kept = rememberedCheckout(source);
     draftKey.current = kept?.key ?? crypto.randomUUID();
     closed.current = false;
@@ -264,7 +278,7 @@ export function CheckoutForm({
         ? { division: d.division, district: d.district, area: d.area, address: d.address }
         : { ...now, address: d.address };
     });
-  }, [source]);
+  }, [source, inert]);
 
   useEffect(() => {
     // The first look is at the form before the remembered details are in it.
@@ -313,19 +327,27 @@ export function CheckoutForm({
     if (contact.name.trim().length < 2) e.name = "আপনার নাম লিখুন";
     if (!isBdPhone(contact.phone)) e.phone = "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)";
     if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) e.email = "সঠিক ইমেইল ঠিকানা দিন";
-    // In the order of the page: the first one gets the focus.
     if (address.address.trim().length < 5) e.address = "আপনার সম্পূর্ণ ঠিকানা লিখুন";
     if (!address.district) e.district = "ডেলিভারি এলাকা নির্বাচন করুন";
     return e;
   }, [contact, address]);
 
+  const order = design?.order ?? STANDARD_ORDER;
   const submit = (ev: React.FormEvent) => {
     ev.preventDefault();
+    if (inert) {
+      // The editor around the preview is a form too.
+      ev.stopPropagation();
+      setFormError("Preview only: no order was placed.");
+      return;
+    }
     setFormError("");
     const e = validate();
     setErrors(e);
-    if (Object.keys(e).length) {
-      document.getElementById(`${idPrefix}-${Object.keys(e)[0]}`)?.focus();
+    // The first one down the page.
+    const first = order.map((f) => (f === "area" ? "district" : f)).find((f) => e[f]);
+    if (first) {
+      document.getElementById(`${idPrefix}-${first}`)?.focus();
       return;
     }
     setEarly(!!notYet);
@@ -385,9 +407,10 @@ export function CheckoutForm({
       </p>
     ) : null;
 
+  const summaryTitle = design?.summary_title ?? (landing ? "অর্ডার সারাংশ" : "অর্ডারের সারসংক্ষেপ");
   const summary = (
-    <div className="rounded-lg border bg-card p-4">
-      <h2 className="mb-4 font-sans text-xl font-bold">{landing ? "অর্ডার সারাংশ" : "অর্ডারের সারসংক্ষেপ"}</h2>
+    <div data-co="box" className="rounded-lg border bg-card p-4">
+      {summaryTitle ? <h2 className="mb-4 font-sans text-xl font-bold">{summaryTitle}</h2> : null}
       <OrderSummary
         quote={quote}
         items={items}
@@ -401,8 +424,154 @@ export function CheckoutForm({
     </div>
   );
 
+  /** A label left blank is not shown, but a screen reader still says what the box is for. */
+  const label = (field: string, own: string | undefined, standard: string, required = false) => (
+    <Label htmlFor={`${idPrefix}-${field}`} className={cn("text-base font-semibold", own === "" && "sr-only")}>
+      {own || standard}
+      {required ? <span className="text-destructive">*</span> : null}
+    </Label>
+  );
+  const input = (
+    key: "name" | "phone" | "email",
+    extra: Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "id">,
+  ) => (
+    <Input
+      id={`${idPrefix}-${key}`}
+      value={contact[key]}
+      aria-invalid={!!errors[key]}
+      aria-describedby={errors[key] ? `${idPrefix}-${key}-err` : undefined}
+      onChange={(e) => setContact({ ...contact, [key]: e.target.value })}
+      {...extra}
+      className={cn("h-12 text-base", extra.className)}
+    />
+  );
+  const addressHalf = (only: "address" | "area") => (
+    <AddressFields
+      value={address}
+      onChange={setAddress}
+      errors={errors}
+      simple
+      only={only}
+      idPrefix={idPrefix}
+      fees={fees ? (liveFees ?? fees) : undefined}
+      landing={landing}
+      texts={design}
+    />
+  );
+  const fields: Partial<Record<CheckoutField, ReactNode>> = {
+    name: (
+      <div>
+        {label("name", design?.name_label, "আপনার নাম", true)}
+        {input("name", {
+          autoComplete: "name",
+          placeholder: design?.name_placeholder ?? "আপনার সম্পূর্ণ নাম লিখুন",
+          maxLength: 120,
+          required: true,
+        })}
+        {fieldErr("name")}
+      </div>
+    ),
+    phone: (
+      <div>
+        {label("phone", design?.phone_label, "আপনার মোবাইল নম্বর", true)}
+        <div className="flex">
+          <span
+            data-co="prefix"
+            className="grid h-12 place-items-center rounded-l-md border border-r-0 bg-secondary px-4 font-medium"
+          >
+            +88
+          </span>
+          {input("phone", {
+            type: "tel",
+            inputMode: "numeric",
+            autoComplete: "tel",
+            className: "rounded-l-none",
+            placeholder: design?.phone_placeholder ?? "১১ ডিজিটের মোবাইল নম্বর লিখুন",
+            maxLength: 14,
+            required: true,
+          })}
+        </div>
+        {fieldErr("phone")}
+      </div>
+    ),
+    email: design?.show_email ? (
+      <div>
+        {label("email", design.email_label, "ইমেইল (ঐচ্ছিক)")}
+        {input("email", {
+          type: "email",
+          autoComplete: "email",
+          placeholder: design.email_placeholder,
+          maxLength: 200,
+        })}
+        {fieldErr("email")}
+      </div>
+    ) : null,
+    address: addressHalf("address"),
+    area: addressHalf("area"),
+    note:
+      landing && design?.show_note !== false ? (
+        <div>
+          {label("note", design?.note_label, "ডেলিভারি নোট (ঐচ্ছিক)")}
+          <textarea
+            id={`${idPrefix}-note`}
+            className="flex min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40 md:text-sm"
+            placeholder={design?.note_placeholder ?? "ডেলিভারি নিয়ে কোনো নির্দেশনা থাকলে লিখুন"}
+            value={contact.note}
+            maxLength={500}
+            onChange={(e) => setContact({ ...contact, note: e.target.value })}
+          />
+        </div>
+      ) : null,
+  };
+
   if (placed) return <OrderSuccess placed={placed} />;
   if (received) return <ReceivedNotice message={received} />;
+
+  /** The summary stands beside the fields on larger screens, and between the fields and the button on phones. */
+  const beside = summaryPosition === "inline" && design?.desktop_layout === "side";
+
+  /** What comes last: help, a problem, the order button and the terms. */
+  const finish = (
+    <>
+      {design?.instructions ? (
+        <p data-co="text" className="text-sm leading-relaxed whitespace-pre-line">
+          {design.instructions}
+        </p>
+      ) : null}
+      {early || formError ? (
+        <p
+          role="alert"
+          className={cn(
+            "rounded-md border p-3 text-sm",
+            early && (calculating || !notYet)
+              ? "border-primary/40 bg-primary/5 font-medium"
+              : "border-destructive/40 bg-destructive/5 text-destructive",
+          )}
+        >
+          {/* Never placed by itself once the total is there: the shopper sees the amount first. */}
+          {early ? (notYet ?? `মোট ${formatBDT(quote?.total ?? 0)}। অর্ডার নিশ্চিত করতে আবার চাপুন।`) : formError}
+        </p>
+      ) : null}
+
+      <Button
+        type="submit"
+        variant="accent"
+        size="lg"
+        className="h-12 w-full text-base font-bold whitespace-normal"
+        disabled={placing || !items.length}
+      >
+        {placing ? <Loader2 className="animate-spin" aria-hidden /> : null}
+        {placing
+          ? "অর্ডার হচ্ছে…"
+          : `${design?.button_text || "অর্ডার নিশ্চিত করুন"}${quote?.zone && design?.button_total !== false ? ` (${formatBDT(quote.total)})` : ""}`}
+      </Button>
+      {/* These open beside the form, so nothing typed is lost. */}
+      <p data-co="terms" className="text-center text-xs leading-relaxed text-muted-foreground">
+        অর্ডার করলে আপনি আমাদের {policy("/terms", "শর্তাবলী")} ও {policy("/return-refund-policy", "রিটার্ন পলিসি")} মেনে
+        নিচ্ছেন। আপনার তথ্য কীভাবে ব্যবহার হয়: {policy("/privacy-policy", "গোপনীয়তা নীতি")}।
+      </p>
+    </>
+  );
 
   return (
     <form
@@ -412,7 +581,9 @@ export function CheckoutForm({
       className={
         summaryPosition === "side"
           ? "grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_380px]"
-          : "space-y-6"
+          : beside
+            ? "grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start"
+            : "space-y-6"
       }
     >
       <div className="space-y-6">
@@ -422,109 +593,19 @@ export function CheckoutForm({
             <input ref={trap} type="text" name="sm_extra" tabIndex={-1} autoComplete="off" />
           </label>
         </div>
-        <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">
-          <div>
-            <Label htmlFor={`${idPrefix}-name`} className="text-base font-semibold">
-              আপনার নাম<span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id={`${idPrefix}-name`}
-              autoComplete="name"
-              className="h-12 text-base"
-              placeholder="আপনার সম্পূর্ণ নাম লিখুন"
-              value={contact.name}
-              aria-invalid={!!errors.name}
-              aria-describedby={errors.name ? `${idPrefix}-name-err` : undefined}
-              onChange={(e) => setContact({ ...contact, name: e.target.value })}
-              maxLength={120}
-              required
-            />
-            {fieldErr("name")}
-          </div>
-          <div>
-            <Label htmlFor={`${idPrefix}-phone`} className="text-base font-semibold">
-              আপনার মোবাইল নম্বর<span className="text-destructive">*</span>
-            </Label>
-            <div className="flex">
-              <span className="grid h-12 place-items-center rounded-l-md border border-r-0 bg-secondary px-4 font-medium">
-                +88
-              </span>
-              <Input
-                id={`${idPrefix}-phone`}
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel"
-                className="h-12 rounded-l-none text-base"
-                placeholder="১১ ডিজিটের মোবাইল নম্বর লিখুন"
-                value={contact.phone}
-                aria-invalid={!!errors.phone}
-                aria-describedby={errors.phone ? `${idPrefix}-phone-err` : undefined}
-                onChange={(e) => setContact({ ...contact, phone: e.target.value })}
-                maxLength={14}
-                required
-              />
-            </div>
-            {fieldErr("phone")}
-          </div>
-          <AddressFields
-            value={address}
-            onChange={setAddress}
-            errors={errors}
-            simple
-            idPrefix={idPrefix}
-            fees={fees ? (liveFees ?? fees) : undefined}
-            landing={landing}
-          />
-          {landing ? (
-            <div>
-              <Label htmlFor={`${idPrefix}-note`} className="text-base font-semibold">
-                ডেলিভারি নোট (ঐচ্ছিক)
-              </Label>
-              <textarea
-                id={`${idPrefix}-note`}
-                className="flex min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40 md:text-sm"
-                placeholder="ডেলিভারি নিয়ে কোনো নির্দেশনা থাকলে লিখুন"
-                value={contact.note}
-                maxLength={500}
-                onChange={(e) => setContact({ ...contact, note: e.target.value })}
-              />
-            </div>
-          ) : null}
+        <section data-co="fields" className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">
+          {order.map((f) => (fields[f] ? <Fragment key={f}>{fields[f]}</Fragment> : null))}
         </section>
 
-        {summaryPosition === "inline" ? summary : null}
-
-        {early || formError ? (
-          <p
-            role="alert"
-            className={cn(
-              "rounded-md border p-3 text-sm",
-              early && (calculating || !notYet)
-                ? "border-primary/40 bg-primary/5 font-medium"
-                : "border-destructive/40 bg-destructive/5 text-destructive",
-            )}
-          >
-            {/* Never placed by itself once the total is there: the shopper sees the amount first. */}
-            {early ? (notYet ?? `মোট ${formatBDT(quote?.total ?? 0)}। অর্ডার নিশ্চিত করতে আবার চাপুন।`) : formError}
-          </p>
-        ) : null}
-
-        <Button
-          type="submit"
-          variant="accent"
-          size="lg"
-          className="h-12 w-full text-base font-bold"
-          disabled={placing || !items.length}
-        >
-          {placing ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          {placing ? "অর্ডার হচ্ছে…" : `অর্ডার নিশ্চিত করুন${quote?.zone ? ` (${formatBDT(quote.total)})` : ""}`}
-        </Button>
-        {/* These open beside the form, so nothing typed is lost. */}
-        <p className="text-center text-xs leading-relaxed text-muted-foreground">
-          অর্ডার করলে আপনি আমাদের {policy("/terms", "শর্তাবলী")} ও {policy("/return-refund-policy", "রিটার্ন পলিসি")} মেনে
-          নিচ্ছেন। আপনার তথ্য কীভাবে ব্যবহার হয়: {policy("/privacy-policy", "গোপনীয়তা নীতি")}।
-        </p>
+        {summaryPosition === "inline" && !beside ? summary : null}
+        {beside ? null : finish}
       </div>
+      {beside ? (
+        <>
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">{summary}</div>
+          <div className="space-y-6 lg:col-start-1">{finish}</div>
+        </>
+      ) : null}
       {summaryPosition === "side" ? <aside className="lg:sticky lg:top-24 lg:self-start">{summary}</aside> : null}
     </form>
   );

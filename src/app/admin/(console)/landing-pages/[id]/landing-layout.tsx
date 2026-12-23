@@ -1,13 +1,13 @@
 "use client";
 import { ChevronDown, ChevronUp, Copy, GripVertical, Plus, SlidersHorizontal } from "lucide-react";
 import { useRef, useState } from "react";
-import { PictureField } from "@/components/admin/picture-field";
 import { CardDelete } from "@/components/admin/card-delete";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   BUILTIN_SECTIONS,
+  CUSTOM_SECTIONS,
   isCustomSection,
+  MAX_SECTIONS,
   type LandingConfig,
   type LayoutSection,
   type SectionType,
@@ -25,12 +25,12 @@ import { cn } from "@/lib/utils";
 import { fieldCls, makeId } from "./form-bits";
 import type { PreviewProduct } from "./live-preview";
 import { PanelActions } from "./panel-actions";
+import { SectionContent } from "./section-content";
 import { ProductBlockFields, SectionLook, SectionTexts } from "./section-options";
 import { SECTION_TEMPLATES } from "./section-templates";
 
 type Builtin = (typeof BUILTIN_SECTIONS)[number];
 const isBuiltin = (t: SectionType): t is Builtin => (BUILTIN_SECTIONS as readonly string[]).includes(t);
-const MAX = 24;
 /** Sections whose content (pictures, items, questions) has its own part of the editor. */
 const CARD: Partial<Record<SectionType, string>> = {
   media: "picture and video",
@@ -51,6 +51,8 @@ export function LandingLayoutEditor({
   onChange,
   canWrite,
   products,
+  productId,
+  productName,
   open,
   onOpen,
 }: {
@@ -58,6 +60,9 @@ export function LandingLayoutEditor({
   onChange: (next: { sections: LayoutSection[]; show: Partial<LandingConfig["sections"]> }) => void;
   canWrite: boolean;
   products: PreviewProduct[];
+  /** The product this page sells, and what the page calls it. */
+  productId: string;
+  productName: string;
   /** Ids of the sections opened for editing. */
   open: ReadonlySet<string>;
   onOpen: (id: string, on: boolean) => void;
@@ -93,12 +98,14 @@ export function LandingLayoutEditor({
   const copy = (i: number) => {
     const s = structuredClone(list[i]!);
     const next = [...list];
-    next.splice(i + 1, 0, { ...s, id: makeId(s.type) });
+    const id = makeId(s.type);
+    next.splice(i + 1, 0, { ...s, id });
     commit(next);
+    onOpen(id, true);
   };
   const present = new Set(list.map((s) => s.type));
   const missing = BUILTIN_SECTIONS.filter((t) => !present.has(t));
-  const full = list.length >= MAX;
+  const full = list.length >= MAX_SECTIONS;
   const add = () => {
     const ready = SECTION_TEMPLATES.find((t) => `ready:${t.id}` === adding);
     const type = adding as SectionType;
@@ -272,25 +279,13 @@ export function LandingLayoutEditor({
                       onChange={(p) => patch(i, p)}
                     />
                   ) : null}
-                  {s.type === "image" ? (
-                    <div className="space-y-2">
-                      <PictureField
-                        area="landing"
-                        label="Section picture"
-                        value={s.image_path}
-                        disabled={!canWrite}
-                        testId={`section-upload-${s.id}`}
-                        onChange={(p) => patch(i, { image_path: p.path, image_w: p.width, image_h: p.height })}
-                      />
-                      <Input
-                        value={s.image_alt}
-                        placeholder="Picture description (for screen readers)"
-                        aria-label="Picture description"
-                        disabled={!canWrite}
-                        onChange={(e) => patch(i, { image_alt: e.target.value })}
-                      />
-                    </div>
-                  ) : null}
+                  <SectionContent
+                    section={s}
+                    canWrite={canWrite}
+                    productId={productId}
+                    productName={productName}
+                    onChange={(p) => patch(i, p)}
+                  />
                   <SectionLook
                     section={s}
                     canWrite={canWrite}
@@ -311,9 +306,9 @@ export function LandingLayoutEditor({
           aria-label="Section to add"
           onChange={(e) => setAdding(e.target.value)}
         >
-          <option value="">{full ? `Up to ${MAX} sections` : "Add a section…"}</option>
+          <option value="">{full ? `Up to ${MAX_SECTIONS} sections` : "Add a section…"}</option>
           <optgroup label="Empty sections">
-            {[...missing, "text" as const, "image" as const, "products" as const].map((t) => (
+            {[...missing, ...CUSTOM_SECTIONS].map((t) => (
               <option key={t} value={t}>
                 {SECTION_LABELS[t]}
               </option>

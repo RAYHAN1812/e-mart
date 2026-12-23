@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { LandingCountdown } from "@/components/landing/evergreen-countdown";
 import { LandingBannerCard } from "@/components/landing/landing-banner";
+import { LandingVideo, sectionItems } from "@/components/landing/landing-blocks";
 import { LandingIcon } from "@/components/landing/landing-icons";
 import { RichTextView } from "@/components/landing/rich-text-view";
 import { SectionBox } from "@/components/landing/section-box";
@@ -22,7 +23,14 @@ import {
   type SectionStyle,
 } from "@/lib/landing/config";
 import { bannersAt, campaignOpen, resolveLayout, sectionLive } from "@/lib/landing/layout";
-import { hasBackground, landingStyleCss, landingVars, SPACING_CLASS, WIDTH_CLASS } from "@/lib/landing/section-style";
+import {
+  hasBackground,
+  landingCheckoutCss,
+  landingStyleCss,
+  landingVars,
+  SPACING_CLASS,
+  WIDTH_CLASS,
+} from "@/lib/landing/section-style";
 import { HERO_ID, landingTypographyCss, styledSections } from "@/lib/landing/typography";
 import { stripRichText } from "@/lib/landing/rich-text";
 import { mediaUrl } from "@/lib/media";
@@ -146,11 +154,11 @@ export function LandingView({
     ) : null;
 
   /** Heading, subtitle and description of a section. A blank one leaves nothing behind. */
-  const head = (key: string, title: ReactNode, s: LayoutSection) =>
+  const head = (key: string, title: ReactNode, s: LayoutSection, start = false) =>
     title || s.subtitle || s.body_html ? (
-      <div className="lp-text space-y-2 text-center">
+      <div className={cn("lp-text space-y-2 text-center", start && "text-start")}>
         {title ? (
-          <h2 data-lp={key} data-part="title" className={H2}>
+          <h2 data-lp={key} data-part="title" className={cn(H2, start && "text-start")}>
             {title}
           </h2>
         ) : null}
@@ -163,7 +171,7 @@ export function LandingView({
           <div
             data-lp="custom_body"
             data-part="body"
-            className={cn("lp-text text-sm leading-relaxed sm:text-base", s.type === "text" && "text-start")}
+            className={cn("lp-text text-sm leading-relaxed sm:text-base", (start || s.type === "text") && "text-start")}
           >
             <RichTextView html={s.body_html} />
           </div>
@@ -171,11 +179,11 @@ export function LandingView({
       </div>
     ) : null;
   /** The section's own button. Without a text there is none; without a link it goes to the order form. */
-  const foot = (s: LayoutSection) => {
+  const foot = (s: LayoutSection, start = false) => {
     if (!s.button_label) return null;
     const href = s.button_url || "#order";
     return (
-      <div className="lp-actions flex justify-center pt-1">
+      <div className={cn("lp-actions flex justify-center pt-1", start && "justify-start")}>
         <a
           href={href}
           {...external(href)}
@@ -214,7 +222,7 @@ export function LandingView({
             ) : null}
             {heroImg ? (
               <div className={`relative overflow-hidden rounded-2xl shadow-md ${CARD}`} style={cardStyle}>
-                <div className="relative aspect-[16/9] w-full">
+                <div className="lp-media relative aspect-[16/9] w-full">
                   <Image
                     src={heroImg}
                     alt={productName}
@@ -308,7 +316,7 @@ export function LandingView({
         return showcase.length ? (
           <div className="space-y-4">
             {head("showcase_title", cfg.showcase.title_html && <RichTextView html={cfg.showcase.title_html} />, s)}
-            <ShowcaseGallery images={showcase} cardBg={theme.card_bg_color} />
+            <ShowcaseGallery images={showcase} cardBg={theme.card_bg_color} zoom={cfg.showcase.zoom} />
             {foot(s)}
           </div>
         ) : null;
@@ -463,19 +471,22 @@ export function LandingView({
       case "image": {
         const src = mediaUrl(s.image_path, "site-media");
         if (!src) return null;
+        const full = s.variant === "full";
+        // Edge to edge, the texts keep the page's own width.
+        const inner = full ? cn("mx-auto w-full px-4", WIDTH_CLASS[theme.width]) : undefined;
         const img = (
           <Image
             src={src}
             alt={s.image_alt || ""}
             width={s.image_w ?? 1200}
             height={s.image_h ?? 675}
-            sizes="(min-width: 1024px) 1024px, 100vw"
-            className={`h-auto w-full rounded-2xl shadow-sm ${CARD}`}
+            sizes={full ? "100vw" : "(min-width: 1024px) 1024px, 100vw"}
+            className={cn("lp-media h-auto w-full", !full && `rounded-2xl shadow-sm ${CARD}`)}
           />
         );
         return (
           <div className="space-y-4">
-            {head("custom_title", s.title, s)}
+            <div className={inner}>{head("custom_title", s.title, s)}</div>
             {s.button_url ? (
               <a
                 href={s.button_url}
@@ -488,9 +499,63 @@ export function LandingView({
             ) : (
               img
             )}
-            {foot(s)}
+            <div className={inner}>{foot(s)}</div>
           </div>
         );
+      }
+
+      case "specs":
+      case "box":
+      case "steps":
+      case "compare":
+      case "cards": {
+        const list = sectionItems(s, theme.accent_color);
+        return list ? (
+          <div className="space-y-5">
+            {head("custom_title", s.title, s)}
+            {list}
+            {foot(s)}
+          </div>
+        ) : null;
+      }
+
+      case "video":
+        return s.video_url ? (
+          <div className="space-y-5">
+            {head("custom_title", s.title, s)}
+            <LandingVideo url={s.video_url} title={s.title || `${productName} video`} />
+            {foot(s)}
+          </div>
+        ) : null;
+
+      case "split": {
+        const src = mediaUrl(s.image_path, "site-media");
+        const pic = s.video_url ? (
+          <LandingVideo url={s.video_url} title={s.title || `${productName} video`} />
+        ) : src ? (
+          <Image
+            src={src}
+            alt={s.image_alt || ""}
+            width={s.image_w ?? 1000}
+            height={s.image_h ?? 750}
+            sizes="(min-width: 1024px) 512px, (min-width: 640px) 50vw, 100vw"
+            className={`lp-media h-auto w-full rounded-2xl shadow-sm ${CARD}`}
+          />
+        ) : null;
+        const words = s.title || s.subtitle || s.body_html || s.button_label;
+        return pic || words ? (
+          <div>
+            <div className={cn("lp-grid grid items-center gap-5 sm:gap-8", pic && words && "sm:grid-cols-2")}>
+              {pic ? <div className={cn("min-w-0", s.variant === "right" && "sm:order-last")}>{pic}</div> : null}
+              {words ? (
+                <div className="min-w-0 space-y-4">
+                  {head("custom_title", s.title, s, true)}
+                  {foot(s, true)}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null;
       }
       default:
         return null;
@@ -498,6 +563,8 @@ export function LandingView({
   };
 
   const hero = cfg.hero;
+  /** Only buttons in the order bar: they take its whole width. */
+  const bare = !cfg.bar.show_name && !(cfg.bar.show_price && headlinePrice !== null);
   const heroSection = { id: HERO_ID, type: "hero" as const, style: hero.style };
   const heroMuted = hero.style.text_color ?? theme.muted_color;
   const heroHref = hero.button_url || "#order";
@@ -509,7 +576,7 @@ export function LandingView({
       className={cn("lp-root flex min-h-dvh flex-col overflow-x-clip", fontClassName)}
       style={{ ...landingVars(theme), backgroundColor: theme.bg_color, color: theme.text_color } as CSSProperties}
     >
-      <style>{`${landingStyleCss(theme, [heroSection, ...shown])}\n${typoCss}`}</style>
+      <style>{`${landingStyleCss(theme, [heroSection, ...shown])}\n${typoCss}\n${landingCheckoutCss(cfg.checkout)}`}</style>
       {cfg.header.show_topper && cfg.header.topper_message ? (
         <div
           data-lp="topper"
@@ -726,21 +793,23 @@ export function LandingView({
           style={{ backgroundColor: theme.card_bg_color }}
         >
           <div className="min-w-0">
-            <p className="truncate text-[11px]" style={muted}>
-              {productName}
-            </p>
-            {headlinePrice !== null ? (
+            {cfg.bar.show_name ? (
+              <p className="truncate text-[11px]" style={muted}>
+                {productName}
+              </p>
+            ) : null}
+            {cfg.bar.show_price && headlinePrice !== null ? (
               <p className="lp-price text-base leading-tight font-extrabold">{formatBDT(headlinePrice)}</p>
             ) : null}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {waHref ? (
+          <div className={cn("flex shrink-0 items-center gap-2", bare && "flex-1")}>
+            {waHref && cfg.bar.show_whatsapp ? (
               <a
                 href={waHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Order on WhatsApp"
-                className="grid size-10 place-items-center rounded-lg bg-[#15803D] text-white"
+                className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#15803D] text-white"
               >
                 <MessageCircle className="size-5" aria-hidden />
               </a>
@@ -748,13 +817,33 @@ export function LandingView({
             <a
               href="#order"
               data-lp="cta"
-              className="lp-btn inline-flex h-10 items-center rounded-lg px-4 text-sm font-bold shadow-xs"
+              className={cn(
+                "lp-btn inline-flex h-11 items-center justify-center rounded-lg px-4 text-sm font-bold shadow-xs",
+                bare && "flex-1",
+              )}
               style={cta}
             >
               {data.cta_label}
             </a>
           </div>
         </div>
+      ) : null}
+
+      {waHref && cfg.bar.whatsapp_float !== "off" ? (
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Chat on WhatsApp"
+          data-wa-float=""
+          className={cn(
+            "fixed z-30 grid size-14 place-items-center rounded-full bg-[#15803D] text-white shadow-lg sm:bottom-6",
+            cfg.sections.show_sticky_bar ? "bottom-20" : "bottom-5",
+            cfg.bar.whatsapp_float === "left" ? "left-4" : "right-4",
+          )}
+        >
+          <MessageCircle className="size-7" aria-hidden />
+        </a>
       ) : null}
     </div>
   );

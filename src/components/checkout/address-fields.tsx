@@ -5,7 +5,9 @@ import { useState } from "react";
 import { dhakaAreas, divisions } from "@/lib/bd-locations";
 import { bnPlace } from "@/lib/bd-locations-bn";
 import type { DeliveryFees, LandingDeliveryTexts } from "@/lib/checkout/types";
+import type { LandingCheckout } from "@/lib/landing/config";
 import { formatBDT } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
 export type AddressValue = { division: string; district: string; area: string; address: string };
 
@@ -45,6 +47,8 @@ export function AddressFields({
   fees,
   simple = false,
   landing,
+  only,
+  texts,
 }: {
   value: AddressValue;
   onChange: (next: AddressValue) => void;
@@ -56,6 +60,10 @@ export function AddressFields({
   simple?: boolean;
   /** An order form on a landing page, with that page's delivery texts. */
   landing?: LandingDeliveryTexts;
+  /** Draws one half, so an order form can put its fields in its own order. */
+  only?: "address" | "area";
+  /** The landing page's own wording. A blank label is only read to screen readers. */
+  texts?: Pick<LandingCheckout, "address_label" | "address_placeholder" | "area_label">;
 }) {
   const [scope, setScope] = useState<Scope>(() => (simple ? simpleScope(value) : scopeOf(value)));
   const division = divisions.find((d) => d.value === value.division);
@@ -94,13 +102,15 @@ export function AddressFields({
   const scopeRadios =
     fees || simple ? (
       <fieldset className="sm:col-span-3">
-        <legend className="mb-2 font-semibold">
-          ডেলিভারি এলাকা<span className="text-destructive">*</span>
+        <legend className={cn("mb-2 font-semibold", texts?.area_label === "" && "sr-only")}>
+          {texts?.area_label || "ডেলিভারি এলাকা"}
+          <span className="text-destructive">*</span>
         </legend>
         <div className="grid gap-2">
           {choices.map(([k, label, fee], i) => (
             <label
               key={k}
+              data-co="choice"
               className="flex cursor-pointer items-center gap-3 rounded-md border border-transparent bg-secondary p-3.5 has-checked:border-primary has-checked:bg-primary/5"
             >
               <input
@@ -128,24 +138,32 @@ export function AddressFields({
         {err("district")}
       </fieldset>
     ) : null;
+  const addressBox = (
+    <div className="sm:col-span-3">
+      <Label
+        htmlFor={`${idPrefix}-address`}
+        className={cn("text-base font-semibold", texts?.address_label === "" && "sr-only")}
+      >
+        {texts?.address_label || "আপনার ঠিকানা"}
+        <span className="text-destructive">*</span>
+      </Label>
+      <textarea
+        id={`${idPrefix}-address`}
+        className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive md:text-sm"
+        value={value.address}
+        {...invalid("address")}
+        placeholder={texts?.address_placeholder ?? "বাড়ি নম্বর, রাস্তা, মহল্লা, কাছাকাছি পরিচিত স্থান"}
+        maxLength={300}
+        onChange={(e) => onChange({ ...value, address: e.target.value })}
+        required
+      />
+      {err("address")}
+    </div>
+  );
+  if (only === "address") return addressBox;
   return (
     <div className="grid gap-4 sm:grid-cols-3">
-      <div className="sm:col-span-3">
-        <Label htmlFor={`${idPrefix}-address`} className="text-base font-semibold">
-          আপনার ঠিকানা<span className="text-destructive">*</span>
-        </Label>
-        <textarea
-          id={`${idPrefix}-address`}
-          className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive md:text-sm"
-          value={value.address}
-          {...invalid("address")}
-          placeholder="বাড়ি নম্বর, রাস্তা, মহল্লা, কাছাকাছি পরিচিত স্থান"
-          maxLength={300}
-          onChange={(e) => onChange({ ...value, address: e.target.value })}
-          required
-        />
-        {err("address")}
-      </div>
+      {only ? null : addressBox}
       {scopeRadios}
       {scopeOnly ? null : (
         <>

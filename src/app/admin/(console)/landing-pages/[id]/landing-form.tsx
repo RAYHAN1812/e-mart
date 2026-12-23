@@ -13,12 +13,14 @@ import {
   History,
   ImagePlus,
   LayoutGrid,
+  MessageCircle,
   Megaphone,
   Palette,
   Plus,
   RotateCcw,
   Search,
   ShieldCheck,
+  ShoppingCart,
   Sparkles,
   Tag,
   Video,
@@ -74,13 +76,14 @@ import { LandingCampaignEditor } from "./landing-campaign";
 import { LandingHistory, type LandingVersion } from "./landing-history";
 import { LandingLayoutEditor } from "./landing-layout";
 import { LandingOffersEditor } from "./landing-offers";
+import { CheckoutDesign } from "./checkout-design";
 import { LandingDeliveryEditor } from "./landing-delivery";
 import { LandingPacksEditor } from "./landing-packs";
 import { LandingReviewsEditor } from "./landing-reviews";
 import { LandingTypographyEditor, TextStyle, withStyle } from "./landing-typography";
 import { LandingLivePreview, type PreviewProduct } from "./live-preview";
 import { PanelActions, PanelContext } from "./panel-actions";
-import { OptionalColor, RichField, SectionLook } from "./section-options";
+import { Choice, OptionalColor, RichField, SectionLook } from "./section-options";
 import { ShowcasePictures } from "./showcase-pictures";
 
 import type { DeliveryFees } from "@/lib/checkout/types";
@@ -814,6 +817,19 @@ export function LandingForm({
                   placeholder="Empty uses the hero title"
                 />
               </div>
+              <div className="space-y-1">
+                <Label htmlFor="lp-og-desc">Description when shared (optional)</Label>
+                <textarea
+                  id="lp-og-desc"
+                  rows={2}
+                  className={areaCls}
+                  value={form.config.seo.og_description}
+                  onChange={(e) => updateCfg("seo", { og_description: e.target.value })}
+                  disabled={!canWrite}
+                  maxLength={300}
+                  placeholder="Empty uses the description above"
+                />
+              </div>
               <PictureField
                 area="landing"
                 label="Picture when shared"
@@ -1029,7 +1045,8 @@ export function LandingForm({
                     placeholder="এখনই অর্ডার করুন"
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Also the text of the button that places the order.
+                    Also on the order bar of phones. The button that places the order has its own text under “Order
+                    form”.
                   </p>
                 </div>
                 <div className="space-y-1">
@@ -1381,6 +1398,15 @@ export function LandingForm({
                   images={form.config.showcase.images}
                   onChange={(images) => updateCfg("showcase", { images })}
                 />
+                <label className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    className="accent-primary"
+                    checked={form.config.showcase.zoom}
+                    onChange={(e) => updateCfg("showcase", { zoom: e.target.checked })}
+                  />
+                  Open a picture large when it is tapped
+                </label>
               </fieldset>
             </SectionCard>
 
@@ -1502,8 +1528,75 @@ export function LandingForm({
               />
             </SectionCard>
 
+            <SectionCard
+              id="card-order"
+              icon={ShoppingCart}
+              title="Order form"
+              subtitle="Texts, fields, colours and sizes of the checkout on this page"
+              action={<PanelActions name="Order form" preview=".lp-checkout" />}
+            >
+              <CheckoutDesign
+                key={round}
+                value={form.config.checkout}
+                theme={form.config.theme}
+                canWrite={canWrite}
+                onChange={(patch) => updateCfg("checkout", patch)}
+              />
+            </SectionCard>
+
+            <SectionCard
+              icon={MessageCircle}
+              title="Order bar and WhatsApp button"
+              subtitle="The bar at the bottom of phones, and a round WhatsApp button that stays on the screen"
+              action={
+                <PanelActions
+                  name="Order bar"
+                  shown={form.config.sections.show_sticky_bar}
+                  onShow={(show_sticky_bar) => updateCfg("sections", { show_sticky_bar })}
+                />
+              }
+            >
+              <div className="flex flex-wrap gap-4">
+                {(
+                  [
+                    ["show_name", "Product name in the bar"],
+                    ["show_price", "Price in the bar"],
+                    ["show_whatsapp", "WhatsApp in the bar"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      className="accent-primary"
+                      checked={form.config.bar[key]}
+                      disabled={!canWrite || !form.config.sections.show_sticky_bar}
+                      onChange={(e) => updateCfg("bar", { [key]: e.target.checked })}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <Choice
+                label="Round WhatsApp button"
+                value={form.config.bar.whatsapp_float}
+                options={[
+                  ["off", "Not shown"],
+                  ["right", "Bottom right"],
+                  ["left", "Bottom left"],
+                ]}
+                disabled={!canWrite}
+                onChange={(whatsapp_float) => updateCfg("bar", { whatsapp_float })}
+              />
+              <p className="text-xs text-muted-foreground">
+                {form.config.hero.whatsapp_phone
+                  ? "Both use the WhatsApp number of the hero. The order button has the text of the hero button."
+                  : "Write a WhatsApp number in the Hero Section first: without one, no WhatsApp button is shown."}
+              </p>
+            </SectionCard>
+
             {/* 🎨 Styling & Colors */}
             <SectionCard
+              id="card-theme"
               icon={Palette}
               title="Styling & Colors"
               subtitle="Pick a preset or customize every landing page color"
@@ -1704,6 +1797,8 @@ export function LandingForm({
                 config={form.config}
                 canWrite={canWrite}
                 products={products}
+                productId={form.product_id}
+                productName={form.config.overrides.product_name || selectedProduct?.name || ""}
                 open={openSections}
                 onOpen={openSection}
                 onChange={({ sections, show }) => setSections(sections, show)}
@@ -1735,7 +1830,6 @@ export function LandingForm({
                 ))}
                 {(
                   [
-                    ["show_sticky_bar", "Sticky Mobile Bar"],
                     ["show_stock_urgency", "Urgency Line"],
                     ["show_delivery_time", "Delivery time line"],
                   ] as const

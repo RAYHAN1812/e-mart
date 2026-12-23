@@ -1,7 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PricingTier } from "@/lib/landing/config";
 import { LandingOrder } from "./landing-order";
+
+// The preview draws the real order form, which holds on to the page's router.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
 
 const variant = (id: string, available: number, free_from: number | null = null, is_default = false) => ({
   id,

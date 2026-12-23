@@ -47,7 +47,7 @@ async function Confirmation({ params, searchParams }: PageProps<"/order/[number]
 
   return (
     <div lang="bn" className="space-y-6">
-      {receipt.purchase ? <DataLayerEvent event="purchase" persist {...receipt.purchase} /> : null}
+      {receipt.purchase ? <DataLayerEvent event="purchase" persist token={token} {...receipt.purchase} /> : null}
       <div className="rounded-lg border bg-card p-6 text-center">
         <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
         {/* Each text is the owner's; a blank one shows nothing. The page keeps a heading for screen readers. */}

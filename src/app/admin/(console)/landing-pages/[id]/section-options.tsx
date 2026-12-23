@@ -9,6 +9,7 @@ import { PRODUCT_SOURCES, type LayoutSection, type ProductSource, type SectionSt
 import { SECTION_LABELS } from "@/lib/landing/layout";
 import { contrastRatio } from "@/lib/landing/section-style";
 import { PARTS_OF, TEXT_PARTS, type TextPart } from "@/lib/landing/typography";
+import { DeviceLookFields } from "./device-look";
 import { ColorInput, fieldCls } from "./form-bits";
 import { TextStyle, withStyle } from "./landing-typography";
 import type { PreviewProduct } from "./live-preview";
@@ -24,10 +25,20 @@ const SOURCE_LABEL: Record<ProductSource, string> = {
 const HEADING_LABEL: Partial<Record<LayoutSection["type"], string>> = {
   text: "Custom section heading",
   products: "Product block heading",
+  specs: "Specifications heading",
 };
-const HAS_CARDS = new Set<LayoutSection["type"]>(["trust", "features", "showcase", "reviews", "products"]);
+const HAS_CARDS = new Set<LayoutSection["type"]>([
+  "trust",
+  "features",
+  "showcase",
+  "reviews",
+  "products",
+  "box",
+  "steps",
+  "cards",
+]);
 
-function Choice<T extends string>({
+export function Choice<T extends string>({
   label,
   value,
   options,
@@ -373,13 +384,20 @@ export function SectionLook({
           />
         )}
       </div>
-      {HAS_CARDS.has(s.type) ? (
+      {HAS_CARDS.has(s.type) || (s.type === "specs" && s.variant === "cards") ? (
         <div className="grid grid-cols-3 gap-3">
           {cols("cols_mobile", "Per row, phone", 2)}
           {cols("cols_tablet", "Per row, tablet", 4)}
           {cols("cols_desktop", "Per row, computer", 6)}
         </div>
       ) : null}
+      <DeviceLookFields
+        section={s}
+        name={isHero ? "Hero" : SECTION_LABELS[s.type]}
+        canWrite={canWrite}
+        isHero={isHero}
+        onChange={onChange}
+      />
       {always ? null : (
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-xs">
