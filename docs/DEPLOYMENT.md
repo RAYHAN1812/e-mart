@@ -56,10 +56,16 @@ credentials. A store's name, contact details, colours, search wording, hidden ca
   endings, so text pasted from Windows matches). `scripts/release/apply-migrations.mjs` compares the files with that record.
   The default is a **dry run** that changes nothing and lists what is pending. It stops, applying nothing, when a file was edited
   after use, an applied file is gone, a name appears twice, or a new file sorts before one already applied.
-- **Applying** needs `--apply --i-have-approval` and `DATABASE_URL` of that one store, from your own computer. It runs each
+- **Applying** needs `--apply --i-have-approval --expect-host <part of that store's database host>` and `DATABASE_URL` of that one
+  store, from your own computer. The script prints the host (never the password) and refuses when it does not match, so an address of
+  another store pasted by mistake changes nothing. It runs each
   file in its own transaction and records it. It is never run by CI or by a deploy.
 - **A store set up before tracking** (Sadid Mart): run `20261230000100_schema_migrations.sql` once in the SQL editor, then
-  `apply-migrations.mjs --baseline <last update it has>` as a dry run, check the list, then add `--apply --i-have-approval`.
+  `apply-migrations.mjs --baseline <last update it has>` as a dry run, check the list, then add
+  `--verified-through <same file name> --apply --i-have-approval --expect-host ...`. A baseline records what you say is already
+  in the store; the script cannot check it, and it may not include the tracking file or anything after it. Never assume: confirm in
+  Supabase that every listed update really is applied (a missing one must be run, not recorded). Nothing is recorded for Sadid Mart
+  until its owner has confirmed that list.
 - **Release order for any store:** back up, database updates, merge, deploy by hand, check. A staging store comes first
   (its `SITE_INDEXABLE=false` keeps search engines out).
 

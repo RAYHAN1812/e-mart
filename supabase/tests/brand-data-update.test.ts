@@ -48,6 +48,7 @@ it("fills what the old website took from its code, from the row only the missing
   expect(b.hiddenCategories).toEqual(["baby-bibs", "camphor-balls", "file-organizers"]);
   expect(b.footerHiddenCategories).toEqual(["health-personal-care"]);
   expect(b.logo.markUrl).toBe("/brand/sadid-mart-mark.png");
+  expect(b.logo.iconUrl).toBe("/icon.png");
 });
 
 it("keeps choices the shop already saved, including an empty footer list and its own logo", async () => {

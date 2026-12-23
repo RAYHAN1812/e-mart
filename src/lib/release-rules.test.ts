@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baselineFiles, fingerprint, plan } from "../../scripts/release/rules.mjs";
+import { baselineFiles, fingerprint, hostOf, hostProblem, plan, TRACKING_FILE } from "../../scripts/release/rules.mjs";
 import { emptyStoreProblems, newStoreBrand } from "../../scripts/new-store/rules.mjs";
 
 const f = (name: string, sha = name.slice(0, 4).padEnd(64, "0")) => ({ name, sha256: sha });
@@ -64,5 +64,23 @@ describe("new store set-up", () => {
   it("refuses a store that is already in use", () => {
     expect(emptyStoreProblems({ orders: 0, staff: 0 })).toEqual([]);
     expect(emptyStoreProblems({ orders: 3, staff: 0 })[0]).toMatch(/already in use/);
+  });
+});
+
+describe("store host check and baseline limits", () => {
+  const url = "postgresql://postgres:secret@db.newstoreref.supabase.co:5432/postgres";
+  it("needs the host to be named, and to match, without printing the password", () => {
+    expect(hostOf(url)).toBe("db.newstoreref.supabase.co");
+    expect(hostProblem(url, undefined)).toContain("--expect-host");
+    expect(hostProblem(url, "oldstoreref")).toContain("does not contain");
+    expect(hostProblem(url, "newstoreref")).toBeNull();
+    expect(hostProblem("not a url", "x")).toContain("not a database address");
+    for (const msg of [hostProblem(url, "oldstoreref"), hostProblem(url, undefined)])
+      expect(msg).not.toContain("secret");
+  });
+  it("a baseline can never include the tracking file or anything after it", () => {
+    const f = [{ name: "20261229000100_a.sql" }, { name: TRACKING_FILE }];
+    expect(() => baselineFiles(f, TRACKING_FILE)).toThrow(/must end before/);
+    expect(baselineFiles(f, "20261229000100_a.sql")).toHaveLength(1);
   });
 });

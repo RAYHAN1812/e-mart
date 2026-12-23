@@ -91,6 +91,20 @@ it("the role and its permissions are protected", async () => {
   await expect(sql(`update public.roles set rank = 40 where key = 'order_manager'`)).resolves.toBeTruthy();
 });
 
+it("a Super Admin permission cannot be moved away, and the tables cannot be truncated", async () => {
+  const sa = roleId("super_admin");
+  await expect(
+    sql(`update public.role_permissions set role_id = ${roleId("support_agent")} where role_id = ${sa}`),
+  ).rejects.toThrow(/keeps every permission/);
+  for (const t of ["staff_members", "roles", "role_permissions"])
+    await expect(sql(`truncate public.${t} cascade`)).rejects.toThrow(/cannot be emptied/);
+  // the owner's deliberate override still works for both, and is rolled back here
+  await c.query("begin");
+  await c.query("set local app.allow_last_super_admin_change = 'on'");
+  await c.query(`delete from public.role_permissions where role_id = ${sa}`);
+  await c.query("rollback");
+});
+
 it("a signed-in user cannot lift the guard by setting the override", async () => {
   // The website reaches the database as `authenticator` and then switches role; only a `postgres` login may override.
   await c.query("begin");

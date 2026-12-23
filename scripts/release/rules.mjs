@@ -42,8 +42,34 @@ export function plan(files, recorded) {
   return { pending, applied: sorted.filter((f) => done.has(f.name)), problems };
 }
 
+/** The update that creates schema_migrations. It cannot be part of a baseline: its table must already exist. */
+export const TRACKING_FILE = "20261230000100_schema_migrations.sql";
+
+/** The host name in a database address (never the password), or "" when it is not an address. */
+export function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Anything that writes must name the store it means: the host of the address must contain the text given with
+ * --expect-host (e.g. the project reference of the NEW store). This stops a pasted address of another store.
+ */
+export function hostProblem(url, expected) {
+  const host = hostOf(url);
+  if (!host) return "DATABASE_URL is not a database address.";
+  if (!expected) return "Add --expect-host <part of the store's database host> so the store you mean is checked.";
+  if (!host.includes(expected))
+    return `The database host (${host}) does not contain "${expected}". Nothing was changed.`;
+  return null;
+}
+
 /** The files up to and including `last`, to record as already applied (for a store set up before tracking existed). */
 export function baselineFiles(files, last) {
+  if (last >= TRACKING_FILE) throw new Error(`${last}: a baseline must end before ${TRACKING_FILE}`);
   const sorted = [...files].sort((a, b) => (a.name < b.name ? -1 : 1));
   if (!sorted.some((f) => f.name === last)) throw new Error(`${last} is not one of the update files`);
   return sorted.filter((f) => f.name <= last);

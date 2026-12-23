@@ -41,7 +41,6 @@ export function GeneralForm({ brand, versions, readOnly }: BrandProps) {
           name="iconUrl"
           label="Browser tab icon"
           value={brand.logo.iconUrl}
-          fallback="/icon.png"
           shapes={[FREE, { label: "Square", value: 1 }]}
           hint="Square, at least 180 x 180 pixels."
         />

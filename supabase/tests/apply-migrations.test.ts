@@ -5,11 +5,13 @@ import { join } from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-const BASE = "postgresql://postgres@localhost:54322";
+const BASE = process.env.LOCAL_DB_URL ?? "postgresql://postgres@localhost:54322";
 const URL = `${BASE}/pasara_apply`;
 const files = readdirSync("supabase/migrations")
   .filter((f) => f.endsWith(".sql"))
   .sort();
+const HOST = ["--expect-host", "localhost"];
+const TRACKING = "20261230000100_schema_migrations.sql";
 let admin: Client;
 
 const run = (args: string[], dir = "supabase/migrations", url = URL) =>
@@ -45,8 +47,18 @@ it("--apply is refused without the approval flag", () => {
   expect(run(["--apply"]).status).toBe(2);
 });
 
+it("--apply names the store it means: no host given, or the wrong one, is refused", () => {
+  const none = run(["--apply", "--i-have-approval"]);
+  expect(none.status).toBe(2);
+  expect(none.stderr).toContain("--expect-host");
+  const wrong = run(["--apply", "--i-have-approval", "--expect-host", "other-store-ref"]);
+  expect(wrong.status).toBe(2);
+  expect(wrong.stderr).toContain("does not contain");
+  expect(none.stderr + wrong.stderr).not.toContain("postgres@");
+});
+
 it("applying to a new store runs every file once and records all of them", async () => {
-  const r = run(["--apply", "--i-have-approval"], "supabase/migrations");
+  const r = run(["--apply", "--i-have-approval", ...HOST], "supabase/migrations");
   expect(r.status, r.stderr).toBe(0);
   const c = new Client({ connectionString: URL });
   await c.connect();
@@ -63,26 +75,45 @@ it("a file edited after it was applied stops everything", () => {
   const dir = mkdtempSync(join(tmpdir(), "mig-"));
   cpSync("supabase/migrations", dir, { recursive: true });
   writeFileSync(join(dir, files[1]), "-- changed\nselect 1;\n");
-  const r = run(["--apply", "--i-have-approval"], dir);
+  const r = run(["--apply", "--i-have-approval", ...HOST], dir);
   expect(r.status).toBe(1);
   expect(r.stderr).toContain("edited after it was applied");
 });
 
-it("a store that kept no record can be given a baseline, as a dry run first", async () => {
+it("a baseline needs the operator to confirm it, and cannot reach the tracking file", async () => {
   const c = new Client({ connectionString: URL });
   await c.connect();
   await c.query("delete from public.schema_migrations");
+  const last = files[files.indexOf(TRACKING) - 1];
+  const unconfirmed = run(["--baseline", last, "--apply", "--i-have-approval", ...HOST]);
+  expect(unconfirmed.status).toBe(2);
+  expect(unconfirmed.stderr).toContain("--verified-through");
+  const past = run([
+    "--baseline",
+    files.at(-1)!,
+    "--verified-through",
+    files.at(-1)!,
+    "--apply",
+    "--i-have-approval",
+    ...HOST,
+  ]);
+  expect(past.status).not.toBe(0);
+  expect((await c.query("select count(*)::int n from public.schema_migrations")).rows[0].n).toBe(0);
   await c.end();
-  const last = files.at(-2)!;
+});
+
+it("a store that kept no record can be given a baseline, as a dry run first", async () => {
+  const c2 = new Client({ connectionString: URL });
+  await c2.connect();
+  const last = files[files.indexOf(TRACKING) - 1];
   const dry = run(["--baseline", last]);
   expect(dry.status).toBe(0);
   expect(dry.stdout).toContain("Dry run");
-  const c2 = new Client({ connectionString: URL });
-  await c2.connect();
   expect((await c2.query("select count(*)::int n from public.schema_migrations")).rows[0].n).toBe(0);
-  expect(run(["--baseline", last, "--apply", "--i-have-approval"]).status).toBe(0);
-  expect((await c2.query("select count(*)::int n from public.schema_migrations")).rows[0].n).toBe(files.length - 1);
-  const after = run([]);
-  expect(after.stdout).toContain("1 pending");
+  const done = run(["--baseline", last, "--verified-through", last, "--apply", "--i-have-approval", ...HOST]);
+  expect(done.status, done.stderr).toBe(0);
+  const n = files.indexOf(TRACKING);
+  expect((await c2.query("select count(*)::int n from public.schema_migrations")).rows[0].n).toBe(n);
+  expect(run([]).stdout).toContain(`${files.length - n} pending`);
   await c2.end();
 });

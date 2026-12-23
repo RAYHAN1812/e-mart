@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: brand.seo.defaultDescription,
     applicationName: brand.name,
     // Set here, not as app/icon.png: a file in app/ would always win over the icon chosen in Settings.
-    icons: { icon: brand.logo.iconUrl ?? "/icon.png", apple: brand.logo.iconUrl ?? "/apple-icon.png" },
+    ...(brand.logo.iconUrl ? { icons: { icon: brand.logo.iconUrl, apple: brand.logo.iconUrl } } : {}),
     openGraph: {
       siteName: brand.name,
       type: "website",

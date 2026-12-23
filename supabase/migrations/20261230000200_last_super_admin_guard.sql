@@ -5,7 +5,11 @@
 -- Rollback: drop trigger staff_members_keep_super_admin on public.staff_members;
 --           drop trigger roles_keep_super_admin on public.roles;
 --           drop trigger role_permissions_keep_super_admin on public.role_permissions;
---           drop function public.keep_one_super_admin(), public.keep_super_admin_role(), public.keep_super_admin_permissions();
+--           drop trigger role_permissions_keep_super_admin_update on public.role_permissions;
+--           drop trigger roles_no_truncate on public.roles; drop trigger role_permissions_no_truncate on public.role_permissions;
+--           drop trigger staff_members_no_truncate on public.staff_members;
+--           drop function public.keep_one_super_admin(), public.keep_super_admin_role(), public.keep_super_admin_permissions(),
+--             public.no_truncate_without_override();
 -- The database owner can override the guard on purpose, in one SQL-editor transaction only:
 --   begin; set local app.allow_last_super_admin_change = 'on'; ...your change...; commit;
 -- Nobody signed in through the website can: the override only works for the `postgres` login.
@@ -77,3 +81,43 @@ end $$;
 drop trigger if exists role_permissions_keep_super_admin on public.role_permissions;
 create trigger role_permissions_keep_super_admin before delete on public.role_permissions
   for each row execute function public.keep_super_admin_permissions();
+
+-- A permission row of the Super Admin role cannot be moved to another role or another permission either (that would
+-- strip it just as a delete does). Adding permissions to Super Admin stays possible, which later updates need.
+create or replace function public.keep_super_admin_permissions_update() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if public.super_admin_override() then
+    return new;
+  end if;
+  if (new.role_id is distinct from old.role_id or new.permission_key is distinct from old.permission_key)
+    and exists (select 1 from public.roles r where r.id = old.role_id and r.key = 'super_admin') then
+    raise exception 'The Super Admin role keeps every permission.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists role_permissions_keep_super_admin_update on public.role_permissions;
+create trigger role_permissions_keep_super_admin_update before update on public.role_permissions
+  for each row execute function public.keep_super_admin_permissions_update();
+
+-- TRUNCATE skips row triggers, so emptying these tables is refused as well (except with the override).
+create or replace function public.no_truncate_without_override() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if public.super_admin_override() then
+    return null;
+  end if;
+  raise exception 'Staff, roles and role permissions cannot be emptied: the store must keep its Super Admin.'
+    using errcode = 'P0001';
+end $$;
+
+drop trigger if exists staff_members_no_truncate on public.staff_members;
+create trigger staff_members_no_truncate before truncate on public.staff_members
+  for each statement execute function public.no_truncate_without_override();
+drop trigger if exists roles_no_truncate on public.roles;
+create trigger roles_no_truncate before truncate on public.roles
+  for each statement execute function public.no_truncate_without_override();
+drop trigger if exists role_permissions_no_truncate on public.role_permissions;
+create trigger role_permissions_no_truncate before truncate on public.role_permissions
+  for each statement execute function public.no_truncate_without_override();

@@ -51,7 +51,10 @@ begin
         -- The old website showed this picture whenever no logo picture was saved (also when the saved value was empty).
         || jsonb_build_object(
           'markUrl',
-          coalesce(nullif(v_old #>> '{logo,markUrl}', ''), '/brand/sadid-mart-mark.png')
+          coalesce(nullif(v_old #>> '{logo,markUrl}', ''), '/brand/sadid-mart-mark.png'),
+          -- Same for the browser tab icon: the old website fell back to the files /icon.png and /apple-icon.png.
+          'iconUrl',
+          coalesce(nullif(v_old #>> '{logo,iconUrl}', ''), '/icon.png')
         )
     );
 

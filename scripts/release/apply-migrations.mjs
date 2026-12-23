@@ -2,14 +2,16 @@
 //
 //   DATABASE_URL=postgresql://... node scripts/release/apply-migrations.mjs                 dry run: changes nothing
 //   ... --apply --i-have-approval                                                          runs each pending file, in order
-//   ... --baseline 20261229000100_pack_free_delivery.sql [--apply --i-have-approval]       records files as already applied
+//   ... --baseline <file> --verified-through <file> [--apply --i-have-approval]            records files as already applied
+//   Writing needs --expect-host <part of the store's database host>, so a pasted address of another store is refused.
+//   --baseline writes what YOU say was applied. This script cannot check it: confirm it in the store first.
 //
 // The connection address is read from DATABASE_URL, never from a file, and is never printed. Run it from your own
 // computer against ONE store at a time. It is not run by CI and never by a deploy. A dry run is the default.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
-import { baselineFiles, fingerprint, plan } from "./rules.mjs";
+import { baselineFiles, fingerprint, hostOf, hostProblem, plan } from "./rules.mjs";
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -26,12 +28,28 @@ if (apply && !flag("--i-have-approval")) {
   process.exit(2);
 }
 
+if (apply) {
+  const bad = hostProblem(process.env.DATABASE_URL, value("--expect-host"));
+  if (bad) {
+    console.error(bad);
+    process.exit(2);
+  }
+}
+if (value("--baseline") && apply && value("--verified-through") !== value("--baseline")) {
+  console.error(
+    "Recording a baseline claims these updates are already in the store, and nothing here can check that.\n" +
+      "Check the store first, then repeat the file name: --verified-through <the same file name>.",
+  );
+  process.exit(2);
+}
+
 const files = readdirSync(dir)
   .filter((f) => f.endsWith(".sql"))
   .sort()
   .map((name) => ({ name, text: readFileSync(join(dir, name), "utf8") }))
   .map((f) => ({ ...f, sha256: fingerprint(f.text) }));
 
+console.log(`Store database host: ${hostOf(process.env.DATABASE_URL)}`);
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {
@@ -50,7 +68,7 @@ try {
       await client.query("begin");
       for (const f of todo)
         await client.query(
-          "insert into public.schema_migrations (name, sha256, note) values ($1, $2, 'baseline: applied before tracking') on conflict (name) do nothing",
+          "insert into public.schema_migrations (name, sha256, note) values ($1, $2, 'baseline: recorded on the operator''s word that it was applied before tracking') on conflict (name) do nothing",
           [f.name, f.sha256],
         );
       await client.query("commit");

@@ -1,12 +1,13 @@
 // Sets up the first owner and the name of a NEW, empty store.
 //
 //   DATABASE_URL=postgresql://... node scripts/new-store/init.mjs --name "My Shop" --prefix MS --owner-email owner@example.com
-//   ... --apply --i-have-approval      writes it (without these flags it only shows what it would do)
+//   ... --apply --i-have-approval --expect-host <part of the NEW store's database host>      writes it (without these flags it only shows what it would do)
 //
 // Before this: the store's database has all updates applied (apply-migrations.mjs) and supabase/seed.sql has run, and the
 // owner has signed up or been invited in Supabase Auth with the email given here. This script sets no password and sends
 // nothing. It refuses to touch a store that already has orders, customers, products or staff.
 import pg from "pg";
+import { hostOf, hostProblem } from "../release/rules.mjs";
 import { emptyStoreProblems, newStoreBrand } from "./rules.mjs";
 
 const args = process.argv.slice(2);
@@ -20,12 +21,20 @@ if (apply && !args.includes("--i-have-approval")) {
   console.error("--apply also needs --i-have-approval.");
   process.exit(2);
 }
+if (apply) {
+  const bad = hostProblem(process.env.DATABASE_URL, value("--expect-host"));
+  if (bad) {
+    console.error(bad);
+    process.exit(2);
+  }
+}
 const parsed = newStoreBrand({ name: value("--name"), prefix: value("--prefix"), ownerEmail: value("--owner-email") });
 if (parsed.problems.length) {
   console.error(`- ${parsed.problems.join("\n- ")}`);
   process.exit(2);
 }
 
+console.log(`Store database host: ${hostOf(process.env.DATABASE_URL)}`);
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {
@@ -35,7 +44,15 @@ try {
     customers: await count("select count(*)::int n from public.customers"),
     products: await count("select count(*)::int n from public.products"),
     staff: await count("select count(*)::int n from public.staff_members"),
+    categories: await count("select count(*)::int n from public.categories"),
+    "settings saved by a person": await count(
+      "select count(*)::int n from public.settings where updated_by is not null",
+    ),
   });
+  const brandRow = (await client.query("select value from public.settings where key = 'brand'")).rows[0]?.value ?? {};
+  for (const k of ["contact", "logo", "seo"])
+    if (JSON.stringify(brandRow[k] ?? {}) !== "{}")
+      problems.push(`brand.${k} is already filled in: this store is already in use.`);
   const owner = (await client.query("select id from auth.users where lower(email) = $1", [parsed.ownerEmail])).rows[0];
   if (!owner)
     problems.push(`${parsed.ownerEmail}: no sign-in account with this email. Invite the owner in Supabase Auth first.`);
