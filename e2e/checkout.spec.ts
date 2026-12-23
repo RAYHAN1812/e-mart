@@ -7,7 +7,7 @@ test.skip(!process.env.E2E_DATA || !process.env.E2E_DB_URL, "Needs sample data a
 const phone = () => `017${String(Date.now()).slice(-8)}`;
 
 async function fillAddress(page: Page, prefix = "co") {
-  await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
+  await page.getByRole("radio", { name: /ঢাকার ভিতরে/ }).check();
   await page.locator(`#${prefix}-address`).fill("House 10, Road 5, Dhanmondi");
 }
 
@@ -78,7 +78,7 @@ test("pressing the order button before the total is known asks to press again, a
     if (r.request().method() === "POST") await new Promise((ok) => setTimeout(ok, saving ? 5_000 : 1_000));
     await r.fallback().catch(() => {});
   });
-  await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
+  await page.getByRole("radio", { name: /ঢাকার ভিতরে/ }).check();
   const order = page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ });
   await order.click();
   const note = page.locator("main").getByRole("alert").filter({ hasText: /./ });

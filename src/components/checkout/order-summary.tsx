@@ -15,11 +15,14 @@ export function OrderSummary({
   failed,
   onQuantity,
   onRemove,
+  freeText,
   deliveryTime = defaultUiSettings.texts.deliveryTime,
 }: {
   /** Wording of the delivery time line, from admin Settings ({min} and {max} are filled in). */
   deliveryTime?: string;
   quote: Quote | null;
+  /** Said instead of a charge of zero. Empty: the charge is left out. */
+  freeText?: string;
   /** What the shopper has chosen right now. Lines show this at once; the server's answer follows. */
   items?: { variant_id: string; quantity: number; landing?: string; pack?: string }[];
   pending?: boolean;
@@ -136,11 +139,19 @@ export function OrderSummary({
           </div>
         ) : null}
         <div className="flex flex-wrap justify-between gap-y-1.5">
-          <dt>ডেলিভারি চার্জ{hasZone ? ` (${bnPlace(quote.zone!.name)})` : ""}</dt>
-          <dd className="tabular-nums">
-            {hasZone ? (quote.delivery_fee === 0 ? "ফ্রি" : formatBDT(quote.delivery_fee)) : "জেলা নির্বাচন করুন"}
-          </dd>
-          {hasZone && quote.free_delivery_offer ? (
+          {hasZone && quote.delivery_fee === 0 && freeText === "" ? null : (
+            <>
+              <dt>ডেলিভারি চার্জ{hasZone ? ` (${bnPlace(quote.zone!.name)})` : ""}</dt>
+              <dd className="tabular-nums">
+                {hasZone
+                  ? quote.delivery_fee === 0
+                    ? (freeText ?? "ফ্রি")
+                    : formatBDT(quote.delivery_fee)
+                  : "জেলা নির্বাচন করুন"}
+              </dd>
+            </>
+          )}
+          {hasZone && quote.free_delivery_offer && freeText === undefined ? (
             <dd className="w-full text-xs font-medium text-success">ফ্রি ডেলিভারি অফার প্রযোজ্য</dd>
           ) : null}
           {hasZone && deliveryTime.trim() ? (

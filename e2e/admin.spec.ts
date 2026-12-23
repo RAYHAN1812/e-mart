@@ -188,7 +188,7 @@ test("a price and a delivery charge typed by hand reach the product page, the ch
     await page.reload();
     await expect(page.getByLabel("Price (৳) *", { exact: true })).toHaveValue("1234");
     await expect(page.getByLabel(/^Outside Dhaka/)).toHaveValue("125");
-    await buy("৳1,234", "৳1,500", /ঢাকার ভেতরে/, 55, 1289);
+    await buy("৳1,234", "৳1,500", /ঢাকার ভিতরে/, 55, 1289);
     await buy("৳1,234", "৳1,500", /ঢাকার বাইরে/, 125, 1359);
 
     await page.getByLabel("Price (৳) *", { exact: true }).fill("1100");

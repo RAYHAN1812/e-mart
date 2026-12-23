@@ -8,6 +8,9 @@ export type DeliveryFees = {
   outsideName: string;
 };
 
+/** What a landing page says about delivery. An empty text shows nothing; no `freeText` keeps the shop's word. */
+export type LandingDeliveryTexts = { freeText?: string; note?: string };
+
 export type QuoteLine = {
   variant_id: string;
   product_id: string;

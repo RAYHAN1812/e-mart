@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 export type ShowcaseMediaItem = {
   url: string;
   alt: string;
+  /** Written by staff, shown under the picture. */
+  caption?: string;
 };
 
 /** Interactive product showcase gallery with click-to-zoom lightbox and keyboard navigation. */
@@ -47,26 +49,32 @@ export function ShowcaseGallery({ images, cardBg }: { images: ShowcaseMediaItem[
         }`}
       >
         {images.map((img, i) => (
-          <button
-            key={`${img.url}-${i}`}
-            type="button"
-            onClick={() => setActive(i)}
-            className="group relative aspect-square overflow-hidden rounded-xl border border-black/10 transition-transform hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-            style={{ backgroundColor: cardBg || "#FFFFFF" }}
-            aria-label={`View image ${i + 1}: ${img.alt}`}
-          >
-            <Image
-              src={img.url}
-              alt={img.alt}
-              fill
-              sizes={images.length === 1 ? "(min-width: 704px) 672px, 100vw" : "(min-width: 768px) 280px, 50vw"}
-              className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-105"
-              loading="lazy"
-            />
-            <span className="pointer-events-none absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100">
-              <ZoomIn className="size-3.5" aria-hidden />
-            </span>
-          </button>
+          <figure key={`${img.url}-${i}`} className="min-w-0">
+            <button
+              type="button"
+              onClick={() => setActive(i)}
+              className="group relative block aspect-square w-full overflow-hidden rounded-xl border border-black/10 transition-transform hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              style={{ backgroundColor: cardBg || "#FFFFFF" }}
+              aria-label={`View image ${i + 1}: ${img.alt}`}
+            >
+              <Image
+                src={img.url}
+                alt={img.alt}
+                fill
+                sizes={images.length === 1 ? "(min-width: 704px) 672px, 100vw" : "(min-width: 768px) 280px, 50vw"}
+                className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-105"
+                loading="lazy"
+              />
+              <span className="pointer-events-none absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                <ZoomIn className="size-3.5" aria-hidden />
+              </span>
+            </button>
+            {img.caption ? (
+              <figcaption data-part="item_text" className="mt-1.5 text-center text-sm break-words">
+                {img.caption}
+              </figcaption>
+            ) : null}
+          </figure>
         ))}
       </div>
 

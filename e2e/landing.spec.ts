@@ -74,7 +74,7 @@ test("a new page is private until published", async ({ page }) => {
   await v.close();
 
   await button(page, "Publish").click();
-  await expect(page.getByText("Online", { exact: true })).toBeVisible();
+  await expect(page.getByText("Published", { exact: true }).first()).toBeVisible();
   // A missing address is remembered for five seconds, so the first visits may still get the 404.
   await expect
     .poll(async () => (await page.request.get(`/lp/${SLUG}`)).status(), { timeout: 10_000, intervals: [1000] })
@@ -708,4 +708,24 @@ test("order staff can't open the editor and support can't read drafts", async ({
   await page.goto("/admin/landing-pages/new");
   await expect(page.locator("#lp-title")).toHaveCount(0);
   await page.context().close();
+});
+
+test("the list tells drafts from pages taken offline, and deletes one after asking", async ({ page }) => {
+  await query(
+    `insert into public.landing_pages (product_id, slug, title, headline, is_published, config)
+     select id, 'e2e-landing-list', 'E2E list', 'List', false, '{}' from public.products where slug = 'sample-portable-speaker'`,
+  );
+  await page.goto("/admin/landing-pages");
+  const row = page.getByRole("row", { name: /E2E list/ });
+  await expect(row.getByText("Draft", { exact: true })).toBeVisible();
+  const other = page.getByRole("row").filter({ hasText: `${SLUG}-moved` });
+  await expect(other.getByText("Offline", { exact: true })).toBeVisible();
+  const ask = page.getByRole("alertdialog");
+  await row.getByRole("button", { name: "Delete E2E list" }).click();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "Delete E2E list" }).click();
+  await ask.getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+  expect(await query("select 1 from public.landing_pages where slug = 'e2e-landing-list'")).toHaveLength(0);
 });

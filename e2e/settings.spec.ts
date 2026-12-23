@@ -372,7 +372,7 @@ test("checkout: delivery charges and messages are used by the real checkout", as
   await page.goto("/product/sample-silicone-phone-case");
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   await page.goto("/checkout");
-  await page.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
+  await page.getByRole("radio", { name: /ঢাকার ভিতরে/ }).check();
   await expect(page.getByText(/৭৭|77/).first()).toBeVisible();
   await expect(page.getByText(/Settings test \d/).first()).toBeVisible();
 });
@@ -613,7 +613,7 @@ test("backup: pausing stops new orders and reopening allows them; only a Super A
   await shop.goto("/checkout");
   await shop.locator("#co-name").fill("Pause Tester");
   await shop.locator("#co-phone").fill("01799000123");
-  await shop.getByRole("radio", { name: /ঢাকার ভেতরে/ }).check();
+  await shop.getByRole("radio", { name: /ঢাকার ভিতরে/ }).check();
   await shop.locator("#co-address").fill("House 10, Road 5, Dhanmondi");
   await expect(shop.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
 

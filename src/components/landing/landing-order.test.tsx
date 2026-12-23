@@ -42,11 +42,11 @@ const pack = (name: string) => screen.getByRole("button", { name: new RegExp(nam
 describe("landing page packages", () => {
   it("promise free delivery only where checkout gives it, even on an older page that still has the switch on", () => {
     show([variant("a", 9, 3)], [tier("One", "a", 1, { free_delivery_badge: true }), tier("Three", "a", 3)]);
-    expect(pack("One")).not.toHaveTextContent("Free Delivery");
-    expect(pack("Three")).toHaveTextContent("Free Delivery");
-    expect(screen.queryByText("Free Delivery Included")).toBeNull();
+    expect(pack("One")).not.toHaveTextContent("ফ্রি ডেলিভারি");
+    expect(pack("Three")).toHaveTextContent("ফ্রি ডেলিভারি");
+    expect(screen.getAllByText("ফ্রি ডেলিভারি")).toHaveLength(1);
     fireEvent.click(pack("Three"));
-    expect(screen.getByText("Free Delivery Included")).toBeInTheDocument();
+    expect(screen.getAllByText("ফ্রি ডেলিভারি")).toHaveLength(2);
     expect(screen.getByText("3 × ৳1,000")).toBeInTheDocument();
   });
 
@@ -56,15 +56,15 @@ describe("landing page packages", () => {
       [tier("Three", "a", 3, { is_default: true }), tier("Gone", "b", 1), tier("Two", "a", 2)],
     );
     expect(pack("Three")).toBeDisabled();
-    expect(pack("Three")).toHaveTextContent("Not enough in stock");
+    expect(pack("Three")).toHaveTextContent("পর্যাপ্ত স্টক নেই");
     expect(pack("Gone")).toBeDisabled();
-    expect(pack("Gone")).toHaveTextContent("Out of stock");
+    expect(pack("Gone")).toHaveTextContent("স্টক শেষ");
     expect(pack("Two")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("say so when nothing is left", () => {
     show([variant("a", 0)]);
-    expect(screen.getByText("Sorry, this product is out of stock.")).toBeInTheDocument();
+    expect(screen.getByText("দুঃখিত, পণ্যটি এখন স্টকে নেই।")).toBeInTheDocument();
   });
 
   it("with a price staff wrote show exactly that, whatever the product costs", () => {
@@ -83,6 +83,6 @@ describe("landing page packages", () => {
     expect(pack("Family")).toHaveTextContent("৳799");
     expect(pack("Family")).toHaveTextContent("৳1,200");
     fireEvent.click(pack("Family"));
-    expect(screen.getByText("Family • 3 pcs")).toBeInTheDocument();
+    expect(screen.getByText("Family • 3 পিস")).toBeInTheDocument();
   });
 });

@@ -5,12 +5,17 @@ import { Check, Truck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { DeliveryFees } from "@/lib/checkout/types";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
-import type { PricingTier } from "@/lib/landing/config";
+import { AddressFields, simpleValues } from "@/components/checkout/address-fields";
+import type { LandingDelivery, PricingTier } from "@/lib/landing/config";
 import type { LandingVariant as Variant } from "@/lib/landing/prices";
 import { packVariant } from "@/lib/landing/packs";
+import { bnNum } from "@/lib/bn";
 import { formatBDT } from "@/lib/money";
 import { rememberedCheckout } from "@/lib/stores/checkout-memory";
+import { takaOf, track, type TrackedItem } from "@/lib/tracking/data-layer";
 import { cn } from "@/lib/utils";
+
+const PREVIEW_ADDRESS = { ...simpleValues.outside, address: "" };
 
 /** True when checkout charges no delivery for this many pieces. */
 const isFree = (v: Variant, qty: number) => v.free_from !== null && qty >= v.free_from;
@@ -34,6 +39,8 @@ export function LandingOrder({
   priceNote,
   showDeliveryTime = true,
   preview = false,
+  delivery,
+  product,
 }: {
   variants: Variant[];
   methods: Record<string, boolean>;
@@ -51,7 +58,13 @@ export function LandingOrder({
   showDeliveryTime?: boolean;
   /** Preview for staff: shows packages and prices, but no order can be placed. */
   preview?: boolean;
+  /** Delivery on this page: whether it has its own charges, and what it says about them. */
+  delivery?: LandingDelivery;
+  /** The product as ads and analytics know it. */
+  product?: { id: string; name: string; category?: string };
 }) {
+  const texts = { freeText: delivery?.custom ? delivery.free_text : undefined, note: delivery?.note };
+  const freeBadge = texts.freeText ?? "ফ্রি ডেলিভারি";
   const inStock = variants.filter((v) => v.available > 0);
   const firstInStock = inStock[0] ?? variants[0];
 
@@ -116,6 +129,34 @@ export function LandingOrder({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with the packs the page opened with
   }, [preview, slug]);
 
+  /** The shopper turned to the order form: pressed an order button, chose a pack or touched a field. */
+  const [started, setStarted] = useState(false);
+  const itemOf = (variant: string, total: number, quantity: number): TrackedItem => ({
+    item_id: product!.id,
+    item_name: product!.name,
+    item_category: product!.category,
+    item_variant: variant,
+    price: takaOf(Math.round(total / quantity)),
+    quantity,
+  });
+  const choices = useRef(0);
+  const choose = (name: string, total: number, quantity: number) => {
+    if (!product || preview) return;
+    choices.current += 1;
+    track("select_item", [itemOf(name, total, quantity)], {
+      key: `select_item:${slug}:${name}:${choices.current}`,
+      value: takaOf(total),
+    });
+  };
+  useEffect(() => {
+    if (preview || !product || !firstInStock) return;
+    const total = defaultTier?.total ?? firstInStock.sale_price ?? firstInStock.price;
+    const items = [itemOf(defaultTier?.label ?? firstInStock.title, total, defaultTier?.quantity ?? 1)];
+    for (const event of ["view_landing_page", "view_item"] as const)
+      track(event, items, { key: `${event}:landing:${slug}`, value: takaOf(total) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with what the page opened with
+  }, [preview, slug]);
+
   /** The order is saved: the choices above the form have done their work. */
   const [placed, setPlaced] = useState(false);
   useEffect(() => {
@@ -132,6 +173,7 @@ export function LandingOrder({
       const form = link && document.getElementById("order");
       if (!form || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
+      setStarted(true);
       const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       form.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
     };
@@ -142,7 +184,7 @@ export function LandingOrder({
   if (!firstInStock || !inStock.length) {
     return (
       <p className="rounded-xl border bg-card p-6 text-center font-medium text-foreground">
-        Sorry, this product is out of stock.
+        দুঃখিত, পণ্যটি এখন স্টকে নেই।
       </p>
     );
   }
@@ -175,6 +217,7 @@ export function LandingOrder({
                     setSelectedTierId(t.id);
                     setVariantId(t.variant.id);
                     setQty(t.quantity);
+                    if (!selected) choose(t.label, t.total, t.quantity);
                   }}
                   className={cn(
                     "relative flex flex-col justify-between rounded-xl border-2 p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-45",
@@ -224,16 +267,16 @@ export function LandingOrder({
                     </div>
                     {t.outOfStock ? (
                       <span className="rounded-full bg-black/10 px-2 py-0.5 text-[11px] font-semibold text-foreground">
-                        {t.variant.available > 0 ? "Not enough in stock" : "Out of stock"}
+                        {t.variant.available > 0 ? "পর্যাপ্ত স্টক নেই" : "স্টক শেষ"}
                       </span>
-                    ) : t.freeDelivery ? (
+                    ) : t.freeDelivery && freeBadge ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                         <Truck className="size-3" aria-hidden />
-                        Free Delivery
+                        {freeBadge}
                       </span>
                     ) : t.savings > 0 ? (
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                        Save {formatBDT(t.savings)}
+                        সাশ্রয় {formatBDT(t.savings)}
                       </span>
                     ) : null}
                   </div>
@@ -244,7 +287,7 @@ export function LandingOrder({
         </fieldset>
       ) : variants.length > 1 ? (
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-foreground">Choose option</legend>
+          <legend className="mb-2 text-sm font-medium text-foreground">অপশন নির্বাচন করুন</legend>
           <div className="flex flex-wrap gap-2">
             {variants.map((x) => (
               <button
@@ -255,6 +298,7 @@ export function LandingOrder({
                 onClick={() => {
                   setVariantId(x.id);
                   setQty(1);
+                  if (x.id !== variantId) choose(x.title, x.sale_price ?? x.price, 1);
                 }}
                 className={cn(
                   "rounded-lg border-2 px-4 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40",
@@ -267,7 +311,7 @@ export function LandingOrder({
                 }
               >
                 {x.title}
-                {isFree(x, 1) ? " • Free Delivery" : ""}
+                {isFree(x, 1) && freeBadge ? ` • ${freeBadge}` : ""}
               </button>
             ))}
           </div>
@@ -281,10 +325,10 @@ export function LandingOrder({
         <div>
           <p className="text-xs font-medium text-muted-foreground">
             {chosen
-              ? `${chosen.label}${qty > 1 ? ` • ${qty} pcs` : ""}`
+              ? `${chosen.label}${qty > 1 ? ` • ${bnNum(qty)} পিস` : ""}`
               : qty > 1
                 ? `${qty} × ${formatBDT(unitPrice)}`
-                : "Selected price"}
+                : "নির্বাচিত মূল্য"}
           </p>
           <div className="flex items-baseline gap-2">
             <p data-lp="price" className="lp-price text-2xl font-extrabold">
@@ -302,15 +346,16 @@ export function LandingOrder({
           </div>
           {priceNote?.trim() ? <p className="mt-0.5 text-xs text-muted-foreground">{priceNote.trim()}</p> : null}
         </div>
-        {isFree(activeVariant, qty) ? (
+        {isFree(activeVariant, qty) && freeBadge ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
             <Truck className="size-3.5" aria-hidden />
-            Free Delivery Included
+            {freeBadge}
           </span>
         ) : null}
       </div>
 
       <div
+        onFocusCapture={() => setStarted(true)}
         style={
           ctaBgColor
             ? ({
@@ -326,9 +371,16 @@ export function LandingOrder({
         )}
       >
         {preview ? (
-          <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-            Preview only. The order form appears here on the live page.
-          </p>
+          <div className="space-y-4">
+            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+              Preview only. The order form appears here on the live page.
+            </p>
+            {fees ? (
+              <div inert className="p-3">
+                <AddressFields value={PREVIEW_ADDRESS} onChange={() => {}} simple fees={fees} landing={texts} />
+              </div>
+            ) : null}
+          </div>
         ) : (
           <UiTextProvider {...uiText} deliveryTime={showDeliveryTime ? uiText.deliveryTime : ""}>
             {placed ? null : <h2 className={CHECKOUT_HEADING}>চেকআউট</h2>}
@@ -342,6 +394,8 @@ export function LandingOrder({
               source={`landing:${slug}`}
               summaryPosition="inline"
               stayOnPage
+              landing={texts}
+              started={started}
               onPlaced={() => setPlaced(true)}
             />
           </UiTextProvider>

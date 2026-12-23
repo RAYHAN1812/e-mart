@@ -419,7 +419,10 @@ export async function deleteLandingPage(_: LandingSaveState, form: FormData): Pr
   const db = await createSupabaseServerClient();
   const { data, error } = await db.from("landing_pages").delete().eq("id", id).select("slug").maybeSingle();
   if (error) return { error: "The landing page couldn't be deleted. Try again." };
-  if (data?.slug) updateTag(`landing:${data.slug}`);
+  if (data?.slug) {
+    updateTag(`landing:${data.slug}`);
+    updateTag("landing-pages");
+  }
   redirect("/admin/landing-pages");
 }
 

@@ -9,7 +9,7 @@ import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { bnDateTime, bnNum } from "@/lib/bn";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { duplicateLandingPage } from "./actions";
+import { deleteLandingPage, duplicateLandingPage } from "./actions";
 
 export const metadata: Metadata = { title: "Landing pages" };
 
@@ -62,6 +62,13 @@ async function List() {
   const rows = data;
   const draftAt = new Map(drafts.map((d) => [d.landing_page_id as string, d.updated_at as string]));
 
+  // Taken offline is not the same as never published: only the first has a published version to go back to.
+  const hidden = rows.filter((r) => !r.is_published).map((r) => r.id);
+  const { data: published } = hidden.length
+    ? await db.from("landing_page_versions").select("landing_page_id").in("landing_page_id", hidden).throwOnError()
+    : { data: [] };
+  const wasOnline = new Set(published.map((x) => x.landing_page_id as string));
+
   const slugs = rows.map((r) => `landing:${r.slug}`);
   const { data: orders } = slugs.length
     ? await db.from("orders").select("attribution").in("attribution->>source", slugs)
@@ -111,8 +118,12 @@ async function List() {
                 </td>
                 <td className="px-4 py-2.5">
                   <span className="flex flex-wrap gap-1">
-                    {r.is_published ? <Badge tone="success">Online</Badge> : <Badge tone="neutral">Offline</Badge>}
-                    {draftAt.has(r.id) ? <Badge tone="info">Draft not published</Badge> : null}
+                    {r.is_published ? (
+                      <Badge tone="success">Published</Badge>
+                    ) : (
+                      <Badge tone="neutral">{wasOnline.has(r.id) ? "Offline" : "Draft"}</Badge>
+                    )}
+                    {draftAt.has(r.id) ? <Badge tone="info">Changes not published</Badge> : null}
                   </span>
                 </td>
                 <td className="px-4 py-2.5 text-right font-medium tabular-nums">{bnNum(count)}</td>
@@ -125,6 +136,19 @@ async function List() {
                     {canWrite ? (
                       <ActionButton action={duplicateLandingPage} fields={{ id: r.id }} variant="ghost">
                         Copy
+                      </ActionButton>
+                    ) : null}
+                    {canWrite ? (
+                      <ActionButton
+                        action={deleteLandingPage}
+                        fields={{ id: r.id }}
+                        question={`Delete “${r.title}” for good? Its link stops working. Orders already placed stay.`}
+                        yes="Delete"
+                        variant="ghost"
+                        className="text-destructive"
+                        aria-label={`Delete ${r.title}`}
+                      >
+                        Delete
                       </ActionButton>
                     ) : null}
                   </div>
