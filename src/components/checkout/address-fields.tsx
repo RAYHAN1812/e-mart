@@ -107,9 +107,7 @@ export function AddressFields({
     fees?.inside,
   ] as const;
   // An area without a charge is one the shop has switched off.
-  const choices = (simple && !landing ? [outsideChoice, insideChoice] : [insideChoice, outsideChoice]).filter(
-    (c) => c[2] !== null,
-  );
+  const choices = (simple ? [outsideChoice, insideChoice] : [insideChoice, outsideChoice]).filter((c) => c[2] !== null);
   const scopeRadios =
     fees || simple ? (
       <fieldset className="sm:col-span-3">

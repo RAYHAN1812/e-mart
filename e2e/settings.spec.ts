@@ -361,7 +361,7 @@ test("appearance: the line under the order button is the owner's, on every order
     await expect(guest.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).first()).toBeVisible();
   };
   await checkout();
-  await expect(line).toContainText("মেনে নিচ্ছেন");
+  await expect(line).toHaveCount(0);
   await publish("Our rules: {terms}, {privacy}.");
   await checkout();
   await expect(line).toHaveText("Our rules: শর্তাবলী, গোপনীয়তা নীতি.");

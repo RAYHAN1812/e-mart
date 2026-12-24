@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ensureStaff, newPhone, query, staffSignIn } from "./staff";
 
-/** On a product page অর্ডার করুন goes to /checkout; on cards and landing pages the form opens on the same page. */
+/** On product pages and cards অর্ডার করুন goes to /checkout; on landing pages the form is on the same page. */
 test.skip(!process.env.E2E_AUTH || !process.env.E2E_DATA || !process.env.E2E_DB_URL, "Needs the local stack");
 test.setTimeout(90_000);
 
@@ -90,35 +90,36 @@ test("product page: the order button goes to the checkout, and the order is conf
   expect(problems).toEqual([]);
 });
 
-test("product card: the form opens over the list; leaving it is an incomplete order, finishing it closes that one", async ({
+test("product card: the order button goes to the checkout; leaving it is an incomplete order, finishing it closes that one", async ({
   page,
 }) => {
   await page.goto("/products");
-  const url = page.url();
   await page
     .locator("main")
     .getByRole("button", { name: /^অর্ডার করুন: / })
     .first()
     .click();
-  const form = page.getByRole("dialog", { name: "চেকআউট" });
+  await expect(page).toHaveURL(/\/checkout\?now=1$/);
+  await expect(page.getByRole("dialog", { name: "চেকআউট" })).toHaveCount(0);
+  const form = page.locator("main");
+  // Outside Dhaka is the first choice, and no line about the policies stands under the button.
+  await expect(form.getByRole("radio").first()).toHaveAccessibleName(/ঢাকার বাইরে/);
+  await expect(form.locator("[data-co=terms]")).toHaveCount(0);
   const phone = newPhone("018");
-  await fill(form, "qo", phone);
+  await fill(form, "co", phone);
   await expect.poll(async () => (await drafts(phone)).map((d) => d.status)).toEqual(["open"]);
   expect(await orders(phone)).toHaveLength(0);
 
   // Changing something updates the same record.
-  await form.locator("#qo-address").fill("House 9, Road 9, Rajshahi");
+  await form.locator("#co-address").fill("House 9, Road 9, Rajshahi");
   await page.waitForTimeout(2_000);
   expect(await drafts(phone)).toHaveLength(1);
   await expect(form.locator("[aria-busy=true]")).toHaveCount(0);
   await confirm(form).click();
   const order = await success(page, phone);
-  expect(page.url()).toBe(url);
   await expect
     .poll(async () => drafts(phone))
     .toEqual([{ status: "converted", source: "buy_now", order_id: order.id }]);
-  await form.getByRole("button", { name: "বন্ধ করুন" }).click();
-  await expect(form).toHaveCount(0);
 });
 
 test("landing page of a product made in the editor: pack, order and thank-you on one address", async ({
@@ -202,6 +203,7 @@ test("landing page of a product made in the editor: pack, order and thank-you on
       await expect.poll(() => count(guest, "begin_checkout")).toBe(1);
       expect(await count(guest, "select_item")).toBe(1);
       for (const text of ["অর্ডার সারাংশ", "E2E delivery words"]) await expect(form.getByText(text)).toBeVisible();
+      await expect(form.getByRole("radio").first()).toHaveAccessibleName(/ঢাকার বাইরে/);
       // The page's own charges: free inside Dhaka in staff's words, ৳55 elsewhere.
       await form.getByRole("radio", { name: /ঢাকার ভিতরে.*E2E free/ }).check();
       await expect(form.locator("dl")).toContainText("E2E free");

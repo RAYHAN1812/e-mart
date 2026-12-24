@@ -41,7 +41,7 @@ export const LANDING_TEXTS = {
   sum_offer: "ফ্রি ডেলিভারি অফার প্রযোজ্য",
   sum_time: "{shop}",
   sum_total: "সর্বমোট",
-  co_terms: "অর্ডার করলে আপনি আমাদের {terms} ও {returns} মেনে নিচ্ছেন। আপনার তথ্য কীভাবে ব্যবহার হয়: {privacy}।",
+  co_terms: "",
   co_terms_link: "শর্তাবলী",
   co_returns_link: "রিটার্ন পলিসি",
   co_privacy_link: "গোপনীয়তা নীতি",
