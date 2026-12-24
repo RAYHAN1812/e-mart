@@ -55,13 +55,13 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   expect([null, "converted"]).toContain(rows[0].status);
 });
 
-test("অর্ডার করুন opens the form with only that product, priced for outside Dhaka, and +/− recalculates", async ({
+test("অর্ডার করুন goes to the checkout with only that product, priced for outside Dhaka, and +/− recalculates", async ({
   page,
 }) => {
   await page.goto("/product/sample-steel-water-bottle");
   await page.getByRole("button", { name: "অর্ডার করুন" }).first().click();
+  await expect(page).toHaveURL(/\/checkout\?now=1$/);
   await expect(page.locator("#co-name")).toBeVisible();
-  await expect(page).not.toHaveURL(/\/checkout/);
   await expect(page.getByText("Sample steel water bottle").first()).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("pasara.cart.v1"))).toBeNull();
   await page.getByRole("radio", { name: /ঢাকার বাইরে/ }).check();
@@ -85,7 +85,7 @@ test("pressing the order button before the total is known asks to press again, a
   await page.locator("#co-address").fill("House 5, Road 6, Dhanmondi");
   await page.waitForTimeout(1_500); // the typed details are saved by now, so the next request is the total
   // A slow network. Saving the typed details takes longest, and the total must not wait for it.
-  await page.route("**/product/**", async (r) => {
+  await page.route("**/checkout**", async (r) => {
     const saving = r.request().postData()?.includes("draftKey");
     if (r.request().method() === "POST") await new Promise((ok) => setTimeout(ok, saving ? 5_000 : 1_000));
     await r.fallback().catch(() => {});
@@ -113,14 +113,14 @@ test("a lost connection while the total loads keeps everything the shopper typed
   await page.locator("#co-name").fill("Weak Signal");
   await page.locator("#co-phone").fill(phone());
   // The phone loses its signal: every request to the shop fails.
-  await page.route("**/product/**", (r) => (r.request().method() === "POST" ? r.abort() : r.fallback()));
+  await page.route("**/checkout**", (r) => (r.request().method() === "POST" ? r.abort() : r.fallback()));
   await fillAddress(page);
   await expect(page.getByText("মোট দাম আনা যাচ্ছে না। আবার চেষ্টা করা হচ্ছে…")).toBeVisible();
   await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
   await expect(page.getByText(/ইন্টারনেট সংযোগে সমস্যা হয়েছে/)).toBeVisible();
   await expect(page.locator("#co-name")).toHaveValue("Weak Signal");
   // The signal comes back: the total appears by itself, for the area chosen meanwhile.
-  await page.unroute("**/product/**");
+  await page.unroute("**/checkout**");
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
   await expect(page.locator("#co-address")).toHaveValue("House 10, Road 5, Dhanmondi");
@@ -205,6 +205,11 @@ test("package selection: must pick a package, price follows the pick, order save
     [src, slug],
   );
   await db.query(
+    `insert into product_variants (product_id, title, price, is_active, position, sku)
+     select id, 'E2E family pack', 123400, true, 99, 'e2e-' || $1::text from products where slug = $1`,
+    [slug],
+  );
+  await db.query(
     `insert into inventory_levels (variant_id, on_hand)
      select v.id, 50 from product_variants v join products p on p.id = v.product_id where p.slug = $1`,
     [slug],
@@ -220,8 +225,8 @@ test("package selection: must pick a package, price follows the pick, order save
     const order = page.getByRole("button", { name: "অর্ডার করুন" }).first();
     await expect(page.getByText("Best for a small family").first()).toBeVisible();
     await expect(page.getByText("Best Family Choice").first()).toBeVisible();
-    // No price is shown and nothing is pre-selected: the product price slot asks for a package.
-    await expect(page.getByText("প্যাকেজ নির্বাচন করুন", { exact: true }).first()).toBeVisible();
+    // No price is shown and nothing is pre-selected; the heading isn't repeated (only the phone's buy bar has the words).
+    await expect(page.getByText("প্যাকেজ নির্বাচন করুন", { exact: true })).toHaveCount(1);
     // Ordering without a package is refused with a Bangla message and stays on the product page.
     // (Retry until the page has hydrated.)
     await expect(async () => {
@@ -236,10 +241,30 @@ test("package selection: must pick a package, price follows the pick, order save
       await page.getByRole("radio").first().click();
       await expect(page.getByText("প্যাকেজ নির্বাচন করুন", { exact: true })).toHaveCount(0, { timeout: 1000 });
     }).toPass();
+    if (isMobile) {
+      // On a phone: picture, name, details, then the package heading with its packages right below.
+      const tops = [];
+      for (const part of [
+        page.locator("main .order-1").first(),
+        page.getByRole("heading", { level: 1 }),
+        page.getByRole("tab", { name: "পণ্যের বিস্তারিত" }),
+        page.getByText("প্যাকেজ নির্বাচন করুন *"),
+        page.getByRole("radio").first(),
+        order,
+      ])
+        tops.push(await part.evaluate((e) => e.getBoundingClientRect().top));
+      expect(tops).toEqual([...tops].sort((a, b) => a - b));
+    }
+    // Not the first package: the checkout must get exactly the chosen one with its price.
+    await page.getByRole("radio", { name: /E2E family pack/ }).click();
     await order.click();
+    await expect(page).toHaveURL(/\/checkout\?now=1$/);
     await expect(page.locator("#co-name")).toBeVisible();
-    await expect(page).not.toHaveURL(/\/checkout/);
     await expect(page.getByText("সর্বমোট")).toBeVisible();
+    const main = page.locator("main");
+    await expect(main.getByText("E2E family pack").first()).toBeVisible();
+    await expect(main.getByText("৳1,234").first()).toBeVisible();
+    await expect(main.getByText("1", { exact: true }).first()).toBeVisible();
   } finally {
     await db.query("delete from products where slug = $1", [slug]);
     await db.end();

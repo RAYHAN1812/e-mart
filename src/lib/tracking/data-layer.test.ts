@@ -48,6 +48,32 @@ describe("track", () => {
     expect(Object.keys(e).sort()).toEqual(["ecommerce", "event", "source"]);
   });
 
+  it("puts the customer in a purchase only, after they agreed, and takes them out again", () => {
+    const customer = { first_name: "A", last_name: "B C", phone: "+8801873291912", country: "bd", address: "Chadpur" };
+    const entries = () => (window as W).dataLayer!;
+    const allowed = window as unknown as { __smConsent?: string };
+    const before = allowed.__smConsent;
+    const buy = (n: string) => {
+      track("purchase", [{ ...item, item_id: "123" }], { transaction_id: n, key: `c${n}`, customer });
+      return entries().find((e) => (e.ecommerce as { transaction_id?: unknown })?.transaction_id === Number(n))!;
+    };
+    allowed.__smConsent = "granted";
+    localStorage.removeItem("sm_consent_customer");
+    expect(buy("6257")).not.toHaveProperty("user_data"); // accepted the older message only
+    localStorage.setItem("sm_consent_customer", "granted");
+    allowed.__smConsent = "denied";
+    expect(buy("6258")).not.toHaveProperty("user_data");
+    allowed.__smConsent = "granted";
+    const sale = buy("6259");
+    expect(sale.user_data).toEqual(customer);
+    expect((sale.ecommerce as { items: { item_id: unknown }[] }).items[0]!.item_id).toBe(123);
+    expect(entries().at(-1)).toEqual({ user_data: null });
+    track("view_item", [item], { key: "cv", customer });
+    expect(entries().at(-1)).not.toHaveProperty("user_data");
+    allowed.__smConsent = before;
+    localStorage.clear();
+  });
+
   it("converts paisa to taka and sums lines without float drift", () => {
     expect(takaOf(12345)).toBe(123.45);
     expect(sumValue([{ ...item, price: 0.1, quantity: 3 }])).toBe(0.3);

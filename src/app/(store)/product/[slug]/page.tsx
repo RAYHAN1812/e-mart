@@ -117,6 +117,10 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
         />
       </div>
     );
+  // On phones the text stands on its own above the details table. Package products keep it inside পণ্যের বিস্তারিত,
+  // so the packages come right after that block (unless the owner hid the block).
+  const textApart =
+    product.specs.length > 0 && (!product.package_select || Boolean(product.text_style.details_tab?.hidden));
   const trail = categoryTrail(categories, product.category.id);
   const images = product.images
     .map((i) => ({
@@ -197,7 +201,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
           cartButtonStyle={product.text_style.cart_button}
           colors={ui.buttons}
           detailsMobile
-          description={product.specs.length > 0 ? descriptionNode : null}
+          description={textApart ? descriptionNode : null}
           contact={
             <ContactButtons
               whatsapp={brand.contact.whatsapp}
@@ -218,7 +222,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                     label: product.text_style.details_tab?.text || "পণ্যের বিস্তারিত",
                     content: (
                       <div className="space-y-6 font-sans">
-                        <div className={product.specs.length > 0 ? "max-lg:hidden" : undefined}>
+                        <div className={textApart ? "max-lg:hidden" : undefined}>
                           {product.text_style.description?.hidden
                             ? null
                             : (descriptionNode ?? (

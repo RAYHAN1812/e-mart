@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ensureStaff, newPhone, query, staffSignIn } from "./staff";
 
-/** অর্ডার করুন opens the order form on the page the customer is on, and the thank-you message appears there too. */
+/** On a product page অর্ডার করুন goes to /checkout; on cards and landing pages the form opens on the same page. */
 test.skip(!process.env.E2E_AUTH || !process.env.E2E_DATA || !process.env.E2E_DB_URL, "Needs the local stack");
 test.setTimeout(90_000);
 
@@ -47,18 +47,17 @@ const count = (page: Page, event: string) =>
   );
 const purchases = (page: Page) => count(page, "purchase");
 
-test("product page: the form opens under the buttons, and the order is confirmed on the same page", async ({
-  page,
-}) => {
+test("product page: the order button goes to the checkout, and the order is confirmed there", async ({ page }) => {
   const problems: string[] = [];
   page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
   page.on("pageerror", (e) => problems.push(e.message));
   await page.goto(PRODUCT);
-  const url = page.url();
   await expect(page.locator("#co-name")).toHaveCount(0);
   await page.getByRole("button", { name: "অর্ডার করুন", exact: true }).first().click();
-  const form = page.getByRole("region", { name: "চেকআউট" });
-  await expect(form.getByRole("heading", { name: "চেকআউট" })).toBeInViewport();
+  await expect(page).toHaveURL(/\/checkout\?now=1$/);
+  const url = page.url();
+  const form = page.locator("main");
+  await expect(form.getByRole("heading", { level: 1, name: "চেকআউট" })).toBeInViewport();
   await expect(form.locator("#co-name")).toBeVisible();
 
   // Nothing is sent while something is missing.

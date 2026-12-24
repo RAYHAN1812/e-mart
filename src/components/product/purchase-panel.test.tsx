@@ -10,10 +10,6 @@ vi.mock("@/lib/stores/lists", () => ({ rememberViewed: () => undefined }));
 vi.mock("@/lib/stores/toast", () => ({ showToast: () => undefined }));
 vi.mock("@/lib/tracking/data-layer", () => ({ track: () => undefined, takaOf: (n: number) => n / 100 }));
 
-vi.mock("@/components/checkout/inline-checkout", () => ({
-  InlineCheckout: ({ variantId }: { variantId: string }) => <p>form for {variantId}</p>,
-}));
-
 import { PurchasePanel } from "./purchase-panel";
 
 const variant = (id: string, title: string, price: number, over: Record<string, unknown> = {}) => ({
@@ -53,28 +49,29 @@ afterEach(cleanup);
 const count = (text: string) => screen.queryAllByText(text).length;
 
 describe("package selection", () => {
-  it("shows a placeholder instead of a price and pre-selects nothing, even for a package marked as default", () => {
+  it("shows no product price and pre-selects nothing, even for a package marked as default", () => {
     const { container } = render(
       panel([variant("a", "১ পিস", 49900, { is_default: true }), variant("b", "২ পিস", 89900)]),
     );
     // Each price appears only inside its own package card, never as the product price.
     expect(count("৳499")).toBe(1);
     expect(count("৳899")).toBe(1);
-    expect(count("প্যাকেজ নির্বাচন করুন")).toBeGreaterThan(0);
+    // The words stand once on the page, as the heading of the packages; besides that only in the phone's buy bar.
+    expect(count("প্যাকেজ নির্বাচন করুন *")).toBe(1);
+    expect(count("প্যাকেজ নির্বাচন করুন")).toBe(1);
     expect(container.querySelectorAll('[aria-pressed="true"], [aria-checked="true"], input:checked').length).toBe(0);
   });
 
   it("blocks ordering without a package and says so in Bangla", () => {
     render(panel([variant("a", "১ পিস", 49900), variant("b", "২ পিস", 89900)]));
     fireEvent.click(screen.getAllByRole("button", { name: /অর্ডার করুন/ })[0]!);
-    expect(screen.queryByText(/^form for/)).toBeNull();
     expect(push).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toContain("অর্ডার করার আগে একটি প্যাকেজ নির্বাচন করুন।");
     fireEvent.click(screen.getAllByRole("button", { name: /কার্টে যোগ করুন/ })[0]!);
     expect(cart.addToCart).not.toHaveBeenCalled();
   });
 
-  it("shows the chosen package's price, updates it on change, and orders that exact variant on this page", async () => {
+  it("shows the chosen package's price, updates it on change, and takes that exact variant to the checkout", async () => {
     render(panel([variant("a", "১ পিস", 49900), variant("b", "২ পিস", 89900)]));
     fireEvent.click(screen.getByText("১ পিস").closest("button")!);
     expect(count("৳499")).toBeGreaterThan(1); // card + product price
@@ -84,21 +81,19 @@ describe("package selection", () => {
     expect(count("৳899")).toBeGreaterThan(1);
     expect(count("৳499")).toBe(1);
     fireEvent.click(screen.getAllByRole("button", { name: /অর্ডার করুন/ })[0]!);
-    expect(await screen.findByText("form for b")).toBeTruthy();
-    // The open form follows a change of package, and nobody is sent to another page.
-    fireEvent.click(screen.getByText("১ পিস").closest("button")!);
-    expect(screen.getByText("form for a")).toBeTruthy();
-    expect(push).not.toHaveBeenCalled();
+    expect(cart.setBuyNow).toHaveBeenCalledWith({ variantId: "b", productId: "p1", quantity: 1 });
+    expect(push).toHaveBeenCalledWith("/checkout?now=1");
+    expect(cart.addToCart).not.toHaveBeenCalled();
   });
 
   it("also requires a choice when there is only one package", async () => {
     render(panel([variant("a", "১ পিস", 49900)]));
     expect(count("৳499")).toBe(1);
     fireEvent.click(screen.getAllByRole("button", { name: /অর্ডার করুন/ })[0]!);
-    expect(screen.queryByText(/^form for/)).toBeNull();
+    expect(push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("১ পিস").closest("button")!);
     fireEvent.click(screen.getAllByRole("button", { name: /অর্ডার করুন/ })[0]!);
-    expect(await screen.findByText("form for a")).toBeTruthy();
+    expect(cart.setBuyNow).toHaveBeenCalledWith({ variantId: "a", productId: "p1", quantity: 1 });
   });
 
   it("a sold-out package cannot be ordered", () => {
@@ -106,7 +101,7 @@ describe("package selection", () => {
     const sold = screen.getByText(/১ পিস/).closest("button")!;
     if (!(sold as HTMLButtonElement).disabled) fireEvent.click(sold);
     fireEvent.click(screen.getAllByRole("button", { name: /অর্ডার করুন/ })[0]!);
-    expect(screen.queryByText(/^form for/)).toBeNull();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("moves between the packages with the arrow keys, skipping one that is sold out", () => {
