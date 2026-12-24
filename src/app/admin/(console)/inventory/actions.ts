@@ -1,6 +1,7 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -38,7 +39,7 @@ export async function adjustStock(_: AdjustState, form: FormData): Promise<Adjus
         ? "Stock can't go below what's reserved for open orders."
         : "Couldn't change stock.",
     };
-  updateTag(CATALOG_TAG);
+  refreshShop(CATALOG_TAG);
   revalidatePath("/admin/inventory");
   return { ok: `Stock ${change > 0 ? "added" : "removed"}.` };
 }

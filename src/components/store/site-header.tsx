@@ -44,7 +44,11 @@ export async function SiteHeader({
   const roots = categories.filter((c) => !c.parent_id).map((c) => ({ slug: c.slug, name: c.name }));
   const menu = <MobileMenu categories={categories} brandName={brand.name} links={h.links ?? []} />;
   const logo = (
-    <Link href="/" aria-label={`${brand.name} home`} className="site-logo shrink-0">
+    <Link
+      href="/"
+      aria-label={`${brand.name} home`}
+      className={cn("site-logo", brand.logo.wordmarkUrl ? "shrink-0" : "min-w-0")}
+    >
       <BrandLogo brand={brand} />
     </Link>
   );

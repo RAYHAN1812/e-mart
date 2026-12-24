@@ -343,6 +343,60 @@ test("appearance: fonts and website texts reach the shop only when they are save
   await guest.context().close();
 });
 
+test("appearance: the line under the order button is the owner's, on every order form", async ({ page, browser }) => {
+  await signIn(page);
+  await open(page, "appearance");
+  await awake(page);
+  const box = page.getByLabel("Line under the order button");
+  const publish = async (value: string) => {
+    await box.fill(value);
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page.getByText("Published. The website shows these texts now.")).toBeVisible();
+  };
+  const guest = await (await browser.newContext()).newPage();
+  const line = guest.locator("[data-co=terms]");
+  const checkout = async () => {
+    await guest.goto("/product/sample-steel-water-bottle");
+    await guest.getByRole("button", { name: "অর্ডার করুন" }).first().click();
+    await expect(guest.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).first()).toBeVisible();
+  };
+  await checkout();
+  await expect(line).toContainText("মেনে নিচ্ছেন");
+  await publish("Our rules: {terms}, {privacy}.");
+  await checkout();
+  await expect(line).toHaveText("Our rules: শর্তাবলী, গোপনীয়তা নীতি.");
+  await expect(line.locator("a").nth(1)).toHaveAttribute("href", "/privacy-policy");
+  await publish("");
+  await checkout();
+  await expect(line).toHaveCount(0);
+  await guest.context().close();
+});
+
+test("a new store with a long name and no pictures fits a phone and has its own tab icon", async ({ browser }) => {
+  const brand = (await setting("brand")) as { name: string; logo: Record<string, unknown> };
+  const page = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage();
+  const owner = await (await browser.newContext()).newPage();
+  await signIn(owner);
+  const refresh = async (value: unknown) => {
+    await query("update public.settings set value = $1::jsonb where key = 'brand'", [JSON.stringify(value)]);
+    await open(owner, "performance");
+    await owner.getByRole("button", { name: "Refresh the storefront now" }).click();
+    await expect(owner.getByRole("status")).toBeVisible();
+  };
+  await refresh({
+    ...brand,
+    name: "Kitchen Corner Shop BD",
+    logo: { ...brand.logo, wordmarkUrl: null, markUrl: null, iconUrl: null },
+  });
+  await page.goto("/");
+  await expect(page.locator(".site-logo")).toHaveText("Kitchen Corner Shop BD");
+  await noSideways(page);
+  await expect(page.locator("link[rel=icon]")).toHaveAttribute("href", /^data:image\/svg\+xml/);
+  await refresh(brand);
+  await page.context().close();
+  await owner.context().close();
+});
+
 const rgbOf = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 /** The form answers to typing: what is typed before that is lost when the page wakes up. */
 const awake = (page: Page) =>

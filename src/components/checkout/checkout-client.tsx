@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { buyNowStore, cartStore, clearBuyNow, clearCart, setBuyNowQuantity, setQuantity } from "@/lib/stores/cart";
-import type { DeliveryFees } from "@/lib/checkout/types";
+import type { DeliveryFees, TermsText } from "@/lib/checkout/types";
 import type { CheckoutPrefill } from "@/lib/account/prefill";
 import { CheckoutForm, ReceivedNotice } from "./checkout-form";
 import { OrderSuccess, type Placed } from "./order-success";
@@ -44,10 +44,12 @@ export function CheckoutClient({
   methods,
   fees,
   prefill,
+  terms,
 }: {
   methods: Record<string, boolean>;
   fees?: DeliveryFees;
   prefill?: CheckoutPrefill | null;
+  terms?: TermsText;
 }) {
   const buyNow = useSearchParams().get("now") === "1";
   const [received, setReceived] = useState("");
@@ -76,6 +78,7 @@ export function CheckoutClient({
       methods={methods}
       fees={fees}
       prefill={prefill ?? undefined}
+      terms={terms}
       source={buyNow ? "buy_now" : "checkout"}
       onPlaced={(placed) => {
         try {

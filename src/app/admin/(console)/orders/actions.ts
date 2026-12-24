@@ -1,5 +1,6 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/session";
@@ -40,7 +41,7 @@ export async function changeOrderStatus(_: ActionState, form: FormData): Promise
         : error.message,
     };
   // Cancelling or returning puts the goods back in stock: shoppers should see that now, not after the next refresh.
-  if (parsed.data.to === "cancelled" || parsed.data.to === "returned") updateTag(CATALOG_TAG);
+  if (parsed.data.to === "cancelled" || parsed.data.to === "returned") refreshShop(CATALOG_TAG);
   revalidatePath(`/admin/orders/${parsed.data.number}`);
   return { ok: "Status updated." };
 }
@@ -273,7 +274,7 @@ export async function saveOrderEdit(_: ActionState, form: FormData): Promise<Act
     applied.push(m);
   }
 
-  if (moves.length) updateTag(CATALOG_TAG); // reserved stock changed
+  if (moves.length) refreshShop(CATALOG_TAG); // reserved stock changed
 
   const restoreItems = async () => {
     for (const l of next) {

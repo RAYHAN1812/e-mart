@@ -1,3 +1,5 @@
+import { LANDING_TEXTS } from "@/lib/landing/texts";
+
 /**
  * Editable website text "slots". Each slot is one visible piece of text with a built-in default.
  * The admin editor stores only what the owner changed (text, hide, and a few style choices). Emptying a text
@@ -133,6 +135,17 @@ export const SLOTS: SlotDef[] = [
     label: "Notice above the checkout form",
     where: "For example a delivery or payment reminder. Hidden while empty.",
     default: "",
+    optional: true,
+    multiline: true,
+    maxLength: 400,
+  },
+  {
+    key: "checkout.terms",
+    page: "Checkout",
+    label: "Line under the order button",
+    where:
+      "Shown on the checkout and product order forms. {terms}, {returns} and {privacy} become links to your policies. Landing pages have their own.",
+    default: LANDING_TEXTS.co_terms,
     optional: true,
     multiline: true,
     maxLength: 400,

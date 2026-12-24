@@ -1,5 +1,6 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -115,7 +116,7 @@ export async function receivePurchaseOrder(_: FormState, form: FormData): Promis
   const { error } = await db.rpc("receive_purchase_order", { p_po: id });
   if (error)
     return { error: error.message.includes("po_closed") ? "This order is already closed." : "Couldn't add stock." };
-  updateTag(CATALOG_TAG); // received goods change what shoppers can buy
+  refreshShop(CATALOG_TAG); // received goods change what shoppers can buy
   revalidatePath(`/admin/suppliers/po/${id}`);
   revalidatePath("/admin/inventory");
   return { ok: "Goods received, stock increased." };

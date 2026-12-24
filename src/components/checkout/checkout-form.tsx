@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { isBdPhone, quoteErrorText } from "@/lib/checkout/messages";
 import type { CheckoutField, LandingCheckout } from "@/lib/landing/config";
 import { LANDING_TEXTS, ownMessage, rawText, textOf, type LandingTexts } from "@/lib/landing/texts";
+import { slotClass } from "@/lib/content/slots";
 import { formatBDT } from "@/lib/money";
 import { readAttribution, resetSessionId, sessionId } from "@/lib/stores/attribution";
 import {
@@ -18,7 +19,7 @@ import {
   type CheckoutDraft,
 } from "@/lib/stores/checkout-memory";
 import { cn } from "@/lib/utils";
-import type { DeliveryFees, LandingDeliveryTexts, Quote } from "@/lib/checkout/types";
+import type { DeliveryFees, LandingDeliveryTexts, Quote, TermsText } from "@/lib/checkout/types";
 import { AddressFields, simpleValues, type AddressValue } from "./address-fields";
 import { OrderSuccess, type Placed } from "./order-success";
 import { OrderSummary } from "./order-summary";
@@ -64,11 +65,19 @@ const POLICIES = {
 } as const;
 
 /** The terms line, with links in the place of {terms}, {returns} and {privacy}. */
-function TermsLine({ texts }: { texts?: LandingTexts }) {
-  const line = rawText(texts, "co_terms");
+function TermsLine({ texts, shop }: { texts?: LandingTexts; shop?: TermsText }) {
+  const line = shop ? shop.text : rawText(texts, "co_terms");
   if (!line) return null;
   return (
-    <p data-co="terms" data-lp="co_terms" className="text-center text-xs leading-relaxed text-muted-foreground">
+    <p
+      data-co="terms"
+      data-lp="co_terms"
+      className={cn(
+        "text-center text-xs leading-relaxed whitespace-pre-line text-muted-foreground",
+        shop && slotClass("checkout.terms"),
+      )}
+    >
+      {shop?.css ? <style>{shop.css}</style> : null}
       {line.split(/(\{(?:terms|returns|privacy)\})/).map((part, i) => {
         const policy = i % 2 ? POLICIES[part.slice(1, -1) as keyof typeof POLICIES] : null;
         if (!policy) return part;
@@ -100,6 +109,7 @@ export function CheckoutForm({
   onQuantity,
   onRemove,
   prefill,
+  terms,
   summaryPosition = "side",
   idPrefix = "co",
   landing,
@@ -120,6 +130,8 @@ export function CheckoutForm({
   onRemove?: (variantId: string) => void;
   /** Saved details of a signed-in customer; the shopper can still change every field. */
   prefill?: { name: string; phone: string; email: string; address: AddressValue };
+  /** The shop's own line under the order button (Settings, Website text). Landing pages have theirs in `texts`. */
+  terms?: TermsText;
   summaryPosition?: "side" | "inline";
   /** Keeps the fields of two forms on one page apart. */
   idPrefix?: string;
@@ -606,7 +618,7 @@ export function CheckoutForm({
           ? textOf(texts, "msg_placing")
           : `${design?.button_text || "অর্ডার নিশ্চিত করুন"}${quote?.zone && design?.button_total !== false ? ` (${formatBDT(quote.total)})` : ""}`}
       </Button>
-      <TermsLine texts={texts} />
+      <TermsLine texts={texts} shop={terms} />
     </>
   );
 

@@ -32,7 +32,7 @@ table. See [DEPLOYMENT.md](DEPLOYMENT.md) and [NEW_STORE.md](NEW_STORE.md).
   and applies stock side effects.
 - **Permissions are checked three times:** the admin sidebar hides what a role can't use, every server action
   calls `requirePermission`, and RLS policies call `has_permission()` in the database.
-- **Caching:** catalogue reads use `"use cache"` with `cacheTag`; admin writes call `updateTag`. Per-user data
+- **Caching:** catalogue reads use `"use cache"` with `cacheTag`; admin writes that the whole shop shows call `refreshShop` (src/lib/cache), which clears the tag and then opens the pages again; others call `updateTag`. Per-user data
   (cart, account) is never cached. A failed database read is never saved: every read inside a `"use cache"` function ends
   with `.throwOnError()`, so a short outage can't turn into "product not found" (`src/lib/catalog/saved-reads.test.ts`).
 - **The home page is saved whole.** It never reads the address, so it needs no server. Page 2 of its product list is a page of

@@ -70,3 +70,6 @@ export type Receipt = {
     items: TrackedItem[];
   } | null;
 };
+
+/** The line under the order button, with {terms}, {returns} and {privacy} for the links, and its saved style. */
+export type TermsText = { text: string; css: string };

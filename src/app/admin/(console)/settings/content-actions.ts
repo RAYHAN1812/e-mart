@@ -1,5 +1,6 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import { lookSignature } from "@/lib/look-signature";
 import type { LiveResult } from "@/lib/when-live";
 import { requirePermission } from "@/lib/auth/session";
@@ -32,7 +33,7 @@ export async function publishContent(raw: string, versions: string): Promise<Con
     [CONTENT_DRAFT_KEY]: { value: parsed.doc },
   });
   if (error) return { error };
-  updateTag(CONTENT_CACHE_TAG);
+  refreshShop(CONTENT_CACHE_TAG);
   revalidatePath("/admin/settings");
   return { ok: "Published. The website shows these texts now.", look: await lookSignature() };
 }
