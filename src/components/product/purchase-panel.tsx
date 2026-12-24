@@ -1,14 +1,14 @@
 "use client";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Check, ShoppingBag, Truck } from "lucide-react";
-import { useInlineCheckout } from "@/components/checkout/use-inline-checkout";
 import { Price } from "@/components/store/price";
 import { Button } from "@/components/ui/button";
 import { langOf } from "@/lib/bn";
 import { buttonStyleCss, styleCss, type TextStyle } from "@/lib/catalog/text-style";
 import type { ProductVariant } from "@/lib/catalog/types";
 import type { Paisa } from "@/lib/money";
-import { addToCart } from "@/lib/stores/cart";
+import { addToCart, setBuyNow } from "@/lib/stores/cart";
 import { rememberViewed } from "@/lib/stores/lists";
 import { takaOf, track } from "@/lib/tracking/data-layer";
 import { showToast } from "@/lib/stores/toast";
@@ -87,22 +87,7 @@ export function PurchasePanel({
   const [triedWithoutPackage, setTriedWithoutPackage] = useState(false);
   const packageBox = useRef<HTMLFieldSetElement>(null);
   const [added, setAdded] = useState(false);
-  const { Form, load } = useInlineCheckout();
-  const [ordering, setOrdering] = useState(false);
-  const orderBox = useRef<HTMLElement>(null);
-  const toForm = () => orderBox.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  useEffect(() => {
-    if (ordering) toForm();
-  }, [ordering]);
-  const placed = useRef(false);
-  useLayoutEffect(
-    // The page stays in memory after leaving it: a finished order isn't shown again on return.
-    () => () => {
-      if (placed.current) setOrdering(false);
-      placed.current = false;
-    },
-    [],
-  );
+  const router = useRouter();
   const buttons = useRef<HTMLDivElement>(null);
   const [showBar, setShowBar] = useState(false);
   useEffect(() => {
@@ -115,11 +100,10 @@ export function PurchasePanel({
   }, []);
 
   // Tells the page that the bar is up, so nothing ends up behind it (globals.css).
-  const bar = showBar && !ordering;
   useEffect(() => {
-    document.documentElement.toggleAttribute("data-buy-bar", bar);
+    document.documentElement.toggleAttribute("data-buy-bar", showBar);
     return () => document.documentElement.removeAttribute("data-buy-bar");
-  }, [bar]);
+  }, [showBar]);
 
   useEffect(() => rememberViewed(productId), [productId]);
 
@@ -165,10 +149,8 @@ export function PurchasePanel({
     }
     if (!variant || available <= 0) return;
     if (thenCheckout) {
-      // The form opens on this page; pressed again, it takes the shopper back to it.
-      load({ variantId: variant.id, productId });
-      setOrdering(true);
-      toForm();
+      setBuyNow({ variantId: variant.id, productId, quantity: 1 });
+      router.push("/checkout?now=1");
       return;
     }
     addToCart({ variantId: variant.id, productId, quantity: 1 });
@@ -272,18 +254,15 @@ export function PurchasePanel({
   );
 
   // No price is shown until a package is chosen: not the cheapest, not a default one.
-  const priceBlock = priceStyle?.hidden ? null : needsPackage ? (
-    <p lang="bn" className="font-sans text-lg font-semibold text-muted-foreground sm:text-xl">
-      প্যাকেজ নির্বাচন করুন
-    </p>
-  ) : (
-    <Price price={price} compareAt={compareAt} size="lg" textStyle={priceStyle} />
-  );
+  const priceBlock =
+    priceStyle?.hidden || needsPackage ? null : (
+      <Price price={price} compareAt={compareAt} size="lg" textStyle={priceStyle} />
+    );
 
   /**
    * Layout order on mobile (flex-style order on one column):
    * - Regular: Image -> Name + Price (one row, wraps) -> Options -> Description -> Details (পণ্যের বিস্তারিত) -> Buy, Cart, WhatsApp, Messenger, Call
-   * - Package: Image -> Name -> Description -> Package selector -> Details -> Price + the same buttons
+   * - Package: Image -> Name -> Details (পণ্যের বিস্তারিত) -> Package selector -> Price + the same buttons
    * Desktop keeps the two-column grid: image left; name, price/packages and the buttons right.
    */
   return (
@@ -480,28 +459,11 @@ export function PurchasePanel({
         {buyButtons}
       </div>
 
-      {/* The order form, right under the buttons */}
-      {ordering && variant ? (
-        <section
-          ref={orderBox}
-          lang="bn"
-          aria-label="চেকআউট"
-          className="order-[7] min-h-dvh min-w-0 scroll-mt-20 border-t pt-5 lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:scroll-mt-28"
-        >
-          <h2 className="mb-4 font-sans text-2xl font-bold">চেকআউট</h2>
-          {Form ? (
-            <Form variantId={variant.id} onPlaced={() => (placed.current = true)} />
-          ) : (
-            <div className="h-[32rem] animate-pulse rounded-lg bg-secondary" aria-busy="true" />
-          )}
-        </section>
-      ) : null}
-
       {/* Product Details Tabs */}
       <div
         className={cn(
-          "order-[5] min-w-0 lg:col-span-2 lg:col-start-1 lg:mt-4",
-          ordering ? "lg:row-start-5" : "lg:row-start-4",
+          "min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-4 lg:mt-4",
+          packageSelect ? "order-3" : "order-[5]",
           !detailsMobile && "max-lg:hidden",
         )}
       >
@@ -512,9 +474,9 @@ export function PurchasePanel({
       <div
         className={cn(
           "fixed inset-x-0 bottom-16 z-30 border-t bg-background/95 px-4 py-3 shadow-[0_-12px_30px_-18px_rgb(0_60_38/0.5)] backdrop-blur transition-transform duration-300 md:bottom-0 lg:hidden",
-          bar ? "translate-y-0" : "pointer-events-none translate-y-[150%]",
+          showBar ? "translate-y-0" : "pointer-events-none translate-y-[150%]",
         )}
-        aria-hidden={!bar}
+        aria-hidden={!showBar}
       >
         <div className={cn("mx-auto flex max-w-xl items-center gap-3", packageSelect && "pr-14")}>
           <div className="min-w-0 flex-1">
@@ -529,7 +491,7 @@ export function PurchasePanel({
             disabled={unavailable}
             variant="accent"
             lang={langOf(orderLabel)}
-            tabIndex={bar ? 0 : -1}
+            tabIndex={showBar ? 0 : -1}
             onClick={() => add(true)}
             style={buttonColors(colors?.order)}
           >

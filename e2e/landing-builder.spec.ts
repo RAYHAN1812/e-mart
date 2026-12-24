@@ -104,6 +104,22 @@ test("new sections: rows are added, copied, moved and removed, and visitors see 
   await expect(page.getByLabel("Row 1, column 1")).toHaveValue("Only two steps");
   await publish(page);
 
+  // The address for customers is shown, copied and opened: the published page itself, not the preview.
+  const link = page.getByRole("group", { name: "Public link" });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await link.getByRole("button", { name: "Copy Link" }).click();
+  await expect(link.getByRole("button", { name: "Copied" })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toMatch(new RegExp(`^https?://[^/]+/lp/${SLUG}$`));
+  await expect(link.getByText(copied)).toBeVisible();
+  const [opened] = await Promise.all([
+    page.context().waitForEvent("page"),
+    link.getByRole("link", { name: "Open Published Page" }).click(),
+  ]);
+  await expect(opened).toHaveURL(copied);
+  await expect(opened.locator(".lp-root")).toBeVisible();
+  await opened.close();
+
   for (const width of [1366, 390]) {
     const v = await visit(page, width);
     expect(v.status).toBe(200);

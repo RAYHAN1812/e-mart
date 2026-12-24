@@ -134,7 +134,7 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
 
   // The first press fails on the way: no order, no purchase. The second one goes through.
   let cut = true;
-  await page.route("**/product/**", async (r) => {
+  await page.route("**/checkout**", async (r) => {
     if (cut && r.request().method() === "POST") return r.abort();
     return r.fallback();
   });
