@@ -1,8 +1,7 @@
 /**
  * One place for every storefront tracking event. Events go to window.dataLayer (read by Google Tag Manager
  * and the Data Layer Checker) and, when the Meta Pixel is loaded, to its matching standard event.
- * Never pass names, phones, addresses or emails here: only products, prices and order numbers. The one exception is
- * `customer`, which only a purchase carries, and only after the visitor accepted that in the cookie message.
+ * Never pass names, phones, addresses or emails here: only products, prices and order numbers.
  */
 export type TrackedItem = {
   item_id: string;
@@ -13,16 +12,6 @@ export type TrackedItem = {
   quantity: number;
   /** Purchases only: taka taken off each piece by a coupon. */
   discount?: number;
-};
-
-/** Who placed the order, as saved with it. Only for the purchase event. */
-export type TrackedCustomer = {
-  first_name: string;
-  last_name: string;
-  /** International form, +8801XXXXXXXXX. */
-  phone: string;
-  country: string;
-  address: string;
 };
 
 export type TrackEvent =
@@ -77,18 +66,6 @@ export function trafficSource(): string {
 }
 
 const CONSENT_KEY = "sm_consent";
-/**
- * Set when the visitor accepted the cookie message that names their order details. Someone who accepted the older
- * message was told that no names, phone numbers or addresses are shared, so theirs stay out until they accept again.
- */
-export const CUSTOMER_CONSENT_KEY = "sm_consent_customer";
-const customerAllowed = () => {
-  try {
-    return (window as W).__smConsent === "granted" && localStorage.getItem(CUSTOMER_CONSENT_KEY) === "granted";
-  } catch {
-    return false;
-  }
-};
 /** Ids the shop counts (6257) go out as numbers in a purchase; older ones with letters stay text. */
 const numberId = (id: string) => (/^[1-9]\d{0,14}$/.test(id) ? Number(id) : id);
 const CONSENT_TYPES = ["ad_storage", "analytics_storage", "ad_user_data", "ad_personalization"] as const;
@@ -180,8 +157,6 @@ export function track(
     step?: string;
     /** For purchases: the order's own secret, so the server can look the sale up. It is never put on the dataLayer. */
     token?: string;
-    /** For purchases: left out of every other event, and unless the visitor agreed. */
-    customer?: TrackedCustomer | null;
   } = {},
 ) {
   if (typeof window === "undefined") return;
@@ -208,7 +183,6 @@ export function track(
   // order number, which already stands in transaction_id.
   const eventId = extra.transaction_id ?? newId();
   initConsent();
-  const customer = event === "purchase" && extra.customer && customerAllowed() ? extra.customer : null;
   w.dataLayer = w.dataLayer || [];
   w.dataLayer.push({ ecommerce: null }); // clear the previous ecommerce object, as GTM expects
   w.dataLayer.push({
@@ -228,10 +202,7 @@ export function track(
       ...(event === "purchase" ? { tax: 0 } : {}),
       items: event === "purchase" ? items.map((i) => ({ ...i, item_id: numberId(i.item_id) })) : items,
     },
-    ...(customer ? { user_data: customer } : {}),
   });
-  // Tag Manager remembers every value it was given, so the customer is taken out again before any later event.
-  if (customer) w.dataLayer.push({ user_data: null });
   const meta = META[event];
   // When GTM is in use the Pixel belongs inside GTM (it reads the dataLayer); calling fbq here too would count twice.
   if (meta && !w.__smGtm && typeof w.fbq === "function") {

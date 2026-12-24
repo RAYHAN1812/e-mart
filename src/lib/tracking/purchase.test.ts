@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { purchaseCustomer, shouldTrackPurchase } from "./purchase";
+import { shouldTrackPurchase } from "./purchase";
 
 const NOW = Date.parse("2026-12-22T12:00:00Z");
 const o = (over: Partial<Parameters<typeof shouldTrackPurchase>[0]> = {}) => ({
@@ -30,26 +30,5 @@ describe("shouldTrackPurchase", () => {
   it("does not count someone opening an old confirmation link again", () => {
     expect(shouldTrackPurchase(o({ placed_at: "2026-12-21T12:00:01Z" }), NOW)).toBe(true);
     expect(shouldTrackPurchase(o({ placed_at: "2026-12-21T11:00:00Z" }), NOW)).toBe(false);
-  });
-});
-
-describe("purchaseCustomer", () => {
-  const order = { customer_name: " mohammad  abdul gaffer ", phone: "01873291912", address_line: "hajiganj,chadpur" };
-  it("splits the name and writes the phone the international way", () => {
-    expect(purchaseCustomer(order)).toEqual({
-      first_name: "mohammad",
-      last_name: "abdul gaffer",
-      phone: "+8801873291912",
-      country: "bd",
-      address: "hajiganj,chadpur",
-    });
-    expect(purchaseCustomer({ ...order, phone: "+880 1873-291912" })!.phone).toBe("+8801873291912");
-    expect(purchaseCustomer({ ...order, customer_name: "Rahim" })).toMatchObject({
-      first_name: "Rahim",
-      last_name: "",
-    });
-  });
-  it("gives nothing without a real mobile number", () => {
-    expect(purchaseCustomer({ ...order, phone: "12345" })).toBeNull();
   });
 });

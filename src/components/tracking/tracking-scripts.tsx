@@ -2,7 +2,7 @@
 import Script from "next/script";
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import { CUSTOMER_CONSENT_KEY, grantConsent, initConsent } from "@/lib/tracking/data-layer";
+import { grantConsent, initConsent } from "@/lib/tracking/data-layer";
 
 const PIXEL = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 const KEY = "sm_consent";
@@ -44,7 +44,6 @@ export function CookieSettingsButton({ className, gtmId = "" }: { className?: st
         try {
           const was = localStorage.getItem(KEY);
           localStorage.removeItem(KEY);
-          localStorage.removeItem(CUSTOMER_CONSENT_KEY);
           // Tags that already loaded can't be unloaded, so a fresh page load applies the new choice.
           if (was === "granted") sessionStorage.setItem("sm_reask", "1");
         } catch {
@@ -88,7 +87,6 @@ export function TrackingScripts({
   const decide = (c: "granted" | "denied") => {
     try {
       localStorage.setItem(KEY, c);
-      localStorage.setItem(CUSTOMER_CONSENT_KEY, c);
     } catch {
       // Not saved: the visitor is asked again next visit.
     }
@@ -124,8 +122,7 @@ export function TrackingScripts({
           className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-xl flex-col gap-3 rounded-lg border bg-card p-4 text-sm shadow-lg sm:bottom-4 sm:flex-row sm:items-center"
         >
           <p className="flex-1 text-muted-foreground">
-            We use cookies to measure visits and ads. If you accept and place an order, your name, phone number and
-            address are also used to measure our ads.
+            We use cookies to measure visits and ads. No names, phone numbers or addresses are shared.
           </p>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => decide("denied")}>

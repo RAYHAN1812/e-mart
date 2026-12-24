@@ -52,9 +52,8 @@ Only staff with `orders.write` see it.
 - Events: `view_item`, `view_item_list`, `add_to_cart`, `remove_from_cart`, `begin_checkout`, `add_shipping_info`, `purchase`,
   `checkout_incomplete`. `purchase` is sent once per order, and not for incomplete, cancelled, returned, refunded or
   unpaid online orders.
-- Only `purchase` holds customer data (`user_data`: name, phone as +880…, country, address), and only after the visitor accepted
-  the cookie message that names it. In the container use it in ads tags only, never in a Google Analytics tag, and don't add
-  tags that read form fields.
+- No names, phone numbers, emails or addresses are put in events. Keep it that way in the container: don't add tags that read
+  form fields.
 - Put the Meta Pixel inside GTM. `NEXT_PUBLIC_META_PIXEL_ID` works only when GTM is off, so nothing is counted twice.
 - What still has to be checked with a real Google account: [GTM_VERIFICATION.md](GTM_VERIFICATION.md).
 
