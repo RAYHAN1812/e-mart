@@ -5,6 +5,7 @@ Creating the projects costs money and needs the owner's yes. Nothing below touch
 
 1. **Supabase:** create a project (Singapore). Keep its database address (Connect > connection string) and its API keys private.
 2. **Updates:** `DATABASE_URL=... node scripts/release/apply-migrations.mjs` (dry run), then add `--apply --i-have-approval --expect-host <the new project's reference>`.
+   The direct and the shared (pooler) address both work. Sadid Mart's project and its old copy are always refused, dry runs included.
 3. **Starting settings:** paste `supabase/seed.sql` into the SQL editor and run it. It creates roles, permissions, delivery zones,
    texts and a neutral store named "My Store". No product, customer or order data is added.
 4. **Owner:** in Supabase > Authentication, invite the owner's email. Then

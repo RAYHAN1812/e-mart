@@ -3,7 +3,7 @@
 //   DATABASE_URL=postgresql://... node scripts/release/apply-migrations.mjs                 dry run: changes nothing
 //   ... --apply --i-have-approval                                                          runs each pending file, in order
 //   ... --baseline <file> --verified-through <file> [--apply --i-have-approval]            records files as already applied
-//   Writing needs --expect-host <part of the store's database host>, so a pasted address of another store is refused.
+//   Writing needs --expect-host <the store's project reference>, so a pasted address of another store is refused.
 //   --baseline writes what YOU say was applied. This script cannot check it: confirm it in the store first.
 //
 // The connection address is read from DATABASE_URL, never from a file, and is never printed. Run it from your own
@@ -11,7 +11,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
-import { baselineFiles, fingerprint, hostOf, hostProblem, plan } from "./rules.mjs";
+import { addressProblem, baselineFiles, fingerprint, hostProblem, plan, storeOf } from "./rules.mjs";
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -21,6 +21,11 @@ const dir = value("--dir") ?? "supabase/migrations";
 
 if (!process.env.DATABASE_URL) {
   console.error("Set DATABASE_URL to the store's database address (Supabase > Connect). It is not printed.");
+  process.exit(2);
+}
+const unsafe = addressProblem(process.env.DATABASE_URL);
+if (unsafe) {
+  console.error(unsafe);
   process.exit(2);
 }
 if (apply && !flag("--i-have-approval")) {
@@ -49,7 +54,7 @@ const files = readdirSync(dir)
   .map((name) => ({ name, text: readFileSync(join(dir, name), "utf8") }))
   .map((f) => ({ ...f, sha256: fingerprint(f.text) }));
 
-console.log(`Store database host: ${hostOf(process.env.DATABASE_URL)}`);
+console.log(`Store: ${storeOf(process.env.DATABASE_URL)}`);
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {

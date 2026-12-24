@@ -1,13 +1,13 @@
 // Sets up the first owner and the name of a NEW, empty store.
 //
 //   DATABASE_URL=postgresql://... node scripts/new-store/init.mjs --name "My Shop" --prefix MS --owner-email owner@example.com
-//   ... --apply --i-have-approval --expect-host <part of the NEW store's database host>      writes it (without these flags it only shows what it would do)
+//   ... --apply --i-have-approval --expect-host <the NEW store's project reference>      writes it (without these flags it only shows what it would do)
 //
 // Before this: the store's database has all updates applied (apply-migrations.mjs) and supabase/seed.sql has run, and the
 // owner has signed up or been invited in Supabase Auth with the email given here. This script sets no password and sends
 // nothing. It refuses to touch a store that already has orders, customers, products or staff.
 import pg from "pg";
-import { hostOf, hostProblem } from "../release/rules.mjs";
+import { addressProblem, hostProblem, storeOf } from "../release/rules.mjs";
 import { emptyStoreProblems, newStoreBrand } from "./rules.mjs";
 
 const args = process.argv.slice(2);
@@ -15,6 +15,11 @@ const value = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
 const apply = args.includes("--apply");
 if (!process.env.DATABASE_URL) {
   console.error("Set DATABASE_URL to the new store's database address. It is not printed.");
+  process.exit(2);
+}
+const unsafe = addressProblem(process.env.DATABASE_URL);
+if (unsafe) {
+  console.error(unsafe);
   process.exit(2);
 }
 if (apply && !args.includes("--i-have-approval")) {
@@ -34,7 +39,7 @@ if (parsed.problems.length) {
   process.exit(2);
 }
 
-console.log(`Store database host: ${hostOf(process.env.DATABASE_URL)}`);
+console.log(`Store: ${storeOf(process.env.DATABASE_URL)}`);
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {

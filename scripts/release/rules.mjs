@@ -54,16 +54,62 @@ export function hostOf(url) {
   }
 }
 
+/** Projects these scripts must never open, not even for a dry run: the live Sadid Mart shop and an older copy of it. */
+export const BLOCKED_REFS = ["lufnectcaubkkibgsfie", "okujkcszwhtwuuxvonat"];
+
+/** Address settings that would send the connection somewhere other than the host and user name shown in the address. */
+const REDIRECTING = ["host", "hostaddr", "port", "user", "dbname", "options", "service"];
+
+const decoded = (text) => {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+};
+
 /**
- * Anything that writes must name the store it means: the host of the address must contain the text given with
- * --expect-host (e.g. the project reference of the NEW store). This stops a pasted address of another store.
+ * Which store an address opens. Supabase puts the project reference in the host of a direct address
+ * (db.<ref>.supabase.co) and in the user name of a shared one (postgres.<ref>@....pooler.supabase.com).
+ * Anything else, such as a local test database, is known by its host name.
  */
-export function hostProblem(url, expected) {
+export function storeOf(url) {
+  const host = hostOf(url).toLowerCase();
+  if (/\.pooler\.supabase\.(com|co)$/.test(host)) {
+    const user = decoded(new URL(url).username);
+    return user.includes(".") ? user.slice(user.lastIndexOf(".") + 1).toLowerCase() : "";
+  }
+  return /^db\.([^.]+)\.supabase\.(co|com)$/.exec(host)?.[1] ?? host;
+}
+
+/** Checked before every connection, dry runs included. Messages never contain the password. */
+export function addressProblem(url) {
   const host = hostOf(url);
   if (!host) return "DATABASE_URL is not a database address.";
-  if (!expected) return "Add --expect-host <part of the store's database host> so the store you mean is checked.";
-  if (!host.includes(expected))
-    return `The database host (${host}) does not contain "${expected}". Nothing was changed.`;
+  const { username, searchParams } = new URL(url);
+  const where = `${host} ${decoded(username)}`.toLowerCase();
+  const blocked = BLOCKED_REFS.find((ref) => where.includes(ref));
+  if (blocked) return `${blocked} is a blocked project. Nothing was opened or changed.`;
+  const extra = [...searchParams.keys()].find((k) => REDIRECTING.includes(k.toLowerCase()));
+  if (extra) return `Remove "${extra}" from the end of the database address: it can point to another store.`;
+  if (!storeOf(url))
+    return "The shared database address must have the project reference in its user name (postgres.<reference>).";
+  return null;
+}
+
+/**
+ * Anything that writes must name the store it means with --expect-host: the project reference of the NEW store (or, for
+ * a database outside Supabase, part of its host). This stops a pasted address of another store.
+ */
+export function hostProblem(url, expected) {
+  const bad = addressProblem(url);
+  if (bad) return bad;
+  if (!expected) return "Add --expect-host <the store's project reference> so the store you mean is checked.";
+  const store = storeOf(url);
+  const wanted = expected.trim().toLowerCase();
+  const onSupabase = /\.supabase\.(co|com)$/i.test(hostOf(url));
+  if (!wanted || (onSupabase ? store !== wanted : !store.includes(wanted)))
+    return `The database address (${store}) does not contain "${expected}". Nothing was changed.`;
   return null;
 }
 
