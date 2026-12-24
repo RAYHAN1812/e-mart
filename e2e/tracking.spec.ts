@@ -109,13 +109,13 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   await db.end();
 });
 
-// Only the purchase holds the customer, and only for someone who accepted the cookie message that says so.
+// Accepting cookies changes nothing here: no event ever holds the customer.
 for (const place of ["checkout", "product card"] as const) {
-  test(`after consent the purchase event alone carries the customer (${place})`, async ({ page }) => {
+  test(`after consent no event carries the customer, and the sale is counted once (${place})`, async ({ page }) => {
     await page.route(/googletagmanager\.com|google-analytics\.com/, (r) => r.abort());
     await page.addInitScript(() => {
       localStorage.setItem("sm_consent", "granted");
-      localStorage.setItem("sm_consent_customer", "granted");
+      localStorage.setItem("sm_consent_customer", "granted"); // left by an older cookie message
     });
     const field = (name: string) => page.locator(`#${place === "checkout" ? "co" : "qo"}-${name}`);
     const phone = `017${String(Date.now()).slice(-8)}`;
@@ -144,16 +144,14 @@ for (const place of ["checkout", "product card"] as const) {
     );
     const sales = all.filter((e) => e.event === "purchase");
     expect(sales).toHaveLength(1);
-    expect(sales[0]!.user_data).toEqual({
-      first_name: "mohammad",
-      last_name: "abdul gaffer",
-      phone: `+88${phone}`,
-      country: "bd",
-      address: "hajiganj,chadpur",
-    });
-    const rest = JSON.stringify(all.filter((e) => e.event !== "purchase"));
-    for (const secret of [phone, "gaffer", "hajiganj"]) expect(rest).not.toContain(secret);
-    expect(all.slice(all.indexOf(sales[0]!) + 1)).toContainEqual({ user_data: null });
+    expect(
+      Object.keys(sales[0]!)
+        .filter((k) => k !== "gtm.uniqueEventId")
+        .sort(),
+    ).toEqual(["ecommerce", "event", "source"]);
+    const everything = JSON.stringify(all);
+    for (const secret of [phone.slice(1), "gaffer", "hajiganj", '"user_data"'])
+      expect(everything).not.toContain(secret);
     // Opening the confirmation page afterwards doesn't count the order, or show the customer, again.
     await page.getByRole("link", { name: "আমার অর্ডার দেখুন" }).click();
     await expect(page.getByRole("heading", { name: /সফলভাবে গ্রহণ করা হয়েছে/ })).toBeVisible();

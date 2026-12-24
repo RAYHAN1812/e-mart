@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import { track, type TrackedCustomer, type TrackedItem, type TrackEvent } from "@/lib/tracking/data-layer";
+import { track, type TrackedItem, type TrackEvent } from "@/lib/tracking/data-layer";
 
 /** Fires one tracking event when a server-rendered page appears (list views, order confirmation). */
 export function DataLayerEvent({
@@ -11,7 +11,6 @@ export function DataLayerEvent({
   shipping,
   persist,
   token,
-  customer,
 }: {
   event: TrackEvent;
   items: TrackedItem[];
@@ -21,11 +20,9 @@ export function DataLayerEvent({
   persist?: boolean;
   /** The order's own secret, for the server's report of a sale. */
   token?: string;
-  /** Purchases only. */
-  customer?: TrackedCustomer | null;
 }) {
   useEffect(() => {
-    track(event, items, { transaction_id: transactionId, value, shipping, persist, token, customer });
+    track(event, items, { transaction_id: transactionId, value, shipping, persist, token });
     // The payload is fixed for the page; fire once per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

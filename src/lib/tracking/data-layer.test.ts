@@ -48,28 +48,39 @@ describe("track", () => {
     expect(Object.keys(e).sort()).toEqual(["ecommerce", "event", "source"]);
   });
 
-  it("puts the customer in a purchase only, after they agreed, and takes them out again", () => {
-    const customer = { first_name: "A", last_name: "B C", phone: "+8801873291912", country: "bd", address: "Chadpur" };
-    const entries = () => (window as W).dataLayer!;
+  it("sends the whole purchase in the agreed form, with nothing about the customer", () => {
     const allowed = window as unknown as { __smConsent?: string };
     const before = allowed.__smConsent;
-    const buy = (n: string) => {
-      track("purchase", [{ ...item, item_id: "123" }], { transaction_id: n, key: `c${n}`, customer });
-      return entries().find((e) => (e.ecommerce as { transaction_id?: unknown })?.transaction_id === Number(n))!;
+    allowed.__smConsent = "granted";
+    localStorage.setItem("sm_consent_customer", "granted"); // left by the message that named the customer's details
+    const sold = {
+      item_id: "123",
+      item_name: "Lamp",
+      item_variant: "White",
+      item_category: "Home",
+      price: 450,
+      quantity: 2,
+      discount: 25,
     };
-    allowed.__smConsent = "granted";
-    localStorage.removeItem("sm_consent_customer");
-    expect(buy("6257")).not.toHaveProperty("user_data"); // accepted the older message only
-    localStorage.setItem("sm_consent_customer", "granted");
-    allowed.__smConsent = "denied";
-    expect(buy("6258")).not.toHaveProperty("user_data");
-    allowed.__smConsent = "granted";
-    const sale = buy("6259");
-    expect(sale.user_data).toEqual(customer);
-    expect((sale.ecommerce as { items: { item_id: unknown }[] }).items[0]!.item_id).toBe(123);
-    expect(entries().at(-1)).toEqual({ user_data: null });
-    track("view_item", [item], { key: "cv", customer });
-    expect(entries().at(-1)).not.toHaveProperty("user_data");
+    const start = (window as W).dataLayer!.length;
+    const customer = { first_name: "Rahim", phone: "+8801873291912", email: "a@b.co", address: "Chadpur" };
+    const extra = { transaction_id: "6259", value: 900, shipping: 70, key: "c6259", token: "secret", customer };
+    track("purchase", [sold], extra);
+    expect((window as W).dataLayer!.slice(start)).toEqual([
+      { ecommerce: null },
+      {
+        event: "purchase",
+        source: "store",
+        ecommerce: {
+          currency: "BDT",
+          value: 900,
+          transaction_id: 6259,
+          shipping: 70,
+          tax: 0,
+          items: [{ ...sold, item_id: 123 }],
+        },
+      },
+    ]);
     allowed.__smConsent = before;
     localStorage.clear();
   });
