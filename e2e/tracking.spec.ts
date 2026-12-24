@@ -117,7 +117,7 @@ for (const place of ["checkout", "product card"] as const) {
       localStorage.setItem("sm_consent", "granted");
       localStorage.setItem("sm_consent_customer", "granted"); // left by an older cookie message
     });
-    const field = (name: string) => page.locator(`#${place === "checkout" ? "co" : "qo"}-${name}`);
+    const field = (name: string) => page.locator(`#co-${name}`);
     const phone = `017${String(Date.now()).slice(-8)}`;
     if (place === "checkout") {
       await page.goto("/product/sample-silicone-phone-case");

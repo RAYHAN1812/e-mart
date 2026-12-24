@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { buyNowStore } from "@/lib/stores/cart";
 import { defaultGridLook } from "@/lib/ui-settings/defaults";
 import { ProductCard } from "./product-card";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => nav }));
 
 const base = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -28,15 +30,14 @@ describe("ProductCard", () => {
     rerender(<ProductCard product={{ ...base, stock: 2 }} />);
     expect(screen.getByText("Only 2 left")).toBeInTheDocument();
   });
-  it("keeps the open order form when its order sold the last piece, and hides the order button", () => {
-    const one = { ...base, variantId: "v1", variantCount: 1, stock: 1 };
+  it("sends the order button to the checkout page with this one product, without a popup", () => {
+    const one = { ...base, variantId: "v1", variantCount: 1 };
     const { rerender } = render(<ProductCard product={one} />);
     fireEvent.click(screen.getByRole("button", { name: /^অর্ডার করুন/ }));
-    const form = screen.getByRole("dialog", { name: "চেকআউট" });
-    rerender(<ProductCard product={{ ...one, stock: 0 }} />);
-    expect(screen.getByRole("dialog", { name: "চেকআউট" })).toBe(form);
-    fireEvent.click(screen.getByRole("button", { name: "বন্ধ করুন" }));
+    expect(nav.push).toHaveBeenCalledWith("/checkout?now=1");
+    expect(buyNowStore.get()).toEqual([{ variantId: "v1", productId: base.id, quantity: 1 }]);
     expect(screen.queryByRole("dialog")).toBeNull();
+    rerender(<ProductCard product={{ ...one, stock: 0 }} />);
     expect(screen.queryByRole("button", { name: /^অর্ডার করুন/ })).toBeNull();
   });
   it("links to the product page", () => {
