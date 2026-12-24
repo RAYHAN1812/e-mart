@@ -48,6 +48,43 @@ describe("track", () => {
     expect(Object.keys(e).sort()).toEqual(["ecommerce", "event", "source"]);
   });
 
+  it("sends the whole purchase in the agreed form, with nothing about the customer", () => {
+    const allowed = window as unknown as { __smConsent?: string };
+    const before = allowed.__smConsent;
+    allowed.__smConsent = "granted";
+    localStorage.setItem("sm_consent_customer", "granted"); // left by the message that named the customer's details
+    const sold = {
+      item_id: "123",
+      item_name: "Lamp",
+      item_variant: "White",
+      item_category: "Home",
+      price: 450,
+      quantity: 2,
+      discount: 25,
+    };
+    const start = (window as W).dataLayer!.length;
+    const customer = { first_name: "Rahim", phone: "+8801873291912", email: "a@b.co", address: "Chadpur" };
+    const extra = { transaction_id: "6259", value: 900, shipping: 70, key: "c6259", token: "secret", customer };
+    track("purchase", [sold], extra);
+    expect((window as W).dataLayer!.slice(start)).toEqual([
+      { ecommerce: null },
+      {
+        event: "purchase",
+        source: "store",
+        ecommerce: {
+          currency: "BDT",
+          value: 900,
+          transaction_id: 6259,
+          shipping: 70,
+          tax: 0,
+          items: [{ ...sold, item_id: 123 }],
+        },
+      },
+    ]);
+    allowed.__smConsent = before;
+    localStorage.clear();
+  });
+
   it("converts paisa to taka and sums lines without float drift", () => {
     expect(takaOf(12345)).toBe(123.45);
     expect(sumValue([{ ...item, price: 0.1, quantity: 3 }])).toBe(0.3);

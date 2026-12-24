@@ -10,6 +10,8 @@ export type TrackedItem = {
   item_variant?: string;
   price: number; // taka, for reporting only; the database decides real totals
   quantity: number;
+  /** Purchases only: taka taken off each piece by a coupon. */
+  discount?: number;
 };
 
 export type TrackEvent =
@@ -64,6 +66,8 @@ export function trafficSource(): string {
 }
 
 const CONSENT_KEY = "sm_consent";
+/** Ids the shop counts (6257) go out as numbers in a purchase; older ones with letters stay text. */
+const numberId = (id: string) => (/^[1-9]\d{0,14}$/.test(id) ? Number(id) : id);
 const CONSENT_TYPES = ["ad_storage", "analytics_storage", "ad_user_data", "ad_personalization"] as const;
 
 /**
@@ -190,11 +194,13 @@ export function track(
     ecommerce: {
       currency: "BDT",
       value,
-      ...(extra.transaction_id ? { transaction_id: extra.transaction_id } : {}),
+      ...(extra.transaction_id
+        ? { transaction_id: event === "purchase" ? numberId(extra.transaction_id) : extra.transaction_id }
+        : {}),
       ...(extra.shipping != null ? { shipping: extra.shipping } : {}),
       // Prices already hold any tax, and the client's structure asks for the field.
       ...(event === "purchase" ? { tax: 0 } : {}),
-      items,
+      items: event === "purchase" ? items.map((i) => ({ ...i, item_id: numberId(i.item_id) })) : items,
     },
   });
   const meta = META[event];

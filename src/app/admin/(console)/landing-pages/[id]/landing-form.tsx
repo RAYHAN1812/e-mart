@@ -55,6 +55,7 @@ import {
 import { blankSection, resolveLayout, SECTION_LABELS, SHOW_FLAG, sectionOn } from "@/lib/landing/layout";
 import { contrastRatio } from "@/lib/landing/section-style";
 import { HERO_ID, type TypoKey } from "@/lib/landing/typography";
+import { publicEnv } from "@/lib/env";
 import { showToast } from "@/lib/stores/toast";
 import type { LandingFormValue } from "@/lib/landing/form-value";
 import { mediaUrl } from "@/lib/media";
@@ -85,6 +86,7 @@ import { LandingTextsEditor } from "./landing-texts";
 import { LandingTypographyEditor, TextStyle, withStyle } from "./landing-typography";
 import { LandingLivePreview, type PreviewProduct } from "./live-preview";
 import { PanelActions, PanelContext } from "./panel-actions";
+import { PublicLink } from "./public-link";
 import { Choice, OptionalColor, RichField, SectionLook } from "./section-options";
 import { ShowcasePictures } from "./showcase-pictures";
 
@@ -608,6 +610,9 @@ export function LandingForm({
           >
             {message.ok}
           </p>
+        ) : null}
+        {page.published ? (
+          <PublicLink url={`${publicEnv.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/lp/${page.liveSlug}`} />
         ) : null}
         {form.id && !dirty && (draftAt || !page.published) ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-300 bg-sky-50 px-4 py-2.5 text-sm text-sky-950">

@@ -34,6 +34,7 @@ export type PlacedOrder = {
     variant_title: string;
     quantity: number;
     line_total: number;
+    discount_allocated: number;
   }[];
 };
 
@@ -63,7 +64,7 @@ export async function getReceipt(
   const { data: o } = await db
     .from("orders")
     .select(
-      "number, status, payment_method, payment_status, customer_name, phone, district, area, address_line, subtotal, discount_total, delivery_fee, tax_total, placed_at, grand_total, delivery_min_days, delivery_max_days, order_items(product_id, product_name, variant_title, quantity, line_total)",
+      "number, status, payment_method, payment_status, customer_name, phone, district, area, address_line, subtotal, discount_total, delivery_fee, tax_total, placed_at, grand_total, delivery_min_days, delivery_max_days, order_items(product_id, product_name, variant_title, quantity, line_total, discount_allocated)",
     )
     .eq("number", number)
     .eq("tracking_token", token)
@@ -71,12 +72,18 @@ export async function getReceipt(
   if (!o) return null;
   const { data: tids } = await db
     .from("products")
-    .select("id, public_id")
+    .select("id, public_id, categories(name)")
     .in(
       "id",
       o.order_items.map((i) => i.product_id).filter((x): x is string => !!x),
     );
   const trackIds = Object.fromEntries((tids ?? []).map((r) => [r.id as string, String(r.public_id ?? r.id)]));
+  const categories = Object.fromEntries(
+    ((tids ?? []) as unknown as { id: string; categories: { name: string } | null }[]).map((r) => [
+      r.id,
+      r.categories?.name,
+    ]),
+  );
   const ui = (await getUiSettings()).texts;
   const shownNumber = displayOrderNumber(o.number);
   return {
@@ -111,8 +118,10 @@ export async function getReceipt(
               item_id: (i.product_id && trackIds[i.product_id]) || i.product_id || `${o.number}-${n + 1}`,
               item_name: i.product_name,
               item_variant: i.variant_title || "Default",
+              ...(i.product_id && categories[i.product_id] ? { item_category: categories[i.product_id] } : {}),
               price: takaOf(Math.round(i.line_total / Math.max(i.quantity, 1))),
               quantity: i.quantity,
+              discount: takaOf(Math.round(i.discount_allocated / Math.max(i.quantity, 1))),
             })),
           }
         : null,

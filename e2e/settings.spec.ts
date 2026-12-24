@@ -541,8 +541,8 @@ test("appearance: button size and shape, and the look of each kind of text", asy
   const price = main.locator(".t-amount .t-price").first();
   const before = await price.innerText();
   await order.click();
+  await expect(shop).toHaveURL(/\/checkout/);
   await expect(shop.locator("#co-name")).toBeVisible();
-  await expect(shop).toHaveURL(/sample-table-lamp/);
   await look.locator('[name="shape_default"]').check();
   await look.getByRole("button", { name: "Save buttons and top bar" }).click();
   await expect(look.getByRole("status")).toBeVisible();
