@@ -1,3 +1,24 @@
+import { normalizePhone } from "@/lib/admin/phone-history";
+import type { TrackedCustomer } from "./data-layer";
+
+/** The customer of a saved order in the form the purchase event uses, or null without a real Bangladesh mobile number. */
+export function purchaseCustomer(o: {
+  customer_name: string;
+  phone: string;
+  address_line: string;
+}): TrackedCustomer | null {
+  const phone = normalizePhone(o.phone);
+  if (!phone) return null;
+  const [first_name = "", ...rest] = o.customer_name.trim().split(/\s+/);
+  return {
+    first_name,
+    last_name: rest.join(" "),
+    phone: `+88${phone}`,
+    country: "bd",
+    address: o.address_line.trim().replace(/\s+/g, " "),
+  };
+}
+
 /**
  * The browser remembers each reported order, but a customer may open the same confirmation link later on another phone,
  * where nothing is remembered. After this long the page is a revisit, not a sale that just happened.

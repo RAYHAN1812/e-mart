@@ -149,8 +149,9 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
   const rows = await query(
     `select o.id, o.number, o.subtotal::int subtotal, o.discount_total::int discount, o.tax_total::int tax,
        o.delivery_fee::int fee, o.grand_total::int total, i.product_name, i.variant_title, i.unit_price::int price,
-       i.quantity, i.line_total::int line, p.public_id::text item
+       i.quantity, i.line_total::int line, p.public_id::int item, c.name category
      from public.orders o join public.order_items i on i.order_id = o.id join public.products p on p.id = i.product_id
+       join public.categories c on c.id = p.category_id
      where o.phone = $1`,
     [phone],
   );
@@ -168,7 +169,7 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
     ecommerce: {
       currency: "BDT",
       value: o.subtotal / 100,
-      transaction_id: o.number,
+      transaction_id: Number(o.number),
       shipping: o.fee / 100,
       tax: 0,
       items: [
@@ -176,8 +177,10 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
           item_id: o.item,
           item_name: o.product_name,
           item_variant: o.variant_title || "Default",
+          item_category: o.category,
           price: o.price / 100,
           quantity: 2,
+          discount: 0,
         },
       ],
     },

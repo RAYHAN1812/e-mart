@@ -160,7 +160,7 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
           items: [
             "The courier that brings your parcel gets your name, mobile number, address and the amount to pay.",
             "Vercel and Supabase run our website and database for us. The database is in Singapore.",
-            "If you accept advertising cookies: Google and Meta learn which products were viewed or ordered, their price and the order number. We never send them your name, phone number or address.",
+            "If you accept advertising cookies: Google and Meta learn which products were viewed or ordered, their price and the order number. When you place an order, your name, mobile number and address can be used too, only to measure our ads. They are not sent to Google Analytics.",
           ],
         },
         { type: "heading", text: "How long we keep it" },

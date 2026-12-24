@@ -414,7 +414,8 @@
     display: flex;
   }
   .pgl.pgl-rail > li {
-    flex: 0 0 44vw;
+    /* The phone columns staff chose: two are 44% of the screen each, one is 88%. */
+    flex: 0 0 calc(88vw / var(--g-cm));
   }
 }
 @media (min-width: 640px) {
@@ -430,19 +431,28 @@
 .pgl .pcard {
   transition: box-shadow var(--c-tr);
 }
-/* Phones: product name on the left, price on the right, on one line. */
+/* Phones: product name on the left, price on the right, on one line. Large text gives the price a line of its own. */
 .pgl .pc-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.5rem;
 }
 .pgl .pc-name {
-  flex: 1 1 0;
+  flex: 1 1 4em;
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Words too long for a narrow card go to a second line instead of being cut off. */
+.pgl .t-btn,
+.pgl .t-btn > span {
+  min-width: 0;
+  white-space: normal;
+}
 .pgl .pc-price {
   flex: 0 0 auto;
+  max-width: 100%;
+  margin-inline-start: auto;
   flex-direction: column-reverse;
   align-items: flex-end;
   gap: 0;

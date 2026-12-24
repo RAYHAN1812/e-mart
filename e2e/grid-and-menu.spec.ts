@@ -55,7 +55,7 @@ const px = (page: Page, sel: string) =>
     .evaluate((e) => getComputedStyle(e).fontSize);
 const columns = (page: Page) =>
   page
-    .locator("ul.pgl")
+    .locator("ul.pgl:not(.pgl-rail)")
     // The list arrives hidden and is then swapped in; a hidden grid has no real columns to count.
     .filter({ visible: true })
     .evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
@@ -143,7 +143,7 @@ test("every card setting is used on /products at each screen size, and Undo brin
   isMobile,
 }) => {
   test.skip(isMobile, "Runs once and checks every size itself");
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await signIn(page);
   await page.goto("/admin/settings?tab=appearance");
   const form = page.locator("form", { has: page.getByText("Grid layout") });
@@ -219,7 +219,7 @@ test("every card setting is used on /products at each screen size, and Undo brin
       .first()
       .evaluate((e, keys) => Object.fromEntries(keys.map((k) => [k, getComputedStyle(e).getPropertyValue(k)])), names);
   /** Everything staff can set, as the browser draws it. */
-  const read = async () => {
+  const read = async (withRegular = true) => {
     const list = page.locator("ul.pgl").filter({ visible: true });
     const card = list.locator(".pcard");
     const font = ["font-size", "font-weight", "color"];
@@ -234,7 +234,7 @@ test("every card setting is used on /products at each screen size, and Undo brin
         "transition-duration",
       ]),
       title: await css(card.locator(".pc-name"), [...font, "text-align", "line-height"]),
-      regular: await css(list.locator("li:not(:has(s)) .pc-price > span:first-child"), font),
+      regular: withRegular ? await css(list.locator("li:not(:has(s)) .pc-price > span:first-child"), font) : undefined,
       sale: await css(list.locator("li:has(s) .pc-price > span:first-child"), font),
       image: await css(card.locator("[data-card-image]"), ["border-radius"]),
       shape: await card
@@ -330,7 +330,95 @@ test("every card setting is used on /products at each screen size, and Undo brin
     await expect(first).toHaveCSS("box-shadow", /14px 40px -6px/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
+  // Used on the whole shop: every kind of product list shows the same choices, also for a product added just now.
   await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/admin/settings?tab=appearance");
+  const scope = form.getByLabel("Where this look is used");
+  await scope.selectOption("all");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form.getByText(/^Saved\./)).toBeVisible();
+  await page.reload();
+  await expect(scope).toHaveValue("all");
+  const [cat] = await query(
+    `select c.slug from categories c join products p on p.category_id = c.id
+     where p.slug = 'sample-canvas-sneakers'`,
+  );
+  const added = `zz${Date.now().toString(36)}`;
+  await query(
+    `insert into products (slug, name, category_id, status) select $1::text, $1::text, category_id, 'active' from products
+     where slug = 'sample-canvas-sneakers'`,
+    [added],
+  );
+  await query(
+    `insert into product_variants (product_id, title, price, is_active, position, sku)
+     select id, 'One', 77700, true, 0, $1::text from products where slug = $1::text`,
+    [added],
+  );
+  for (const path of ["/", "/products", `/c/${cat.slug}`, "/search?q=sample", "/offers"]) {
+    await page.goto(path);
+    for (const [width, count] of [
+      [1366, 5],
+      [820, 4],
+      [390, 2],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      const at = `${path} ${width}`;
+      expect.soft(await columns(page), at).toBe(count);
+      const { regular, ...shown } = await read(path !== "/offers");
+      const { regular: price, ...choices } = wanted(width === 390);
+      expect.soft(shown, at).toEqual(choices);
+      if (regular) expect.soft(regular, at).toEqual(price);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), at).toBeLessThanOrEqual(0);
+    }
+  }
+  await page.goto(`/search?q=${added}`);
+  await expect(page.locator("ul.pgl .pc-name")).toHaveCSS("font-size", "12px");
+  await expect(page.locator("ul.pgl .pcard")).toHaveCSS("border-top-color", "rgb(102, 0, 102)");
+  await query("delete from products where slug = $1", [added]);
+
+  // The largest sizes and a small phone: nothing leaves its card or lies on top of something else.
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/admin/settings?tab=appearance");
+  await group("Product title").getByLabel("Desktop size (px)").fill("28");
+  await group("Product title").getByLabel("Mobile size (px)").fill("24");
+  for (const kind of ["Regular price (no discount)", "Sale price (discounted products)"]) {
+    await group(kind).getByLabel("Desktop and tablet size (px)").fill("40");
+    await group(kind).getByLabel("Mobile size (px)").fill("32");
+  }
+  await button.getByLabel("Desktop font size (px)").fill("22");
+  await button.getByLabel("Mobile font size (px)").fill("20");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form.getByText(/^Saved\./)).toBeVisible();
+  for (const path of ["/", "/products"]) {
+    await page.goto(path);
+    for (const width of [1366, 820, 390, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      const broken = await page.locator("ul.pgl .pcard").evaluateAll((cards) =>
+        cards.flatMap((card) => {
+          const box = card.getBoundingClientRect();
+          if (!box.width) return [];
+          const parts = [".pc-name", ".pc-price", ".t-btn"].map((s) => card.querySelector(s)).filter((e) => e !== null);
+          const rects = parts.map((e) => e.getBoundingClientRect());
+          // A long name ends in "…" after two lines, which is wanted, so only its box counts.
+          const out = parts.filter(
+            (e, i) => rects[i].right > box.right + 1 || (i > 0 && e.scrollWidth > e.clientWidth + 1),
+          );
+          const [name, price] = rects;
+          const over = name.right > price.left + 1 && name.bottom > price.top + 1;
+          const label = card.querySelector(".t-btn span");
+          const cut = !!label && label.scrollWidth > label.clientWidth + 1;
+          return out.length || over || cut ? [`${card.textContent} out=${out.length} over=${over} cut=${cut}`] : [];
+        }),
+      );
+      expect.soft(broken.slice(0, 3), `${path} ${width}`).toEqual([]);
+    }
+  }
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/admin/settings?tab=appearance");
+  await scope.selectOption("products");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form.getByText(/^Saved\./)).toBeVisible();
+
   // Own words on the button, on All Products only. Saving again right after a save, and a reset after that, both work.
   await page.goto("/admin/settings?tab=appearance");
   const saved = form.getByText(/^Saved\./);

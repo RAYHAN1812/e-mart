@@ -7,9 +7,9 @@ test.skip(!process.env.E2E_AUTH || !process.env.E2E_DB_URL || !process.env.E2E_D
 type Ecom = {
   currency: string;
   value: number;
-  transaction_id?: string;
+  transaction_id?: number;
   shipping?: number;
-  items: { item_id: string; item_name: string; item_variant?: string; price: number; quantity: number }[];
+  items: { item_id: number; item_name: string; item_variant?: string; price: number; quantity: number }[];
 };
 type Entry = { event?: string; source?: string; ecommerce?: Ecom | null };
 const events = (page: Page) =>
@@ -51,12 +51,13 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   await db.connect();
   const { rows } = await db.query(
     `select o.number, o.subtotal::int as subtotal, o.delivery_fee::int as fee, i.product_name as name, i.quantity,
-       i.unit_price::int as price, p.public_id::text as item
-     from orders o join order_items i on i.order_id = o.id join products p on p.id = i.product_id where o.phone = $1`,
+       i.unit_price::int as price, p.public_id::int as item, c.name as category
+     from orders o join order_items i on i.order_id = o.id join products p on p.id = i.product_id
+       join categories c on c.id = p.category_id where o.phone = $1`,
     [phone],
   );
   expect(bought[0].ecommerce).toMatchObject({
-    transaction_id: rows[0].number,
+    transaction_id: Number(rows[0].number),
     currency: "BDT",
     value: rows[0].subtotal / 100,
     shipping: rows[0].fee / 100,
@@ -72,6 +73,8 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
       item_id: rows[0].item,
       item_name: rows[0].name,
       item_variant: expect.stringMatching(/./),
+      item_category: rows[0].category,
+      discount: 0,
       price: rows[0].price / 100,
       quantity: rows[0].quantity,
     },
@@ -105,6 +108,59 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   }
   await db.end();
 });
+
+// Only the purchase holds the customer, and only for someone who accepted the cookie message that says so.
+for (const place of ["checkout", "product card"] as const) {
+  test(`after consent the purchase event alone carries the customer (${place})`, async ({ page }) => {
+    await page.route(/googletagmanager\.com|google-analytics\.com/, (r) => r.abort());
+    await page.addInitScript(() => {
+      localStorage.setItem("sm_consent", "granted");
+      localStorage.setItem("sm_consent_customer", "granted");
+    });
+    const field = (name: string) => page.locator(`#${place === "checkout" ? "co" : "qo"}-${name}`);
+    const phone = `017${String(Date.now()).slice(-8)}`;
+    if (place === "checkout") {
+      await page.goto("/product/sample-silicone-phone-case");
+      await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
+      await eventNamed(page, "add_to_cart");
+      await page.goto("/checkout");
+    } else {
+      await page.goto("/products");
+      await page
+        .locator("main")
+        .getByRole("button", { name: /^অর্ডার করুন: / })
+        .first()
+        .click();
+    }
+    await field("name").fill("mohammad abdul gaffer");
+    await field("phone").fill(phone);
+    await page.getByRole("radio", { name: /ঢাকার ভিতরে/ }).check();
+    await field("address").fill("hajiganj,chadpur");
+    await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
+    await expect(page.locator("[data-order-success]")).toBeVisible({ timeout: 20_000 });
+    await eventNamed(page, "purchase");
+    const all = await page.evaluate(
+      () => (window as unknown as { dataLayer: Record<string, unknown>[] }).dataLayer as Record<string, unknown>[],
+    );
+    const sales = all.filter((e) => e.event === "purchase");
+    expect(sales).toHaveLength(1);
+    expect(sales[0]!.user_data).toEqual({
+      first_name: "mohammad",
+      last_name: "abdul gaffer",
+      phone: `+88${phone}`,
+      country: "bd",
+      address: "hajiganj,chadpur",
+    });
+    const rest = JSON.stringify(all.filter((e) => e.event !== "purchase"));
+    for (const secret of [phone, "gaffer", "hajiganj"]) expect(rest).not.toContain(secret);
+    expect(all.slice(all.indexOf(sales[0]!) + 1)).toContainEqual({ user_data: null });
+    // Opening the confirmation page afterwards doesn't count the order, or show the customer, again.
+    await page.getByRole("link", { name: "আমার অর্ডার দেখুন" }).click();
+    await expect(page.getByRole("heading", { name: /সফলভাবে গ্রহণ করা হয়েছে/ })).toBeVisible();
+    await page.waitForTimeout(800);
+    expect((await events(page)).filter((e) => e.event === "purchase")).toHaveLength(0);
+  });
+}
 
 // Tag Assistant opens the shop in a window and talks to it through window.opener.
 test("Google Tag Assistant can stay in touch with the shop's window, any other site can't", async ({
