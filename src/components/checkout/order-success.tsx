@@ -43,6 +43,7 @@ export function OrderSuccess({
         shipping: p.shipping,
         persist: true,
         token: placed.token,
+        customer: p.customer,
       });
   }, [receipt, placed.token]);
   return (

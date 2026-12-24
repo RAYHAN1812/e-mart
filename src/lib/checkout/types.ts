@@ -1,4 +1,4 @@
-import type { TrackedItem } from "@/lib/tracking/data-layer";
+import type { TrackedCustomer, TrackedItem } from "@/lib/tracking/data-layer";
 
 /** The two choices of the order form. A charge of `null` means the shop doesn't deliver there now. */
 export type DeliveryFees = {
@@ -68,6 +68,7 @@ export type Receipt = {
     value: number;
     shipping: number;
     items: TrackedItem[];
+    customer: TrackedCustomer | null;
   } | null;
 };
 
