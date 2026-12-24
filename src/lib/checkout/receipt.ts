@@ -5,7 +5,7 @@ import { displayOrderNumber } from "@/lib/order-number";
 import type { OrderStatus } from "@/lib/order-status";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { takaOf } from "@/lib/tracking/data-layer";
-import { shouldTrackPurchase } from "@/lib/tracking/purchase";
+import { purchaseCustomer, shouldTrackPurchase } from "@/lib/tracking/purchase";
 import { getUiSettings } from "@/lib/ui-settings/get";
 import { fillTemplate } from "@/lib/ui-settings/schema";
 import type { Receipt } from "./types";
@@ -123,6 +123,7 @@ export async function getReceipt(
               quantity: i.quantity,
               discount: takaOf(Math.round(i.discount_allocated / Math.max(i.quantity, 1))),
             })),
+            customer: purchaseCustomer(o),
           }
         : null,
     },

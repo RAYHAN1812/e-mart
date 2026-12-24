@@ -36,8 +36,9 @@ export function TrackingForm({
         hint="view_item, add_to_cart, begin_checkout and purchase."
       />
       <p className="text-xs text-muted-foreground sm:col-span-2">
-        Tags load only after the visitor accepts cookies, and no names, phones or addresses are sent. A purchase event
-        is sent once per order, and only for real orders.
+        Tags load only after the visitor accepts cookies. A purchase event is sent once per order, and only for real
+        orders. It is the only event with the customer&apos;s name, phone and address (user_data), so in Tag Manager use
+        those only in your ads tags, never in Google Analytics.
       </p>
     </SettingsForm>
   );
