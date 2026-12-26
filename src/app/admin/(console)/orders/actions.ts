@@ -67,7 +67,7 @@ export async function deleteOrder(orderId: string): Promise<ActionState> {
           : "Couldn't delete the order. Nothing was changed."),
     };
   // Stock the order held is free again.
-  refreshShop(CATALOG_TAG);
+  updateTag(CATALOG_TAG);
   revalidatePath("/admin/orders");
   return { ok: `Order ${number} was deleted permanently.` };
 }
