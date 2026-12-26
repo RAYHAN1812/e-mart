@@ -45,6 +45,33 @@ export async function changeOrderStatus(_: ActionState, form: FormData): Promise
   return { ok: "Status updated." };
 }
 
+const deleteRefusals: Record<string, string> = {
+  order_has_parcel:
+    "This order has a courier parcel. Cancel the parcel with the courier first and wait until its status here says cancelled.",
+  order_is_shipped: "This order is on its way. Mark it returned first, then delete it.",
+  order_not_found: "This order no longer exists.",
+};
+
+/** Permanently removes one order with everything that belongs to it. delete_order checks the permission and the parcel again. */
+export async function deleteOrder(orderId: string): Promise<ActionState> {
+  await requirePermission("orders.write");
+  if (!z.string().uuid().safeParse(orderId).success) return { error: "Unknown order." };
+  const db = await createSupabaseServerClient();
+  const { data: number, error } = await db.rpc("delete_order", { p_order_id: orderId });
+  if (error)
+    return {
+      error:
+        deleteRefusals[error.message] ??
+        (error.code === "PGRST202"
+          ? "Deleting orders needs a database update that this shop doesn't have yet."
+          : "Couldn't delete the order. Nothing was changed."),
+    };
+  // Stock the order held is free again.
+  refreshShop(CATALOG_TAG);
+  revalidatePath("/admin/orders");
+  return { ok: `Order ${number} was deleted permanently.` };
+}
+
 const noteSchema = z.object({
   orderId: z.string().uuid(),
   number: z.string(),
