@@ -38,7 +38,7 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
   switch (slug) {
     case "about":
       return [
-        { type: "paragraph", text: `${brand.name} is an online store for Bangladesh. ${brand.tagline}` },
+        { type: "paragraph", text: `${brand.name} is an online store for Bangladesh. ${brand.tagline}`.trim() },
         { type: "paragraph", text: "We deliver across all 64 districts, with cash on delivery available everywhere." },
       ];
     case "contact":

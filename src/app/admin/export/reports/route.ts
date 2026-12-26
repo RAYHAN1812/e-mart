@@ -1,3 +1,4 @@
+import { storeFilePrefix } from "@/lib/brand/file-name";
 import { csvFile, toCsv } from "@/lib/admin/csv";
 import {
   needsUpdate,
@@ -26,7 +27,7 @@ export async function GET(req: Request) {
     new Response(needsUpdate(error) ? "Reports need the latest database update." : "The report failed. Try again.", {
       status: 503,
     });
-  const name = `sadid-mart-${q.what}-${period.from}-to-${period.to}`;
+  const name = `${await storeFilePrefix()}-${q.what}-${period.from}-to-${period.to}`;
 
   if (q.what === "days") {
     const { data, error } = await db.rpc("report_summary", dates);

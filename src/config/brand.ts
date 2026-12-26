@@ -20,12 +20,14 @@ export const brandSchema = z.object({
   about: z.string().max(300).default("Your one-stop shop for all your needs. Quality products at affordable prices."),
   /** Category slugs left out of the footer's category list. */
   footerHiddenCategories: z.array(z.string().max(80)).max(50).default([]),
+  /** Category slugs kept out of the home page's category lists and the admin category list. Nothing is deleted. */
+  hiddenCategories: z.array(z.string().max(80)).max(50).default([]),
   /** Smart Customer Memory: signed-in shoppers get their saved details at checkout and one-click reorder. */
   customerMemory: z.boolean().default(true),
   logo: z.object({
     wordmarkUrl: z.string().nullable(),
     markUrl: z.string().nullable(),
-    /** Browser tab icon. Empty: the built-in Sadid Mart icon. */
+    /** Browser tab icon. Empty: the browser shows its own default. */
     iconUrl: z.string().nullable().default(null),
     alt: z.string().min(1),
   }),
@@ -76,16 +78,20 @@ export const brandSchema = z.object({
 
 export type Brand = z.infer<typeof brandSchema>;
 
+/**
+ * Neutral starting values for a store whose `brand` row is still empty. A running store keeps its own name, contact
+ * details, search wording and hidden categories in the database (Admin > Settings); nothing here is that store's data.
+ */
 export const defaultBrand: Brand = {
-  name: "Sadid Mart",
-  legalName: "Sadid Mart",
-  tagline: "Shop Smart, Live Better.",
+  name: "My Store",
+  legalName: "My Store",
+  tagline: "",
   announcement: "",
   about: "Your one-stop shop for all your needs. Quality products at affordable prices.",
-  // The owner asked for this one to be left out of the footer (Dec 2026). Editable in Settings.
-  footerHiddenCategories: ["health-personal-care"],
+  footerHiddenCategories: [],
+  hiddenCategories: [],
   customerMemory: true,
-  logo: { wordmarkUrl: null, markUrl: null, iconUrl: null, alt: "Sadid Mart" },
+  logo: { wordmarkUrl: null, markUrl: null, iconUrl: null, alt: "My Store" },
   colors: {
     // Premium palette: deep emerald with antique gold, on a soft pearl surface.
     primary: "#0B4A37",
@@ -102,21 +108,14 @@ export const defaultBrand: Brand = {
     panel: "#FFFFFF",
   },
   fonts: { display: "anek-bangla", body: "hind-siliguri", bangla: "hind-siliguri" },
-  contact: {
-    phone: "+8801346792773",
-    whatsapp: "",
-    email: "sadidmartbd@gmail.com",
-    address: "Konapara, Demra, Dhaka",
-    hours: "Every day, 10 AM to 10 PM",
-  },
+  contact: { phone: "", whatsapp: "", email: "", address: "", hours: "" },
   social: { facebook: null, instagram: null, youtube: null, tiktok: null, messenger: null },
   seo: {
-    titleTemplate: "%s | Sadid Mart",
-    defaultTitle: "Sadid Mart: shop online in Bangladesh",
-    defaultDescription:
-      "Shop electronics, fashion, home and lifestyle products with cash on delivery and fast delivery across Bangladesh.",
+    titleTemplate: "%s | My Store",
+    defaultTitle: "My Store",
+    defaultDescription: "Shop online with cash on delivery and fast delivery across Bangladesh.",
     ogImageUrl: null,
   },
   currency: { code: "BDT", symbol: "৳" },
-  orderNumberPrefix: "SM",
+  orderNumberPrefix: "ST",
 };

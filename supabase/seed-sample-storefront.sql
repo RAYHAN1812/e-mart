@@ -155,4 +155,7 @@ insert into public.inventory_levels (variant_id,on_hand,low_stock_threshold)
 insert into public.product_images (product_id,storage_path,alt,width,height,position)
   select id, '/samples/tote.jpg', name, 800, 1000, 0 from public.products p where slug like 'sample-notebook-_'
   and not exists (select 1 from public.product_images i where i.product_id = p.id);
+-- A new store starts with no phone number (its owner adds it in Settings). The browser tests need one to tap.
+update public.settings set value = value || '{"contact":{"phone":"+8801700000000","email":"shop@example.test"}}'::jsonb
+  where key = 'brand' and coalesce(value #>> '{contact,phone}', '') = '';
 commit;

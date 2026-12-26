@@ -35,14 +35,12 @@ export function GeneralForm({ brand, versions, readOnly }: BrandProps) {
           name="markUrl"
           label="Logo picture"
           value={brand.logo.markUrl}
-          fallback="/brand/sadid-mart-mark.png"
           hint="The small picture beside the store name. Used when there is no full logo."
         />
         <ImageField
           name="iconUrl"
           label="Browser tab icon"
           value={brand.logo.iconUrl}
-          fallback="/icon.png"
           shapes={[FREE, { label: "Square", value: 1 }]}
           hint="Square, at least 180 x 180 pixels."
         />

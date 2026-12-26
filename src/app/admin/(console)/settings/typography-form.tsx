@@ -101,8 +101,8 @@ export function TypographyForm({
         <p className="text-xs text-muted-foreground">Preview (updates as you choose)</p>
         {FONT_WEIGHTS.map((w) => (
           <div key={w} style={{ fontWeight: w }} className="space-y-0.5">
-            <p className="text-lg">সদিদ মার্ট: সাশ্রয়ী দামে সেরা পণ্য, সারা দেশে ডেলিভারি। ১২৩৪৫৬৭৮৯০</p>
-            <p className="text-lg">Sadid Mart: Shop Smart, Live Better. Cash on delivery, 1234567890. ({w})</p>
+            <p className="text-lg">সাশ্রয়ী দামে সেরা পণ্য, সারা দেশে ডেলিভারি। ১২৩৪৫৬৭৮৯০</p>
+            <p className="text-lg">Quality products, fast delivery. Cash on delivery, 1234567890. ({w})</p>
           </div>
         ))}
       </div>
