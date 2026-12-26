@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { getBrand } from "@/lib/brand/get-brand";
+import { letterIcon } from "@/lib/brand/letter-icon";
 import { brandCssVariables } from "@/lib/brand/theme";
 import { lookSignature } from "@/lib/look-signature";
 import { getTypography, typographyFontIds, typographyStyle } from "@/lib/typography/get";
@@ -14,7 +15,10 @@ export async function generateMetadata(): Promise<Metadata> {
     description: brand.seo.defaultDescription,
     applicationName: brand.name,
     // Set here, not as app/icon.png: a file in app/ would always win over the icon chosen in Settings.
-    icons: { icon: brand.logo.iconUrl ?? "/icon.png", apple: brand.logo.iconUrl ?? "/apple-icon.png" },
+    // Until one is chosen: the first letter of the store name in its own colour.
+    icons: brand.logo.iconUrl
+      ? { icon: brand.logo.iconUrl, apple: brand.logo.iconUrl }
+      : { icon: { url: letterIcon(brand), type: "image/svg+xml" } },
     openGraph: {
       siteName: brand.name,
       type: "website",

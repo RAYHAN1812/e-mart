@@ -58,7 +58,7 @@ union all select 'Dhaka', d, '', (select id from public.delivery_zones where cod
 on conflict (district, area) do nothing;
 
 insert into public.settings (key, value, is_public) values
-  ('brand', '{"name":"Sadid Mart","orderNumberPrefix":"SM"}', true),
+  ('brand', '{"name":"My Store","orderNumberPrefix":"ST"}', true),
   ('checkout.tax', '{"rate_bps":0,"inclusive":true}', true),
   ('checkout.payment_methods', '{"cod":true,"sslcommerz":false,"bkash":false,"nagad":false,"rocket":false}', true),
   ('checkout.rules', '{"min_order_total":0,"max_cod_total":5000000,"allow_guest_checkout":true}', true),

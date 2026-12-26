@@ -2,6 +2,7 @@
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { warmLandingPage } from "@/lib/cache/refresh-shop";
 import { requirePermission } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getProductBySlug, getProductForStaff, getReviews } from "@/lib/catalog/queries";
@@ -268,6 +269,7 @@ async function runPublish(
   updateTag("landing-pages");
   // Clears the old address too, so a renamed page stops showing there.
   if (r.old_slug !== r.slug) updateTag(`landing:${r.old_slug}`);
+  warmLandingPage(r.slug);
   return { ok: `Published as version ${r.version}. Visitors see it now.`, id: args.p_id, slug: r.slug, draftAt: null };
 }
 

@@ -9,6 +9,7 @@ import {
   placeOrder,
   submittedResult,
   type PlaceResult,
+  checkoutTerms,
 } from "@/lib/checkout/server";
 import type { CheckoutInput } from "@/lib/checkout/schema";
 import { cartItems } from "@/lib/checkout/schema";
@@ -68,8 +69,13 @@ export async function deliveryFeesAction(
 
 /** What the order form needs when it opens inside a product page: payment, delivery and a signed-in customer's details. */
 export async function checkoutSetupAction() {
-  const [methods, fees, prefill] = await Promise.all([enabledPaymentMethods(), deliveryFees(), getCheckoutPrefill()]);
-  return { methods, fees, prefill };
+  const [methods, fees, prefill, terms] = await Promise.all([
+    enabledPaymentMethods(),
+    deliveryFees(),
+    getCheckoutPrefill(),
+    checkoutTerms(),
+  ]);
+  return { methods, fees, prefill, terms };
 }
 
 /** A saved order with the message for its customer. Without that message the order still counts as placed. */

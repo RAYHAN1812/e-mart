@@ -8,6 +8,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { bnDate } from "@/lib/bn";
 import { getBrand } from "@/lib/brand/get-brand";
 import { areaLabel, districtLabel } from "@/lib/bd-locations";
+import { publicEnv } from "@/lib/env";
 import { formatBDT } from "@/lib/money";
 import { PrintButton } from "./print-button";
 
@@ -61,7 +62,7 @@ async function Invoice({ params }: Pick<PageProps<"/admin/invoice/[number]">, "p
           <BrandMark className="size-12" title={brand.name} />
           <div>
             <div className="text-lg font-bold">{brand.name}</div>
-            <div className="text-xs text-neutral-600">sadidmartbd.com</div>
+            <div className="text-xs text-neutral-600">{new URL(publicEnv.NEXT_PUBLIC_SITE_URL).host}</div>
             {brand.contact.phone ? <div className="text-xs text-neutral-600">{brand.contact.phone}</div> : null}
             <div className="text-xs text-neutral-600">{brand.contact.address}</div>
           </div>

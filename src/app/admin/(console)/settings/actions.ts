@@ -1,6 +1,7 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import { brandSchema, defaultBrand, type Brand } from "@/config/brand";
 import { requirePermission } from "@/lib/auth/session";
 import { BRAND_CACHE_TAG, mergeBrand } from "@/lib/brand/get-brand";
@@ -51,7 +52,7 @@ async function saveBrand(f: FormData, change: (b: Brand) => Brand, ok: string): 
     ...uploadsIn("site", f.getAll("uploaded")),
     ...before.map((u) => u && storagePath(u, "site-media")),
   ]);
-  updateTag(BRAND_CACHE_TAG);
+  refreshShop(BRAND_CACHE_TAG);
   revalidatePath(PAGE);
   return { ok, look: await lookSignature() };
 }
@@ -144,7 +145,7 @@ export async function savePaymentSettings(_: SettingsState, f: FormData): Promis
     },
   });
   if (error) return { error };
-  updateTag(CATALOG_TAG);
+  refreshShop(CATALOG_TAG);
   revalidatePath(PAGE);
   return { ok: "Checkout settings saved." };
 }
@@ -210,7 +211,7 @@ export async function saveZones(_: SettingsState, f: FormData): Promise<Settings
     if (error) return { error: "Couldn't save delivery charges. Try again." };
     if (!done?.length) return { error: STALE_TEXT };
   }
-  updateTag(CATALOG_TAG);
+  refreshShop(CATALOG_TAG);
   revalidatePath(PAGE);
   return { ok: "Delivery charges saved." };
 }
@@ -226,7 +227,7 @@ export async function saveStoreStatus(_: SettingsState, f: FormData): Promise<Se
   if (!parsed.success) return { error: "Keep the message under 300 characters." };
   const error = await saveSettings(f.get("versions"), { [STORE_STATUS_KEY]: { value: parsed.data, isPublic: true } });
   if (error) return { error };
-  updateTag(STORE_STATUS_TAG);
+  refreshShop(STORE_STATUS_TAG);
   revalidatePath(PAGE);
   return { ok: parsed.data.ordersPaused ? "New orders are paused now." : "The shop is taking orders." };
 }
@@ -244,7 +245,7 @@ export async function refreshStorefront(): Promise<SettingsState> {
     TRACKING_TAG,
     STORE_STATUS_TAG,
   ])
-    updateTag(tag);
+    refreshShop(tag);
   return { ok: "Done. The next visit to each page loads fresh data." };
 }
 

@@ -25,11 +25,15 @@ export function BrandLogo({
     );
   }
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <BrandMark title="" src={brand.logo.markUrl} />
+    <span className={cn("inline-flex min-w-0 items-center gap-2.5", className)}>
+      <BrandMark title="" name={brand.name} src={brand.logo.markUrl} />
       <span
         className={cn(
-          "font-display text-[1.6rem] leading-none font-bold tracking-[-0.02em]",
+          "font-display font-bold tracking-[-0.02em]",
+          // A long name takes two smaller lines on a phone, so the cart button beside it stays on the screen.
+          brand.name.length > 14
+            ? "line-clamp-2 text-base leading-tight sm:text-[1.6rem] sm:leading-none"
+            : "text-[1.6rem] leading-none",
           inverted ? "text-primary-foreground" : "text-primary",
         )}
       >

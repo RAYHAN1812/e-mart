@@ -545,7 +545,7 @@ function FooterFields({ ui, brand }: Props) {
           name="copyright"
           value={f.copyright}
           maxLength={160}
-          placeholder="© {year} Sadid Mart"
+          placeholder="© {year} Your Store"
           hint="{year} becomes the current year."
           onChange={(e) => set({ copyright: e.target.value })}
         />
@@ -562,6 +562,14 @@ function FooterFields({ ui, brand }: Props) {
           defaultValue={brand.footerHiddenCategories.join(", ")}
           placeholder="health-personal-care"
           hint="The part of the web address after /c/, separated by commas."
+          wide
+        />
+        <F
+          label="Categories to hide from the home page and the admin category list"
+          name="hiddenCategories"
+          defaultValue={brand.hiddenCategories.join(", ")}
+          placeholder="old-stock"
+          hint="Nothing is deleted. The category, its products and its page stay as they are."
           wide
         />
       </Group>

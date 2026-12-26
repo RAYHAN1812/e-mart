@@ -1,6 +1,7 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import type { FormState } from "@/components/admin/action-form";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
@@ -19,7 +20,7 @@ const schema = z.object({
 });
 
 function refresh() {
-  updateTag(CATALOG_TAG);
+  refreshShop(CATALOG_TAG);
   revalidatePath("/admin/brands");
   revalidatePath("/admin/categories");
 }

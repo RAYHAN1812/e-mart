@@ -5,6 +5,7 @@ import { AdminSidebarNav, MobileNavDrawer } from "@/components/admin/sidebar";
 import { Toaster } from "@/components/store/toaster";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adminNav } from "@/lib/admin/nav";
+import { getBrand } from "@/lib/brand/get-brand";
 import { can } from "@/lib/auth/permissions";
 import { getStaffContext } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
@@ -19,6 +20,12 @@ const roleLabel: Record<string, string> = {
   support_agent: "Customer Support",
 };
 
+/** The store's own mark beside "Admin", so each store's staff see their own logo. */
+async function AdminBrandMark() {
+  const brand = await getBrand();
+  return <BrandMark className="size-7" title={brand.name} src={brand.logo.markUrl} />;
+}
+
 export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh">
@@ -27,7 +34,10 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
         className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-card px-3 py-4 lg:flex"
       >
         <Link href="/admin" className="mb-6 flex items-center gap-2 px-2.5 font-semibold">
-          <BrandMark className="size-7" title="Sadid Mart" /> Admin
+          <Suspense fallback={<span className="size-7" />}>
+            <AdminBrandMark />
+          </Suspense>{" "}
+          Admin
         </Link>
         <div className="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-4">
           <Suspense fallback={<Skeleton className="h-96" />}>

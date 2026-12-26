@@ -3,8 +3,13 @@ import {
   Baloo_Da_2,
   Hind_Siliguri,
   Inter,
+  Lato,
+  Manrope,
+  Montserrat,
+  Noto_Sans,
   Noto_Sans_Bengali,
   Noto_Serif_Bengali,
+  Nunito,
   Open_Sans,
   Poppins,
   Roboto,
@@ -84,6 +89,17 @@ const poppinsOpt = Poppins({
   variable: "--f-poppins",
 });
 const openSansOpt = Open_Sans({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-open-sans" });
+const latoOpt = Lato({
+  display: "swap",
+  preload: false,
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--f-lato",
+});
+const montserratOpt = Montserrat({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-montserrat" });
+const notoSansLatinOpt = Noto_Sans({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-noto-sans" });
+const nunitoOpt = Nunito({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-nunito" });
+const manropeOpt = Manrope({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-manrope" });
 
 export const optionalFonts = {
   "hind-siliguri": hindOpt,
@@ -95,6 +111,11 @@ export const optionalFonts = {
   roboto: robotoOpt,
   poppins: poppinsOpt,
   "open-sans": openSansOpt,
+  lato: latoOpt,
+  montserrat: montserratOpt,
+  "noto-sans": notoSansLatinOpt,
+  nunito: nunitoOpt,
+  manrope: manropeOpt,
 } as const;
 
 /** CSS classes that define the font variables for the given ids (only those fonts get attached). */

@@ -1,5 +1,6 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import { lookSignature } from "@/lib/look-signature";
 import type { LiveResult } from "@/lib/when-live";
 import { getBrand } from "@/lib/brand/get-brand";
@@ -50,7 +51,7 @@ export async function saveTypography(_: TypographyState, f: FormData): Promise<T
     return { error: "One of the text colours is too close to the background. Pick a darker one." };
   const error = await saveSettings(f.get("versions"), { [TYPOGRAPHY_KEY]: { value, isPublic: true } });
   if (error) return { error };
-  updateTag(TYPOGRAPHY_CACHE_TAG);
+  refreshShop(TYPOGRAPHY_CACHE_TAG);
   revalidatePath("/", "layout");
   return { ok: "Saved. The whole website uses these fonts now.", look: await lookSignature() };
 }
@@ -60,7 +61,7 @@ export async function resetTypography(versions: string): Promise<TypographyState
   await requirePermission("settings.write");
   const error = await saveSettings(versions, { [TYPOGRAPHY_KEY]: { value: parseTypography(null), isPublic: true } });
   if (error) return { error };
-  updateTag(TYPOGRAPHY_CACHE_TAG);
+  refreshShop(TYPOGRAPHY_CACHE_TAG);
   revalidatePath("/", "layout");
   return { ok: "Back to the original fonts.", look: await lookSignature() };
 }

@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import type { FormState } from "@/components/admin/action-form";
 import { requirePermission } from "@/lib/auth/session";
 import { CONTENT_TAG } from "@/lib/catalog/queries";
@@ -42,7 +43,7 @@ export async function savePage(_: FormState, form: FormData): Promise<FormState>
     .select("slug");
   if (error || !data.length) return { error: "Couldn't save the page. Reload it and try again." };
   updateTag(`page:${slug}`);
-  updateTag(CONTENT_TAG);
+  refreshShop(CONTENT_TAG);
   return { ok: "Page saved." };
 }
 
@@ -71,7 +72,7 @@ export async function saveTestimonial(_: FormState, form: FormData): Promise<For
     : await db.from("testimonials").insert(row).select("id");
   if (error) return { error: "Couldn't save the customer story." };
   if (!data.length) return { error: "This story was deleted meanwhile. Reload the page." };
-  updateTag(CONTENT_TAG);
+  refreshShop(CONTENT_TAG);
   revalidatePath("/admin/content");
   return { ok: id ? "Customer story saved." : "Customer story added." };
 }
@@ -83,7 +84,7 @@ export async function deleteTestimonial(_: FormState, form: FormData): Promise<F
   const db = await createSupabaseServerClient();
   const { error } = await db.from("testimonials").delete().eq("id", id.data);
   if (error) return { error: "Couldn't delete the story. Try again." };
-  updateTag(CONTENT_TAG);
+  refreshShop(CONTENT_TAG);
   revalidatePath("/admin/content");
   return { ok: "Customer story deleted." };
 }

@@ -1,5 +1,6 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import type { FormState } from "@/components/admin/action-form";
 import { parsePriceStock } from "@/lib/admin/csv";
 import { can } from "@/lib/auth/permissions";
@@ -83,7 +84,7 @@ export async function importPriceStock(_: FormState, form: FormData): Promise<Fo
       }
     }
   }
-  updateTag(CATALOG_TAG);
+  refreshShop(CATALOG_TAG);
   revalidatePath("/admin/products");
   revalidatePath("/admin/inventory");
   const summary = `Updated ${bnNum(priced)} prices and ${bnNum(stocked)} stock levels.`;

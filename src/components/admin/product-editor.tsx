@@ -32,6 +32,7 @@ import {
   type TextStyles,
 } from "@/lib/catalog/text-style";
 import { formatBDT } from "@/lib/money";
+import { publicEnv } from "@/lib/env";
 import { tryAction } from "@/lib/try-action";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { cn } from "@/lib/utils";
@@ -532,7 +533,10 @@ export function ProductEditor({
               placeholder="যেমন: প্রিমিয়াম অর্গানিক মধু — ১ কেজি"
             />
           </Labeled>
-          <Labeled label="Web address (slug)" hint={`sadidmartbd.com/product/${p.slug || "…"}`}>
+          <Labeled
+            label="Web address (slug)"
+            hint={`${new URL(publicEnv.NEXT_PUBLIC_SITE_URL).host}/product/${p.slug || "…"}`}
+          >
             <input
               className={field}
               value={p.slug}

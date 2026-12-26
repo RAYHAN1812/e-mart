@@ -1,5 +1,6 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import type { Brand } from "@/config/brand";
 import { lookSignature } from "@/lib/look-signature";
 import { requirePermission } from "@/lib/auth/session";
@@ -50,8 +51,8 @@ async function saveUi(
       : {}),
   });
   if (error) return { error };
-  updateTag(UI_CACHE_TAG);
-  if (brand) updateTag(BRAND_CACHE_TAG);
+  refreshShop(UI_CACHE_TAG);
+  if (brand) refreshShop(BRAND_CACHE_TAG);
   revalidatePath("/admin/settings");
   return { ok, look: await lookSignature() };
 }
@@ -181,14 +182,19 @@ export async function saveFooterSettings(_: SettingsState, f: FormData): Promise
     "Footer saved. The website shows it now.",
     {
       about: s(f, "about").slice(0, 300),
-      footerHiddenCategories: s(f, "footerHiddenCategories")
-        .split(",")
-        .map((x) => x.trim().toLowerCase())
-        .filter(Boolean)
-        .slice(0, 50),
+      footerHiddenCategories: slugList(s(f, "footerHiddenCategories")),
+      hiddenCategories: slugList(s(f, "hiddenCategories")),
     },
   );
 }
+
+/** "kitchen, baby-bibs" as a list of web-address parts. */
+const slugList = (text: string) =>
+  text
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean)
+    .slice(0, 50);
 
 /** Order, delivery and confirmation wording. */
 export async function saveMessageSettings(_: SettingsState, f: FormData): Promise<SettingsState> {
