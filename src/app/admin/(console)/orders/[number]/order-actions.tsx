@@ -1,15 +1,18 @@
 "use client";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import { ActionButton } from "@/components/admin/action-button";
 import { Answer } from "@/components/admin/action-form";
 import { useSend } from "@/components/admin/use-send";
 import { Button } from "@/components/ui/button";
 import { orderStatusLabel, type OrderStatus } from "@/lib/order-status";
 import { showToast } from "@/lib/stores/toast";
+import { tryAction } from "@/lib/try-action";
 import {
   addOrderNote,
   bookShipment,
   changeOrderStatus,
+  deleteOrder,
   deleteOrderComment,
   editOrderComment,
   refreshShipment,
@@ -40,7 +43,12 @@ export function StatusActions({
   const [cancelling, setCancelling] = useState(false);
   const { state, pending, form } = useSend(changeOrderStatus, { onOk: () => setCancelling(false) });
   if (next.length === 0)
-    return <p className="text-sm text-muted-foreground">This order is closed. No further status changes.</p>;
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">This order is closed. No further status changes.</p>
+        <DeleteOrder orderId={orderId} number={number} />
+      </div>
+    );
   const forward = next.filter((s) => s !== "cancelled");
   return (
     <div className="space-y-3">
@@ -57,6 +65,7 @@ export function StatusActions({
             Cancel order
           </Button>
         ) : null}
+        <DeleteOrder orderId={orderId} number={number} />
       </form>
       {cancelling ? (
         <form {...form} className="grid gap-2 rounded-md border border-destructive/30 p-3">
@@ -88,6 +97,66 @@ export function StatusActions({
         </form>
       ) : null}
       <Answer state={state} />
+    </div>
+  );
+}
+
+/** Removes the order for good. The question opens below the buttons, so it can't cover anything on a phone. */
+function DeleteOrder({ orderId, number }: { orderId: string; number: string }) {
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  if (!asking)
+    return (
+      <Button type="button" size="sm" variant="destructive" onClick={() => setAsking(true)}>
+        Delete permanently
+      </Button>
+    );
+  const close = () => {
+    setAsking(false);
+    setError("");
+  };
+  return (
+    <div
+      role="alertdialog"
+      aria-label={`Delete order ${number} permanently`}
+      onKeyDown={(e) => e.key === "Escape" && !pending && close()}
+      className="grid basis-full gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
+    >
+      <p>
+        Delete order <strong>{number}</strong> permanently? The order, its products, notes, history, payments and
+        courier records are removed for good, and it leaves the reports. This can&apos;t be undone.
+      </p>
+      <p className="text-xs text-muted-foreground">
+        To keep a record, cancel the order instead. An order with a live courier parcel can&apos;t be deleted.
+      </p>
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const answer: { ok?: string; error?: string } = await tryAction(deleteOrder(orderId));
+              if (!answer.ok) return setError(answer.error ?? "");
+              showToast({ title: answer.ok }, 5000);
+              router.replace("/admin/orders");
+            })
+          }
+        >
+          {pending ? "Deleting…" : "Yes, delete permanently"}
+        </Button>
+        <Button type="button" size="sm" variant="outline" autoFocus disabled={pending} onClick={close}>
+          Keep order
+        </Button>
+      </div>
     </div>
   );
 }

@@ -15,6 +15,11 @@ export const ENGLISH_FONTS = [
   { id: "roboto", label: "Roboto" },
   { id: "poppins", label: "Poppins" },
   { id: "open-sans", label: "Open Sans" },
+  { id: "lato", label: "Lato" },
+  { id: "montserrat", label: "Montserrat" },
+  { id: "noto-sans", label: "Noto Sans" },
+  { id: "nunito", label: "Nunito" },
+  { id: "manrope", label: "Manrope" },
 ] as const;
 
 export const FONT_WEIGHTS = [400, 500, 600, 700] as const;
