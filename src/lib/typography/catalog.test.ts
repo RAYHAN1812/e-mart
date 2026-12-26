@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {} }));
 vi.mock("@/lib/supabase/public", () => ({ createSupabasePublicClient: () => null }));
 
-import { parseTypography } from "./catalog";
+import { ENGLISH_FONTS, parseTypography } from "./catalog";
 import { typographyFontIds, typographyStyle } from "./get";
 
 describe("typography", () => {
@@ -18,6 +18,24 @@ describe("typography", () => {
       english: null,
     });
     expect(parseTypography("default")).toEqual({ bengali: null, english: null });
+  });
+
+  it("offers the English fonts, each usable for the whole site", () => {
+    expect(ENGLISH_FONTS.map((f) => f.label)).toEqual([
+      "Inter",
+      "Roboto",
+      "Poppins",
+      "Open Sans",
+      "Lato",
+      "Montserrat",
+      "Noto Sans",
+      "Nunito",
+      "Manrope",
+    ]);
+    for (const { id } of ENGLISH_FONTS)
+      expect(typographyStyle(parseTypography({ english: id }))["--font-body"]).toBe(
+        `var(--f-${id}), var(--f-hind-siliguri), system-ui, sans-serif`,
+      );
   });
 
   it("changes nothing when no font is chosen", () => {
