@@ -1,3 +1,8 @@
+const decode = <K extends string>(list: Record<K, string>) =>
+  Object.fromEntries(
+    Object.entries<string>(list).map(([name, base64]) => [name, new Uint8Array(Buffer.from(base64, "base64"))]),
+  ) as Record<K, Uint8Array<ArrayBuffer>>;
+
 const files = {
   png: "iVBORw0KGgoAAAANSUhEUgAAACUAAAAVCAIAAABOhrD5AAAAJklEQVR4nGNkyHZmoCNgoqdlo/aN2jdq36h9o/aN2jdq36h9VAAAB4oA2G11luAAAAAASUVORK5CYII=",
   jpeg: "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////2wBDAVVaWnhpeOuCguv/////////////////////////////////////////////////////////////////////////wAARCAAVACUDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCGiiigyCiiigAooooAKKKKACiiigAooooA/9k=",
@@ -11,6 +16,13 @@ const files = {
 };
 
 /** For tests: one small real picture of every kind, 37 wide and 21 high, made with Pillow. */
-export const tinyPictures: Record<string, Uint8Array<ArrayBuffer>> = Object.fromEntries(
-  Object.entries(files).map(([name, base64]) => [name, new Uint8Array(Buffer.from(base64, "base64"))]),
-);
+export const tinyPictures: Record<string, Uint8Array<ArrayBuffer>> = decode(files);
+
+/** For tests: the same size, two frames each, and a GIF that stands still. */
+export const movingPictures = decode({
+  webp: "UklGRu4AAABXRUJQVlA4WAoAAAACAAAAJAAAFAAAQU5JTQYAAAAAAAAAAABBTk1GYgAAAAAAAAAAACQAABQAAMgAAAJWUDggSgAAANADAJ0BKiUAFQA+bTaXSKQjIiElaACADYlnAND6gH4AArRcgxcMAAD+8JtD/+QXLC65Gv/8gP+QH/ID/+QH/5a0L0/y0YcUAAAAQU5NRlgAAAAAAAAAAAAkAAAUAADIAAAAVlA4IEAAAAD0AgCdASolABUAPm0ukUiCVgAA2JZwB2AATE+hbBkiAAD++R3b//5Af/5Af/5Af/yA//4hd7Ic//IZaf8hgAAA",
+  gif: "R0lGODlhJQAVAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAFAAAACwAAAAAJQAVAAAILwABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqRJkgEBACH5BAEUAAEALAAAAAAlABUAgQAA/wAAAAAAAAAAAAgvAAEIHEiwoMGDCBMqXMiwocOHECNKnEixosWLGDNq3Mixo8ePIEOKHEmypEmSAQEAOw==",
+});
+export const stillGif = decode({
+  gif: "R0lGODdhJQAVAIEAAP8AAAAAAAAAAAAAACwAAAAAJQAVAEAILwABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqRJkgEBADs=",
+}).gif;

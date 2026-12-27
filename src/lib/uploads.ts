@@ -4,6 +4,8 @@ import { imageSize } from "./image-size";
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 export const tooBig = "Images must be 4 MB or smaller.";
 export const wrongKind = "Use a JPG, PNG, WebP or AVIF image.";
+export const notStill =
+  "Animated pictures (moving WebP or GIF) can't be used for products: they make the page slow. Use a still JPG, PNG, WebP or AVIF picture.";
 const damaged = "This picture is damaged or not complete. Save it again or choose another one.";
 
 /** What a file picker offers. Without HEIC in the list an iPhone turns its photos into JPG by itself. */
@@ -26,6 +28,28 @@ export function sniffImage(head: Uint8Array): { type: string; ext: string } | nu
   return null;
 }
 
+/** True for a WebP or GIF that moves. The shop can't make those smaller, so shoppers would load the whole file. */
+export function isAnimated(bytes: Uint8Array): boolean {
+  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let at = 12; at + 8 <= bytes.length;) {
+      const part = ascii(at, at + 4);
+      if (part === "ANIM" || part === "ANMF") return true;
+      const length = view.getUint32(at + 4, true);
+      at += 8 + length + (length % 2);
+    }
+    return false;
+  }
+  if (!/^GIF8[79]a$/.test(ascii(0, 6))) return false;
+  // Every picture of a moving GIF starts with its own timing block.
+  let frames = 0;
+  for (let i = 6; i + 7 < bytes.length; i++)
+    if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 4 && bytes[i + 7] === 0 && ++frames > 1)
+      return true;
+  return false;
+}
+
 /** False for a picture whose end is missing, for example after a broken copy. AVIF has no simple end mark. */
 function isComplete(bytes: Uint8Array, ext: string): boolean {
   const ends = (mark: number[]) => {
@@ -42,15 +66,16 @@ export type CheckedImage = { file: File; type: string; ext: string; width: numbe
 
 /**
  * Validates an uploaded picture: size, the name's extension, the type the browser claims, and then the content itself,
- * which decides the type and extension it is stored with.
+ * which decides the type and extension it is stored with. `still` also refuses pictures that move.
  */
-export async function checkImage(file: unknown): Promise<CheckedImage | { error: string }> {
+export async function checkImage(file: unknown, still = false): Promise<CheckedImage | { error: string }> {
   if (!(file instanceof File) || file.size === 0) return { error: "Choose an image." };
   if (file.size > MAX_IMAGE_BYTES) return { error: tooBig };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (still && isAnimated(bytes)) return { error: notStill };
   const ending = file.name.match(/\.([a-z0-9]{1,8})$/i)?.[1];
   if (ending && !/^(jpe?g|jfif|png|webp|avif)$/i.test(ending)) return { error: wrongKind };
   if (file.type && ![...IMAGE_TYPES, "application/octet-stream"].includes(file.type)) return { error: wrongKind };
-  const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = sniffImage(bytes.subarray(0, 16));
   if (!kind) return { error: wrongKind };
   const size = imageSize(bytes);

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { movingPictures } from "../src/lib/test-pictures";
 import { ensureStaff, picture, query, staffSignIn } from "./staff";
 
 /** The pictures of a product, from the chosen file to the customer's page, the database and the storage. */
@@ -267,6 +268,29 @@ test("wrong files, a lost connection and a double press end with a clear answer"
   await expect(alert("huge.png")).toHaveCount(1);
   while (await page.getByRole("button", { name: "Dismiss" }).count())
     await page.getByRole("button", { name: "Dismiss" }).first().click();
+
+  // A picture that moves is refused in clear words, by the page and by the server itself.
+  const moves = "Animated pictures (moving WebP or GIF) can't be used for products";
+  await add.setInputFiles([
+    { name: "moving.webp", mimeType: "image/webp", buffer: Buffer.from(movingPictures.webp) },
+    { name: "moving.gif", mimeType: "image/gif", buffer: Buffer.from(movingPictures.gif) },
+  ]);
+  await expect(alert(moves)).toHaveCount(2);
+  await expect(cards(page).getByRole("img")).toHaveCount(2);
+  while (await page.getByRole("button", { name: "Dismiss" }).count())
+    await page.getByRole("button", { name: "Dismiss" }).first().click();
+  const answer = await page.evaluate(
+    async (bytes) => {
+      const form = new FormData();
+      form.set("area", "product");
+      form.set("file", new File([new Uint8Array(bytes)], "photo.webp", { type: "image/webp" }));
+      const r = await fetch("/admin/media", { method: "POST", body: form });
+      return { status: r.status, error: (await r.json()).error as string };
+    },
+    [...movingPictures.webp],
+  );
+  expect(answer.status).toBe(400);
+  expect(answer.error).toContain(moves);
 
   // No connection while a picture is sent: it can be sent again.
   await page.route("**/admin/media", (r) => r.abort());

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { tinyPictures } from "./test-pictures";
-import { checkImage, sniffImage } from "./uploads";
+import { movingPictures, stillGif, tinyPictures } from "./test-pictures";
+import { checkImage, isAnimated, notStill, sniffImage } from "./uploads";
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0]);
 const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -58,5 +58,24 @@ describe("image upload checks", () => {
     expect(await checkImage(file(bomb, "a.png", "image/png"))).toEqual({
       error: "This picture is 50000 × 50000. Make it smaller first.",
     });
+  });
+  it("refuses a moving WebP or GIF where pictures have to stand still, whatever it is called", async () => {
+    for (const [ext, bytes] of Object.entries(movingPictures))
+      for (const name of [`photo.${ext}`, "photo.png", "remote-image"])
+        expect(await checkImage(file(bytes, name, ""), true), `${ext} as ${name}`).toEqual({ error: notStill });
+    expect(await checkImage(file(stillGif, "photo.gif", "image/gif"), true)).toEqual(wrong);
+  });
+  it("still takes every still picture there, and a moving WebP elsewhere", async () => {
+    for (const [name, bytes] of Object.entries(tinyPictures))
+      expect(await checkImage(file(bytes, "photo", ""), true), name).toMatchObject({ width: 37, height: 21 });
+    expect(await checkImage(file(movingPictures.webp, "a.webp", "image/webp"))).toMatchObject({ ext: "webp" });
+  });
+  it("can tell moving from still, also when the file is cut off", () => {
+    for (const bytes of [...Object.values(tinyPictures), stillGif, new Uint8Array(), new Uint8Array(30)])
+      expect(isAnimated(bytes)).toBe(false);
+    for (const bytes of Object.values(movingPictures)) {
+      expect(isAnimated(bytes)).toBe(true);
+      for (let end = 0; end < bytes.length; end++) expect(() => isAnimated(bytes.slice(0, end))).not.toThrow();
+    }
   });
 });
