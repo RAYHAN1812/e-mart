@@ -57,11 +57,14 @@ export function ProductCard({
   product,
   look,
   first,
+  lead = first,
 }: {
   product: ProductCardData;
   look?: GridLook | null;
   /** In the first rows of a listing: its picture is among the first things a shopper sees, so it isn't put off. */
   first?: boolean;
+  /** Its picture is fetched before the others: likely the largest thing on screen. Left out: the same as `first`. */
+  lead?: boolean;
 }) {
   const soldOut = product.stock <= 0;
   const lowStock = !soldOut && product.stock <= 5;
@@ -86,7 +89,7 @@ export function ProductCard({
           fill
           sizes="(min-width: 1280px) 16vw, (min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
           loading={first ? "eager" : "lazy"}
-          fetchPriority={first ? "high" : "auto"}
+          fetchPriority={lead ? "high" : "auto"}
           className={cn(
             "object-contain p-1 transition-transform duration-300 group-hover:scale-[1.04]",
             soldOut && "opacity-60 grayscale",
