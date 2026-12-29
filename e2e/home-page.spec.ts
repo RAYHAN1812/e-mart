@@ -168,6 +168,33 @@ test("sections: add a picture and the brands, hide, move and remove", async ({ p
   await guest.context().close();
 });
 
+test("the first products load at once only while no banner stands above them", async ({ page, browser }) => {
+  await staffSignIn(page, MARKETING);
+  await open(page);
+  const list = page.getByRole("list", { name: "Sections of the home page" });
+  // The sample shop gives the banner and the products the same place, so either can come first.
+  const up = list.getByRole("button", { name: "Move Hero slider up" });
+  while (await up.isEnabled()) await up.click();
+  const banner = list.getByRole("checkbox", { name: "Show Hero slider" });
+  const pictures = async () => {
+    const guest = await visitor(browser);
+    const found = await guest
+      .locator("#all-products article img")
+      .evaluateAll((all) =>
+        all.slice(0, 6).map((i) => [i.getAttribute("loading"), i.getAttribute("fetchpriority")].join()),
+      );
+    await guest.context().close();
+    return found;
+  };
+  const late = "lazy,auto";
+  await banner.uncheck();
+  await publish(page);
+  expect(await pictures()).toEqual(["eager,high", "eager,auto", "eager,auto", "eager,auto", late, late]);
+  await banner.check();
+  await publish(page);
+  expect(await pictures()).toEqual([late, late, late, late, late, late]);
+});
+
 test("announcements, a category banner and the popup reach the right pages", async ({ page, browser }) => {
   test.setTimeout(90_000);
   const [category] = await query(
