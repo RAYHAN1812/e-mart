@@ -34,6 +34,9 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
   /** Working days for one zone in Bangla, for the terms. */
   const bnDays = (z: DeliveryZone) =>
     `${bnPlace(z.name)}: ${[...new Set([z.min_days, z.max_days])].map((n) => n.toLocaleString("bn-BD")).join("-")} কর্মদিবস।`;
+  /** The delivery charge for one zone in Bangla, for the terms. Free delivery starts at the threshold itself. */
+  const bnCharge = (z: DeliveryZone) =>
+    `${bnPlace(z.name)}: ${formatBDT(z.base_fee)}।${z.free_shipping_threshold ? ` ${formatBDT(z.free_shipping_threshold)} বা তার বেশি টাকার অর্ডারে ডেলিভারি ফ্রি।` : ""}`;
 
   switch (slug) {
     case "about":
@@ -207,9 +210,10 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
           items: [...zones.map(bnDays), "বিশেষ ক্ষেত্রে ডেলিভারি সময় বাড়তে পারে।"],
         },
         { type: "paragraph", text: "ডেলিভারি চার্জ:" },
+        ...(zones.length ? [{ type: "list" as const, items: zones.map(bnCharge) }] : []),
         {
           type: "paragraph",
-          text: "ডেলিভারি চার্জ আপনার নির্বাচিত ডেলিভারি এলাকা (ঢাকার ভেতরে/বাইরে) অনুযায়ী চেকআউট পেজে অর্ডার করার আগেই দেখানো হয়।",
+          text: "কিছু পণ্যের ডেলিভারি চার্জ আলাদা হতে পারে। আপনার অর্ডারের মোট ডেলিভারি চার্জ চেকআউট পেজে অর্ডার করার আগেই দেখানো হয়।",
         },
         { type: "heading", text: "৩. পেমেন্ট পদ্ধতি" },
         { type: "paragraph", text: "আমরা নিম্নলিখিত পেমেন্ট পদ্ধতি গ্রহণ করি:" },
