@@ -1,28 +1,8 @@
-import type { Metadata } from "next";
-import { SiteText } from "@/components/site-text";
-import { Breadcrumbs } from "@/components/store/breadcrumbs";
-import { HomeButton } from "@/components/store/home-button";
-import { ProductListing } from "@/components/store/product-listing";
+import { ProductsPage, productsMetadata } from "@/components/store/products-page";
 
-export const metadata: Metadata = {
-  title: "All products",
-  description: "Browse every product, with filters for price, brand, rating and availability.",
-  alternates: { canonical: "/products" },
-};
+export const metadata = productsMetadata;
 
-export default function ProductsPage({ searchParams }: PageProps<"/products">) {
-  return (
-    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Breadcrumbs items={[{ name: "All products", href: "/products" }]} />
-        <HomeButton />
-      </div>
-      <SiteText
-        slot="products.heading"
-        as="h1"
-        className="mt-3 mb-8 font-display text-4xl font-medium tracking-[-0.02em]"
-      />
-      <ProductListing base={{}} searchParams={searchParams} basePath="/products" customLook />
-    </div>
-  );
+/** All products with a filter, an order or a later page chosen. Without one, next.config.ts opens list/products. */
+export default function Page({ searchParams }: PageProps<"/products">) {
+  return <ProductsPage searchParams={searchParams} />;
 }

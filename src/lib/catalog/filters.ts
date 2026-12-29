@@ -5,7 +5,8 @@ import type { ProductFilters } from "./types";
 export { sortOptions, discountOptions } from "./sort-options";
 
 const num = z.coerce.number().finite().nonnegative().optional().catch(undefined);
-const schema = z.object({
+/** Its names must match `listingParams`. */
+export const filterSchema = z.object({
   q: z.string().trim().max(100).optional().catch(undefined),
   brand: z
     .union([z.string(), z.array(z.string())])
@@ -31,7 +32,7 @@ const schema = z.object({
 
 /** Parses URL search params (prices in taka) into query filters (prices in paisa). Invalid values are dropped. */
 export function parseFilters(params: Record<string, string | string[] | undefined>): ProductFilters {
-  const p = schema.parse(params);
+  const p = filterSchema.parse(params);
   const brands = p.brand === undefined ? undefined : Array.isArray(p.brand) ? p.brand : p.brand.split(",");
   return {
     q: p.q || undefined,
