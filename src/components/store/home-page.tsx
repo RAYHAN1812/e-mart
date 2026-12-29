@@ -15,6 +15,7 @@ import { RecommendedRail } from "@/components/store/recommended-rail";
 import { SectionHeading } from "@/components/store/section-heading";
 import { getBrand } from "@/lib/brand/get-brand";
 import { descendantIds, getCategories, getDeliveryZones, getTrending, listProducts } from "@/lib/catalog/queries";
+import { productsComeFirst } from "@/lib/content/home-order";
 import { ownText } from "@/lib/content/home-texts";
 import { isShopLink } from "@/lib/content/links";
 import {
@@ -250,14 +251,14 @@ async function ProductList({ title, config }: { title: string; config: Record<st
 export const ALL_PER_PAGE = 18;
 
 /** Every product in the shop, always shown at the end of the homepage, page by page. */
-async function AllProducts({ title, page }: { title: string; page: number }) {
+async function AllProducts({ title, page, onTop }: { title: string; page: number; onTop: boolean }) {
   const { items, total } = await listProducts({ sort: "newest", page, perPage: ALL_PER_PAGE });
   if (!items.length) return null;
   return (
     <section id="all-products" className="rounded-lg border bg-card p-3 sm:p-5">
       <OpenAt id="all-products" />
       <SectionHeading title={title} />
-      <ProductGrid products={items} look={await homeLook()} />
+      <ProductGrid products={items} look={await homeLook()} first={onTop ? 4 : 0} lead={onTop ? 1 : 0} />
       <div className="mt-5">
         <Pagination page={page} total={total} perPage={ALL_PER_PAGE} basePath="/" anchor="all-products" />
       </div>
@@ -484,8 +485,8 @@ async function Social({ title, config }: { title: string; config: Record<string,
   );
 }
 
-function renderSection(s: HomeSection, page: number, hero?: Banner[]) {
-  const body = sectionBody(s, page, hero);
+function renderSection(s: HomeSection, page: number, onTop: boolean, hero?: Banner[]) {
+  const body = sectionBody(s, page, onTop, hero);
   if (!body) return null;
   if (["hero", "banner", "promo", "all_products", "social"].includes(s.kind)) return body;
   const panel = !["flash_sale", "newsletter"].includes(s.kind);
@@ -496,7 +497,7 @@ function renderSection(s: HomeSection, page: number, hero?: Banner[]) {
   );
 }
 
-function sectionBody(s: HomeSection, page: number, hero?: Banner[]) {
+function sectionBody(s: HomeSection, page: number, onTop: boolean, hero?: Banner[]) {
   const t = (fallback: string) => s.title ?? (s.config.no_title ? "" : fallback);
   switch (s.kind) {
     case "hero":
@@ -528,7 +529,7 @@ function sectionBody(s: HomeSection, page: number, hero?: Banner[]) {
     case "newsletter":
       return <Newsletter key={s.id} title={t("Hear about offers first")} config={s.config} />;
     case "all_products":
-      return <AllProducts key={s.id} title={t("All products")} page={page} />;
+      return <AllProducts key={s.id} title={t("All products")} page={page} onTop={onTop} />;
     case "social":
       return <Social key={s.id} title={t("Stay with us")} config={s.config} />;
     case "product_list":
@@ -566,6 +567,11 @@ export async function HomePage({
   // so hiding one in the admin really hides it.
   // A paginated "All products" grid only works once per page; extra copies are skipped.
   const layout = onlyOnce(sections ?? defaultLayout, ["all_products"]);
+  const slides = draft?.hero ?? (await getBanners("hero"));
+  const onTop = productsComeFirst(
+    layout,
+    slides.some((b) => b.image_path),
+  );
   const brand = await getBrand();
   const site = publicEnv.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
   const sameAs = Object.values(brand.social).filter((u): u is string => !!u);
@@ -599,7 +605,7 @@ export async function HomePage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <h1 className="sr-only">{brand.seo.defaultTitle}</h1>
-      {layout.map((s) => renderSection(s, page, draft?.hero))}
+      {layout.map((s) => renderSection(s, page, onTop, draft?.hero))}
     </div>
   );
 }

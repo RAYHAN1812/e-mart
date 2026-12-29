@@ -168,6 +168,33 @@ test("sections: add a picture and the brands, hide, move and remove", async ({ p
   await guest.context().close();
 });
 
+test("the first products load at once only while no banner stands above them", async ({ page, browser }) => {
+  await staffSignIn(page, MARKETING);
+  await open(page);
+  const banner = page
+    .getByRole("list", { name: "Sections of the home page" })
+    .getByRole("checkbox", { name: /^Show (Hero|Banner|Slider)/i })
+    .first();
+  const pictures = async () => {
+    const guest = await visitor(browser);
+    const found = await guest
+      .locator("#all-products article img")
+      .evaluateAll((all) =>
+        all.slice(0, 6).map((i) => [i.getAttribute("loading"), i.getAttribute("fetchpriority")].join()),
+      );
+    await guest.context().close();
+    return found;
+  };
+  const late = "lazy,auto";
+  expect(await pictures()).toEqual([late, late, late, late, late, late]);
+  await banner.uncheck();
+  await publish(page);
+  expect(await pictures()).toEqual(["eager,high", "eager,auto", "eager,auto", "eager,auto", late, late]);
+  await banner.check();
+  await publish(page);
+  expect(await pictures()).toEqual([late, late, late, late, late, late]);
+});
+
 test("announcements, a category banner and the popup reach the right pages", async ({ page, browser }) => {
   test.setTimeout(90_000);
   const [category] = await query(
