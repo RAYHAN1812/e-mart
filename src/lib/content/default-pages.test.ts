@@ -21,6 +21,34 @@ describe("starting texts of the information pages", () => {
     expect(text("terms")).not.toContain("২-৪");
   });
 
+  it("the terms carry each shop's own name and its own delivery charges", () => {
+    const terms = (name: string, freeFrom: number | null) =>
+      blocksToText(
+        defaultPage("terms", { ...defaultBrand, name }, [
+          {
+            ...(zone("Inside Dhaka city", 1, 2) as object),
+            base_fee: 7000,
+            free_shipping_threshold: freeFrom,
+          } as never,
+          zone("Dhaka suburbs", 2, 3),
+          zone("Outside Dhaka", 3, 5),
+        ]),
+      );
+    const free = terms("First Shop", 150000);
+    expect(free).toContain("## First Shop-এর সেবা ব্যবহারের শর্তাবলী");
+    expect(free).toContain(
+      "- ঢাকা সিটির ভেতরে: ৳70। ৳1,500 বা তার বেশি টাকার অর্ডারে ডেলিভারি ফ্রি।\n- ঢাকার আশেপাশে: ৳100।\n- ঢাকার বাইরে: ৳100।",
+    );
+    const noFree = terms("Second Shop", null);
+    expect(noFree).toContain("- ঢাকা সিটির ভেতরে: ৳70।\n");
+    expect(noFree).not.toContain("ফ্রি");
+    expect(noFree).not.toContain("First Shop");
+    // Without zones there is no charge to name, and the page still says where it is shown.
+    const none = blocksToText(defaultPage("terms", defaultBrand, []));
+    expect(none).not.toContain("৳");
+    expect(none).toContain("চেকআউট পেজে অর্ডার করার আগেই দেখানো হয়");
+  });
+
   it("the return page and the questions say the same as section 4 of the terms", () => {
     expect(text("terms")).toContain("ছবি এবং বর্ণনার সাথে পণ্যের মিল থাকলে পণ্য ফেরত নেওয়া হবে না");
     expect(text("return-refund-policy")).toContain("can't be returned for a refund. You can exchange it");
