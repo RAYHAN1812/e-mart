@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { destructive, findSecrets, migrationProblems, privateFile } from "../../scripts/check/rules.mjs";
 
@@ -46,5 +48,18 @@ describe("database updates", () => {
       ),
     ).toEqual([]);
     expect(destructive("revoke truncate, trigger on all tables in schema public from anon;")).toEqual([]);
+  });
+});
+
+/** The code is shared by every store: a store's own name, domain or details belong in its database, never in `src`. */
+describe("no store-specific names in the shared code", () => {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
+    );
+  it("src has no Sadid Mart name, domain or contact detail outside tests", () => {
+    const files = walk("src").filter((f) => /\.(ts|tsx|css|json)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f));
+    const found = files.filter((f) => /sadid|8801346792773|Konapara/i.test(readFileSync(f, "utf8")));
+    expect(found).toEqual([]);
   });
 });

@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 
 test("home renders the configured brand", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Sadid Mart home" }).first()).toBeVisible();
-  await expect(page).toHaveTitle(/Sadid Mart/);
+  await expect(page.getByRole("link", { name: "My Store home" }).first()).toBeVisible();
+  await expect(page).toHaveTitle(/My Store/);
 });
 
 test("shop styleguide shows product cards with BDT prices and stock states", async ({ page }) => {

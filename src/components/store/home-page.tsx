@@ -1,4 +1,4 @@
-import { isHiddenCategory } from "@/config/hidden-categories";
+import { isHiddenCategory } from "@/lib/brand/hidden-categories";
 import { SiteText } from "@/components/site-text";
 import Image from "next/image";
 import Link from "next/link";
@@ -157,8 +157,8 @@ async function Brands({ title }: { title: string }) {
 }
 
 async function Categories({ title }: { title: string }) {
-  const categories = await getCategories();
-  const roots = categories.filter((c) => !c.parent_id && !isHiddenCategory(c.slug)).slice(0, 8);
+  const [categories, brand] = await Promise.all([getCategories(), getBrand()]);
+  const roots = categories.filter((c) => !c.parent_id && !isHiddenCategory(brand, c.slug)).slice(0, 8);
   if (!roots.length) return null;
   const tiles = await Promise.all(
     roots.map(async (c) => {
@@ -235,7 +235,7 @@ async function Rail({ title, href, kind }: { title: string; href: string; kind: 
 async function ProductList({ title, config }: { title: string; config: Record<string, unknown> }) {
   const slug = typeof config.category_slug === "string" && config.category_slug ? config.category_slug : undefined;
   const sort = sortOptions.some((o) => o.value === config.sort) ? (config.sort as ProductSort) : "newest";
-  if (isHiddenCategory(slug)) return null;
+  if (isHiddenCategory(await getBrand(), slug)) return null;
   const { items } = await listProducts({ categorySlug: slug, sort, perPage: 10 });
   if (!items.length) return null;
   const href = slug ? `/c/${slug}` : `/products?sort=${sort}`;

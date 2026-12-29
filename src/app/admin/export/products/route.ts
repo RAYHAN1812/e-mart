@@ -1,3 +1,4 @@
+import { storeFilePrefix } from "@/lib/brand/file-name";
 import { csvFile, toCsv } from "@/lib/admin/csv";
 import { plainTaka as taka } from "@/lib/admin/reports";
 import { can } from "@/lib/auth/permissions";
@@ -47,5 +48,5 @@ export async function GET() {
       r.is_active ? "yes" : "no",
     ]),
   );
-  return csvFile("sadid-mart-products", csv);
+  return csvFile(`${await storeFilePrefix()}-products`, csv);
 }

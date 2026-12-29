@@ -63,11 +63,11 @@ export function RiskCheck({ phone }: { phone: string }) {
         Advice only. A score never cancels or blocks an order by itself; check with the customer when in doubt.
       </p>
       <section
-        aria-label="Sadid Mart shipment history"
+        aria-label="Our shipment history"
         className="space-y-3 rounded-lg border border-l-4 border-l-primary p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-medium">Sadid Mart shipment history</h3>
+          <h3 className="font-medium">Our shipment history</h3>
           <span className="rounded bg-secondary px-2 py-0.5 text-xs text-muted-foreground">Our own records only</span>
         </div>
         {pending && !res ? <p className="animate-pulse text-muted-foreground">Checking our records…</p> : null}
