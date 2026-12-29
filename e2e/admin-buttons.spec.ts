@@ -56,6 +56,23 @@ const PAGES = [
   "/admin/settings",
 ];
 
+/**
+ * What a page is still waiting for, read in the browser. A quiet network doesn't say that: it can come before the
+ * buttons work, or never. React marks a part that is still to come with a "$?" or "$~" comment, and marks each element
+ * once it has taken it over. Only from then on can be seen what a button does.
+ */
+function notReady() {
+  const waiting: string[] = [];
+  const notes = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);
+  while (notes.nextNode())
+    if (["$?", "$~"].includes(notes.currentNode.nodeValue ?? "")) waiting.push("a part of the page");
+  if (document.querySelector('[hidden][id^="S:"]')) waiting.push("a part that is not in its place yet");
+  for (const e of document.querySelectorAll<HTMLElement>("main h1, main button, main [role=button]"))
+    if (e.checkVisibility() && !Object.keys(e).some((k) => k.startsWith("__reactProps$")))
+      waiting.push(e.getAttribute("aria-label") || e.textContent || e.tagName);
+  return waiting;
+}
+
 test("every admin page: buttons have a name, are inside a form or do something, and fit the screen", async ({
   page,
   isMobile,
@@ -69,7 +86,7 @@ test("every admin page: buttons have a name, are inside a form or do something, 
     const answer = await page.goto(path);
     expect(answer!.status(), path).toBe(200);
     await expect(page.getByRole("heading", { level: 1 }).first(), path).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await expect.poll(() => page.evaluate(notReady), { message: `${path} is ready`, timeout: 20_000 }).toEqual([]);
     const found = await page.evaluate(() => {
       const bad: string[] = [];
       for (const b of document.querySelectorAll<HTMLElement>("main button, main [role=button]")) {
