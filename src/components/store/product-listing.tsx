@@ -1,13 +1,13 @@
 import { siteTextValue } from "@/components/site-text";
 import { getTrackingIds, trackId } from "@/lib/catalog/tracking-ids";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import { getBrands, listProducts } from "@/lib/catalog/queries";
 import { parseFilters } from "@/lib/catalog/filters";
 import type { ProductFilters } from "@/lib/catalog/types";
 import { DataLayerEvent } from "@/components/tracking/data-layer-event";
 import { Skeleton } from "@/components/ui/skeleton";
 import { takaOf } from "@/lib/tracking/data-layer";
-import { FilterSidebar, MobileFilters, SortSelect } from "./listing-controls";
+import { AddressFilters, FilterSidebar, MobileFilters, SortSelect } from "./listing-controls";
 import { Pagination } from "./pagination";
 import { shopLook } from "@/lib/ui-settings/grid-style";
 import { getUiSettings } from "@/lib/ui-settings/get";
@@ -24,12 +24,12 @@ async function Results({
   customLook,
 }: {
   base: ProductFilters;
-  searchParams: Promise<SP>;
+  searchParams?: Promise<SP>;
   basePath: string;
   defaultSort?: ProductFilters["sort"];
   customLook?: boolean;
 }) {
-  const params = await searchParams;
+  const params = searchParams ? await searchParams : {};
   const parsed = parseFilters(params);
   const filters = { ...parsed, ...base, sort: parsed.sort ?? defaultSort, perPage: PER_PAGE };
   if (base.q === undefined && filters.q === undefined) delete filters.q;
@@ -100,26 +100,32 @@ export async function ProductListing({
   customLook,
 }: {
   base: ProductFilters;
-  searchParams: Promise<SP>;
+  /** Left out on the pages that are saved whole: reading the address would need the server at every visit. */
+  searchParams?: Promise<SP>;
   basePath: string;
   defaultSort?: ProductFilters["sort"];
   /** All Products always has the owner-saved Product Card & Grid look; other lists only when it is for the whole shop. */
   customLook?: boolean;
 }) {
   const brands = await getBrands();
+  const Filters = searchParams ? AddressFilters : Fragment;
   return (
     <div className="grid gap-8 lg:grid-cols-[220px_1fr]">
       {/* The filters read the address, so they arrive a moment later: their column and row are kept free until then. */}
       <Suspense fallback={<div className="hidden lg:block" />}>
-        <FilterSidebar brands={brands} />
+        <Filters>
+          <FilterSidebar brands={brands} />
+        </Filters>
       </Suspense>
       <div>
         <div className="mb-4 flex min-h-9 items-center justify-between gap-3">
           <Suspense fallback={null}>
-            <MobileFilters brands={brands} />
-            <div className="ml-auto">
-              <SortSelect />
-            </div>
+            <Filters>
+              <MobileFilters brands={brands} />
+              <div className="ml-auto">
+                <SortSelect />
+              </div>
+            </Filters>
           </Suspense>
         </div>
         <Suspense fallback={<GridSkeleton />}>

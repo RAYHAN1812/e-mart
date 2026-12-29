@@ -1,5 +1,6 @@
 import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
+import { listingParams } from "./src/lib/catalog/listing-params";
 
 /** This computer's network (Wi-Fi/LAN) IPv4 addresses, so a phone on the same network can open the dev server. */
 const lanAddresses = Object.values(networkInterfaces())
@@ -78,10 +79,20 @@ const nextConfig: NextConfig = {
   /**
    * Later pages of the home page's product list are pages of their own, so the home page needs no server at all.
    * Never link to /?page=2 with next/link: see Pagination.
+   * All products and the categories are saved whole too, for an address without a filter, an order or a page number.
    */
   async rewrites() {
     const page = { type: "query" as const, key: "page", value: "(?<page>[2-9]|[1-9]\\d{1,2})" };
-    return { beforeFiles: [{ source: "/", has: [page], destination: "/home/:page" }], afterFiles: [], fallback: [] };
+    const missing = listingParams.map((key) => ({ type: "query" as const, key }));
+    return {
+      beforeFiles: [
+        { source: "/", has: [page], destination: "/home/:page" },
+        { source: "/products", missing, destination: "/list/products" },
+        { source: "/c/:slug", missing, destination: "/list/c/:slug" },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
   },
   async headers() {
     return [

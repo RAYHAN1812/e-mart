@@ -28,6 +28,9 @@ Browser ──► Vercel (Next.js 16, App Router, cache components)
   with `.throwOnError()`, so a short outage can't turn into "product not found" (`src/lib/catalog/saved-reads.test.ts`).
 - **The home page is saved whole.** It never reads the address, so it needs no server. Page 2 of its product list is a page of
   its own (`src/app/(store)/home/[page]`), shown at `/?page=2` through a rewrite; link to it with `Pagination`, not `next/link`.
+- **All products and the categories are saved whole too**, for an address without a filter, an order or a page number
+  (`src/lib/catalog/listing-params.ts`): a rewrite sends those to `src/app/(store)/list`. With one, the page reads the address
+  and is made on the server at each visit. Cart, checkout, account and search are not touched by this.
 - **Pages stay still while they load.** The banner's shape is read from its file when the page is saved, waiting boxes have the
   height of what replaces them, and only the first pictures load at once.
 - **Secrets:** server-only modules import `server-only`, so a client import fails the build.

@@ -1,6 +1,15 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useOptimistic, useState, useTransition } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { discountOptions, sortOptions } from "@/lib/catalog/sort-options";
 import { Button } from "@/components/ui/button";
@@ -10,15 +19,24 @@ import { bnNum } from "@/lib/bn";
 
 type Brand = { name: string; slug: string };
 
+/** The choices in the address, or null on a page that is saved whole: there is none, and asking would need the server. */
+const Address = createContext<string | null>(null);
+
+export function AddressFilters({ children }: { children: React.ReactNode }) {
+  return <Address value={useSearchParams().toString()}>{children}</Address>;
+}
+
 /** The choices in the address. A choice shows at once and the products follow, so quick choices add up on a slow phone. */
 function useListingParams() {
   const router = useRouter();
   const pathname = usePathname();
-  const [query, setQuery] = useOptimistic(useSearchParams().toString());
+  const address = useContext(Address);
+  const [query, setQuery] = useOptimistic(address ?? "");
   const params = new URLSearchParams(query);
   const [pending, start] = useTransition();
   const update = (changes: Record<string, string | string[] | null>) => {
-    const next = new URLSearchParams(query);
+    // A saved page leaves out what else is in the address, such as the name of an advert: keep it.
+    const next = new URLSearchParams(address === null && !query ? window.location.search : query);
     for (const [k, v] of Object.entries(changes)) {
       next.delete(k);
       if (Array.isArray(v)) v.forEach((x) => next.append(k, x));
@@ -192,12 +210,65 @@ export function FilterSidebar({ brands }: { brands: Brand[] }) {
   );
 }
 
-export function MobileFilters({ brands }: { brands: Brand[] }) {
+/** Set while a choice made in the open filter panel is on its way: how far the panel is scrolled. */
+let choosing: number | null = null;
+
+/**
+ * Whether the filter panel is open. A choice on a saved list opens another page, made for that choice, and "Clear all"
+ * goes back to the saved one. The panel comes along as it was, but the browser's Back button never opens one.
+ */
+function usePanel(pending: boolean) {
   const [open, setOpen] = useState(false);
+  const inside = useRef<HTMLDivElement>(null);
+  const scrollTo = useRef(0);
+  const panel = () => inside.current?.closest<HTMLElement>("[role=dialog]");
+  // This page comes into view, or leaves it.
+  useLayoutEffect(() => {
+    if (choosing !== null) {
+      scrollTo.current = choosing;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- a page kept in memory is shown again, not made anew
+      setOpen(true);
+    }
+    return () => setOpen(false);
+  }, []);
+  useLayoutEffect(() => {
+    const to = panel();
+    if (!open || !to) return;
+    to.scrollTop = scrollTo.current;
+    scrollTo.current = 0;
+  }, [open]);
+  useEffect(() => {
+    if (!pending) choosing = null;
+  }, [pending]);
+  return {
+    open,
+    inside,
+    show: () => setOpen(true),
+    close: () => {
+      choosing = null;
+      setOpen(false);
+    },
+    choose: () => {
+      const from = panel();
+      if (!from) return;
+      choosing = from.scrollTop;
+      from.onscroll = () => {
+        if (choosing !== null) choosing = from.scrollTop;
+      };
+    },
+  };
+}
+
+export function MobileFilters({ brands }: { brands: Brand[] }) {
   /** Starts the fields afresh after "Clear all", so a typed price goes too. */
   const [cleared, setCleared] = useState(0);
   const listing = useListingParams();
-  const { params, update } = listing;
+  const { params, pending } = listing;
+  const { open, inside, show, close, choose } = usePanel(pending);
+  const update: typeof listing.update = (changes) => {
+    choose();
+    listing.update(changes);
+  };
   const active = ["min", "max", "stock", "sale", "rating", "brand", "discount"].filter((k) => params.has(k)).length;
   return (
     <>
@@ -207,28 +278,28 @@ export function MobileFilters({ brands }: { brands: Brand[] }) {
         className="lg:hidden"
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen(true)}
+        onClick={show}
       >
         <SlidersHorizontal /> Filters{active ? ` (${active})` : ""}
       </Button>
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         label="Filters"
         className="inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-background p-5 pb-8"
       >
-        <div className="mb-5 flex items-center justify-between">
+        <div ref={inside} className="mb-5 flex items-center justify-between">
           <h2 className="text-lg font-semibold">Filters</h2>
           <button
             type="button"
-            onClick={() => setOpen(false)}
+            onClick={close}
             className="grid size-9 place-items-center rounded-full hover:bg-secondary"
             aria-label="Close filters"
           >
             <X className="size-5" />
           </button>
         </div>
-        <FilterFields key={cleared} brands={brands} listing={listing} onDone={() => setOpen(false)} />
+        <FilterFields key={cleared} brands={brands} listing={{ ...listing, update }} onDone={close} />
         <div className="mt-8 grid grid-cols-2 gap-3">
           <Button
             variant="outline"
@@ -239,7 +310,7 @@ export function MobileFilters({ brands }: { brands: Brand[] }) {
           >
             Clear all
           </Button>
-          <Button onClick={() => setOpen(false)}>Show results</Button>
+          <Button onClick={close}>Show results</Button>
         </div>
       </Modal>
     </>

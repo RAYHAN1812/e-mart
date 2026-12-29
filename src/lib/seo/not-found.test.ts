@@ -19,9 +19,12 @@ describe("lookupFor", () => {
       .filter((d) => d.isDirectory() && !d.name.startsWith("(") && !d.name.startsWith("["))
       .map((d) => d.name)
       // Only holds /home/2 and so on, shown as /?page=2. There is no page at /home itself.
-      .filter((d) => d !== "home");
+      // And /list holds the saved lists, shown at /products and /c/slug.
+      .filter((d) => d !== "home" && d !== "list");
     for (const d of dirs) expect(topLevelRoutes.has(d), d).toBe(true);
     expect(lookupFor("/home")).toBe("missing");
     expect(lookupFor("/home/2")).toBeNull();
+    expect(lookupFor("/list/products")).toBe("missing");
+    expect(lookupFor("/list/c/abc")).toBe("missing");
   });
 });
