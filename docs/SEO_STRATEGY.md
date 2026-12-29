@@ -12,8 +12,9 @@ Canonical site: **https://sadidmartbd.com** (set `NEXT_PUBLIC_SITE_URL`). `www` 
   Draft, archived and deleted products are excluded and return **404**. The proxy (`src/proxy.ts` with
   `src/lib/seo/not-found.ts`) checks product, category and landing page slugs before rendering, so a missing
   URL gets a real 404 status rather than a streamed 200 with `noindex`.
-- `robots.txt` blocks `/admin`, `/account`, `/cart`, `/checkout`, `/api` and search-result pages. On any domain
-  other than sadidmartbd.com (staging, previews) it blocks everything.
+- `robots.txt` blocks `/admin`, `/account`, `/cart`, `/checkout`, `/api` and search-result pages. On preview
+  and local copies it blocks everything. A store with `SITE_INDEXABLE=false` sends `X-Robots-Tag: noindex` on every
+  page instead and lets crawlers in, because Google can only read a noindex on a page it may open.
 - Security headers (`next.config.ts`): CSP, `X-Frame-Options: DENY`, `nosniff`, referrer and permissions policy;
   HSTS and `upgrade-insecure-requests` only when `NEXT_PUBLIC_SITE_URL` is https.
 - Structured data: `Organization` and `WebSite` (with `SearchAction`) on the homepage, `Product` with `Offer`

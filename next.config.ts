@@ -1,6 +1,7 @@
 import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
 import { listingParams } from "./src/lib/catalog/listing-params";
+import { isClosed } from "./src/lib/seo/indexable";
 
 /** This computer's network (Wi-Fi/LAN) IPv4 addresses, so a phone on the same network can open the dev server. */
 const lanAddresses = Object.values(networkInterfaces())
@@ -97,6 +98,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // A store with SITE_INDEXABLE=false stays out of search results. robots.ts lets Google in to read this.
+      ...(isClosed() ? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] }] : []),
       // Keep the staff dashboard out of search engines.
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       // The preview window of the home page editor. No other site may show it either.
