@@ -52,6 +52,8 @@ export function lookupFor(path: string): Lookup {
         return p;
       }
     });
+  // The lists that are saved whole. Shoppers get them at /products and /c/slug, through next.config.ts.
+  if (parts[0] === "list") return "missing";
   if (parts.length === 2 && (parts[0] === "product" || parts[0] === "products"))
     return { table: "products", slug: parts[1] };
   if (parts.length === 2 && parts[0] === "c") return { table: "categories", slug: parts[1] };
