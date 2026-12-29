@@ -7,9 +7,10 @@ const cacheControl = async (page: Page, path: string) =>
 
 test("plain lists come from the saved copy, with their products in it", async ({ page }) => {
   for (const path of ["/products", "/c/sample-electronics", "/products?utm_source=facebook&fbclid=abc"]) {
+    // Another test may just have saved something in the admin: the first visit after that makes the page anew.
+    await expect.poll(() => cacheControl(page, path), path).toContain("s-maxage");
     const res = await page.request.get(path);
     expect(res.status(), path).toBe(200);
-    expect(res.headers()["cache-control"], path).toContain("s-maxage");
     const html = await res.text();
     expect(html.match(/<article/g)?.length ?? 0, path).toBeGreaterThan(2);
     expect(html, path).toContain(`${path.split("?")[0]}"`); // the canonical address, not the internal one
