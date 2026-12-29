@@ -1,6 +1,7 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import type { FormState } from "@/components/admin/action-form";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
@@ -85,7 +86,7 @@ export async function saveCategory(_: FormState, form: FormData): Promise<FormSt
   if (error) return { error: dbError(error.message) };
   if (!data.length) return { error: "This category was deleted meanwhile." };
   await removeUnusedPictures("category", [...uploadsIn("category", form.getAll("uploaded")), old?.image_path]);
-  updateTag(CATALOG_TAG);
+  refreshShop(CATALOG_TAG);
   revalidatePath("/admin/categories");
   return { ok: id ? "Category saved." : "Category added." };
 }
@@ -104,7 +105,7 @@ export async function deleteCategory(_: FormState, form: FormData): Promise<Form
           : "Couldn't delete the category. Try again.",
     };
   if (data[0]) await removeUnusedPictures("category", [data[0].image_path]);
-  updateTag(CATALOG_TAG);
+  refreshShop(CATALOG_TAG);
   revalidatePath("/admin/categories");
   return { ok: data[0] ? `“${data[0].name}” deleted.` : "This category was already deleted." };
 }

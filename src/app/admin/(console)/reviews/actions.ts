@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
 import type { FormState } from "@/components/admin/use-send";
@@ -26,7 +27,7 @@ export async function moderateReview(_: FormState, form: FormData): Promise<Form
     .select("id");
   if (error || !data.length) return { error: "The review couldn't be saved. Try again." };
   updateTag(`reviews:${productId}`);
-  updateTag(CATALOG_TAG);
+  refreshShop(CATALOG_TAG);
   revalidatePath("/admin/reviews");
   return {
     ok: status === "approved" ? "Saved. The review is shown in the shop." : "Rejected. The review is not shown.",

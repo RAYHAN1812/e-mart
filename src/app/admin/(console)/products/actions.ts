@@ -1,7 +1,8 @@
 "use server";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import { cleanStyles } from "@/lib/catalog/text-style";
 import { productSchema, type PictureInput, type ProductInput } from "@/lib/admin/product-validation";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { getProductForEdit, type EditableProduct } from "@/lib/admin/catalog";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
@@ -61,7 +62,7 @@ export async function saveProduct(input: ProductInput): Promise<SaveState> {
   });
   if (error) return { error: friendly(error.message) };
   const savedId = data as string;
-  updateTag(CATALOG_TAG);
+  refreshShop(CATALOG_TAG);
   await removeUnusedPictures("product", [...before, ...unused_files]);
   return { savedId, product: (await getProductForEdit(savedId).catch(() => null)) ?? undefined };
 }
@@ -91,7 +92,7 @@ export async function deleteProduct(productId: string, confirm: string): Promise
   }
   // Only after the database delete worked. Files that another product or a past order shows stay.
   await removeUnusedPictures("product", paths);
-  updateTag(CATALOG_TAG);
+  refreshShop(CATALOG_TAG);
   revalidatePath("/admin/products");
   return { ok: `Deleted "${product.name}". Past orders still show it.` };
 }
