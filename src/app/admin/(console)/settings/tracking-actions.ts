@@ -1,6 +1,7 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import { requirePermission } from "@/lib/auth/session";
 import { saveSettings } from "@/lib/settings/write";
 import { checkContainer } from "@/lib/tracking/check-container";
@@ -36,7 +37,7 @@ export async function saveTrackingSettings(_: TrackingState, f: FormData): Promi
     },
   });
   if (error) return { error };
-  updateTag(TRACKING_TAG);
+  refreshShop(TRACKING_TAG);
   revalidatePath("/admin/settings");
   return { ok: "Saved. The storefront uses it now." };
 }

@@ -1,6 +1,7 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import { requirePermission } from "@/lib/auth/session";
 import { CONTENT_TAG } from "@/lib/catalog/queries";
 import { picturesIn, problemsOf, type HomeDraft } from "@/lib/content/home-draft";
@@ -112,7 +113,7 @@ export async function publishHome(work: Work): Promise<HomeState> {
     };
   }
   await removeUnusedPictures("site", [...uploads(work.uploaded), ...(before ? picturesIn(before.data) : [])]);
-  updateTag(CONTENT_TAG);
+  refreshShop(CONTENT_TAG);
   revalidatePath("/admin/content");
   return { ok: "Published. Visitors see it now.", seen: null, base: version as number, data };
 }

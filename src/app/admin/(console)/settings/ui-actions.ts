@@ -1,5 +1,6 @@
 "use server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
+import { refreshShop } from "@/lib/cache/refresh-shop";
 import type { Brand } from "@/config/brand";
 import { lookSignature } from "@/lib/look-signature";
 import { requirePermission } from "@/lib/auth/session";
@@ -50,8 +51,8 @@ async function saveUi(
       : {}),
   });
   if (error) return { error };
-  updateTag(UI_CACHE_TAG);
-  if (brand) updateTag(BRAND_CACHE_TAG);
+  refreshShop(UI_CACHE_TAG);
+  if (brand) refreshShop(BRAND_CACHE_TAG);
   revalidatePath("/admin/settings");
   return { ok, look: await lookSignature() };
 }
