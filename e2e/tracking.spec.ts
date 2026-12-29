@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
+import { orderFromCard } from "./staff";
 
 // Reads the real dataLayer of a real purchase. googletagmanager.com is blocked, so nothing is ever sent to Google.
 test.skip(!process.env.E2E_AUTH || !process.env.E2E_DB_URL || !process.env.E2E_DATA, "Needs the local stack");
@@ -125,17 +126,14 @@ for (const place of ["checkout", "product card"] as const) {
       await eventNamed(page, "add_to_cart");
       await page.goto("/checkout");
     } else {
-      await page.goto("/products");
-      await page
-        .locator("main")
-        .getByRole("button", { name: /^অর্ডার করুন: / })
-        .first()
-        .click();
+      await orderFromCard(page);
     }
     await field("name").fill("mohammad abdul gaffer");
     await field("phone").fill(phone);
     await page.getByRole("radio", { name: /ঢাকার ভিতরে/ }).check();
     await field("address").fill("hajiganj,chadpur");
+    // Pressed before the new area's total has arrived, the checkout asks for a second press.
+    await expect(page.locator("main [aria-busy]")).toHaveAttribute("aria-busy", "false");
     await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
     await expect(page.locator("[data-order-success]")).toBeVisible({ timeout: 20_000 });
     await eventNamed(page, "purchase");

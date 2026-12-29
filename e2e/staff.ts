@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import pg from "pg";
 
 /** Runs one statement on the local test database. */
@@ -35,6 +35,29 @@ export async function staffSignIn(page: Page, email: string) {
 
 /** The sample product that the test orders buy. */
 export const VARIANT = "074773eb-de14-518b-8e35-d6472da08a1f";
+
+/**
+ * Presses the order button on a product card of /products. The card is found by its product, never by the button's
+ * words or its place in the list: grid-and-menu.spec.ts runs at the same time and saves other words for that button,
+ * and the first cards can sell out or end a flash sale while several tests buy them. This one has neither problem.
+ */
+export async function orderFromCard(page: Page) {
+  const slug = "sample-handloom-saree";
+  await query(
+    `update public.inventory_levels l set on_hand = l.reserved + 20 from public.product_variants v
+     join public.products p on p.id = v.product_id where l.variant_id = v.id and p.slug = $1 and l.on_hand - l.reserved < 10`,
+    [slug],
+  );
+  await page.goto("/products");
+  const card = page.locator("main article", { has: page.locator(`a[href="/product/${slug}"]`) });
+  const button = card.getByRole("button");
+  await expect(button).toHaveAccessibleName(/^.+: Sample handloom saree$/);
+  // A press before the page is ready for it does nothing, so it is repeated until the checkout opens.
+  await expect(async () => {
+    if (!page.url().includes("/checkout")) await button.click({ timeout: 3_000 });
+    await expect(page).toHaveURL(/\/checkout\?now=1$/, { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
+}
 
 /** Places a cash-on-delivery order for the sample product, the way the server does, and returns its number. */
 export async function placeTestOrder(phone: string): Promise<string> {

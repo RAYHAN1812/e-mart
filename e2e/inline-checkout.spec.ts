@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ensureStaff, newPhone, query, staffSignIn } from "./staff";
+import { ensureStaff, newPhone, orderFromCard, query, staffSignIn } from "./staff";
 
 /** On product pages and cards অর্ডার করুন goes to /checkout; on landing pages the form is on the same page. */
 test.skip(!process.env.E2E_AUTH || !process.env.E2E_DATA || !process.env.E2E_DB_URL, "Needs the local stack");
@@ -93,12 +93,7 @@ test("product page: the order button goes to the checkout, and the order is conf
 test("product card: the order button goes to the checkout; leaving it is an incomplete order, finishing it closes that one", async ({
   page,
 }) => {
-  await page.goto("/products");
-  await page
-    .locator("main")
-    .getByRole("button", { name: /^অর্ডার করুন: / })
-    .first()
-    .click();
+  await orderFromCard(page);
   await expect(page).toHaveURL(/\/checkout\?now=1$/);
   await expect(page.getByRole("dialog", { name: "চেকআউট" })).toHaveCount(0);
   const form = page.locator("main");
