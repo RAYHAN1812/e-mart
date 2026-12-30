@@ -54,6 +54,17 @@ test("page 2 of the home page's product list shows other products, straight in v
   await expect(names).toHaveText(first);
 });
 
+test("no product picture carries a New mark, while discounts and flash sales keep theirs", async ({ page }) => {
+  for (const path of ["/", "/products", "/c/sample-decor", "/search?q=sample", shirt]) {
+    await page.goto(path);
+    await expect(page.locator("[data-card-image]").first()).toBeAttached();
+    await expect(page.locator("[data-card-image]").getByText("New", { exact: true })).toHaveCount(0);
+  }
+  await page.goto("/products");
+  await expect(page.locator("[data-card-discount]").first()).toBeVisible();
+  await expect(page.locator("[data-card-image]").getByText("Flash sale").first()).toBeVisible();
+});
+
 test("product page has Product and Breadcrumb structured data", async ({ page }) => {
   await page.goto(shirt);
   const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();

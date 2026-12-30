@@ -24,7 +24,7 @@ export type ProductCardData = {
   compareAt?: Paisa | null;
   rating?: { value: number; count: number } | null;
   stock: number;
-  badge?: "new" | "flash" | null;
+  badge?: "flash" | null;
   variantId?: string;
   variantCount?: number;
   /** Share of flash-sale stock already sold, 0 to 1. Shown as a bar on sale cards. */
@@ -43,7 +43,8 @@ export function toCardData(row: ProductCardRow): ProductCardData {
     compareAt: row.compare_at_price,
     rating: row.rating_count > 0 ? { value: Number(row.rating_avg), count: row.rating_count } : null,
     stock: row.available,
-    badge: row.flash_ends_at ? "flash" : row.is_new ? "new" : null,
+    // No "New" mark on pictures (owner's request, Dec 2026); the product's own date is unchanged.
+    badge: row.flash_ends_at ? "flash" : null,
     variantId: row.variant_id,
     variantCount: row.variant_count,
     soldShare:
@@ -106,11 +107,7 @@ export function ProductCard({
               −{bnNum(off)}%
             </span>
           ) : null}
-          {product.badge === "flash" ? (
-            <Badge tone="accent">Flash sale</Badge>
-          ) : product.badge === "new" ? (
-            <Badge tone="progress">New</Badge>
-          ) : null}
+          {product.badge === "flash" ? <Badge tone="accent">Flash sale</Badge> : null}
         </div>
         {soldOut ? (
           <span className="absolute inset-x-2 bottom-2 rounded-md bg-background/90 py-1.5 text-center text-xs font-medium">
