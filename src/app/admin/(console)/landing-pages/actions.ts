@@ -20,7 +20,8 @@ import { packProblem } from "@/lib/landing/packs";
 import { landingPriceCheck } from "@/lib/landing/offer-guard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { storePicture } from "@/lib/stored-media";
-import { landingProductSchema, packageSku } from "@/lib/landing/product-input";
+import { getNextSku } from "@/lib/admin/catalog";
+import { landingProductSchema } from "@/lib/landing/product-input";
 import { saveProduct } from "../products/actions";
 import type { PreviewProduct } from "./[id]/live-preview";
 
@@ -466,7 +467,9 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
   const pkgs = p.packages;
   // The schema guarantees exactly one default and that it is active.
   const defaultIdx = pkgs.findIndex((x) => x.is_default);
+  const sku = await getNextSku();
   const saved = await saveProduct({
+    auto_sku: sku,
     name: p.name,
     slug,
     category_id: p.category_id,
@@ -488,7 +491,7 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
     images: p.images,
     unused_files: p.unused_files,
     variants: pkgs.map((x, i) => ({
-      sku: packageSku(suffix, i),
+      sku: i ? `${sku}-${i + 1}` : sku,
       title: x.label,
       options: (pkgs.length > 1
         ? { Package: x.description ? `${x.label} (${x.description})`.slice(0, 160) : x.label }
@@ -499,8 +502,7 @@ export async function createLandingProduct(input: unknown): Promise<LandingProdu
       is_default: i === defaultIdx,
       is_active: x.active,
       low_stock_threshold: 0,
-      track_inventory: p.track_stock,
-      initial_stock: p.track_stock ? p.stock : undefined,
+      track_inventory: false,
     })),
   });
   if (saved.error || !saved.savedId) return { error: saved.error ?? "The product couldn't be saved." };

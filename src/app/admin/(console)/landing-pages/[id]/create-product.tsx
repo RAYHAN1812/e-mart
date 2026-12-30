@@ -28,8 +28,6 @@ export function CreateLandingProduct({
   const [pictures, setPictures] = useState<Picture[]>([]);
   const uploaded = useRef<string[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [track, setTrack] = useState(false);
-  const [stock, setStock] = useState("0");
   const [price, setPrice] = useState("");
   const [compare, setCompare] = useState("");
   const [error, setError] = useState("");
@@ -49,8 +47,6 @@ export function CreateLandingProduct({
         status,
         images: pictures.map(pictureInput),
         unused_files: uploaded.current.filter((path) => !pictures.some((x) => x.storage_path === path)),
-        track_stock: track,
-        stock: Number(stock) || 0,
         packages: [{ label: "Default", price: amount, compare_at: before, is_default: true }],
       });
       const r: LandingProductResult = await tryAction(send);
@@ -145,25 +141,6 @@ export function CreateLandingProduct({
             disabled={off}
           />
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-4 text-sm">
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={track} onChange={(e) => setTrack(e.target.checked)} disabled={off} />
-          Track stock
-        </label>
-        {track ? (
-          <Input
-            aria-label="Stock"
-            className="w-28"
-            inputMode="numeric"
-            value={stock}
-            onChange={(e) => setStock(e.target.value.replace(/\D/g, ""))}
-            disabled={off}
-          />
-        ) : (
-          <span className="text-xs text-muted-foreground">Not tracked: always available.</span>
-        )}
       </div>
 
       {error ? (

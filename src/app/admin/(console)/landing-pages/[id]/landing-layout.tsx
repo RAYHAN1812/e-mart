@@ -37,7 +37,6 @@ const CARD: Partial<Record<SectionType, string>> = {
   trust: "badges",
   features: "heading and features",
   showcase: "heading and pictures",
-  description: "description text",
   reviews: "reviews",
   faq: "questions",
 };

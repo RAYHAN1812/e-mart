@@ -73,25 +73,6 @@ export async function deleteOrder(orderId: string): Promise<ActionState> {
   return { ok: `Order ${number} was deleted permanently.` };
 }
 
-const noteSchema = z.object({
-  orderId: z.string().uuid(),
-  number: z.string(),
-  body: z.string().trim().min(1, "Write a note").max(4000),
-});
-
-export async function addOrderNote(_: ActionState, form: FormData): Promise<ActionState> {
-  const ctx = await requirePermission("orders.read");
-  const parsed = noteSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-  const db = await createSupabaseServerClient();
-  const { error } = await db
-    .from("order_notes")
-    .insert({ order_id: parsed.data.orderId, body: parsed.data.body, author_id: ctx.userId });
-  if (error) return { error: "The note couldn't be saved." };
-  revalidatePath(`/admin/orders/${parsed.data.number}`);
-  return { ok: "Note added." };
-}
-
 const bookSchema = z.object({
   orderId: z.string().uuid(),
   number: z.string(),
@@ -378,49 +359,6 @@ export async function saveOrderEdit(_: ActionState, form: FormData): Promise<Act
     .from("order_notes")
     .insert({ order_id: orderId, author_id: ctx.userId, body: `${HISTORY_PREFIX}Order edited. ${changes.join("; ")}` });
   revalidatePath(`/admin/orders/${number}`);
-  if (noteError)
-    return { ok: "Order updated, but the edit history note couldn't be saved. Add a comment describing the change." };
+  if (noteError) return { ok: "Order updated, but the edit history note couldn't be saved." };
   return { ok: "Order updated." };
-}
-
-const commentSchema = z.object({
-  id: z.string().uuid(),
-  number: z.string(),
-  body: z.string().trim().min(1, "Write a comment").max(4000),
-});
-
-/** Admins can change or remove only their own comments, never the system's edit history. */
-async function ownComment(id: string, userId: string) {
-  const db = createSupabaseAdminClient();
-  const { data } = await db.from("order_notes").select("author_id,body").eq("id", id).maybeSingle();
-  if (!data || data.author_id !== userId || String(data.body).startsWith(HISTORY_PREFIX)) return null;
-  return db;
-}
-
-export async function editOrderComment(_: ActionState, form: FormData): Promise<ActionState> {
-  const ctx = await requirePermission("orders.read");
-  const parsed = commentSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-  const db = await ownComment(parsed.data.id, ctx.userId);
-  if (!db) return { error: "You can only edit your own comments." };
-  const { data, error } = await db
-    .from("order_notes")
-    .update({ body: parsed.data.body })
-    .eq("id", parsed.data.id)
-    .select("id");
-  if (error || !data.length) return { error: "The comment couldn't be saved. Reload the page and try again." };
-  revalidatePath(`/admin/orders/${parsed.data.number}`);
-  return { ok: "Comment updated." };
-}
-
-export async function deleteOrderComment(_: ActionState, form: FormData): Promise<ActionState> {
-  const ctx = await requirePermission("orders.read");
-  const parsed = commentSchema.pick({ id: true, number: true }).safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: "Comment not found." };
-  const db = await ownComment(parsed.data.id, ctx.userId);
-  if (!db) return { error: "You can only delete your own comments." };
-  const { error } = await db.from("order_notes").delete().eq("id", parsed.data.id);
-  if (error) return { error: "The comment couldn't be deleted." };
-  revalidatePath(`/admin/orders/${parsed.data.number}`);
-  return { ok: "Comment deleted." };
 }

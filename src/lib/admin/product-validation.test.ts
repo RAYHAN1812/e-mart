@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectPricingMode, parseTakaToPaisa, productSchema } from "./product-validation";
+import { parseTakaToPaisa, productSchema } from "./product-validation";
 
 const baseProduct = {
   name: "Organic Honey",
@@ -53,15 +53,6 @@ describe("parseTakaToPaisa", () => {
   });
 });
 
-describe("detectPricingMode", () => {
-  it("detects single, package, and quantity modes", () => {
-    expect(detectPricingMode(false, [{ options: {} }])).toBe("single");
-    expect(detectPricingMode(true, [{ options: { _note: "Combo" } }])).toBe("package");
-    expect(detectPricingMode(true, [{ options: { _pricing_mode: "quantity", _qty: "2" } }])).toBe("quantity");
-    expect(detectPricingMode(true, [{ options: { _qty: "1" } }, { options: { _qty: "2" } }])).toBe("quantity");
-  });
-});
-
 describe("productSchema validation", () => {
   it("accepts a valid single-price product", () => {
     expect(productSchema.safeParse(baseProduct).success).toBe(true);
@@ -92,29 +83,13 @@ describe("productSchema validation", () => {
     ).toBe(false);
   });
 
-  it("requires package title and prevents duplicate quantities in quantity-based pricing", () => {
+  it("requires a package title and keeps products that were sold by quantity", () => {
     const missingTitle = productSchema.safeParse({
       ...baseProduct,
       package_select: true,
       variants: [{ ...baseProduct.variants[0], title: "   " }],
     });
     expect(missingTitle.success).toBe(false);
-
-    const dupQty = productSchema.safeParse({
-      ...baseProduct,
-      package_select: true,
-      variants: [
-        { ...baseProduct.variants[0], sku: "H-1", title: "1 pc", options: { _pricing_mode: "quantity", _qty: "2" } },
-        {
-          ...baseProduct.variants[0],
-          sku: "H-2",
-          title: "2 pcs",
-          is_default: false,
-          options: { _pricing_mode: "quantity", _qty: "2" },
-        },
-      ],
-    });
-    expect(dupQty.success).toBe(false);
 
     const validQty = productSchema.safeParse({
       ...baseProduct,

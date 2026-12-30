@@ -431,17 +431,22 @@
 .pgl .pcard {
   transition: box-shadow var(--c-tr);
 }
-/* Phones: product name on the left, price on the right, on one line. Large text gives the price a line of its own. */
+/* Phones: the whole product name, however long, with the price on its own line below. */
 .pgl .pc-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 .pgl .pc-name {
-  flex: 1 1 4em;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* The phone preview in admin, on a wide screen. */
+.pgl.pgl-mobile .pc-name {
+  display: block;
+  min-height: 0;
+  overflow: visible;
+  -webkit-line-clamp: none;
 }
 /* Words too long for a narrow card go to a second line instead of being cut off. */
 .pgl .t-btn,
@@ -450,14 +455,10 @@
   white-space: normal;
 }
 .pgl .pc-price {
-  flex: 0 0 auto;
   max-width: 100%;
-  margin-inline-start: auto;
-  flex-direction: column-reverse;
-  align-items: flex-end;
-  gap: 0;
-  white-space: nowrap;
-  text-align: right;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
 }
 .pgl .pc-price > span:first-child {
   font-size: inherit;

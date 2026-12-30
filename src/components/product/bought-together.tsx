@@ -29,7 +29,7 @@ export function BoughtTogether({ items }: { items: Item[] }) {
                 {i.image ? <Image src={i.image} alt="" fill sizes="64px" className="object-cover" /> : null}
               </span>
               <span className="max-w-40 text-sm">
-                <span className="line-clamp-2">{i.name}</span>
+                <span className="sm:line-clamp-2">{i.name}</span>
                 <span className="tabular text-muted-foreground">{formatBDT(i.price)}</span>
               </span>
             </Link>

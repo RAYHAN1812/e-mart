@@ -323,7 +323,7 @@ async function Collections({ title }: { title: string }) {
                       />
                     ) : null}
                   </span>
-                  <span className="mt-1 block truncate text-xs">{p.name}</span>
+                  <span className="mt-1 block text-xs max-sm:break-words sm:truncate">{p.name}</span>
                   <span className="block text-sm font-semibold">{formatBDT(p.price)}</span>
                 </Link>
               </li>
@@ -605,6 +605,10 @@ export async function HomePage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <h1 className="sr-only">{brand.seo.defaultTitle}</h1>
+      {/* Phones only: the shop's name on a line of its own above everything else (owner's request, Dec 2026). */}
+      <p data-home="shop-name" className="text-center text-sm leading-tight font-semibold text-primary sm:hidden">
+        {brand.tagline ? `${brand.name}: ${brand.tagline}` : brand.name}
+      </p>
       {layout.map((s) => renderSection(s, page, onTop, draft?.hero))}
     </div>
   );

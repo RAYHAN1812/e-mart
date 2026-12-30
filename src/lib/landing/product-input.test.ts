@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { landingProductSchema, packageSku } from "./product-input";
+import { landingProductSchema } from "./product-input";
 
 const pkg = (over: Record<string, unknown> = {}) => ({
   label: "1 Piece",
@@ -43,10 +43,5 @@ describe("landing product packages", () => {
     expect(error([pkg(), pkg({ is_default: false })])).toMatch(/different/i);
     expect(error([pkg({ price: 0 })])).toMatch(/price/i);
     expect(error([pkg({ compare_at: 50000 })])).toMatch(/higher/i);
-  });
-
-  it("builds SKUs from the position, never from the label", () => {
-    expect(packageSku("abc123", 0)).toBe("LP-ABC123-1");
-    expect(packageSku("abc123", 2)).toBe("LP-ABC123-3");
   });
 });

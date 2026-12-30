@@ -257,7 +257,7 @@ test("landing page of a product made in the editor: pack, order and thank-you on
       await expect(page.getByText(order.number).filter({ visible: true }).first()).toBeVisible();
       await page.goto(`/admin/orders/${order.number}`);
       const main = page.locator("main");
-      for (const text of ["E2E Inline", phone, "House 7, Road 8, Rajshahi", "E2E three", `landing:${slug}`, "৳1,350"])
+      for (const text of ["E2E Inline", phone, "House 7, Road 8, Rajshahi", "E2E three", "৳1,350"])
         await expect(main.getByText(text).filter({ visible: true }).first(), text).toBeVisible();
     }
 

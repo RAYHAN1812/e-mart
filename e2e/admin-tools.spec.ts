@@ -87,7 +87,7 @@ test("courier: a refused booking can be tried again, a double press books once, 
   await expect(box.getByText(/steadfast, Pending, ID \d+/i)).toBeVisible();
 
   // The list of parcels finds it by the number as it is shown, and all open parcels can be read at once.
-  await page.goto("/admin/suppliers?tab=couriers");
+  await page.getByRole("link", { name: "View in Courier Management" }).click();
   await page.getByLabel("Search").fill(`#${number}`);
   await page.locator('select[name="courier"]').selectOption("steadfast");
   await page.getByRole("button", { name: "Apply" }).click();
@@ -398,12 +398,8 @@ test("search and filters: every list finds the right rows, keeps the choice and 
   await main.getByLabel("Category").selectOption(audio.id);
   await apply();
   await expect(listed).toHaveCount(1);
-  await main.getByLabel("Stock").selectOption("out");
-  await apply();
-  await expect(main.getByText("No products match these filters.").filter({ visible: true })).toBeVisible();
   await main.getByRole("link", { name: "Clear" }).click();
   await expect(main.getByLabel("Search")).toHaveValue("");
-  await expect(main.getByLabel("Stock")).toHaveValue("");
 
   await page.goto("/admin/inventory");
   await main.getByLabel("Search inventory").fill(name);

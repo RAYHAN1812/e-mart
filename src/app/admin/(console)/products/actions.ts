@@ -2,8 +2,9 @@
 import { refreshShop } from "@/lib/cache/refresh-shop";
 import { cleanStyles } from "@/lib/catalog/text-style";
 import { productSchema, type PictureInput, type ProductInput } from "@/lib/admin/product-validation";
+import { moveSkus } from "@/lib/admin/sku";
 import { revalidatePath } from "next/cache";
-import { getProductForEdit, type EditableProduct } from "@/lib/admin/catalog";
+import { getNextSku, getProductForEdit, type EditableProduct } from "@/lib/admin/catalog";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
 import { noteProblem } from "@/lib/monitor";
@@ -41,7 +42,7 @@ export async function saveProduct(input: ProductInput): Promise<SaveState> {
   await requirePermission("products.write");
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-  const { unused_files = [], text_style, ...p } = parsed.data;
+  const { unused_files = [], text_style, auto_sku, ...p } = parsed.data;
   const db = await createSupabaseServerClient();
   let before: string[] = [];
   if (p.images) {
@@ -57,9 +58,15 @@ export async function saveProduct(input: ProductInput): Promise<SaveState> {
       return { error: "Nothing was saved: the pictures couldn't be checked. Try again in a minute." };
     }
   }
-  const { data, error } = await db.rpc("admin_save_product", {
-    p: { ...p, ...(text_style === undefined ? {} : { text_style: cleanStyles(text_style) }) },
-  });
+  const save = (variants: typeof p.variants) =>
+    db.rpc("admin_save_product", {
+      p: { ...p, variants, ...(text_style === undefined ? {} : { text_style: cleanStyles(text_style) }) },
+    });
+  let { data, error } = await save(p.variants);
+  // The suggested number was free when the form opened. A colleague may have used it since: take the next one.
+  for (let i = 0; i < 3 && !p.id && auto_sku && error?.message.includes("product_variants_sku_key"); i++) {
+    ({ data, error } = await save(moveSkus(p.variants, auto_sku, await getNextSku())));
+  }
   if (error) return { error: friendly(error.message) };
   const savedId = data as string;
   refreshShop(CATALOG_TAG);

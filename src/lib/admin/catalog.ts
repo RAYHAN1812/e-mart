@@ -1,6 +1,7 @@
 import { cleanStyles, type TextStyles } from "@/lib/catalog/text-style";
 import "server-only";
 import { z } from "zod";
+import { nextSku } from "@/lib/admin/sku";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const productStatuses = ["draft", "active", "archived"] as const;
@@ -10,7 +11,6 @@ const filters = z.object({
   q: z.string().trim().max(80).optional().catch(undefined),
   status: z.enum(productStatuses).optional().catch(undefined),
   category: z.string().uuid().optional().catch(undefined),
-  stock: z.enum(["low", "out"]).optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(1000).catch(1),
 });
 export type ProductFilters = z.infer<typeof filters>;
@@ -29,9 +29,9 @@ export type AdminProductRow = {
   variant_count: number;
   min_price: number | null;
   max_price: number | null;
-  available: number;
-  low_stock: boolean | null;
   image_path: string | null;
+  /** SKU of the default package. */
+  sku: string;
 };
 export const PRODUCTS_PER_PAGE = 30;
 
@@ -45,10 +45,33 @@ export async function listAdminProducts(f: ProductFilters) {
   if (f.q) q = q.ilike("name", `%${f.q.replace(/[%,()]/g, "")}%`);
   if (f.status) q = q.eq("status", f.status);
   if (f.category) q = q.eq("category_id", f.category);
-  if (f.stock === "low") q = q.eq("low_stock", true);
-  if (f.stock === "out") q = q.lte("available", 0);
   const { data, count } = await q.throwOnError();
-  return { rows: data as AdminProductRow[], total: count ?? 0 };
+  const rows = data as Omit<AdminProductRow, "sku">[];
+  const { data: skus } = rows.length
+    ? await db
+        .from("product_variants")
+        .select("product_id, sku")
+        .eq("is_default", true)
+        .in(
+          "product_id",
+          rows.map((r) => r.id),
+        )
+        .throwOnError()
+    : { data: [] };
+  const sku = new Map(skus.map((v) => [v.product_id as string, v.sku as string]));
+  return { rows: rows.map((r): AdminProductRow => ({ ...r, sku: sku.get(r.id) ?? "" })), total: count ?? 0 };
+}
+
+/** The SKU a new product gets unless staff write another one. Looks at the newest 1,000 packages, archived ones included. */
+export async function getNextSku(): Promise<string> {
+  const db = await createSupabaseServerClient();
+  const { data } = await db
+    .from("product_variants")
+    .select("sku")
+    .order("created_at", { ascending: false })
+    .limit(1000)
+    .throwOnError();
+  return nextSku(data.map((v) => v.sku as string));
 }
 
 export type Option = { id: string; name: string; depth?: number };
@@ -93,8 +116,6 @@ export type EditableVariant = {
   is_active: boolean;
   low_stock_threshold: number;
   track_inventory: boolean;
-  on_hand?: number;
-  reserved?: number;
   initial_stock?: number;
 };
 export type EditableProduct = {
@@ -138,7 +159,7 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
     .from("products")
     .select(
       `id, name, slug, category_id, brand_id, short_description, description, status, is_featured, package_select, text_style, status_line, estimated_delivery_line, warranty, delivery_note, extra_delivery_fee, delivery_fee_inside, delivery_fee_outside, free_delivery_min_qty, seo_title, seo_description,
-      variants:product_variants(id, sku, title, options, price, compare_at_price, is_default, is_active, position, inventory:inventory_levels(on_hand, reserved, low_stock_threshold, track_inventory)),
+      variants:product_variants(id, sku, title, options, price, compare_at_price, is_default, is_active, position, inventory:inventory_levels(low_stock_threshold, track_inventory)),
       images:product_images(id, storage_path, alt, caption, description, width, height, position), specs:product_specs(group_name, label, value, position)`,
     )
     .eq("id", id)
@@ -147,7 +168,7 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
   if (!data) return null;
   type V = Omit<EditableVariant, "cost_price" | "low_stock_threshold" | "track_inventory"> & {
     position: number;
-    inventory: { on_hand: number; reserved: number; low_stock_threshold: number; track_inventory: boolean } | null;
+    inventory: { low_stock_threshold: number; track_inventory: boolean } | null;
   };
   const variants = (data.variants as unknown as V[]).filter((v) => v.is_active).sort((a, b) => a.position - b.position);
   const { data: costs } = await db.rpc("variant_costs", { p_variant_ids: variants.map((v) => v.id) }).throwOnError();
@@ -170,8 +191,6 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
     variants: variants.map(({ inventory, position: _p, ...v }) => ({
       ...v,
       cost_price: cost.get(v.id!) ?? null,
-      on_hand: inventory?.on_hand ?? 0,
-      reserved: inventory?.reserved ?? 0,
       low_stock_threshold: inventory?.low_stock_threshold ?? 5,
       track_inventory: inventory?.track_inventory ?? true,
     })),

@@ -246,8 +246,11 @@ test("staff review: details, comment, recheck, one approval, reject and delete",
   expect(after).toMatchObject({ status: "approved", order_id: orders[0].id });
   const audit = await one("select count(*)::int as n from audit_logs where record_id = $1::text", [d.id]);
   expect(audit.n).toBeGreaterThan(0);
+  // The order page is about the order only: the check stays with the submission it belongs to.
   await page.goto(`/admin/orders/${orders[0].number}`);
-  await expect(page.getByRole("main")).toContainText("59%");
+  await expect(page.getByRole("heading", { name: "Customer information" })).toBeVisible();
+  for (const gone of ["59%", "Checkout verification", "Delivery risk", "Customer history", "Payment", "Timeline"])
+    await expect(page.getByRole("main")).not.toContainText(gone);
   const calls: { phone: string | null; method: string }[] = await (
     await request.get("http://localhost:4010/calls")
   ).json();

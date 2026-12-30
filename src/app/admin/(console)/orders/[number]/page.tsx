@@ -1,8 +1,3 @@
-import { RiskCheck } from "./risk-check";
-import { VerificationSummary } from "@/components/admin/verification-summary";
-import type { Verification } from "@/lib/checkout/verification";
-import { PhoneHistoryCard } from "@/components/admin/phone-history-card";
-import { getPhoneHistory } from "@/lib/admin/phone-history";
 import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -12,30 +7,18 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertTriangle, Phone } from "lucide-react";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
-import { getAdminOrder, paymentLabel, paymentStatusLabel, shipmentStatusLabel } from "@/lib/admin/orders";
-import { can, canViewRisk } from "@/lib/auth/permissions";
+import { getAdminOrder, shipmentStatusLabel } from "@/lib/admin/orders";
+import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { areaLabel, districtLabel } from "@/lib/bd-locations";
 import { bnDateTime, bnNum, countOf } from "@/lib/bn";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
-import { nextStatuses, orderStatusLabel, type OrderStatus } from "@/lib/order-status";
+import { nextStatuses, type OrderStatus } from "@/lib/order-status";
 import { pathaoConfigured, pathaoMissing } from "@/lib/couriers/pathao";
 import { steadfastConfigured } from "@/lib/couriers/steadfast";
-import { OrderRefunds } from "../../refunds/order-refunds";
-import { staffNames } from "@/lib/admin/staff-names";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { HISTORY_PREFIX } from "@/lib/order-history";
-import { OrderMessages } from "./order-messages";
-import {
-  CourierBooking,
-  EditOrder,
-  NoteForm,
-  OrderComments,
-  RefreshShipment,
-  StatusActions,
-  type Comment,
-} from "./order-actions";
+import { CourierBooking, EditOrder, RefreshShipment, StatusActions } from "./order-actions";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -76,31 +59,8 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
   const o = await getAdminOrder(number);
   if (!o) notFound();
   const status = o.status as OrderStatus;
-  const phoneHistory = await getPhoneHistory(o.phone);
   const canWrite = can(ctx, "orders.write");
   const items = o.items as Item[];
-  const history = [
-    ...(o.history as {
-      id: number;
-      from_status: OrderStatus | null;
-      to_status: OrderStatus;
-      note: string | null;
-      created_at: string;
-    }[]),
-  ].sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const rawNotes = [...(o.notes as { id: string; body: string; created_at: string; author_id: string | null }[])].sort(
-    (a, b) => a.created_at.localeCompare(b.created_at),
-  );
-  const names = await staffNames(rawNotes.map((n) => n.author_id));
-  const comments: Comment[] = rawNotes.map((n) => ({
-    id: n.id,
-    body: n.body.startsWith(HISTORY_PREFIX) ? n.body.slice(HISTORY_PREFIX.length) : n.body,
-    created_at: n.created_at,
-    author: n.author_id ? (names.get(n.author_id) ?? "Admin") : "System",
-    mine: n.author_id === ctx.userId,
-    system: n.body.startsWith(HISTORY_PREFIX),
-  }));
-  const commentTimes = Object.fromEntries(rawNotes.map((n) => [n.id, when(n.created_at)]));
   // Variants of each ordered product, for swapping a package or variant on an order line.
   const productIds = [
     ...new Set(o.items.map((i: { product_id: string | null }) => i.product_id).filter(Boolean)),
@@ -115,18 +75,6 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
         .order("position")
     : { data: [], error: null };
   if (variantRowsError) throw new Error("Couldn't load the product variants for this order.");
-  // Result of the automatic checkout check, when there was one. Absent before the migration is applied.
-  // Fraud and risk details are for staff who can act on orders (see canViewRisk); others never receive them.
-  const showRisk = canViewRisk(ctx);
-  const { data: verificationRow } = showRisk
-    ? await (
-        await createSupabaseServerClient()
-      )
-        .from("order_verifications")
-        .select("verification")
-        .eq("order_id", o.id)
-        .maybeSingle<{ verification: Verification }>()
-    : { data: null };
   const customer = o.customer as {
     id: string;
     full_name: string;
@@ -166,7 +114,8 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
         </div>
       </div>
 
-      {/* One column at every width: the customer, then their address straight below, then the rest of the order. */}
+      {/* One column at every width: the customer with their address, then the items and the shipment. Payment, risk checks,
+          refunds (../../refunds/order-refunds.tsx), notes and history are stored but not shown (owner's request, Dec 2026). */}
       <div className="min-w-0 space-y-5">
         <section className="rounded-lg border bg-card p-4">
           <h2 className="mb-3 text-sm font-medium">Next step</h2>
@@ -178,8 +127,6 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             </p>
           )}
         </section>
-
-        <OrderMessages ctx={ctx} order={o} />
 
         <section className="rounded-lg border bg-card p-4 text-sm">
           <h2 className="mb-2 font-medium">Customer information</h2>
@@ -213,10 +160,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
               delivered. Call to confirm.
             </p>
           ) : null}
-        </section>
-
-        <section className="rounded-lg border bg-card p-4 text-sm">
-          <h2 className="mb-2 font-medium">Delivery address</h2>
+          <h3 className="mt-4 mb-1 font-medium">Delivery address</h3>
           <p>{o.address_line}</p>
           <p>
             {o.area ? `${areaLabel(o.district, o.area)}, ` : ""}
@@ -229,46 +173,45 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
           {o.customer_note ? (
             <p className="mt-3 rounded-md bg-accent/15 p-2.5">Customer note: {o.customer_note}</p>
           ) : null}
+          {can(ctx, "orders.write") ? (
+            <EditOrder
+              orderId={o.id}
+              number={o.number}
+              values={{
+                customer_name: o.customer_name,
+                phone: o.phone,
+                email: o.email ?? "",
+                address_line: o.address_line,
+                customer_note: o.customer_note ?? "",
+              }}
+              deliveryFee={Number(o.delivery_fee)}
+              discount={Number(o.discount_total)}
+              taxAdded={o.tax_included ? 0 : Number(o.tax_total)}
+              lines={o.items.map(
+                (i: {
+                  id: string;
+                  product_id: string | null;
+                  product_name: string;
+                  variant_id?: string | null;
+                  unit_price: number;
+                  line_total: number;
+                  quantity: number;
+                  variant_title: string;
+                }) => ({
+                  id: i.id,
+                  name: i.product_name,
+                  variant_id: String(i.variant_id ?? ""),
+                  quantity: i.quantity,
+                  unit_price: Number(i.unit_price),
+                  line_total: Number(i.line_total),
+                  variants: (variantRows ?? [])
+                    .filter((v) => v.product_id === i.product_id && (v.is_active || v.id === i.variant_id))
+                    .map((v) => ({ id: v.id as string, title: v.title as string })),
+                }),
+              )}
+            />
+          ) : null}
         </section>
-
-        {can(ctx, "orders.write") ? (
-          <EditOrder
-            orderId={o.id}
-            number={o.number}
-            values={{
-              customer_name: o.customer_name,
-              phone: o.phone,
-              email: o.email ?? "",
-              address_line: o.address_line,
-              customer_note: o.customer_note ?? "",
-            }}
-            deliveryFee={Number(o.delivery_fee)}
-            discount={Number(o.discount_total)}
-            taxAdded={o.tax_included ? 0 : Number(o.tax_total)}
-            lines={o.items.map(
-              (i: {
-                id: string;
-                product_id: string | null;
-                product_name: string;
-                variant_id?: string | null;
-                unit_price: number;
-                line_total: number;
-                quantity: number;
-                variant_title: string;
-              }) => ({
-                id: i.id,
-                name: i.product_name,
-                variant_id: String(i.variant_id ?? ""),
-                quantity: i.quantity,
-                unit_price: Number(i.unit_price),
-                line_total: Number(i.line_total),
-                variants: (variantRows ?? [])
-                  .filter((v) => v.product_id === i.product_id && (v.is_active || v.id === i.variant_id))
-                  .map((v) => ({ id: v.id as string, title: v.title as string })),
-              }),
-            )}
-          />
-        ) : null}
 
         <section className="rounded-lg border bg-card">
           <h2 className="p-4 pb-2 text-sm font-medium">Items</h2>
@@ -387,7 +330,7 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
                   <p className="text-muted-foreground">Not booked yet. Confirm the order to book a courier.</p>
                 ) : null}
                 <Link
-                  href={`/admin/suppliers?tab=couriers&q=${encodeURIComponent(o.number)}`}
+                  href={`/admin/couriers?q=${encodeURIComponent(o.number)}`}
                   className="inline-block text-xs text-primary hover:underline"
                 >
                   View in Courier Management →
@@ -396,94 +339,6 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             );
           })()}
         </section>
-
-        <section className="rounded-lg border bg-card p-4 text-sm">
-          <h2 className="mb-2 font-medium">Payment</h2>
-          <p>
-            {paymentLabel[o.payment_method] ?? o.payment_method},{" "}
-            <span>{paymentStatusLabel[o.payment_status] ?? o.payment_status}</span>
-          </p>
-          {(
-            o.payments as {
-              id: string;
-              provider: string;
-              amount: number;
-              status: string;
-              provider_payment_id: string | null;
-            }[]
-          ).map((p) => (
-            <p key={p.id} className="mt-1 text-muted-foreground">
-              {paymentLabel[p.provider] ?? p.provider}: {formatBDT(p.amount)},{" "}
-              {paymentStatusLabel[p.status] ?? p.status}
-              {p.provider_payment_id ? `, ref ${p.provider_payment_id}` : ""}
-            </p>
-          ))}
-        </section>
-
-        <OrderRefunds ctx={ctx} orderId={o.id} total={o.grand_total} />
-
-        <section className="rounded-lg border bg-card p-4">
-          <h2 className="mb-3 text-sm font-medium">Order comments (internal, customers never see these)</h2>
-          <NoteForm orderId={o.id} number={o.number} />
-          <OrderComments number={o.number} comments={comments} when={commentTimes} />
-        </section>
-
-        {showRisk ? (
-          <>
-            <section className="rounded-lg border bg-card p-4">
-              <h2 className="mb-2 text-sm font-medium">Delivery risk</h2>
-              <RiskCheck phone={o.phone} />
-            </section>
-
-            <section className="rounded-lg border bg-card p-4">
-              <h2 className="mb-2 text-sm font-medium">Checkout verification</h2>
-              <VerificationSummary v={verificationRow?.verification ?? null} />
-            </section>
-          </>
-        ) : null}
-
-        <section className="rounded-lg border bg-card p-4">
-          <h2 className="mb-2 text-sm font-medium">Customer history (internal)</h2>
-          <PhoneHistoryCard h={phoneHistory} />
-        </section>
-
-        <section className="rounded-lg border bg-card p-4">
-          <h2 className="mb-3 text-sm font-medium">Timeline</h2>
-          <ol className="space-y-3 text-sm">
-            {history.map((h) => (
-              <li key={h.id} className="flex gap-3">
-                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-                <div>
-                  <p>
-                    {h.from_status
-                      ? `${orderStatusLabel[h.from_status]} to ${orderStatusLabel[h.to_status]}`
-                      : `Placed as ${orderStatusLabel[h.to_status].toLowerCase()}`}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {when(h.created_at)}
-                    {h.note ? `. ${h.note}` : ""}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        {Object.keys(o.attribution ?? {}).length ? (
-          <section className="rounded-lg border bg-card p-4 text-sm">
-            <h2 className="mb-2 font-medium">Source</h2>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-              {Object.entries(o.attribution as Record<string, string>)
-                .filter(([k]) => !k.startsWith("_"))
-                .map(([k, v]) => (
-                  <div key={k} className="contents">
-                    <dt className="text-muted-foreground">{k}</dt>
-                    <dd className="truncate">{String(v)}</dd>
-                  </div>
-                ))}
-            </dl>
-          </section>
-        ) : null}
       </div>
     </div>
   );
