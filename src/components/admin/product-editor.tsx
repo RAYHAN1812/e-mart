@@ -1,24 +1,12 @@
 "use client";
 import { CardDelete } from "@/components/admin/card-delete";
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  ChevronRight,
-  EyeOff,
-  Layers,
-  Package,
-  Plus,
-  Tag,
-  Trash2,
-  Truck,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, EyeOff, Package, Plus, Tag, Trash2, Truck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { saveProduct, type ProductInput } from "@/app/admin/(console)/products/actions";
 import { Button } from "@/components/ui/button";
 import type { EditableProduct, Option } from "@/lib/admin/catalog";
-import { detectPricingMode, parseTakaToPaisa, productSchema, type PricingMode } from "@/lib/admin/product-validation";
+import { parseTakaToPaisa, productSchema, type PricingMode } from "@/lib/admin/product-validation";
 import {
   buttonStyleCss,
   cleanStyles,
@@ -31,6 +19,7 @@ import {
   type TextStyle,
   type TextStyles,
 } from "@/lib/catalog/text-style";
+import { packSku } from "@/lib/admin/sku";
 import { formatBDT } from "@/lib/money";
 import { publicEnv } from "@/lib/env";
 import { tryAction } from "@/lib/try-action";
@@ -55,11 +44,9 @@ type VariantDraft = {
   compare: string;
   cost: string;
   is_default: boolean;
-  threshold: string;
+  /** Not on the form (owner's request, Dec 2026): sent back as stored. */
+  threshold: number;
   track: boolean;
-  on_hand?: number;
-  reserved?: number;
-  initial: string;
 };
 
 const takaStr = (p: number | null | undefined) => (p == null ? "" : String(p / 100));
@@ -123,17 +110,7 @@ function isStyleCustomized(st?: TextStyle): boolean {
   return Object.keys(st).length > 0;
 }
 
-function formatSkuBase(slug: string, fallback: string): string {
-  const base = (slug || fallback || "ITEM")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 24);
-  return base || "ITEM";
-}
-
-const modeOf = (product: EditableProduct | null): PricingMode =>
-  product ? detectPricingMode(product.package_select, product.variants) : "single";
+const modeOf = (product: EditableProduct | null): PricingMode => (product?.package_select ? "package" : "single");
 
 const chargesDelivery = (product: EditableProduct | null) =>
   !(
@@ -166,10 +143,10 @@ const textsOf = (product: EditableProduct | null) => ({
   seo_description: product?.seo_description ?? "",
 });
 
-const variantsOf = (product: EditableProduct | null): VariantDraft[] =>
+const variantsOf = (product: EditableProduct | null, newSku: string): VariantDraft[] =>
   (product?.variants.length ? product.variants : [null]).map((v) => ({
     id: v?.id,
-    sku: v?.sku ?? "",
+    sku: v?.sku ?? newSku,
     title: v?.title ?? "Default",
     options: v ? optionsStr(v.options) : "",
     qty: v?.options._qty ?? "",
@@ -180,26 +157,22 @@ const variantsOf = (product: EditableProduct | null): VariantDraft[] =>
     compare: takaStr(v?.compare_at_price),
     cost: takaStr(v?.cost_price),
     is_default: v?.is_default ?? true,
-    threshold: String(v?.low_stock_threshold ?? 5),
+    threshold: v?.low_stock_threshold ?? 5,
     track: v?.track_inventory ?? true,
-    on_hand: v?.on_hand,
-    reserved: v?.reserved,
-    initial: "",
   }));
 
 export function ProductEditor({
   product: loaded,
   created = false,
   categories,
-  brands,
-  canSetStock,
+  nextSku = "",
 }: {
   product: EditableProduct | null;
   /** The product was made a moment ago, on the page for new products. */
   created?: boolean;
   categories: Option[];
-  brands: Option[];
-  canSetStock: boolean;
+  /** The SKU a new product starts with. */
+  nextSku?: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -218,25 +191,28 @@ export function ProductEditor({
   const [deliveryEnabled, setDeliveryEnabled] = useState(() => chargesDelivery(loaded));
   const [openStyleKeys, setOpenStyleKeys] = useState<Record<string, boolean>>({ name: true });
   const [p, setP] = useState(() => textsOf(loaded));
-  const [variants, showVariants] = useState(() => variantsOf(loaded));
+  const [variants, showVariants] = useState(() => variantsOf(loaded, nextSku));
   const [pictures, showPictures] = useState(() => picturesOf(loaded));
   const [picturesChanged, setPicturesChanged] = useState(false);
   const [picturesBusy, setPicturesBusy] = useState(false);
   const uploaded = useRef<string[]>([]);
   const [specs, showSpecs] = useState(loaded?.specs ?? []);
 
-  const show = useCallback((from: EditableProduct | null) => {
-    setProduct(from);
-    setPricingMode(modeOf(from));
-    setDeliveryEnabled(chargesDelivery(from));
-    setP(textsOf(from));
-    showVariants(variantsOf(from));
-    showPictures(picturesOf(from));
-    showSpecs(from?.specs ?? []);
-    setPicturesChanged(false);
-    setDirty(false);
-    setError(null);
-  }, []);
+  const show = useCallback(
+    (from: EditableProduct | null) => {
+      setProduct(from);
+      setPricingMode(modeOf(from));
+      setDeliveryEnabled(chargesDelivery(from));
+      setP(textsOf(from));
+      showVariants(variantsOf(from, nextSku));
+      showPictures(picturesOf(from));
+      showSpecs(from?.specs ?? []);
+      setPicturesChanged(false);
+      setDirty(false);
+      setError(null);
+    },
+    [nextSku],
+  );
   // Back on this page, or after a refresh: what is stored now, unless there are changes that aren't saved yet.
   const [seen, setSeen] = useState(loaded);
   if (seen !== loaded) {
@@ -271,7 +247,7 @@ export function ProductEditor({
     showSpecs(next);
   };
 
-  const isPackageMode = pricingMode === "package" || pricingMode === "quantity";
+  const isPackageMode = pricingMode === "package";
 
   const set = <K extends keyof typeof p>(k: K, v: (typeof p)[K]) => {
     touch();
@@ -301,18 +277,13 @@ export function ProductEditor({
   const addVariantOrPackage = () => {
     setVariants((vs) => {
       const first = vs[0];
-      const taken = new Set(vs.map((v) => v.sku.toLowerCase()));
-      const baseSku = first?.sku ? first.sku.replace(/-\d+(?:PCS)?$/i, "") : formatSkuBase(p.slug, p.name);
-      let n = vs.length + 1;
-      let sku = `${baseSku}-${n}`;
-      while (taken.has(sku.toLowerCase())) {
-        n++;
-        sku = `${baseSku}-${n}`;
-      }
       return [
         ...vs,
         {
-          sku,
+          sku: packSku(
+            first?.sku || nextSku || "SKU",
+            vs.map((v) => v.sku),
+          ),
           title: "",
           options: pricingMode === "single" ? (first?.options ?? "") : "",
           qty: "",
@@ -323,9 +294,8 @@ export function ProductEditor({
           compare: isPackageMode ? "" : (first?.compare ?? ""),
           cost: first?.cost ?? "",
           is_default: false,
-          threshold: first?.threshold ?? "5",
+          threshold: first?.threshold ?? 5,
           track: first?.track ?? true,
-          initial: first?.initial ?? "",
         },
       ];
     });
@@ -379,16 +349,11 @@ export function ProductEditor({
           return setError(`${label}: package quantity must be a whole number between 1 and 1,000.`);
         }
       }
-      if (pricingMode === "quantity" && !rawQty) {
-        return setError(`${label}: enter a quantity for quantity-based pricing.`);
-      }
-
       const opts: Record<string, string> = {
         ...parseOptions(v.options),
-        ...(isPackageMode && pricingMode === "quantity" ? { _pricing_mode: "quantity" } : {}),
         ...(isPackageMode && rawQty ? { _qty: rawQty } : {}),
-        ...(isPackageMode && v.note.trim() ? { _note: v.note.trim() } : {}),
-        ...(isPackageMode && v.badge.trim() ? { _badge: v.badge.trim() } : {}),
+        ...(v.note.trim() ? { _note: v.note.trim() } : {}),
+        ...(v.badge.trim() ? { _badge: v.badge.trim() } : {}),
         ...(v.free ? { _free_delivery: "1" } : {}),
       };
 
@@ -402,9 +367,8 @@ export function ProductEditor({
         cost_price: cost,
         is_default: v.is_default,
         is_active: true,
-        low_stock_threshold: Number(v.threshold) || 0,
+        low_stock_threshold: v.threshold,
         track_inventory: v.track,
-        initial_stock: !v.id && v.initial ? Number(v.initial) : undefined,
       });
     }
 
@@ -454,6 +418,7 @@ export function ProductEditor({
       seo_title: p.seo_title,
       seo_description: p.seo_description,
       variants: parsedVariants,
+      auto_sku: !product && nextSku && variants[0]?.sku === nextSku ? nextSku : undefined,
       images: picturesChanged || !product ? pictures.map(pictureInput) : undefined,
       removed_images: product?.images.map((i) => i.id).filter((id) => !pictures.some((x) => x.id === id)),
       unused_files: uploaded.current.filter((path) => !pictures.some((x) => x.storage_path === path)),
@@ -495,21 +460,7 @@ export function ProductEditor({
       desc: "Custom bundles with title, note, badge & per-package free delivery.",
       icon: <Package className="size-4" aria-hidden="true" />,
     },
-    {
-      id: "quantity",
-      title: "Quantity-based",
-      desc: "Tiered pricing by quantity (e.g. 1 pc, 2 pcs, 3 pcs) with per-unit savings.",
-      icon: <Layers className="size-4" aria-hidden="true" />,
-    },
   ];
-
-  // Baseline per-unit price (from tier 1) to display live savings in quantity mode
-  const firstTierPrice = parseTakaToPaisa(variants[0]?.price ?? "");
-  const firstTierQty = Number(variants[0]?.qty) || 1;
-  const baselinePerUnit =
-    firstTierPrice && Number.isFinite(firstTierPrice) && firstTierPrice > 0 && firstTierQty >= 1
-      ? firstTierPrice / firstTierQty
-      : null;
 
   return (
     <form
@@ -549,19 +500,6 @@ export function ProductEditor({
             />
           </Labeled>
           <Labeled
-            label="Short description"
-            hint={`${p.short_description.length}/500 characters. Used in search previews and fallback text.`}
-          >
-            <textarea
-              className={cn(field, "h-auto py-2 font-sans")}
-              rows={2}
-              maxLength={500}
-              value={p.short_description}
-              onChange={(e) => set("short_description", e.target.value)}
-              placeholder="সংক্ষিপ্ত পরিচিতি লিখুন…"
-            />
-          </Labeled>
-          <Labeled
             label="Full description (পণ্যের বিস্তারিত)"
             hint="Shown in the পণ্যের বিস্তারিত tab. Write one point per line — each line gets a green ✅ automatically."
           >
@@ -594,12 +532,12 @@ export function ProductEditor({
           />
         </Section>
 
-        {/* 3. Pricing, Packages & Quantity Tiers */}
+        {/* 3. Pricing & packages */}
         <Section
           title="Pricing & packages"
           hint="Choose how this product is sold. Prices are in Taka (৳) and validated before saving."
         >
-          <div className="grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label="Product pricing type">
+          <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Product pricing type">
             {modeCards.map((m) => {
               const active = pricingMode === m.id;
               return (
@@ -624,14 +562,6 @@ export function ProductEditor({
             })}
           </div>
 
-          {pricingMode === "quantity" ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed bg-secondary/40 p-3 text-xs">
-              <span className="text-muted-foreground">
-                Each tier represents a bundle quantity (e.g. 1 pc, 2 pcs, 3 pcs). Duplicate quantities are blocked.
-              </span>
-            </div>
-          ) : null}
-
           <div className="space-y-3">
             {variants.map((v, i) => {
               const parsedPrice = parseTakaToPaisa(v.price);
@@ -648,11 +578,6 @@ export function ProductEditor({
                 isPackageMode &&
                 v.qty.trim() !== "" &&
                 (!Number.isInteger(parsedQty) || parsedQty < 1 || parsedQty > 1000);
-              const dupQty =
-                pricingMode === "quantity" &&
-                v.qty.trim() !== "" &&
-                variants.some((other, j) => j !== i && other.qty.trim() === v.qty.trim());
-
               const validPrice = parsedPrice !== null && Number.isFinite(parsedPrice) && parsedPrice > 0;
               const perUnit =
                 validPrice && isPackageMode && Number.isInteger(parsedQty) && parsedQty > 1
@@ -662,28 +587,19 @@ export function ProductEditor({
                 validPrice && parsedCompare !== null && Number.isFinite(parsedCompare) && parsedCompare > parsedPrice
                   ? Math.round(((parsedCompare - parsedPrice) / parsedCompare) * 100)
                   : 0;
-              const vsBasePct =
-                pricingMode === "quantity" && baselinePerUnit && perUnit && i > 0 && perUnit < baselinePerUnit
-                  ? Math.round(((baselinePerUnit - perUnit) / baselinePerUnit) * 100)
-                  : 0;
-
               return (
                 <fieldset
                   key={v.id ?? `new-${i}`}
                   className={cn(
                     "rounded-lg border p-3.5 transition-colors sm:p-4",
-                    priceInvalid || compareInvalid || qtyInvalid || dupQty
+                    priceInvalid || compareInvalid || qtyInvalid
                       ? "border-destructive/60 bg-destructive/5"
                       : "bg-background/60",
                   )}
                 >
                   <legend className="flex items-center gap-2 px-1 text-xs font-semibold text-foreground">
                     <span>
-                      {isPackageMode
-                        ? pricingMode === "quantity"
-                          ? `Tier ${i + 1}`
-                          : `Package ${i + 1}`
-                        : `Variant ${i + 1}`}
+                      {isPackageMode ? `Package ${i + 1}` : `Variant ${i + 1}`}
                       {v.id ? "" : " (new)"}
                     </span>
                     {v.free ? (
@@ -722,22 +638,17 @@ export function ProductEditor({
                             value={v.title}
                             maxLength={80}
                             onChange={(e) => setVariant(i, { title: e.target.value })}
-                            placeholder={pricingMode === "quantity" ? "২ পিস কম্বো" : "ফ্যামিলি প্যাক"}
+                            placeholder="ফ্যামিলি প্যাক"
                             required
                           />
                         </Labeled>
-                        <Labeled
-                          label={pricingMode === "quantity" ? "Quantity (pcs) *" : "Package quantity (pcs)"}
-                          hint={dupQty ? "Duplicate quantity!" : "Whole number 1–1000."}
-                          className="sm:col-span-3"
-                        >
+                        <Labeled label="Package quantity (pcs)" hint="Whole number 1–1000." className="sm:col-span-3">
                           <input
-                            className={cn(field, (qtyInvalid || dupQty) && "border-destructive")}
+                            className={cn(field, qtyInvalid && "border-destructive")}
                             inputMode="numeric"
                             value={v.qty}
                             onChange={(e) => setVariant(i, { qty: e.target.value.replace(/\D/g, "") })}
                             placeholder="1"
-                            required={pricingMode === "quantity"}
                           />
                         </Labeled>
                         <Labeled label="SKU *" className="sm:col-span-3">
@@ -820,62 +731,46 @@ export function ProductEditor({
                         placeholder="Optional"
                       />
                     </Labeled>
-                    <Labeled label="Low stock alert at" className="sm:col-span-3">
+                    <Labeled
+                      label={isPackageMode ? "Additional package information" : "Additional information"}
+                      hint={`Optional. Shown under the ${isPackageMode ? "package title" : "price"} on the product page.`}
+                      className="sm:col-span-7"
+                    >
                       <input
-                        className={cn(field, "tabular")}
-                        inputMode="numeric"
-                        value={v.threshold}
-                        onChange={(e) => setVariant(i, { threshold: e.target.value.replace(/\D/g, "") })}
+                        className={cn(field, "font-sans")}
+                        value={v.note}
+                        maxLength={160}
+                        onChange={(e) => setVariant(i, { note: e.target.value })}
+                        placeholder="যেমন: ছোট পরিবারের জন্য সেরা বা ফ্রি গিফটসহ"
                       />
                     </Labeled>
-
+                    <Labeled label="Highlight badge" hint="Optional pill label." className="sm:col-span-5">
+                      <input
+                        className={cn(field, "font-sans")}
+                        value={v.badge}
+                        maxLength={40}
+                        onChange={(e) => setVariant(i, { badge: e.target.value })}
+                        placeholder="Best Seller / Popular"
+                      />
+                    </Labeled>
                     {isPackageMode ? (
-                      <>
-                        <Labeled
-                          label="Additional package information"
-                          hint="Shown under the package title on the product page."
-                          className="sm:col-span-7"
-                        >
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-secondary/50 px-3 py-2 text-xs sm:col-span-12">
+                        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
                           <input
-                            className={cn(field, "font-sans")}
-                            value={v.note}
-                            maxLength={160}
-                            onChange={(e) => setVariant(i, { note: e.target.value })}
-                            placeholder="যেমন: ছোট পরিবারের জন্য সেরা বা ফ্রি গিফটসহ"
+                            type="checkbox"
+                            className="size-4 accent-primary"
+                            checked={v.free}
+                            onChange={(e) => setVariant(i, { free: e.target.checked })}
                           />
-                        </Labeled>
-                        <Labeled label="Highlight badge" hint="Optional pill label." className="sm:col-span-5">
-                          <input
-                            className={cn(field, "font-sans")}
-                            value={v.badge}
-                            maxLength={40}
-                            onChange={(e) => setVariant(i, { badge: e.target.value })}
-                            placeholder="Best Seller / Popular"
-                          />
-                        </Labeled>
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-secondary/50 px-3 py-2 text-xs sm:col-span-12">
-                          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                            <input
-                              type="checkbox"
-                              className="size-4 accent-primary"
-                              checked={v.free}
-                              onChange={(e) => setVariant(i, { free: e.target.checked })}
-                            />
-                            Free delivery for this package
-                          </label>
-                          <div className="tabular flex flex-wrap items-center gap-2 font-medium">
-                            {perUnit ? <span className="text-foreground">{formatBDT(perUnit)}/পিস</span> : null}
-                            {discountPct > 0 ? (
-                              <span className="rounded bg-sale/10 px-1.5 py-0.5 text-sale">{discountPct}% off</span>
-                            ) : null}
-                            {vsBasePct > 0 ? (
-                              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-900">
-                                Save {vsBasePct}% vs 1 pc
-                              </span>
-                            ) : null}
-                          </div>
+                          Free delivery for this package
+                        </label>
+                        <div className="tabular flex flex-wrap items-center gap-2 font-medium">
+                          {perUnit ? <span className="text-foreground">{formatBDT(perUnit)}/পিস</span> : null}
+                          {discountPct > 0 ? (
+                            <span className="rounded bg-sale/10 px-1.5 py-0.5 text-sale">{discountPct}% off</span>
+                          ) : null}
                         </div>
-                      </>
+                      </div>
                     ) : null}
                   </div>
 
@@ -889,14 +784,6 @@ export function ProductEditor({
                       />
                       Default
                     </label>
-                    <label className="flex cursor-pointer items-center gap-1.5">
-                      <input
-                        type="checkbox"
-                        checked={v.track}
-                        onChange={(e) => setVariant(i, { track: e.target.checked })}
-                      />
-                      Track stock
-                    </label>
                     {isPackageMode ? null : (
                       <label className="flex cursor-pointer items-center gap-1.5">
                         <input
@@ -907,23 +794,6 @@ export function ProductEditor({
                         Free delivery
                       </label>
                     )}
-                    {v.id ? (
-                      <span className="text-muted-foreground">
-                        In stock: {v.on_hand ?? 0}
-                        {v.reserved ? `, ${v.reserved} reserved` : ""}. Change in Inventory.
-                      </span>
-                    ) : canSetStock ? (
-                      <label className="flex items-center gap-1.5">
-                        Opening stock
-                        <input
-                          className={cn(field, "h-8 w-20")}
-                          inputMode="numeric"
-                          value={v.initial}
-                          onChange={(e) => setVariant(i, { initial: e.target.value.replace(/\D/g, "") })}
-                        />
-                      </label>
-                    ) : null}
-
                     <div className="ml-auto flex items-center gap-1">
                       {variants.length > 1 ? (
                         <>
@@ -957,8 +827,7 @@ export function ProductEditor({
           </div>
 
           <Button type="button" variant="outline" size="sm" onClick={addVariantOrPackage}>
-            <Plus />{" "}
-            {isPackageMode ? (pricingMode === "quantity" ? "Add quantity tier" : "Add package") : "Add variant"}
+            <Plus /> {isPackageMode ? "Add package" : "Add variant"}
           </Button>
         </Section>
 
@@ -1324,16 +1193,6 @@ export function ProductEditor({
                   <option key={c.id} value={c.id}>
                     {"\u00a0\u00a0".repeat(c.depth ?? 0)}
                     {c.name}
-                  </option>
-                ))}
-              </select>
-            </Labeled>
-            <Labeled label="Brand">
-              <select className={field} value={p.brand_id ?? ""} onChange={(e) => set("brand_id", e.target.value)}>
-                <option value="">No brand</option>
-                {brands.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
                   </option>
                 ))}
               </select>

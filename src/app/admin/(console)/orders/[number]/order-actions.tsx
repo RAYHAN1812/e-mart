@@ -1,23 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { ActionButton } from "@/components/admin/action-button";
 import { Answer } from "@/components/admin/action-form";
 import { useSend } from "@/components/admin/use-send";
 import { Button } from "@/components/ui/button";
 import { orderStatusLabel, type OrderStatus } from "@/lib/order-status";
 import { showToast } from "@/lib/stores/toast";
 import { tryAction } from "@/lib/try-action";
-import {
-  addOrderNote,
-  bookShipment,
-  changeOrderStatus,
-  deleteOrder,
-  deleteOrderComment,
-  editOrderComment,
-  refreshShipment,
-  saveOrderEdit,
-} from "../actions";
+import { bookShipment, changeOrderStatus, deleteOrder, refreshShipment, saveOrderEdit } from "../actions";
 
 const verb: Partial<Record<OrderStatus, string>> = {
   confirmed: "Confirm order",
@@ -161,34 +151,6 @@ function DeleteOrder({ orderId, number }: { orderId: string; number: string }) {
   );
 }
 
-export function NoteForm({ orderId, number }: { orderId: string; number: string }) {
-  const { state, pending, form } = useSend(addOrderNote, { empty: true });
-  return (
-    <form {...form} className="grid gap-2">
-      <input type="hidden" name="orderId" value={orderId} />
-      <input type="hidden" name="number" value={number} />
-      <label className="sr-only" htmlFor="note-body">
-        Internal note
-      </label>
-      <textarea
-        id="note-body"
-        name="body"
-        rows={2}
-        maxLength={4000}
-        required
-        placeholder="Add an internal note. Customers never see these."
-        className="rounded-md border border-input bg-background px-3 py-2 text-sm"
-      />
-      <div className="flex items-center gap-3">
-        <Button type="submit" size="sm" variant="outline" disabled={pending}>
-          Add note
-        </Button>
-        <Answer state={state} />
-      </div>
-    </form>
-  );
-}
-
 export function CourierBooking({
   orderId,
   number,
@@ -277,15 +239,15 @@ type EditProps = {
 export function EditOrder(props: EditProps) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="rounded-lg border bg-card p-4 text-sm">
+    <div className="mt-4 border-t pt-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-medium">Edit order</h2>
+        <h3 className="font-medium">Edit order</h3>
         <Button type="button" size="sm" variant="outline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? "Close" : "Edit"}
         </Button>
       </div>
       {open ? <EditForm {...props} /> : null}
-    </section>
+    </div>
   );
 }
 
@@ -458,82 +420,5 @@ function EditForm({ orderId, number, values, lines: initial, deliveryFee, discou
         </Button>
       )}
     </form>
-  );
-}
-
-export type Comment = { id: string; body: string; created_at: string; author: string; mine: boolean; system: boolean };
-
-export function OrderComments({
-  number,
-  comments,
-  when,
-}: {
-  number: string;
-  comments: Comment[];
-  when: Record<string, string>;
-}) {
-  const [editing, setEditing] = useState<string | null>(null);
-  const { state: editState, pending: editPending, form } = useSend(editOrderComment, { onOk: () => setEditing(null) });
-  return (
-    <>
-      {comments.length ? (
-        <ul className="mt-4 space-y-3 text-sm">
-          {comments.map((n) => (
-            <li key={n.id} className={n.system ? "rounded-md border bg-card p-3" : "rounded-md bg-secondary p-3"}>
-              {editing === n.id ? (
-                <form {...form} className="grid gap-2">
-                  <input type="hidden" name="id" value={n.id} />
-                  <input type="hidden" name="number" value={number} />
-                  <textarea
-                    name="body"
-                    rows={3}
-                    maxLength={4000}
-                    required
-                    defaultValue={n.body}
-                    aria-label="Edit comment"
-                    className="rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  />
-                  <div className="flex items-center gap-2">
-                    <Button type="submit" size="sm" disabled={editPending}>
-                      Save comment
-                    </Button>
-                    <Button type="button" size="sm" variant="outline" onClick={() => setEditing(null)}>
-                      Cancel
-                    </Button>
-                    <Answer state={editState} />
-                  </div>
-                </form>
-              ) : (
-                <>
-                  <p className="whitespace-pre-line">{n.body}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                    <span>
-                      {n.author} · {when[n.id]}
-                    </span>
-                    {n.mine && !n.system ? (
-                      <>
-                        <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(n.id)}>
-                          Edit
-                        </Button>
-                        <ActionButton
-                          action={deleteOrderComment}
-                          fields={{ id: n.id, number }}
-                          question="Delete this comment?"
-                          yes="Delete"
-                          variant="ghost"
-                          className="text-destructive"
-                        >
-                          Delete
-                        </ActionButton>
-                      </>
-                    ) : null}
-                  </div>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </>
   );
 }

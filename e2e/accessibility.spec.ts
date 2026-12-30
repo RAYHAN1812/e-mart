@@ -59,7 +59,6 @@ test.describe("no findings", () => {
       "/admin/landing-pages/new",
       "/admin/couriers",
       "/admin/import-export",
-      "/admin/reports",
       "/admin/settings?tab=appearance",
     ])
       await expectNoFindings(page, path);

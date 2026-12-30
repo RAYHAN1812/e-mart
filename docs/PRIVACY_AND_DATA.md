@@ -41,7 +41,7 @@ recently viewed list and unsent checkout (what was typed, `sm.form.v1`: forgotte
 
 - Give each person the smallest role that does the job. Support Agents don't see delivery-history answers.
 - The order list contains phone numbers and addresses. Only staff with both the orders and the reports right can download it,
-  and the audit log shows who did and when. The other downloads on the Reports page hold no personal details. Delete the file after use, don't put it on shared links, and never on GitHub.
+  and the audit log shows who did and when. Delete the file after use, don't put it on shared links, and never on GitHub.
 - Remove access the same day somebody leaves (Admin > Staff).
 
 ## When a customer asks

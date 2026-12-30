@@ -836,44 +836,6 @@ test("seo: title, share picture and Tag Manager are in the page the visitor gets
   await visitor.close();
 });
 
-test("notifications: the owner's text is checked, saved and used on the order page", async ({ page }) => {
-  const number = await placeTestOrder("01990888301");
-  await signIn(page);
-  await open(page, "notifications");
-  const form = formWith(page, "received.text");
-  const text = form.locator('[name="received.text"]');
-  const save = form.getByRole("button", { name: "Save messages" });
-  await text.fill("Dear {{name}}, order {{numbr}} is here.");
-  await expect(form.getByText("The shop has no detail called {{numbr}}.")).toBeVisible();
-  await save.click();
-  await expect(form.getByRole("alert")).toContainText("Order received: the shop has no detail called {{numbr}}.");
-  await text.fill("Dear {{name}}, we have order {{number}}.\nCode: {{tracking_code}}");
-  await expect(form.getByText("Dear রহিম উদ্দিন, we have order #10001.")).toBeVisible();
-  await form.locator('[name="cancelled.on"]').uncheck();
-  await save.click();
-  await expect(form.getByRole("status")).toContainText("Saved");
-  // Only what was changed is stored, so the other texts keep following the standard ones.
-  const saved = await setting("customer_messages");
-  expect(Object.keys(saved).filter((k) => "text" in saved[k])).toEqual(["received"]);
-  expect(saved.cancelled.on).toBe(false);
-  await page.reload();
-  await expect(text).toHaveValue(/we have order/);
-
-  // The line about a tracking code is left out: this order has no parcel yet.
-  await page.goto(`/admin/orders/${number}`);
-  await expect(page.getByText(`Dear E2E Buyer, we have order #${number}.`, { exact: true })).toBeVisible();
-  await query("update public.orders set status = 'cancelled' where number = $1", [number]);
-  await page.reload();
-  await expect(page.getByText(/“Cancelled” is turned off/)).toBeVisible();
-
-  await open(page, "notifications");
-  await form.getByRole("button", { name: "Use the standard text" }).first().click();
-  await expect(text).toHaveValue(/আমরা পেয়েছি/);
-  await save.click();
-  await expect(form.getByRole("status")).toContainText("Saved");
-  expect((await setting("customer_messages")).received).toEqual({ on: true });
-});
-
 test("status sections open, and never show a secret", async ({ page }) => {
   await signIn(page);
   for (const [tab, text] of [

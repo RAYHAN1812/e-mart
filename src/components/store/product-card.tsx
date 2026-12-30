@@ -121,7 +121,7 @@ export function ProductCard({
       <div className="flex flex-1 flex-col gap-1 pt-2.5">
         <div className={css ? "pc-head" : "contents"}>
           <h3
-            className={cn("t-title line-clamp-2 min-h-[2.5em]", css ? "pc-name" : "text-sm leading-snug")}
+            className={cn("t-title sm:line-clamp-2 sm:min-h-[2.5em]", css ? "pc-name" : "text-sm leading-snug")}
             style={css?.title}
           >
             <Link

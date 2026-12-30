@@ -164,7 +164,7 @@ export function SearchBox({
                   <span className="relative size-10 shrink-0 overflow-hidden rounded-md bg-surface">
                     {s.image ? <Image src={s.image} alt="" fill sizes="40px" className="object-cover" /> : null}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                  <span className="min-w-0 flex-1 max-sm:break-words sm:truncate">{s.name}</span>
                   <span className="tabular text-muted-foreground">{formatBDT(s.price)}</span>
                 </>
               ) : (

@@ -27,7 +27,7 @@ function drawer() {
 describe("MobileNavDrawer", () => {
   it("closes after every single sidebar link", () => {
     const { details, open } = drawer();
-    expect(links.length).toBeGreaterThan(20);
+    expect(links.length).toBeGreaterThan(12);
     for (const l of links) {
       open();
       fireEvent.click(screen.getByRole("link", { name: l.label }));

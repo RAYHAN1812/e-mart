@@ -3,8 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ProductEditor } from "@/components/admin/product-editor";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getBrandOptions, getCategoryOptions } from "@/lib/admin/catalog";
-import { can } from "@/lib/auth/permissions";
+import { getCategoryOptions, getNextSku } from "@/lib/admin/catalog";
 import { requirePermission } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "New product" };
@@ -26,9 +25,7 @@ export default function NewProductPage() {
 }
 
 async function Editor() {
-  const ctx = await requirePermission("products.write");
-  const [categories, brands] = await Promise.all([getCategoryOptions(), getBrandOptions()]);
-  return (
-    <ProductEditor product={null} categories={categories} brands={brands} canSetStock={can(ctx, "inventory.write")} />
-  );
+  await requirePermission("products.write");
+  const [categories, nextSku] = await Promise.all([getCategoryOptions(), getNextSku()]);
+  return <ProductEditor product={null} nextSku={nextSku} categories={categories} />;
 }

@@ -59,7 +59,7 @@ export function CartView({ emptyText = "আপনার কার্ট খা�
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 {q || err ? (
-                  <p className="line-clamp-2 font-medium">{q?.name ?? "এই পণ্যটি পাওয়া যাচ্ছে না"}</p>
+                  <p className="font-medium sm:line-clamp-2">{q?.name ?? "এই পণ্যটি পাওয়া যাচ্ছে না"}</p>
                 ) : (
                   // The name and price arrive a moment later: their lines are kept free so the buttons don't move.
                   <div className="space-y-1" aria-hidden="true">

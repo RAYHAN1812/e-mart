@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const PRICING_MODES = ["single", "package", "quantity"] as const;
+export const PRICING_MODES = ["single", "package"] as const;
 export type PricingMode = (typeof PRICING_MODES)[number];
 
 /** Pictures one product can have. The database has the same limit. */
@@ -19,17 +19,6 @@ export function parseTakaToPaisa(raw: string): number | null {
   const n = Number(s);
   if (!Number.isFinite(n)) return Number.NaN;
   return Math.round(n * 100);
-}
-
-/** Detects pricing mode from a loaded product's package_select flag and variants. */
-export function detectPricingMode(
-  packageSelect: boolean,
-  variants: { options: Record<string, string> }[],
-): PricingMode {
-  if (!packageSelect) return "single";
-  if (variants.some((v) => v.options._pricing_mode === "quantity")) return "quantity";
-  if (variants.length > 0 && variants.every((v) => v.options._qty && Number(v.options._qty) >= 1)) return "quantity";
-  return "package";
 }
 
 export const paisaSchema = z.number().int().min(0).max(MAX_PRICE_PAISA);
@@ -110,6 +99,8 @@ export const productSchema = z
     removed_images: z.array(z.string().uuid()).max(200).optional(),
     /** Files that were uploaded while editing but aren't used after all. */
     unused_files: z.array(z.string().max(500)).max(200).optional(),
+    /** The SKU the shop suggested for this new product, while staff kept it. Another free one is used if it is taken. */
+    auto_sku: z.string().max(64).optional(),
     specs: z.array(z.object({ group_name: text(60), label: text(80), value: text(300) })).max(100),
   })
   .superRefine((p, ctx) => {
@@ -121,8 +112,6 @@ export const productSchema = z
       ctx.addIssue({ code: "custom", message: "Each variant or package needs a unique SKU", path: ["variants"] });
     }
     const isPackage = Boolean(p.package_select);
-    const isQtyMode = isPackage && p.variants.some((v) => v.options._pricing_mode === "quantity");
-    const seenQtys = new Set<number>();
 
     p.variants.forEach((v, i) => {
       const label = isPackage ? `Package ${i + 1}` : `Variant ${i + 1}`;
@@ -150,22 +139,7 @@ export const productSchema = z
               message: `${label}: package quantity must be a whole number between 1 and 1,000`,
               path: ["variants", i, "options", "_qty"],
             });
-          } else if (isQtyMode) {
-            if (seenQtys.has(qty)) {
-              ctx.addIssue({
-                code: "custom",
-                message: `${label}: quantity ${qty} is already used by another tier`,
-                path: ["variants", i, "options", "_qty"],
-              });
-            }
-            seenQtys.add(qty);
           }
-        } else if (isQtyMode) {
-          ctx.addIssue({
-            code: "custom",
-            message: `${label}: enter a quantity for quantity-based pricing`,
-            path: ["variants", i, "options", "_qty"],
-          });
         }
       }
     });

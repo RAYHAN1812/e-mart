@@ -87,7 +87,7 @@ export function OrderSummary({
                 {src ? <Image src={src} alt="" fill sizes="80px" className="object-cover" /> : null}
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-                <p data-lp="co_product" className="line-clamp-2 font-semibold">
+                <p data-lp="co_product" className="font-semibold sm:line-clamp-2">
                   {l.name}
                 </p>
                 {l.variant_title && l.variant_title !== "Default" ? (

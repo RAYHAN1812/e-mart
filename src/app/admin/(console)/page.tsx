@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  AlertTriangle,
   Ban,
   Banknote,
   CalendarDays,
@@ -160,11 +159,6 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
           <p className="text-sm text-muted-foreground">How the shop is doing, at a glance</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {d.money ? (
-            <Link href="/admin/reports" className="text-sm font-medium text-primary hover:underline">
-              Full reports
-            </Link>
-          ) : null}
           <nav aria-label="Date range" className="flex gap-1 rounded-xl border bg-card p-1 text-sm shadow-xs">
             {RANGES.map((r) => (
               <Link
@@ -425,15 +419,6 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/admin">, "searchPara
             })}
           </ul>
           <div className="mt-4 space-y-2 text-sm">
-            {d.low_stock_count > 0 ? (
-              <Link
-                href="/admin/inventory?filter=low"
-                className="flex items-center gap-2 rounded-md bg-warning/10 px-3 py-2 text-warning"
-              >
-                <AlertTriangle className="size-4" aria-hidden="true" /> {countOf(d.low_stock_count, "product")} low on
-                stock
-              </Link>
-            ) : null}
             {d.reviews_pending > 0 ? (
               <Link href="/admin/reviews" className="flex items-center gap-2 rounded-md bg-secondary px-3 py-2">
                 <MessageSquareText className="size-4" aria-hidden="true" /> {countOf(d.reviews_pending, "review")}{" "}

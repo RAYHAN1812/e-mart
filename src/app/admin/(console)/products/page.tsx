@@ -2,7 +2,7 @@ import { DeleteProductButton } from "./delete-product-button";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { bnNum, countOf } from "@/lib/bn";
+import { countOf } from "@/lib/bn";
 import { Suspense } from "react";
 import { Plus } from "lucide-react";
 import { ClearLink } from "@/components/admin/clear-link";
@@ -100,22 +100,10 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
             ))}
           </select>
         </label>
-        <label className="grid gap-1">
-          <span className="text-xs text-muted-foreground">Stock</span>
-          <select
-            name="stock"
-            defaultValue={f.stock ?? ""}
-            className="h-9 rounded-md border border-input bg-background px-2"
-          >
-            <option value="">Any</option>
-            <option value="low">Low stock</option>
-            <option value="out">Out of stock</option>
-          </select>
-        </label>
         <button type="submit" className="h-9 rounded-md bg-primary px-4 text-primary-foreground">
           Apply
         </button>
-        <ClearLink href="/admin/products" show={!!(f.q || f.status || f.category || f.stock)} />
+        <ClearLink href="/admin/products" show={!!(f.q || f.status || f.category)} />
       </form>
       <ul className="divide-y rounded-lg border bg-card text-sm md:hidden">
         {rows.map((r) => (
@@ -131,9 +119,7 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   <Badge tone={tone[r.status]}>{productStatusLabel[r.status]}</Badge>
                   <span className="tabular text-foreground">{r.min_price == null ? "–" : formatBDT(r.min_price)}</span>
-                  <span className={r.available <= 0 ? "text-destructive" : r.low_stock ? "text-warning" : ""}>
-                    Inventory {bnNum(r.available)}
-                  </span>
+                  {r.sku ? <span className="tabular">{r.sku}</span> : null}
                 </span>
               </span>
             </Link>
@@ -158,11 +144,11 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
           <thead className="border-b text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-4 py-2.5 font-normal">Product</th>
+              <th className="px-4 py-2.5 font-normal">SKU</th>
               <th className="px-4 py-2.5 font-normal">Status</th>
               <th className="px-4 py-2.5 font-normal">Category</th>
               <th className="px-4 py-2.5 text-right font-normal">Price</th>
-              <th className="px-4 py-2.5 text-right font-normal">Available</th>
-              {canDelete ? <th className="px-4 py-2.5 font-normal">Delete</th> : null}
+              <th className="px-4 py-2.5 font-normal">{canDelete ? "Edit or delete" : "Open"}</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -177,12 +163,11 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
                     </span>
                     <span>
                       <span className="font-medium hover:underline">{r.name}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {r.brand_name ?? "No brand"}, {countOf(r.variant_count, "variant")}
-                      </span>
+                      <span className="block text-xs text-muted-foreground">{countOf(r.variant_count, "package")}</span>
                     </span>
                   </Link>
                 </td>
+                <td className="tabular px-4 py-2 whitespace-nowrap">{r.sku}</td>
                 <td className="px-4 py-2">
                   <Badge tone={tone[r.status]}>{productStatusLabel[r.status]}</Badge>
                 </td>
@@ -194,16 +179,14 @@ async function Products({ searchParams }: Pick<PageProps<"/admin/products">, "se
                       ? formatBDT(r.min_price)
                       : `${formatBDT(r.min_price)} to ${formatBDT(r.max_price!)}`}
                 </td>
-                <td
-                  className={`tabular px-4 py-2 text-right ${r.available <= 0 ? "text-destructive" : r.low_stock ? "text-warning" : ""}`}
-                >
-                  {r.available}
+                <td className="px-4 py-2">
+                  <div className="flex items-center gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/admin/products/${r.id}`}>{canDelete ? "Edit" : "View"}</Link>
+                    </Button>
+                    {canDelete ? <DeleteProductButton id={r.id} name={r.name} /> : null}
+                  </div>
                 </td>
-                {canDelete ? (
-                  <td className="px-4 py-2 align-top">
-                    <DeleteProductButton id={r.id} name={r.name} />
-                  </td>
-                ) : null}
               </tr>
             ))}
           </tbody>

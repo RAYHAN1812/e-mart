@@ -112,15 +112,22 @@ test("a saved grid look reaches /products only, on phone and desktop, and resets
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await columns(page)).toBe(2);
   expect(await px(page, sized)).toBe("15px");
-  // Name on the left, price on the right, starting on the same line, inside the card.
+  // The whole name, and the price on its own line below, inside the card.
   const card = page.locator("ul.pgl li:has(s)").first();
   const [name, price, box] = await Promise.all([
     card.locator(".pc-name").boundingBox(),
     card.locator(".pc-price").boundingBox(),
     card.boundingBox(),
   ]);
-  expect(price!.x).toBeGreaterThanOrEqual(name!.x + name!.width);
-  expect(Math.abs(price!.y - name!.y)).toBeLessThan(8);
+  expect(price!.y).toBeGreaterThanOrEqual(name!.y + name!.height);
+  const cut = await page
+    .locator("ul.pgl .pc-name")
+    .evaluateAll((all) =>
+      all
+        .filter((e) => getComputedStyle(e).overflowY !== "visible" || getComputedStyle(e).webkitLineClamp !== "none")
+        .map((e) => e.textContent),
+    );
+  expect(cut).toEqual([]);
   expect(price!.x + price!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   const [cat] = await query("select slug from categories where is_active limit 1");
@@ -278,7 +285,7 @@ test("every card setting is used on /products at each screen size, and Undo brin
     shape: 1.3,
     picture: { "object-fit": "cover", "padding-top": "7px" },
     discount: { "background-color": "rgb(119, 0, 119)", color: "rgb(238, 255, 255)" },
-    align: { "justify-content": phone ? expect.any(String) : "center", "column-gap": phone ? "0px" : "10px" },
+    align: { "justify-content": phone ? expect.any(String) : "center", "column-gap": phone ? "8px" : "10px" },
     original: {
       "font-size": phone ? "11px" : "17px",
       "font-weight": "500",
@@ -399,7 +406,7 @@ test("every card setting is used on /products at each screen size, and Undo brin
           if (!box.width) return [];
           const parts = [".pc-name", ".pc-price", ".t-btn"].map((s) => card.querySelector(s)).filter((e) => e !== null);
           const rects = parts.map((e) => e.getBoundingClientRect());
-          // A long name ends in "…" after two lines, which is wanted, so only its box counts.
+          // On a computer a long name ends in "…" after two lines, which is wanted, so only its box counts.
           const out = parts.filter(
             (e, i) => rects[i].right > box.right + 1 || (i > 0 && e.scrollWidth > e.clientWidth + 1),
           );

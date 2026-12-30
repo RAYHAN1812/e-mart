@@ -323,7 +323,7 @@ async function Collections({ title }: { title: string }) {
                       />
                     ) : null}
                   </span>
-                  <span className="mt-1 block truncate text-xs">{p.name}</span>
+                  <span className="mt-1 block text-xs max-sm:break-words sm:truncate">{p.name}</span>
                   <span className="block text-sm font-semibold">{formatBDT(p.price)}</span>
                 </Link>
               </li>

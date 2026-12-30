@@ -20,8 +20,6 @@ export const landingProductSchema = z
     images: picturesSchema.default([]),
     /** Files that were uploaded here but aren't used after all. */
     unused_files: z.array(z.string().max(500)).max(200).default([]),
-    track_stock: z.boolean().default(false),
-    stock: z.coerce.number().int().min(0).max(1_000_000).default(0),
     packages: z.array(packageSchema).min(1, "Add at least one package or price").max(8),
   })
   .superRefine((p, ctx) => {
@@ -38,6 +36,3 @@ export const landingProductSchema = z
   });
 
 export type LandingProductInput = z.infer<typeof landingProductSchema>;
-
-/** SKU for the nth package: stable, unique per product, and independent of the package label. */
-export const packageSku = (suffix: string, index: number) => `LP-${suffix}-${index + 1}`.toUpperCase().slice(0, 64);

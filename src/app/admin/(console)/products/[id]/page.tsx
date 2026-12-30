@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProductEditor } from "@/components/admin/product-editor";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getBrandOptions, getCategoryOptions, getProductForEdit } from "@/lib/admin/catalog";
+import { getCategoryOptions, getProductForEdit } from "@/lib/admin/catalog";
 import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 
@@ -28,11 +28,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/products/[id]"
   const ctx = await requirePermission("products.read");
   const [{ id }, { created }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [product, categories, brands] = await Promise.all([
-    getProductForEdit(id),
-    getCategoryOptions(),
-    getBrandOptions(),
-  ]);
+  const [product, categories] = await Promise.all([getProductForEdit(id), getCategoryOptions()]);
   if (!product) notFound();
   return (
     <>
@@ -51,13 +47,7 @@ async function Editor({ params, searchParams }: PageProps<"/admin/products/[id]"
         ) : null}
       </div>
       {can(ctx, "products.write") ? (
-        <ProductEditor
-          product={product}
-          created={created !== undefined}
-          categories={categories}
-          brands={brands}
-          canSetStock={can(ctx, "inventory.write")}
-        />
+        <ProductEditor product={product} created={created !== undefined} categories={categories} />
       ) : (
         <p className="text-sm text-muted-foreground">You can view products but not edit them.</p>
       )}

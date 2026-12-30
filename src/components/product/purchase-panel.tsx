@@ -290,6 +290,18 @@ export function PurchasePanel({
       {!packageSelect ? (
         <div className="order-3 min-w-0 space-y-4 lg:col-start-2 lg:row-start-2">
           {priceBlock ? <div className="t-amount max-lg:hidden">{priceBlock}</div> : null}
+          {variant?.options._badge || variant?.options._note ? (
+            <div className="space-y-1.5">
+              {variant.options._badge ? (
+                <span className="inline-block rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-accent-foreground">
+                  {variant.options._badge}
+                </span>
+              ) : null}
+              {variant.options._note ? (
+                <p className="text-sm leading-relaxed text-foreground/75">{variant.options._note}</p>
+              ) : null}
+            </div>
+          ) : null}
           {variant?.options._free_delivery === "1" ? (
             <p
               lang="bn"
@@ -480,7 +492,7 @@ export function PurchasePanel({
       >
         <div className={cn("mx-auto flex max-w-xl items-center gap-3", packageSelect && "pr-14")}>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-sans text-sm font-medium">{name}</p>
+            <p className="font-sans text-xs leading-tight font-medium break-words">{name}</p>
             <p className="tabular font-sans text-sm font-bold">
               {needsPackage ? "প্যাকেজ নির্বাচন করুন" : formatBDT(price)}
             </p>

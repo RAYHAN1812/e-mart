@@ -1,13 +1,9 @@
-import type { Brand } from "@/config/brand";
 import { can } from "@/lib/auth/permissions";
 import { SIGN_IN_LOG } from "@/lib/auth/sign-in-log";
-import { mergeBrand } from "@/lib/brand/get-brand";
 import { pathaoConfigured, pathaoMissing } from "@/lib/couriers/pathao";
 import { steadfastDiagnostics } from "@/lib/couriers/steadfast";
 import { currentTimeMs } from "@/lib/landing/layout";
 import { LIMITS } from "@/lib/limits";
-import { trackingUrl } from "@/lib/messages/server";
-import { MESSAGES_KEY, parseMessages } from "@/lib/messages/templates";
 import { versionsOf } from "@/lib/settings/versions";
 import { parseStoreStatus, STORE_STATUS_KEY } from "@/lib/store-status/status";
 import { countOf } from "@/lib/bn";
@@ -15,7 +11,6 @@ import { mediaUrl } from "@/lib/media";
 import { leftOverPictures, type LeftOver } from "@/lib/stored-media";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { MAX_IMAGE_BYTES } from "@/lib/uploads";
-import { CustomerMessagesForm } from "./customer-messages-form";
 import { StoreStatusForm } from "./forms";
 import { Badge, Card, dhaka, Facts, More, valueOf, type PanelProps } from "./panel-parts";
 import { QuickAction } from "./quick-action";
@@ -133,38 +128,16 @@ export async function CouriersPanel({ ctx }: PanelProps) {
         </p>
       </Card>
       <p>
-        <More href="/admin/suppliers?tab=couriers">Test a connection and manage couriers</More>
+        <More href="/admin/couriers">Test a connection and manage couriers</More>
       </p>
     </>
   );
 }
 
-export function NotificationsPanel({ rows, readOnly }: PanelProps) {
+export function NotificationsPanel() {
   const off = <Badge tone="neutral">Not available yet</Badge>;
-  const brand = mergeBrand(valueOf<Partial<Brand> | null>(rows, "brand", null));
   return (
     <>
-      <Card
-        title="Order messages to customers"
-        hint="Staff open these from the order page in WhatsApp or SMS on their own phone or computer, and press Send there. The shop doesn't send them by itself, and nothing is charged."
-      >
-        <CustomerMessagesForm
-          settings={parseMessages(valueOf(rows, MESSAGES_KEY, null))}
-          versions={versionsOf(rows, MESSAGES_KEY)}
-          readOnly={readOnly}
-          sample={{
-            name: "রহিম উদ্দিন",
-            number: "#10001",
-            total: "৳1,250",
-            due: "৳1,250",
-            courier: "Steadfast",
-            tracking_code: "ABC123",
-            tracking_url: trackingUrl("10001"),
-            brand: brand.name,
-            phone: brand.contact.phone || "01XXXXXXXXX",
-          }}
-        />
-      </Card>
       <Card
         title="Messages the shop sends"
         hint="Shown honestly: a switch appears here only once the message can really be sent."
@@ -205,9 +178,6 @@ export function NotificationsPanel({ rows, readOnly }: PanelProps) {
           </li>
           <li>
             <More href="/admin/incomplete-orders">Incomplete orders</More>
-          </li>
-          <li>
-            <More href="/admin/inventory">Low stock</More>
           </li>
         </ul>
       </Card>
