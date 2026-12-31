@@ -22,9 +22,10 @@ const eventNamed = async (page: Page, name: string) => {
   return (await events(page)).filter((e) => e.event === name);
 };
 
-test("view, cart, checkout and purchase events carry the right numbers, once, with no personal data", async ({
+test("view, cart, checkout and purchase events carry the right numbers, once; the customer stands in the purchase alone", async ({
   page,
 }) => {
+  await page.addInitScript(() => localStorage.setItem("sm_consent", "denied"));
   await page.route(/googletagmanager\.com|google-analytics\.com/, (r) => r.abort());
   const phone = `018${String(Date.now()).slice(-8)}`;
   await page.goto("/product/sample-silicone-phone-case");
@@ -80,7 +81,13 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
       quantity: rows[0].quantity,
     },
   ]);
-  const all = await page.evaluate(() => JSON.stringify((window as unknown as { dataLayer: unknown[] }).dataLayer));
+  // Also for someone who declined cookies earlier: no tag is loaded for them, so it stays in their browser.
+  expect((bought[0] as unknown as { user_data: { phone: string } }).user_data.phone).toBe(`+88${phone}`);
+  const all = await page.evaluate(() =>
+    JSON.stringify(
+      (window as unknown as { dataLayer: { event?: string }[] }).dataLayer.filter((e) => e.event !== "purchase"),
+    ),
+  );
   for (const secret of [phone, "Tracking Person", "Secret House"]) expect(all).not.toContain(secret);
 
   // Refreshing the confirmation page must not count the sale again.
@@ -110,14 +117,10 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
   await db.end();
 });
 
-// Only the purchase holds the customer, and only for someone who accepted the cookie message that says so.
+// Only the purchase holds the customer. Nobody is asked: consent is granted on the first visit.
 for (const place of ["checkout", "product card"] as const) {
-  test(`after consent the purchase event alone carries the customer (${place})`, async ({ page }) => {
+  test(`with no question asked, the purchase event alone carries the customer (${place})`, async ({ page }) => {
     await page.route(/googletagmanager\.com|google-analytics\.com/, (r) => r.abort());
-    await page.addInitScript(() => {
-      localStorage.setItem("sm_consent", "granted");
-      localStorage.setItem("sm_consent_customer", "granted");
-    });
     const field = (name: string) => page.locator(`#co-${name}`);
     const phone = `017${String(Date.now()).slice(-8)}`;
     if (place === "checkout") {
@@ -184,4 +187,14 @@ test("Google Tag Assistant can stay in touch with the shop's window, any other s
   expect(await connected("/product/sample-silicone-phone-case?gtm_debug=1")).toBe(true);
   expect(await connected("/")).toBe(false);
   expect(await connected("/admin/login?gtm_debug=1")).toBe(false);
+});
+
+test("no visitor is asked about cookies", async ({ page }) => {
+  await page.route(/googletagmanager\.com|facebook\.net/, (r) => r.abort());
+  for (const path of ["/", "/product/sample-silicone-phone-case", "/checkout"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(Accept|Decline)$/ })).toHaveCount(0);
+  }
 });

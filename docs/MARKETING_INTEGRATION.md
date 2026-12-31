@@ -30,7 +30,7 @@ GTM Consent Mode v2 defaults are `denied`.
 
 ## Google
 
-- **GTM** (`NEXT_PUBLIC_GTM_ID`) loads after consent. The data layer uses GA4 ecommerce events:
+- **GTM** (`NEXT_PUBLIC_GTM_ID`) loads on the first visit (consent is granted by default). The data layer uses GA4 ecommerce events:
   `view_item`, `add_to_cart`, `begin_checkout`, `add_payment_info`, `purchase` (with `transaction_id` = order number).
 - **GA4** (`NEXT_PUBLIC_GA4_ID`) is configured inside GTM; the direct tag is used only if GTM isn't set.
 - **Search Console** and **Merchant Center**: see SEO_STRATEGY.md.

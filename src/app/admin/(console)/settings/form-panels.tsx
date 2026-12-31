@@ -283,15 +283,16 @@ export function SeoPanel({ rows, readOnly }: PanelProps) {
             >
               Google Tag Assistant
             </a>
-            , add the address of your shop, accept cookies in the window that opens and look at a product. Don&apos;t
-            finish an order there unless you mean to: it would be a real order.
+            , add the address of your shop and look at a product in the window that opens. Don&apos;t finish an order
+            there unless you mean to: it would be a real order.
           </p>
         </div>
       </Card>
       <Card title="Consent and privacy">
         <p className="text-sm">
-          Tag Manager and advertising tags wait until the visitor accepts cookies. Someone who declines is never tracked
-          by them, and their orders still appear in your own reports.
+          Visitors are not asked about cookies: Tag Manager and advertising tags load on the first visit. Someone who
+          declined before, presses Cookie settings or sends Do Not Track is not tracked by them, and their orders still
+          appear in your own reports.
         </p>
       </Card>
     </>

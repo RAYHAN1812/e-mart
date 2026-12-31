@@ -16,7 +16,7 @@ Verified in tests or a local browser (no Google access needed):
 Still needs external Google access (not verified, `googletagmanager.com` is blocked where the tests run):
 
 1. Admin > Settings > SEO & analytics > **Ask Google about the container**: says whether Google has the id published.
-2. [Tag Assistant](https://tagassistant.google.com/) with the shop's address: accept cookies, open a product, add it to the cart
+2. [Tag Assistant](https://tagassistant.google.com/) with the shop's address: open a product, add it to the cart
    and start a checkout. `view_item`, `add_to_cart` and `begin_checkout` must show up. A finished order there is a real order.
 3. That the container's own tags (GA4, Meta Pixel) use these events, and that GA4 shows a purchase once with the right value:
    DebugView and the Monetization reports.

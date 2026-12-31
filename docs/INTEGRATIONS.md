@@ -48,12 +48,12 @@ Only staff with `orders.write` see it.
 
 - Settings > SEO & analytics: switch, container ID (`GTM-…`) and the shopping events switch. With nothing saved there,
   `NEXT_PUBLIC_GTM_ID` is used.
-- The tag loads only after the visitor presses Accept, and never for Do Not Track.
+- Visitors are not asked about cookies: consent is granted by default, so the tag loads on the first visit. It never loads
+  for Do Not Track, after an earlier Decline, or after pressing Cookie settings.
 - Events: `view_item`, `view_item_list`, `add_to_cart`, `remove_from_cart`, `begin_checkout`, `add_shipping_info`, `purchase`,
   `checkout_incomplete`. `purchase` is sent once per order, and not for incomplete, cancelled, returned, refunded or
   unpaid online orders.
-- Only `purchase` holds customer data (`user_data`: name, phone as +880…, country, address), and only after the visitor accepted
-  the cookie message that names it. In the container use it in ads tags only, never in a Google Analytics tag, and don't add
+- Only `purchase` holds customer data (`user_data`: name, phone as +880…, country, address), on every purchase. In the container use it in ads tags only, never in a Google Analytics tag, and don't add
   tags that read form fields.
 - Put the Meta Pixel inside GTM. `NEXT_PUBLIC_META_PIXEL_ID` works only when GTM is off, so nothing is counted twice.
 - What still has to be checked with a real Google account: [GTM_VERIFICATION.md](GTM_VERIFICATION.md).

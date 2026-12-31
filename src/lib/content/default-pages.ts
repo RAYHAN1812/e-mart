@@ -163,7 +163,7 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
           items: [
             "The courier that brings your parcel gets your name, mobile number, address and the amount to pay.",
             "Vercel and Supabase run our website and database for us. The database is in Singapore.",
-            "If you accept advertising cookies: Google and Meta learn which products were viewed or ordered, their price and the order number. When you place an order, your name, mobile number and address may also be shared with these advertising and measurement tools, to measure which ads lead to orders.",
+            "Advertising and measurement tools: Google and Meta learn which products were viewed or ordered, their price and the order number. When you place an order, your name, mobile number and address are also shared with these tools, to measure which ads lead to orders. You are not asked to accept this first.",
           ],
         },
         { type: "heading", text: "How long we keep it" },
@@ -176,7 +176,7 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
           type: "list",
           items: [
             `Ask us what we keep about you, or ask us to correct or delete it${brand.contact.email ? `: ${brand.contact.email}` : ""}. We keep what we must have for our accounts.`,
-            "Say no when the shop asks about advertising cookies. The shop works the same without them. You can change your mind under Cookie settings at the bottom of the page.",
+            "You can turn off advertising cookies under Cookie settings at the bottom of the page. The shop works the same without them.",
             "Leave our newsletter at any time, if you joined it.",
           ],
         },

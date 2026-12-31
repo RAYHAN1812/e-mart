@@ -1,39 +1,34 @@
 "use client";
 import Script from "next/script";
 import { useLayoutEffect, useSyncExternalStore } from "react";
-import { Button } from "@/components/ui/button";
 import { CUSTOMER_CONSENT_KEY, grantConsent, initConsent } from "@/lib/tracking/data-layer";
 
 const PIXEL = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 const KEY = "sm_consent";
 
-type Choice = "granted" | "denied" | null;
+type Choice = "granted" | "denied";
 const pixelId = PIXEL && /^\d{5,20}$/.test(PIXEL) ? PIXEL : "";
 
 /**
- * Tracking tags (Google Tag Manager, Meta Pixel) load only after the visitor accepts, only when their public
- * ids are set, and never for visitors who send Do Not Track. With neither id set this renders nothing.
+ * Tracking tags (Google Tag Manager, Meta Pixel) load on the first visit: consent is granted by default and no
+ * visitor is asked (owner's request, Dec 2026). They stay off when their public ids are not set, for visitors who
+ * declined before or press Cookie settings, and for those who send Do Not Track. With neither id set this renders nothing.
  * The dataLayer always exists, but without a loaded tag nothing leaves the browser.
  * If GTM is used, add the Meta Pixel inside GTM: the site then does not load a second copy, so events
  * are not counted twice.
  */
-const listeners = new Set<() => void>();
-const subscribe = (cb: () => void) => {
-  listeners.add(cb);
-  return () => void listeners.delete(cb);
-};
+const subscribe = () => () => {};
 /** "pending" on the server and before the browser has been asked. */
 const read = (): Choice | "pending" => {
   try {
     if (navigator.doNotTrack === "1") return "denied";
-    const saved = localStorage.getItem(KEY);
-    return saved === "granted" || saved === "denied" ? saved : null;
+    return localStorage.getItem(KEY) === "denied" ? "denied" : "granted";
   } catch {
     return "denied";
   }
 };
 
-/** Footer link that lets visitors change their mind: it clears the saved choice and asks again. */
+/** Footer link that saves a no. Tags that already loaded can't be unloaded, so a fresh page load stops them. */
 export function CookieSettingsButton({ className, gtmId = "" }: { className?: string; gtmId?: string }) {
   if (!gtmId && !pixelId) return null;
   return (
@@ -42,15 +37,12 @@ export function CookieSettingsButton({ className, gtmId = "" }: { className?: st
       className={className}
       onClick={() => {
         try {
-          const was = localStorage.getItem(KEY);
-          localStorage.removeItem(KEY);
-          localStorage.removeItem(CUSTOMER_CONSENT_KEY);
-          // Tags that already loaded can't be unloaded, so a fresh page load applies the new choice.
-          if (was === "granted") sessionStorage.setItem("sm_reask", "1");
+          localStorage.setItem(KEY, "denied");
+          localStorage.setItem(CUSTOMER_CONSENT_KEY, "denied");
         } catch {
-          // Nothing saved to clear.
+          // Storage blocked: the tags never loaded.
         }
-        listeners.forEach((cb) => cb());
+        location.reload();
       }}
     >
       Cookie settings
@@ -76,31 +68,20 @@ export function TrackingScripts({
     w.__smCapi = serverEvents;
   }, [ecommerce, gtmId, serverEvents]);
   const choice = useSyncExternalStore(subscribe, read, () => "pending" as const);
-  const ready = choice !== "pending";
   // Runs before the lazily loaded tags, so they start with the right consent state.
   useLayoutEffect(() => {
     if ((!gtmId && !pixelId) || choice === "pending") return;
-    if (choice === "granted") grantConsent();
-    else initConsent();
+    if (choice === "granted") {
+      try {
+        localStorage.setItem(KEY, "granted");
+        localStorage.setItem(CUSTOMER_CONSENT_KEY, "granted");
+      } catch {
+        // Not saved: the next visit starts the same way.
+      }
+      grantConsent();
+    } else initConsent();
   }, [choice, gtmId]);
   if (!gtmId && !pixelId) return null;
-
-  const decide = (c: "granted" | "denied") => {
-    try {
-      localStorage.setItem(KEY, c);
-      localStorage.setItem(CUSTOMER_CONSENT_KEY, c);
-    } catch {
-      // Not saved: the visitor is asked again next visit.
-    }
-    // If tags were already running and the visitor now declines, reload so they stop.
-    if (c === "denied" && sessionStorage.getItem("sm_reask") === "1") {
-      sessionStorage.removeItem("sm_reask");
-      location.reload();
-      return;
-    }
-    sessionStorage.removeItem("sm_reask");
-    listeners.forEach((cb) => cb());
-  };
 
   return (
     <>
@@ -116,26 +97,6 @@ export function TrackingScripts({
             </Script>
           ) : null}
         </>
-      ) : null}
-      {ready && choice === null ? (
-        <div
-          role="dialog"
-          aria-label="Cookie preferences"
-          className="fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-xl flex-col gap-3 rounded-lg border bg-card p-4 text-sm shadow-lg sm:bottom-4 sm:flex-row sm:items-center"
-        >
-          <p className="flex-1 text-muted-foreground">
-            We use cookies to measure visits and ads. If you accept and place an order, your name, phone number and
-            address may also be shared with advertising and measurement tools.
-          </p>
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => decide("denied")}>
-              Decline
-            </Button>
-            <Button size="sm" onClick={() => decide("granted")}>
-              Accept
-            </Button>
-          </div>
-        </div>
       ) : null}
     </>
   );
