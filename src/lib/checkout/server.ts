@@ -20,6 +20,7 @@ export type PlaceResult =
   | { ok: false; pending?: undefined; error: string; field?: string; quote?: Quote };
 
 export const PENDING_MESSAGE = "আপনার অর্ডারের অনুরোধ গ্রহণ করা হয়েছে। আমাদের প্রতিনিধি শীঘ্রই আপনার সাথে যোগাযোগ করবেন।";
+const NOT_PLACED = "অর্ডার সম্পন্ন করা যায়নি। একটু পরে আবার চেষ্টা করুন।";
 
 const isDhaka = (district: string) => district.trim().toLowerCase() === "dhaka";
 
@@ -231,7 +232,7 @@ export async function placeOrder(
     if (error.message.includes("customer_blocked"))
       return { ok: false, error: "এই নম্বর থেকে অর্ডার নেওয়া যাচ্ছে না। অনুগ্রহ করে আমাদের সাথে যোগাযোগ করুন।" };
     await noteProblem("order", "Place an order", error);
-    return { ok: false, error: "অর্ডার সম্পন্ন করা যায়নি। একটু পরে আবার চেষ্টা করুন।" };
+    return { ok: false, error: NOT_PLACED };
   }
 
   const r = data as { number: string; tracking_token: string; grand_total: number };
@@ -382,6 +383,36 @@ export async function saveDraft(raw: unknown): Promise<boolean> {
   if (order && added)
     await drafts().update({ status: "converted", order_id: order.id }).eq("id", added.id).eq("status", "open");
   return true;
+}
+
+/**
+ * A checkout from a browser that may not order again yet. No order is placed: what was typed stays an incomplete order
+ * for staff, and the shopper gets the same answer as any checkout received for review, never the reason.
+ */
+export async function receiveAsIncomplete(input: CheckoutInput): Promise<PlaceResult> {
+  try {
+    const admin = createSupabaseAdminClient();
+    // An earlier order may already have closed this form's own entry (another tab): then this one gets a new entry.
+    const { data: entry } = input.draftKey
+      ? await admin
+          .from("checkout_drafts")
+          .select("status")
+          .eq("session_key", input.draftKey)
+          .maybeSingle()
+          .throwOnError()
+      : { data: null };
+    const { data: ordered } = input.draftKey
+      ? await admin.from("orders").select("id").eq("attribution->>draft_key", input.draftKey).limit(1).throwOnError()
+      : { data: [] };
+    const usable = input.draftKey && !ordered?.length && (!entry || ["open", "held"].includes(entry.status));
+    const draftKey = usable ? input.draftKey : input.checkoutKey;
+    if (await saveDraft({ ...input, draftKey, at: Date.now() }))
+      return { ok: false, pending: true, error: PENDING_MESSAGE };
+  } catch (e) {
+    await noteProblem("order", "Save an incomplete order", e);
+  }
+  // Nothing was saved, so it must not be called received.
+  return { ok: false, error: NOT_PLACED };
 }
 
 /**

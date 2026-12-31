@@ -192,12 +192,9 @@ test("rapid taps make one record, and shoppers never see scores", async ({ brows
   await a.locator("#co-address").fill("House 10, Road 5, Dhanmondi");
   await expect(a.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
   await a.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
-  await expect(
-    a
-      .getByRole("alert")
-      .filter({ hasText: /২৪ ঘণ্টা/ })
-      .first(),
-  ).toBeVisible();
+  // They see the same answer as the first time, never the reason.
+  await received(a);
+  expect(await ordersOf(phoneFor("300", "6"))).toHaveLength(0);
   expect(await draftOf(phoneFor("300", "6")).then((r) => r.filter((d) => d.status === "held"))).toHaveLength(0);
 });
 
