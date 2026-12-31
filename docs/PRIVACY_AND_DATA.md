@@ -32,9 +32,10 @@ recently viewed list and unsent checkout (what was typed, `sm.form.v1`: forgotte
 - **WhatsApp or the phone network:** the text of an order message, when a staff member sends one from their own phone. The
   text is in Admin > Settings > Notifications.
 - **Supabase** (database, Singapore) and **Vercel** (website) keep and carry the data for the shop.
-- **Google Tag Manager and Meta:** only after the visitor accepts: product, price and order number, plus the browser
+- **Google Tag Manager and Meta:** on the first visit, without a question, unless the visitor declined
+  before, pressed Cookie settings or sends Do Not Track: product, price and order number, plus the browser
   name and Meta's own cookie ids when the server reports to Meta. The purchase event in the browser also
-  holds the customer's name, phone and address for ads tags, only for visitors who accepted the cookie message that says so.
+  holds the customer's name, phone and address for ads tags, under the same rule.
   Never use them in a Google Analytics tag.
 
 ## Rules for staff

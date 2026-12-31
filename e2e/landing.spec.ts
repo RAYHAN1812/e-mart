@@ -789,6 +789,23 @@ test("the announcement moves, and stands still for visitors who asked for less m
   await v.close();
 });
 
+test("the offer badge moves across the top of the page, not inside the hero", async ({ page }) => {
+  await page.goto(`/admin/landing-pages/${await pageId()}`);
+  await page.locator("#lp-topper").fill("");
+  await page.locator("#lp-badge").fill("E2E অফার");
+  await publish(page);
+  const v = await visit(page);
+  const badge = v.guest.locator("[data-lp=badge]");
+  await expect(badge).toHaveCount(1);
+  expect((await badge.boundingBox())!.y).toBe(0);
+  const track = badge.locator(".announcement-track");
+  const left = async () => (await track.boundingBox())!.x;
+  const start = await left();
+  await expect.poll(left).toBeLessThan(start - 5);
+  expect(await v.guest.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await v.close();
+});
+
 test("a renamed page leaves no copy at the old address and can be taken offline", async ({ page }) => {
   await page.goto(`/admin/landing-pages/${await pageId()}`);
   await page.locator("#lp-slug").fill(`${SLUG}-moved`);

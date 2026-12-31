@@ -871,6 +871,7 @@ export function LandingForm({
                   maxLength={80}
                   placeholder="🔥 সীমিত সময়ের স্পেশাল অফার"
                 />
+                <p className="text-xs text-muted-foreground">Moves across the top of the page.</p>
               </div>
 
               {pageStyle("badge", "Badge", true)}
