@@ -43,9 +43,20 @@ const STANDARD_ORDER: CheckoutField[] = ["name", "phone", "address", "area", "no
 
 /** What a shopper sees when the order was received but is waiting for our team. Never any detail about why. */
 export function ReceivedNotice({ message, texts }: { message: string; texts?: LandingTexts }) {
+  const box = useRef<HTMLDivElement>(null);
   const heading = textOf(texts, "received_heading");
+  useEffect(() => {
+    // The form was taller than this message, so without this a phone shows only what stands below it.
+    box.current?.scrollIntoView({ block: "center" });
+    box.current?.focus({ preventScroll: true });
+  }, []);
   return (
-    <div role="status" className="rounded-lg border bg-card p-6 text-center font-sans">
+    <div
+      ref={box}
+      tabIndex={-1}
+      role="status"
+      className="rounded-lg border bg-card p-6 text-center font-sans outline-none"
+    >
       {heading ? (
         <p data-lp="received_heading" className="text-lg font-bold">
           {heading}

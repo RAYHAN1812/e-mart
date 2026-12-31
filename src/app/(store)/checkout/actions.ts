@@ -8,6 +8,7 @@ import {
   enabledPaymentMethods,
   getQuote,
   placeOrder,
+  receiveAsIncomplete,
   submittedResult,
   type PlaceResult,
 } from "@/lib/checkout/server";
@@ -22,7 +23,6 @@ import {
   releaseDeviceLock,
 } from "@/lib/checkout/device-limit";
 import { within, clientIp } from "@/lib/rate-limit";
-import { getUiSettings } from "@/lib/ui-settings/get";
 import { getStoreStatus } from "@/lib/store-status/get";
 import { pauseMessage } from "@/lib/store-status/status";
 
@@ -103,11 +103,15 @@ export async function placeOrderAction(input: CheckoutInput) {
   // One order per device per 24 hours. Browsing and filling the form are never blocked, only placing a second order.
   const device = await deviceHash();
   // A short database lock stops two orders sent at the same moment from one browser both passing the check.
-  if (!(await claimDeviceLock(device))) return { ok: false as const, error: deviceBusyText, field: "" };
+  if (!(await claimDeviceLock(device))) {
+    // The lock outlives an order by some seconds, so this can be a second order too.
+    if (await deviceHasRecentOrder(device)) return withReceipt(await receiveAsIncomplete(input));
+    return { ok: false as const, error: deviceBusyText, field: "" };
+  }
   let placed = false;
   try {
-    if (await deviceHasRecentOrder(device))
-      return { ok: false as const, error: (await getUiSettings()).texts.deviceBlocked, field: "" };
+    // The shopper is not told about the limit: they see what every incomplete order shows.
+    if (await deviceHasRecentOrder(device)) return await withReceipt(await receiveAsIncomplete(input));
     const user = await getCurrentUser();
     // Set on the server, so a visitor can't send their own value.
     const result = await placeOrder(

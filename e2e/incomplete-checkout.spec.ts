@@ -230,3 +230,42 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
   await expect(page.locator("#co-name")).toHaveValue("");
   expect(await drafts("phone", phone)).toHaveLength(1);
 });
+
+test("a second order from the same browser: the usual incomplete-order message, no reason, kept for staff", async ({
+  page,
+}) => {
+  const phone = newPhone("018");
+  const send = async (name: string) => {
+    await openForm(page);
+    await page.locator("#co-name").fill(name);
+    await page.locator("#co-phone").fill(phone);
+    await page.locator("#co-address").fill("House 7, Road 8, Dhanmondi");
+    await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
+  };
+  await send("E2E First");
+  await expect(page).toHaveURL(/\/order-success\//, { timeout: 20_000 });
+  const orders = () => query("select id, status, grand_total::int total from public.orders where phone = $1", [phone]);
+  const first = await orders();
+  expect(first).toHaveLength(1);
+
+  await send("E2E Second");
+  const main = page.locator("main");
+  await expect(main.getByText(/আপনার অর্ডারের অনুরোধ গ্রহণ করা হয়েছে/)).toBeVisible({ timeout: 20_000 });
+  await expect(main.getByText(/আপনার অর্ডারের অনুরোধ গ্রহণ করা হয়েছে/)).toBeInViewport();
+  await expect(page.locator("#co-name")).toHaveCount(0);
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  // The product page the shopper came from stays in the document, hidden.
+  await expect(
+    main.locator('a[href^="tel:"], a[href*="wa.me"], a[href*="whatsapp"]').filter({ visible: true }),
+  ).toHaveCount(0);
+  await expect(main.getByRole("status").filter({ visible: true })).not.toContainText(
+    /ইতিমধ্যে|ডিভাইস|২৪ ঘণ্টা|WhatsApp|হোয়াটসঅ্যাপ/,
+  );
+  expect(await purchases(page)).toEqual([]);
+
+  // The first order is as it was, no second one exists, and staff find what was sent.
+  expect(await orders()).toEqual(first);
+  await expect
+    .poll(async () => (await drafts("customer_name", "E2E Second")).filter((d) => d.phone === phone))
+    .toMatchObject([{ status: "open", order_id: null, address_line: "House 7, Road 8, Dhanmondi" }]);
+});
