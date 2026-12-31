@@ -21,6 +21,7 @@ import {
 } from "@/lib/catalog/text-style";
 import { packSku } from "@/lib/admin/sku";
 import { formatBDT } from "@/lib/money";
+import { publicEnv } from "@/lib/env";
 import { tryAction } from "@/lib/try-action";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import { cn } from "@/lib/utils";
@@ -46,6 +47,10 @@ type VariantDraft = {
   /** Not on the form (owner's request, Dec 2026): sent back as stored. */
   threshold: number;
   track: boolean;
+  /** As typed. Empty: 0 for a new one, unchanged for a stored one. */
+  stock: string;
+  on_hand?: number;
+  reserved?: number;
 };
 
 const takaStr = (p: number | null | undefined) => (p == null ? "" : String(p / 100));
@@ -158,13 +163,34 @@ const variantsOf = (product: EditableProduct | null, newSku: string): VariantDra
     is_default: v?.is_default ?? true,
     threshold: v?.low_stock_threshold ?? 5,
     track: v?.track_inventory ?? true,
+    stock: v?.id && v.track_inventory ? String(v.on_hand ?? 0) : "",
+    on_hand: v?.on_hand,
+    reserved: v?.reserved,
   }));
+
+/** The stock part of what is saved: nothing at all unless staff typed a new count. */
+const stockInput = (v: VariantDraft): Pick<ProductInput["variants"][number], "initial_stock" | "stock"> => {
+  if (!v.track || !v.stock) return {};
+  const count = Number(v.stock);
+  if (!v.id) return { initial_stock: count };
+  const from = v.on_hand ?? 0;
+  return count === from ? {} : { stock: { from, to: count } };
+};
+
+const stockHint = (v: VariantDraft): string => {
+  if (!v.track) return "Not counted: always available.";
+  if (!v.stock) return v.id ? "Empty: the stock stays as it is." : "Shows “Out of stock” until you set a number.";
+  const free = Number(v.stock) - (v.reserved ?? 0);
+  if (v.reserved) return `${v.reserved} held for open orders, ${Math.max(free, 0)} can be sold.`;
+  return free > 0 ? "How many you have to sell." : "Shows “Out of stock” in the shop.";
+};
 
 export function ProductEditor({
   product: loaded,
   created = false,
   categories,
   nextSku = "",
+  canSetStock,
 }: {
   product: EditableProduct | null;
   /** The product was made a moment ago, on the page for new products. */
@@ -172,6 +198,8 @@ export function ProductEditor({
   categories: Option[];
   /** The SKU a new product starts with. */
   nextSku?: string;
+  /** May this person change stock? Others only see the number. */
+  canSetStock: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -295,6 +323,7 @@ export function ProductEditor({
           is_default: false,
           threshold: first?.threshold ?? 5,
           track: first?.track ?? true,
+          stock: "",
         },
       ];
     });
@@ -368,6 +397,7 @@ export function ProductEditor({
         is_active: true,
         low_stock_threshold: v.threshold,
         track_inventory: v.track,
+        ...stockInput(v),
       });
     }
 
@@ -431,7 +461,7 @@ export function ProductEditor({
 
     start(async () => {
       const res = await tryAction(saveProduct(check.data));
-      if (res.error || !("savedId" in res)) return setError(res.error ?? "The product couldn't be saved.");
+      if (!("savedId" in res) || !res.savedId) return setError(res.error ?? "The product couldn't be saved.");
       uploaded.current = [];
       setDirty(false);
       if (!product) {
@@ -441,7 +471,9 @@ export function ProductEditor({
       // From here on the form shows what is stored, so new packages and pictures have their ids for the next save.
       if (res.product) show(res.product);
       else window.location.reload();
-      setSaved(true);
+      // Saved, except for a stock count.
+      if (res.error) setError(res.error);
+      else setSaved(true);
       router.refresh();
     });
   };
@@ -483,7 +515,10 @@ export function ProductEditor({
               placeholder="যেমন: প্রিমিয়াম অর্গানিক মধু — ১ কেজি"
             />
           </Labeled>
-          <Labeled label="Web address (slug)" hint={`sadidmartbd.com/product/${p.slug || "…"}`}>
+          <Labeled
+            label="Web address (slug)"
+            hint={`${new URL(publicEnv.NEXT_PUBLIC_SITE_URL).host}/product/${p.slug || "…"}`}
+          >
             <input
               className={field}
               value={p.slug}
@@ -725,6 +760,21 @@ export function ProductEditor({
                         value={v.cost}
                         onChange={(e) => setVariant(i, { cost: e.target.value })}
                         placeholder="Optional"
+                      />
+                    </Labeled>
+                    <Labeled
+                      label={isPackageMode ? "Stock (packages)" : "Stock"}
+                      hint={stockHint(v)}
+                      className="sm:col-span-3"
+                    >
+                      <input
+                        className={cn(field, "tabular disabled:opacity-60")}
+                        inputMode="numeric"
+                        maxLength={7}
+                        value={v.stock}
+                        disabled={!v.track || !canSetStock}
+                        onChange={(e) => setVariant(i, { stock: e.target.value.replace(/\D/g, "") })}
+                        placeholder={v.track ? "e.g. 50" : "–"}
                       />
                     </Labeled>
                     <Labeled

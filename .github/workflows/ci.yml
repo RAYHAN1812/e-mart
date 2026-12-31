@@ -24,6 +24,7 @@ jobs:
         ports: ["15432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
+      STORES_RELEASE: 3e70c80aa2548a824dc929347aa4de94693f8afb
       LOCAL_DB_URL: postgresql://postgres@localhost:15432
       LOCAL_REST_DB: postgresql://authenticator@localhost:15432/pasara_dev
       E2E_DATA: "1"
@@ -38,8 +39,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # No secret in the repository, and database updates only ever add.
-      - run: git fetch --depth=1 origin main:refs/remotes/origin/main
+      # release/stores has database updates main doesn't, so it is compared with what the child shops run now.
+      # Change STORES_RELEASE after each release of release/stores to the child shops.
+      - run: git fetch --depth=1 origin main:refs/remotes/origin/main "$STORES_RELEASE"
       - run: pnpm check:repo
+        env:
+          CHECK_BASE: ${{ (github.head_ref == 'release/stores' || github.base_ref == 'release/stores') && env.STORES_RELEASE || 'origin/main' }}
       # Known security holes in what the live shop uses.
       - run: pnpm audit --prod --audit-level high
       - run: pnpm check

@@ -43,9 +43,16 @@ Later updates (`202612` + day):
 | `26…0100_product_pictures`          | Captions and descriptions of product pictures; picture rows that stay; used and unused files; storage rules                | **No** (PR 36)                 |
 | `26…0200_home_page_drafts`          | Home page draft and earlier versions, `publish_homepage()`; banner alt text, text position and category; two section kinds | **No** (PR 37), needed first   |
 | `29…0100_pack_free_delivery`        | Free delivery per landing page pack; order lines say when a package had it. Run before the deploy                          | Yes                            |
+| `30…0100_schema_migrations`         | `schema_migrations`: name and fingerprint of every update a store has had; closed to the website                           | **No** (multi-store PR)        |
+| `30…0200_last_super_admin_guard`    | The last active Super Admin cannot be switched off, demoted or deleted; the role and its rights are protected              | **No** (multi-store PR)        |
 
-The live database has no table that lists applied updates; they are run by hand in Supabase's SQL editor. This table is the
-record: change "No" to "Yes" and the date when one has been run.
+One-time data updates for a single store live in `supabase/data-updates` (not run by the release script). Sadid Mart's
+`20261230000100_check_sadid_mart_brand.sql` (read only) and `20261230000200_sadid_mart_brand_values.sql` write the shop's own
+name, contact details, search wording, logo picture and hidden categories into its `brand` setting, because the code no longer
+fills them in. Run the check first, then the update, **before** the website with neutral defaults goes live.
+
+Until a store has a `schema_migrations` table, the live database has no table that lists applied updates; they are run by hand in Supabase's SQL editor. This table is the
+record for Sadid Mart until its baseline is recorded (see [DEPLOYMENT.md](DEPLOYMENT.md)): change "No" to "Yes" and the date when one has been run.
 
 `supabase/seed.sql` holds required configuration (roles, permissions, delivery zones, settings, templates, homepage sections, policy page stubs). `supabase/seed-sample-orders.sql` (`WITH_ORDERS=1`) adds about 50 sample orders over two weeks for the admin. `supabase/seed-sample-catalog.sql` is development data only and every item is named "Sample".
 

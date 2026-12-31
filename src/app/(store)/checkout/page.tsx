@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { CheckoutClient } from "@/components/checkout/checkout-client";
 import { Breadcrumbs } from "@/components/store/breadcrumbs";
 import { getCheckoutPrefill } from "@/lib/account/prefill";
-import { deliveryFees, enabledPaymentMethods } from "@/lib/checkout/server";
+import { checkoutTerms, deliveryFees, enabledPaymentMethods } from "@/lib/checkout/server";
 
 export const metadata: Metadata = { title: "চেকআউট", robots: { index: false } };
 
@@ -38,6 +38,11 @@ export default function CheckoutPage() {
 }
 
 async function Checkout() {
-  const [methods, fees, prefill] = await Promise.all([enabledPaymentMethods(), deliveryFees(), getCheckoutPrefill()]);
-  return <CheckoutClient methods={methods} fees={fees} prefill={prefill} />;
+  const [methods, fees, prefill, terms] = await Promise.all([
+    enabledPaymentMethods(),
+    deliveryFees(),
+    getCheckoutPrefill(),
+    checkoutTerms(),
+  ]);
+  return <CheckoutClient methods={methods} fees={fees} prefill={prefill} terms={terms} />;
 }

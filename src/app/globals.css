@@ -131,7 +131,7 @@
 }
 
 /*
- * A scalloped edge. No longer used by the Sadid Mart storefront; kept for landing pages.
+ * A scalloped edge. No longer used by the storefront; kept for landing pages.
  * Used once per screen at most (announcement bar, hero foot, category rail).
  */
 @utility awning-edge {

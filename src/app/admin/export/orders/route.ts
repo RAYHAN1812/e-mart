@@ -1,3 +1,4 @@
+import { storeFilePrefix } from "@/lib/brand/file-name";
 import { csvFile, csvLines, toCsv } from "@/lib/admin/csv";
 import { recordExport } from "@/lib/admin/export-log";
 import { periodText, plainTaka as taka, readPeriod, shiftDay } from "@/lib/admin/reports";
@@ -144,5 +145,5 @@ export async function GET(req: Request) {
       }
     },
   });
-  return csvFile(`sadid-mart-orders-${period.from}-to-${period.to}`, file);
+  return csvFile(`${await storeFilePrefix()}-orders-${period.from}-to-${period.to}`, file);
 }

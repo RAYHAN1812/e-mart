@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMediaArea, isStoredPath } from "./media-areas";
+import { isMediaArea, isStoredPath, MEDIA_AREAS, needsStill, type MediaArea } from "./media-areas";
 import { reordered } from "./use-reorder";
 
 describe("names of stored pictures", () => {
@@ -25,6 +25,9 @@ describe("names of stored pictures", () => {
   it("knows its own areas only", () => {
     expect(isMediaArea("product")).toBe(true);
     for (const other of ["", "toString", "__proto__", null, 1]) expect(isMediaArea(other)).toBe(false);
+  });
+  it("wants still pictures for products only", () => {
+    expect((Object.keys(MEDIA_AREAS) as MediaArea[]).filter(needsStill)).toEqual(["product"]);
   });
 });
 

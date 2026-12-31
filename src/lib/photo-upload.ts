@@ -1,5 +1,5 @@
-import type { MediaArea } from "@/lib/media-areas";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, tooBig, wrongKind } from "@/lib/uploads";
+import { needsStill, type MediaArea } from "@/lib/media-areas";
+import { IMAGE_TYPES, isAnimated, MAX_IMAGE_BYTES, notStill, tooBig, wrongKind } from "@/lib/uploads";
 
 /** Longest side kept for an uploaded photo. The shop never shows a larger one. */
 const MAX_SIDE = 2400;
@@ -73,6 +73,14 @@ export async function uploadPicture(
   form.set("area", area);
   if (typeof from === "string") form.set("link", from);
   else {
+    if (needsStill(area)) {
+      // Said at once, before a big file is sent. The server checks again.
+      const start = await from
+        .slice(0, MAX_IMAGE_BYTES)
+        .arrayBuffer()
+        .catch(() => null);
+      if (start && isAnimated(new Uint8Array(start))) return { error: notStill };
+    }
     if (from.type && !IMAGE_TYPES.includes(from.type)) return { error: wrongKind };
     const photo = await preparePhoto(from);
     if (photo.size > MAX_IMAGE_BYTES) return { error: tooBig };

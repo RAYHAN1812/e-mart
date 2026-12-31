@@ -1,13 +1,15 @@
 import type { z } from "zod";
 import { getTrackingIds, getTrackingNames } from "@/lib/catalog/tracking-ids";
 import "server-only";
+import { getSiteContent, slotText } from "@/lib/content/get";
+import { slotCss } from "@/lib/content/slots";
 import { noteProblem } from "@/lib/monitor";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env.server";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { getDeliveryZones } from "@/lib/catalog/queries";
 import { checkoutSchema, couponErrorText, draftSchema, quoteErrorText, type CheckoutInput } from "./schema";
-import type { DeliveryFees, Quote } from "./types";
+import type { DeliveryFees, Quote, TermsText } from "./types";
 import { getVerificationSettings, verifyCustomer } from "./verify-server";
 import type { Verification } from "./verification";
 
@@ -21,6 +23,12 @@ export const PENDING_MESSAGE = "আপনার অর্ডারের অন�
 const NOT_PLACED = "অর্ডার সম্পন্ন করা যায়নি। একটু পরে আবার চেষ্টা করুন।";
 
 const isDhaka = (district: string) => district.trim().toLowerCase() === "dhaka";
+
+/** The line under the order button as the owner wrote it in Settings. An empty text shows nothing. */
+export async function checkoutTerms(): Promise<TermsText> {
+  const doc = await getSiteContent();
+  return { text: slotText(doc, "checkout.terms") ?? "", css: slotCss("checkout.terms", doc["checkout.terms"]) };
+}
 
 /** The one delivery and price calculation, used by cart, checkout and landing pages. */
 export async function getQuote(

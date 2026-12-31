@@ -55,6 +55,7 @@ export function InlineCheckout({
       methods={setup.methods}
       fees={setup.fees}
       prefill={setup.prefill ?? undefined}
+      terms={setup.terms}
       source="buy_now"
       idPrefix={idPrefix}
       summaryPosition={summaryPosition}

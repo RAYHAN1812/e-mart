@@ -58,7 +58,7 @@ export type TrustIcon = (typeof TRUST_ICONS)[number];
 export const LANDING_THEME_PRESETS = [
   {
     id: "brand",
-    name: "Sadid Green",
+    name: "Brand green",
     bg_color: "#F7FAF8",
     card_bg_color: "#FFFFFF",
     text_color: "#112018",

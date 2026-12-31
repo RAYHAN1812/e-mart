@@ -12,6 +12,9 @@ export const MEDIA_AREAS = {
 } as const satisfies Record<string, Area>;
 export type MediaArea = keyof typeof MEDIA_AREAS;
 
+/** Product pictures that move are refused: the shop can't make those smaller. */
+export const needsStill = (area: MediaArea) => area === "product";
+
 export const isMediaArea = (value: unknown): value is MediaArea =>
   typeof value === "string" && Object.hasOwn(MEDIA_AREAS, value);
 

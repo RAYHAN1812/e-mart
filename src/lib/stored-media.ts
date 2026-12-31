@@ -1,6 +1,6 @@
 import "server-only";
 import { countOf } from "@/lib/bn";
-import { MEDIA_AREAS, isStoredPath, type MediaArea } from "@/lib/media-areas";
+import { MEDIA_AREAS, isStoredPath, needsStill, type MediaArea } from "@/lib/media-areas";
 import { noteProblem } from "@/lib/monitor";
 import { fetchRemoteImage } from "@/lib/remote-image";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -20,9 +20,10 @@ const hashOf = async (file: File) =>
  * chosen by the person who sent it, and the same picture sent twice is stored once.
  */
 export async function storePicture(area: MediaArea, from: unknown): Promise<StoredPicture | { error: string }> {
-  const img = await (typeof from === "string" ? fetchRemoteImage(from) : checkImage(from));
-  if ("error" in img) return img;
   const { bucket, folder } = MEDIA_AREAS[area];
+  const still = needsStill(area);
+  const img = await (typeof from === "string" ? fetchRemoteImage(from, still) : checkImage(from, still));
+  if ("error" in img) return img;
   const path = `${folder}/${await hashOf(img.file)}.${img.ext}`;
   const db = await createSupabaseServerClient();
   const { error } = await db.storage
