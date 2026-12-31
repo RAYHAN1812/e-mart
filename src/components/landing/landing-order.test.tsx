@@ -93,3 +93,44 @@ describe("landing page packages", () => {
     expect(screen.getByText("Family • 3 পিস")).toBeInTheDocument();
   });
 });
+
+describe("add_to_cart on a landing page", () => {
+  type Sent = { event?: string; ecommerce?: Record<string, unknown> };
+  const sent = () =>
+    ((window as unknown as { dataLayer?: Sent[] }).dataLayer ?? []).filter((e) => e.event === "add_to_cart");
+  const page = (slug: string, preview = false) => (
+    <LandingOrder
+      variants={[variant("a", 9)]}
+      tiers={[tier("One", "a", 1), tier("Three", "a", 3, { price: 270_000 })]}
+      pricingMode="pax"
+      methods={{}}
+      slug={slug}
+      product={{ id: "105", name: "Lamp", category: "Home" }}
+      preview={preview}
+    />
+  );
+  it("is sent once, with the chosen pack, when the shopper turns to the form", () => {
+    (window as unknown as { dataLayer: Sent[] }).dataLayer = [];
+    render(page("start"));
+    expect(sent()).toHaveLength(0);
+    fireEvent.click(pack("Three"));
+    expect(sent()).toHaveLength(0);
+    fireEvent.focus(document.querySelector("#co-name")!);
+    fireEvent.focus(document.querySelector("#co-phone")!);
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0].ecommerce).toMatchObject({
+      value: 2700,
+      content_ids: ["105"],
+      num_items: 3,
+      items: [
+        { item_id: "105", item_name: "Lamp", item_category: "Home", item_variant: "Three", price: 900, quantity: 3 },
+      ],
+    });
+  });
+  it("is never sent from the staff preview", () => {
+    (window as unknown as { dataLayer: Sent[] }).dataLayer = [];
+    render(page("look", true));
+    fireEvent.focus(document.querySelector("#co-name")!);
+    expect(sent()).toHaveLength(0);
+  });
+});

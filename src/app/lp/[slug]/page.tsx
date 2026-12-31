@@ -166,7 +166,12 @@ async function Landing({ params, searchParams }: Pick<PageProps<"/lp/[slug]">, "
             methods={methods}
             fees={landingFees(fees, cfg.delivery)}
             delivery={cfg.delivery}
-            product={{ id: trackId(trackingIds, product.id), name: product.name, category: product.category.name }}
+            product={{
+              id: trackId(trackingIds, product.id),
+              name: product.name,
+              category: product.category.name,
+              brand: product.brand?.name,
+            }}
             slug={lp.slug}
             pricingMode={cfg.pricing.mode}
             pricingTitle={cfg.pricing.section_title}

@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { getBrand } from "@/lib/brand/get-brand";
 import { bnPlace } from "@/lib/bd-locations-bn";
 import { ReceiptLines } from "@/components/checkout/receipt-lines";
+import { orderToken } from "@/lib/checkout/order-cookie";
 import { getReceipt } from "@/lib/checkout/receipt";
-import { DataLayerEvent } from "@/components/tracking/data-layer-event";
 
 export const metadata: Metadata = { title: "অর্ডার সম্পন্ন হয়েছে", robots: { index: false, follow: false } };
 
@@ -37,17 +37,16 @@ export default function OrderPage(props: PageProps<"/order/[number]">) {
 }
 
 async function Confirmation({ params, searchParams }: PageProps<"/order/[number]">) {
-  const { number } = await params;
+  const number = decodeURIComponent((await params).number);
+  // Links made before December 2026 carry the order's secret; now the browser that ordered keeps it in a cookie.
   const t = (await searchParams).t;
-  const token = typeof t === "string" ? t : "";
-  const found = await getReceipt(decodeURIComponent(number), token);
+  const found = await getReceipt(number, typeof t === "string" ? t : await orderToken(number));
   if (!found) notFound();
   const { order: o, receipt } = found;
   const brand = await getBrand();
 
   return (
     <div lang="bn" className="space-y-6">
-      {receipt.purchase ? <DataLayerEvent event="purchase" persist token={token} {...receipt.purchase} /> : null}
       <div className="rounded-lg border bg-card p-6 text-center">
         <CheckCircle2 className="mx-auto size-12 text-success" aria-hidden />
         {/* Each text is the owner's; a blank one shows nothing. The page keeps a heading for screen readers. */}

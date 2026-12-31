@@ -5,13 +5,15 @@ import type { Receipt } from "@/lib/checkout/types";
 import { displayOrderNumber } from "@/lib/order-number";
 import { textOf, type LandingTexts } from "@/lib/landing/texts";
 import { formatBDT } from "@/lib/money";
-import { track } from "@/lib/tracking/data-layer";
 import { Button } from "@/components/ui/button";
 import { ReceiptLines } from "./receipt-lines";
 
-export type Placed = { number: string; token: string; total: number; receipt: Receipt | null };
+export type Placed = { number: string; total: number; receipt: Receipt | null };
 
-/** Shown in the place of the order form once the order is saved, so the customer stays on the page they ordered from. */
+/**
+ * The message for a saved order. It stands on /order-success, which reports the sale, and for a moment in the place of
+ * the order form while that page opens. It sends no event itself.
+ */
 export function OrderSuccess({
   placed,
   texts,
@@ -34,18 +36,7 @@ export function OrderSuccess({
     // The form was taller than this message, so without this the customer could be looking at something below it.
     box.current?.scrollIntoView({ block: "center" });
     box.current?.focus({ preventScroll: true });
-    const p = receipt?.purchase;
-    // The same key as the confirmation page uses, so opening that page later never counts the order twice.
-    if (p)
-      track("purchase", p.items, {
-        transaction_id: p.transactionId,
-        value: p.value,
-        shipping: p.shipping,
-        persist: true,
-        token: placed.token,
-        customer: p.customer,
-      });
-  }, [receipt, placed.token]);
+  }, []);
   return (
     <section
       ref={box}
@@ -90,7 +81,7 @@ export function OrderSuccess({
       )}
       {link ? (
         <Button asChild size="lg" className="w-full">
-          <a data-lp="thanks_link" href={`/order/${encodeURIComponent(placed.number)}?t=${placed.token}`}>
+          <a data-lp="thanks_link" href={`/order/${encodeURIComponent(placed.number)}`}>
             {link}
           </a>
         </Button>

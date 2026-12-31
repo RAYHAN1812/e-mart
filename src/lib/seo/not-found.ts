@@ -20,6 +20,7 @@ export const topLevelRoutes = new Set([
   "lp",
   "offers",
   "order",
+  "order-success",
   "product",
   "products",
   "recently-viewed",

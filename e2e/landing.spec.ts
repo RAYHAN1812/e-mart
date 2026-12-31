@@ -419,8 +419,8 @@ test("campaign prices and expiry dates: visitors pay the price shown", async ({ 
   await form.locator("#co-address").fill("House 1, Road 2, Dhanmondi, Dhaka");
   await expect(form.locator("[aria-busy]")).toHaveAttribute("aria-busy", "false");
   await form.locator("button[type=submit]").click();
-  await expect(v.guest.locator("#order [data-order-success]")).toBeVisible({ timeout: 20_000 });
-  expect(new URL(v.guest.url()).pathname + new URL(v.guest.url()).hash).toBe(`/lp/${SLUG}`);
+  await expect(v.guest.locator("[data-order-success]:visible")).toBeVisible({ timeout: 20_000 });
+  await expect(v.guest).toHaveURL(/\/order-success\/\d+$/);
   const [order] = await query(
     "select o.subtotal, i.unit_price from public.orders o join public.order_items i on i.order_id = o.id where o.attribution->>'source' = $1",
     [`landing:${SLUG}`],
@@ -601,8 +601,8 @@ test("packages, reviews and questions: visitors see what staff show, in their or
   await form.locator("#co-address").fill("House 3, Road 4, Dhanmondi, Dhaka");
   await expect(form.locator("[aria-busy]")).toHaveAttribute("aria-busy", "false");
   await form.locator("button[type=submit]").click();
-  await expect(v.guest.locator("#order [data-order-success]")).toBeVisible({ timeout: 20_000 });
-  expect(new URL(v.guest.url()).pathname + new URL(v.guest.url()).hash).toBe(`/lp/${SLUG}`);
+  await expect(v.guest.locator("[data-order-success]:visible")).toBeVisible({ timeout: 20_000 });
+  await expect(v.guest).toHaveURL(/\/order-success\/\d+$/);
   const [order] = await query(
     "select o.subtotal, i.quantity, i.variant_title, i.line_total from public.orders o join public.order_items i on i.order_id = o.id where o.attribution->>'source' = $1 order by o.placed_at desc limit 1",
     [`landing:${SLUG}`],
@@ -613,7 +613,7 @@ test("packages, reviews and questions: visitors see what staff show, in their or
     3,
     "E2E family",
   ]);
-  await expect(v.guest.locator("[data-order-success]")).toContainText("E2E family");
+  await expect(v.guest.locator("[data-order-success]:visible")).toContainText("E2E family");
   // The product itself was never touched.
   expect(await variants()).toEqual(before);
   await v.close();
@@ -775,6 +775,7 @@ test("the announcement moves, and stands still for visitors who asked for less m
   await publish(page);
   const v = await visit(page);
   const track = v.guest.locator("[data-lp=topper] .announcement-track");
+  await expect(track).toBeVisible();
   const left = async () => (await track.boundingBox())!.x;
   const start = await left();
   await expect.poll(left).toBeLessThan(start - 5);
@@ -796,7 +797,8 @@ test("the offer badge moves across the top of the page, not inside the hero", as
   await publish(page);
   const v = await visit(page);
   const badge = v.guest.locator("[data-lp=badge]");
-  await expect(badge).toHaveCount(1);
+  // Streamed parts exist before they are shown.
+  await expect(badge).toBeVisible();
   expect((await badge.boundingBox())!.y).toBe(0);
   const track = badge.locator(".announcement-track");
   const left = async () => (await track.boundingBox())!.x;

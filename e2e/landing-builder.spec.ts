@@ -201,7 +201,7 @@ test("order form: staff change its texts, order and look, and an order still goe
   await co.locator("#co-address").fill("House 3, Road 4, Dhanmondi, Dhaka");
   await expect(co.locator("[aria-busy]")).toHaveAttribute("aria-busy", "false");
   await co.locator("button[type=submit]").click();
-  await expect(co.locator("[data-order-success]")).toBeVisible({ timeout: 20_000 });
+  await expect(v.guest.locator("[data-order-success]:visible")).toBeVisible({ timeout: 20_000 });
   expect(await count()).toBe(before + 1);
   await v.close();
 });
@@ -294,7 +294,8 @@ test("labels, notices and messages: own words and look reach the preview, then v
   await expect(co).toContainText("E2E wrong number");
   await co.locator("#co-phone").fill("01712345697");
   await co.locator("button[type=submit]").click();
-  const done = co.locator("[data-order-success]");
+  const done = v.guest.locator("[data-order-success]:visible");
+  await expect(v.guest).toHaveURL(/\/order-success\/\d+$/, { timeout: 20_000 });
   await expect(done).toBeVisible({ timeout: 20_000 });
   await expect(done).toContainText("E2E thank you");
   await expect(done).toContainText(/E2E no\. \S+/);

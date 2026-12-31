@@ -10,6 +10,7 @@ type Ecom = {
   value: number;
   transaction_id?: number;
   shipping?: number;
+  content_ids: string[];
   items: { item_id: number; item_name: string; item_variant?: string; price: number; quantity: number }[];
 };
 type Entry = { event?: string; source?: string; ecommerce?: Ecom | null };
@@ -30,10 +31,20 @@ test("view, cart, checkout and purchase events carry the right numbers, once; th
   const phone = `018${String(Date.now()).slice(-8)}`;
   await page.goto("/product/sample-silicone-phone-case");
   const [view] = await eventNamed(page, "view_item");
-  expect(view.ecommerce).toMatchObject({ currency: "BDT", value: 450 });
+  // The ready-made values a container reads without any script of its own.
+  const ready = (n: number) => ({
+    content_type: "product",
+    content_ids: [expect.stringMatching(/^\d{3,}$/)],
+    contents: [{ id: expect.stringMatching(/^\d{3,}$/), quantity: n, item_price: 450 }],
+    num_items: n,
+    content_name: "Sample silicone phone case",
+    content_category: expect.stringMatching(/./),
+  });
+  expect(view.ecommerce).toMatchObject({ currency: "BDT", value: 450, ...ready(1) });
   await page.getByRole("button", { name: "কার্টে যোগ করুন" }).first().click();
   const [add] = await eventNamed(page, "add_to_cart");
   expect(add.ecommerce!.items[0]).toMatchObject({ price: 450, quantity: 1 });
+  expect(add.ecommerce).toMatchObject(ready(1));
 
   await page.goto("/checkout");
   await page.locator("#co-name").fill("Tracking Person");
@@ -43,9 +54,14 @@ test("view, cart, checkout and purchase events carry the right numbers, once; th
   await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
   const begin = await eventNamed(page, "begin_checkout");
   expect(begin).toHaveLength(1);
+  expect(begin[0].ecommerce).toMatchObject(ready(1));
+  // The cart's button counted the product already.
+  expect((await events(page)).filter((e) => e.event === "add_to_cart")).toHaveLength(0);
   expect((await events(page)).filter((e) => e.event === "purchase")).toHaveLength(0);
   await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
-  await expect(page.locator("[data-order-success]")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("[data-order-success]:visible")).toBeVisible({ timeout: 20_000 });
+  // The sale is reported on the order's own page. Its address holds the order number and nothing secret.
+  await expect(page).toHaveURL(/\/order-success\/\d+$/);
 
   const bought = await eventNamed(page, "purchase");
   expect(bought).toHaveLength(1);
@@ -53,9 +69,10 @@ test("view, cart, checkout and purchase events carry the right numbers, once; th
   await db.connect();
   const { rows } = await db.query(
     `select o.number, o.subtotal::int as subtotal, o.delivery_fee::int as fee, i.product_name as name, i.quantity,
-       i.unit_price::int as price, p.public_id::int as item, c.name as category
+       i.unit_price::int as price, p.public_id::int as item, c.name as category,
+       b.name as brand
      from orders o join order_items i on i.order_id = o.id join products p on p.id = i.product_id
-       join categories c on c.id = p.category_id where o.phone = $1`,
+       join categories c on c.id = p.category_id left join brands b on b.id = p.brand_id where o.phone = $1`,
     [phone],
   );
   expect(bought[0].ecommerce).toMatchObject({
@@ -66,16 +83,22 @@ test("view, cart, checkout and purchase events carry the right numbers, once; th
     tax: 0,
   });
   // The whole entry, as Google Tag Manager reads it.
-  expect(bought[0]).toMatchObject({ event: "purchase", source: "store" });
+  expect(bought[0]).toMatchObject({ event: "purchase", event_id: `order_${rows[0].number}`, source: "store" });
   expect(Object.keys(bought[0].ecommerce!).sort()).toEqual(
-    ["currency", "items", "shipping", "tax", "transaction_id", "value"].sort(),
+    [
+      ...["currency", "items", "shipping", "tax", "transaction_id", "value"],
+      ...["content_category", "content_ids", "content_name", "content_type", "contents", "num_items"],
+    ].sort(),
   );
+  expect(bought[0].ecommerce).toMatchObject(ready(1));
   expect(bought[0].ecommerce!.items).toEqual([
     {
       item_id: rows[0].item,
       item_name: rows[0].name,
       item_variant: expect.stringMatching(/./),
       item_category: rows[0].category,
+      ...(rows[0].brand ? { item_brand: rows[0].brand } : {}),
+      index: 0,
       discount: 0,
       price: rows[0].price / 100,
       quantity: rows[0].quantity,
@@ -96,11 +119,24 @@ test("view, cart, checkout and purchase events carry the right numbers, once; th
   await page.waitForTimeout(800);
   expect((await events(page)).filter((e) => e.event === "purchase")).toHaveLength(0);
 
-  // On another device nothing is remembered, so the order itself decides: a sale that failed is never reported.
-  const link = (await page.getByRole("link", { name: "আমার অর্ডার দেখুন" }).getAttribute("href"))!;
+  // Anyone else with the address is asked for the phone number, and no sale is reported.
+  const stranger = await (await page.context().browser()!.newContext()).newPage();
+  await stranger.goto(page.url());
+  await expect(stranger).toHaveURL(new RegExp(`/track-order\\?order=${rows[0].number}$`));
+  expect((await events(stranger)).filter((e) => e.event === "purchase")).toHaveLength(0);
+  await stranger.context().close();
+  // The order's secret is in a cookie scripts can't read, and nowhere in the addresses or the events.
+  const [{ token }] = (await db.query("select tracking_token token from orders where phone = $1", [phone])).rows;
+  const saved = (await page.context().cookies()).find((c) => c.name === "sm_order")!;
+  expect(saved).toMatchObject({ httpOnly: true, value: `${rows[0].number}.${token}` });
+  expect(all).not.toContain(token);
+  expect(JSON.stringify(bought)).not.toContain(token);
+
+  // With the events of this browser forgotten the order itself decides: a sale that failed is never reported.
   const elsewhere = async () => {
     const other = await (await page.context().browser()!.newContext()).newPage();
-    await other.goto(new URL(link, page.url()).href);
+    await other.context().addCookies([saved]);
+    await other.goto(page.url());
     await expect(other.getByText(rows[0].number).first()).toBeVisible();
     await other.waitForTimeout(500);
     const sales = (await events(other)).filter((e) => e.event === "purchase").length;
@@ -138,8 +174,15 @@ for (const place of ["checkout", "product card"] as const) {
     // Pressed before the new area's total has arrived, the checkout asks for a second press.
     await expect(page.locator("main [aria-busy]")).toHaveAttribute("aria-busy", "false");
     await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
-    await expect(page.locator("[data-order-success]")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-order-success]:visible")).toBeVisible({ timeout: 20_000 });
     await eventNamed(page, "purchase");
+    await expect(page).toHaveURL(/\/order-success\/\d+$/);
+    // The card's order button counts the product as added, once, before the checkout begins.
+    if (place === "product card") {
+      const names = (await events(page)).map((e) => e.event);
+      expect(names.filter((n) => n === "add_to_cart")).toHaveLength(1);
+      expect(names.indexOf("add_to_cart")).toBeLessThan(names.indexOf("begin_checkout"));
+    }
     const all = await page.evaluate(
       () => (window as unknown as { dataLayer: Record<string, unknown>[] }).dataLayer as Record<string, unknown>[],
     );

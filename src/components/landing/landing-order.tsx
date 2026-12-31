@@ -74,7 +74,7 @@ export function LandingOrder({
   /** Delivery on this page: whether it has its own charges, and what it says about them. */
   delivery?: LandingDelivery;
   /** The product as ads and analytics know it. */
-  product?: { id: string; name: string; category?: string };
+  product?: { id: string; name: string; category?: string; brand?: string };
 }) {
   const deliveryTexts = { freeText: delivery?.custom ? delivery.free_text : undefined, note: delivery?.note };
   const freeBadge = deliveryTexts.freeText ?? textOf(own, "free_badge");
@@ -147,6 +147,7 @@ export function LandingOrder({
   const itemOf = (variant: string, total: number, quantity: number): TrackedItem => ({
     item_id: product!.id,
     item_name: product!.name,
+    item_brand: product!.brand,
     item_category: product!.category,
     item_variant: variant,
     price: takaOf(Math.round(total / quantity)),
@@ -178,6 +179,25 @@ export function LandingOrder({
     return () => document.documentElement.removeAttribute("data-lp-ordered");
   }, [placed]);
 
+  /** The first turn to the form counts as adding the chosen pack to the cart: this page has no cart button. */
+  const added = useRef(false);
+  const start = () => {
+    setStarted(true);
+    if (added.current || preview || !product || !firstInStock) return;
+    added.current = true;
+    const pack = pricingMode === "pax" ? resolvedTiers.find((t) => t.id === selectedTierId) : undefined;
+    const option = variants.find((v) => v.id === variantId) ?? firstInStock;
+    const total = pack?.total ?? (option.sale_price ?? option.price) * qty;
+    track("add_to_cart", [itemOf(pack?.label ?? option.title, total, qty)], {
+      key: `add_to_cart:landing:${slug}`,
+      value: takaOf(total),
+    });
+  };
+  const startNow = useRef(start);
+  useEffect(() => {
+    startNow.current = start;
+  });
+
   // Order buttons anywhere on the page glide to this form. The address of the page stays as it was.
   useEffect(() => {
     if (preview) return;
@@ -186,7 +206,7 @@ export function LandingOrder({
       const form = link && document.getElementById("order");
       if (!form || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
-      setStarted(true);
+      startNow.current();
       const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       form.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
     };
@@ -449,7 +469,7 @@ export function LandingOrder({
       </div>
 
       <div
-        onFocusCapture={() => setStarted(true)}
+        onFocusCapture={start}
         style={
           ctaBgColor
             ? ({

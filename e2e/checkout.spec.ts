@@ -28,19 +28,20 @@ test("guest checks out with cash on delivery and sees the confirmation", async (
   await fillAddress(page);
   await expect(page.getByText(/ডেলিভারি চার্জ \(ঢাকা সিটির ভেতরে\)/)).toBeVisible();
   await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
-  // The confirmation takes the place of the form, as on landing pages, and a refresh keeps it.
-  const done = page.locator("[data-order-success]");
+  // The confirmation has its own address with the order number, and a refresh keeps it.
+  const done = page.locator("[data-order-success]:visible");
   await expect(done).toBeVisible({ timeout: 20_000 });
   const [{ number }] = await query("select number from orders where phone = $1", [p]);
   await expect(done.getByRole("heading", { name: /সফলভাবে গ্রহণ করা হয়েছে/ })).toBeVisible();
   await expect(done).toContainText(new RegExp(`অর্ডার নম্বর: #?${number}`));
+  await expect(page).toHaveURL(new RegExp(`/order-success/${number}$`));
   await expect(page.locator("#co-name")).toHaveCount(0);
   await page.reload();
   await expect(done).toContainText(new RegExp(`অর্ডার নম্বর: #?${number}`));
   expect(await query("select 1 from orders where phone = $1", [p])).toHaveLength(1);
   // Its button opens this order's own page.
   await done.getByRole("link", { name: "আমার অর্ডার দেখুন" }).click();
-  await expect(page).toHaveURL(new RegExp(`/order/${number}\\?t=`));
+  await expect(page).toHaveURL(new RegExp(`/order/${number}$`));
   await expect(page.getByText(new RegExp(`অর্ডার নম্বর: #?${number}`)).filter({ visible: true })).toBeVisible();
 
   const db = new pg.Client({ connectionString: process.env.E2E_DB_URL });
@@ -97,7 +98,7 @@ test("pressing the order button before the total is known asks to press again, a
   await expect(note).toHaveText(/মোট দাম হিসাব হচ্ছে/);
   await expect(note).toHaveText(/^মোট ৳[\d,]+। অর্ডার নিশ্চিত করতে আবার চাপুন।$/, { timeout: 4_000 });
   await order.click();
-  await expect(page.locator("[data-order-success]")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("[data-order-success]:visible")).toBeVisible({ timeout: 20_000 });
   expect(await query("select 1 from orders where phone = $1", [buyer])).toHaveLength(1);
 });
 
@@ -306,7 +307,7 @@ test("only the package staff marked has free delivery: ৳0 in the total, on the
       if (free) await expect(totals).toContainText("ফ্রি ডেলিভারি ৳0");
       else await expect(totals).not.toContainText("ফ্রি");
       await page.getByRole("button", { name: /অর্ডার নিশ্চিত করুন/ }).click();
-      const done = page.locator("[data-order-success]");
+      const done = page.locator("[data-order-success]:visible");
       await expect(done).toBeVisible({ timeout: 20_000 });
       const [o] = await query(
         `select o.delivery_fee::int fee, o.subtotal::int subtotal, o.grand_total::int total, i.free_delivery
@@ -314,14 +315,13 @@ test("only the package staff marked has free delivery: ৳0 in the total, on the
         [p],
       );
       expect([o.free_delivery, o.fee === 0, o.total]).toEqual([free, free, o.subtotal + o.fee]);
-      const sent = await page.evaluate(() =>
-        (
-          window as unknown as { dataLayer: { event?: string; ecommerce?: Record<string, unknown> }[] }
-        ).dataLayer.filter((e) => e.event === "purchase"),
-      );
-      expect(sent.map((e) => [e.ecommerce!.shipping, e.ecommerce!.tax, e.ecommerce!.value])).toEqual([
-        [o.fee / 100, 0, o.subtotal / 100],
-      ]);
+      const sales = () =>
+        page.evaluate(() =>
+          (window as unknown as { dataLayer: { event?: string; ecommerce?: Record<string, unknown> }[] }).dataLayer
+            .filter((e) => e.event === "purchase")
+            .map((e) => [e.ecommerce!.shipping, e.ecommerce!.tax, e.ecommerce!.value]),
+        );
+      await expect.poll(sales).toEqual([[o.fee / 100, 0, o.subtotal / 100]]);
       await page.context().close();
     }
   } finally {

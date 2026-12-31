@@ -12,6 +12,7 @@ export function classifyPath(raw: string): { kind: EventKind; path: string } | n
   if (path.startsWith("/search")) return { kind: "search", path: "/search" };
   if (path === "/cart") return { kind: "cart", path };
   if (path === "/checkout") return { kind: "checkout", path };
+  if (path.startsWith("/order-success/")) return { kind: "order_complete", path: "/order-success/*" };
   if (path.startsWith("/order/")) return { kind: "order_complete", path: "/order/*" };
   return { kind: "other", path };
 }
