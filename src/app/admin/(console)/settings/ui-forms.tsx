@@ -397,7 +397,7 @@ export function MessagesForm({ ui, versions, readOnly }: Props) {
     <SettingsForm action={saveMessageSettings} versions={versions} label="Save messages" readOnly={readOnly}>
       <Group
         title="Order restriction message"
-        hint="Shown when the same device tries to place a second order within 24 hours. The 24-hour rule itself does not change. This is the only message that can't be blank: the standard wording returns, so the customer always learns why."
+        hint='Not shown to customers any more. A second order from the same device within 24 hours is saved under Incomplete orders, and the customer sees the usual "request received" message.'
       >
         <Area label="Message" name="deviceBlocked" defaultValue={ui.texts.deviceBlocked} maxLength={300} />
       </Group>
