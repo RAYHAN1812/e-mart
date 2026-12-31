@@ -176,7 +176,7 @@ export function defaultPage(slug: string, brand: Brand, zones: DeliveryZone[]): 
           type: "list",
           items: [
             `Ask us what we keep about you, or ask us to correct or delete it${brand.contact.email ? `: ${brand.contact.email}` : ""}. We keep what we must have for our accounts.`,
-            "Say no when the shop asks about advertising cookies. The shop works the same without them. You can change your mind under Cookie settings at the bottom of the page.",
+            "You can turn off advertising cookies under Cookie settings at the bottom of the page. The shop works the same without them.",
             "Leave our newsletter at any time, if you joined it.",
           ],
         },
