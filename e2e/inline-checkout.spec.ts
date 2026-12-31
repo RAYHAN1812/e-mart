@@ -25,10 +25,11 @@ const orders = (phone: string) =>
   );
 const drafts = (phone: string) =>
   query("select status, source, order_id from public.checkout_drafts where phone = $1", [phone]);
-/** The saved order, shown where the form was. */
+/** The saved order, on its own page. */
 async function success(page: Page, phone: string) {
-  const box = page.locator("[data-order-success]");
+  const box = page.locator("[data-order-success]:visible");
   await expect(box).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/order-success\/\d+$/);
   await expect(box).toBeInViewport();
   const [order, ...more] = await orders(phone);
   expect(more).toHaveLength(0);
@@ -55,7 +56,7 @@ test("product page: the order button goes to the checkout, and the order is conf
   await expect(page.locator("#co-name")).toHaveCount(0);
   await page.getByRole("button", { name: "অর্ডার করুন", exact: true }).first().click();
   await expect(page).toHaveURL(/\/checkout\?now=1$/);
-  const url = page.url();
+  expect(await count(page, "add_to_cart")).toBe(1);
   const form = page.locator("main");
   await expect(form.getByRole("heading", { level: 1, name: "চেকআউট" })).toBeInViewport();
   await expect(form.locator("#co-name")).toBeVisible();
@@ -79,10 +80,20 @@ test("product page: the order button goes to the checkout, and the order is conf
   // Two quick presses are one order.
   await confirm(form).dblclick();
   const order = await success(page, phone);
-  expect(page.url()).toBe(url);
   expect(order).toMatchObject({ quantity: 2, source: "buy_now", status: "pending" });
   expect(order.total).toBe(order.subtotal + order.fee);
+  await expect.poll(() => purchases(page)).toBe(1);
+  // The checkout is gone from the browser's history, and back and forward don't count the sale again.
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`${PRODUCT}$`));
+  await page.goForward();
+  await success(page, phone);
+  await page.waitForTimeout(500);
   expect(await purchases(page)).toBe(1);
+  await page.reload();
+  await success(page, phone);
+  await page.waitForTimeout(500);
+  expect(await purchases(page)).toBe(0);
   // The details page of the same order doesn't count the sale again.
   await page.goto((await page.getByRole("link", { name: "আমার অর্ডার দেখুন" }).getAttribute("href"))!);
   await expect(page.getByText(new RegExp(`অর্ডার নম্বর: #?${order.number}`))).toBeVisible();
@@ -117,7 +128,7 @@ test("product card: the order button goes to the checkout; leaving it is an inco
     .toEqual([{ status: "converted", source: "buy_now", order_id: order.id }]);
 });
 
-test("landing page of a product made in the editor: pack, order and thank-you on one address", async ({
+test("landing page of a product made in the editor: pack, order and thank-you in the page's own words", async ({
   page,
   browser,
 }, info) => {
@@ -187,6 +198,7 @@ test("landing page of a product made in the editor: pack, order and thank-you on
       expect(await count(guest, "view_item")).toBe(1);
       await expect(form.locator("dl")).toBeVisible();
       expect(await count(guest, "begin_checkout")).toBe(0);
+      expect(await count(guest, "add_to_cart")).toBe(0);
       await form.getByRole("button", { name: /E2E three/ }).click();
       await guest.evaluate(() => window.scrollTo(0, 0));
       await guest.locator('a[href="#order"]').filter({ visible: true }).first().click();
@@ -197,6 +209,17 @@ test("landing page of a product made in the editor: pack, order and thank-you on
       await expect(form.getByRole("button", { name: /E2E three/ })).toHaveAttribute("aria-pressed", "true");
       await expect.poll(() => count(guest, "begin_checkout")).toBe(1);
       expect(await count(guest, "select_item")).toBe(1);
+      const added = await guest.evaluate(() =>
+        (
+          window as unknown as { dataLayer: { event?: string; ecommerce?: { value: number; num_items: number } }[] }
+        ).dataLayer
+          .filter((e) => e.event === "add_to_cart" || e.event === "begin_checkout")
+          .map((e) => [e.event, e.ecommerce!.value, e.ecommerce!.num_items]),
+      );
+      expect(added).toEqual([
+        ["add_to_cart", 1350, 3],
+        ["begin_checkout", 1350, 3],
+      ]);
       for (const text of ["অর্ডার সারাংশ", "E2E delivery words"]) await expect(form.getByText(text)).toBeVisible();
       await expect(form.getByRole("radio").first()).toHaveAccessibleName(/ঢাকার বাইরে/);
       // The page's own charges: free inside Dhaka in staff's words, ৳55 elsewhere.
@@ -238,7 +261,6 @@ test("landing page of a product made in the editor: pack, order and thank-you on
       await expect(form.locator("[aria-busy=true]")).toHaveCount(0);
       await confirm(form).click();
       const order = await success(guest, phone);
-      expect(guest.url()).toBe(url);
       expect(order).toMatchObject({
         product: name,
         title: "E2E three",
@@ -249,7 +271,7 @@ test("landing page of a product made in the editor: pack, order and thank-you on
         source: `landing:${slug}`,
       });
       expect(await drafts(phone)).toEqual([{ status: "converted", source: `landing:${slug}`, order_id: order.id }]);
-      expect(await purchases(guest)).toBe(1);
+      await expect.poll(() => purchases(guest)).toBe(1);
       expect(await guest.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
       await ctx.close();
 

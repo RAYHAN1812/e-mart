@@ -21,6 +21,7 @@ export type PlacedOrder = {
   area: string;
   address_line: string;
   subtotal: number;
+  coupon_code: string | null;
   discount_total: number;
   delivery_fee: number;
   tax_total: number;
@@ -28,6 +29,8 @@ export type PlacedOrder = {
   grand_total: number;
   delivery_min_days: number;
   delivery_max_days: number;
+  /** Where it was ordered: "checkout", "buy_now" or "landing:<slug>". */
+  source: string | null;
   order_items: {
     product_id: string | null;
     product_name: string;
@@ -64,7 +67,7 @@ export async function getReceipt(
   const { data: o } = await db
     .from("orders")
     .select(
-      "number, status, payment_method, payment_status, customer_name, phone, district, area, address_line, subtotal, discount_total, delivery_fee, tax_total, placed_at, grand_total, delivery_min_days, delivery_max_days, order_items(product_id, product_name, variant_title, quantity, line_total, discount_allocated)",
+      "number, status, payment_method, payment_status, customer_name, phone, district, area, address_line, subtotal, coupon_code, discount_total, delivery_fee, tax_total, placed_at, grand_total, delivery_min_days, delivery_max_days, source:attribution->>source, order_items(product_id, product_name, variant_title, quantity, line_total, discount_allocated)",
     )
     .eq("number", number)
     .eq("tracking_token", token)
@@ -72,7 +75,7 @@ export async function getReceipt(
   if (!o) return null;
   const { data: tids } = await db
     .from("products")
-    .select("id, public_id, categories(name)")
+    .select("id, public_id, categories(name), brands(name)")
     .in(
       "id",
       o.order_items.map((i) => i.product_id).filter((x): x is string => !!x),
@@ -83,6 +86,9 @@ export async function getReceipt(
       r.id,
       r.categories?.name,
     ]),
+  );
+  const brands = Object.fromEntries(
+    ((tids ?? []) as unknown as { id: string; brands: { name: string } | null }[]).map((r) => [r.id, r.brands?.name]),
   );
   const ui = (await getUiSettings()).texts;
   const shownNumber = displayOrderNumber(o.number);
@@ -114,10 +120,12 @@ export async function getReceipt(
             transactionId: o.number,
             value: takaOf(o.subtotal),
             shipping: takaOf(o.delivery_fee),
+            ...(o.coupon_code ? { coupon: o.coupon_code } : {}),
             items: o.order_items.map((i, n) => ({
               item_id: (i.product_id && trackIds[i.product_id]) || i.product_id || `${o.number}-${n + 1}`,
               item_name: i.product_name,
               item_variant: i.variant_title || "Default",
+              ...(i.product_id && brands[i.product_id] ? { item_brand: brands[i.product_id] } : {}),
               ...(i.product_id && categories[i.product_id] ? { item_category: categories[i.product_id] } : {}),
               price: takaOf(Math.round(i.line_total / Math.max(i.quantity, 1))),
               quantity: i.quantity,

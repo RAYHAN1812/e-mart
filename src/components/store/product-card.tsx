@@ -27,6 +27,9 @@ export type ProductCardData = {
   badge?: "flash" | null;
   variantId?: string;
   variantCount?: number;
+  /** For the events of the order button: the short id ads know the product by, and its category. */
+  trackingId?: string;
+  category?: string;
   /** Share of flash-sale stock already sold, 0 to 1. Shown as a bar on sale cards. */
   soldShare?: number | null;
 };
@@ -47,6 +50,8 @@ export function toCardData(row: ProductCardRow): ProductCardData {
     badge: row.flash_ends_at ? "flash" : null,
     variantId: row.variant_id,
     variantCount: row.variant_count,
+    trackingId: row.tracking_id,
+    category: row.category_name,
     soldShare:
       row.flash_ends_at && row.sold_count + row.available > 0
         ? row.sold_count / (row.sold_count + row.available)
@@ -163,6 +168,10 @@ export function ProductCard({
             variantId={product.variantId}
             slug={product.slug}
             name={product.name}
+            price={product.price}
+            trackingId={product.trackingId}
+            category={product.category}
+            brand={product.brand}
             hasOptions={(product.variantCount ?? 1) > 1}
             soldOut={soldOut}
             style={css?.button}

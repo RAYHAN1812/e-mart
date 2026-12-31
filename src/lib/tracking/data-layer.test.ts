@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { grantConsent, initConsent, sumValue, takaOf, track } from "./data-layer";
+import { grantConsent, initConsent, sumValue, takaOf, track, trackOrderStart } from "./data-layer";
 
 type W = Window & { dataLayer?: Record<string, unknown>[] };
 const item = { item_id: "p1", item_name: "Thing", price: 150, quantity: 2 };
@@ -42,10 +42,84 @@ describe("track", () => {
       transaction_id: "SM-2",
       shipping: 70,
       tax: 0,
-      items: [item],
+      items: [{ ...item, index: 0 }],
+      content_type: "product",
+      content_ids: ["p1"],
+      contents: [{ id: "p1", quantity: 2, item_price: 150 }],
+      num_items: 2,
+      content_name: "Thing",
+      content_category: "",
     });
     expect(e.source).toBe("store");
-    expect(Object.keys(e).sort()).toEqual(["ecommerce", "event", "source"]);
+    expect(e.event_id).toBe("order_SM-2");
+    expect(e.event_time).toBeCloseTo(Date.now() / 1000, -1);
+    expect(Object.keys(e).sort()).toEqual(["ecommerce", "event", "event_id", "event_time", "source"]);
+  });
+
+  it("carries the coupon, delivery zone and list name where they belong, and nothing empty elsewhere", () => {
+    const sent = (name: string) => (window as W).dataLayer!.find((e) => e.event === name)!.ecommerce;
+    track("begin_checkout", [item, item], { key: "std1", coupon: "EID" });
+    track("add_shipping_info", [item], { key: "std2", shipping_tier: "Dhaka city" });
+    track("view_item_list", [item], { key: "std3", list: { id: "offers", name: "/offers" } });
+    expect(sent("begin_checkout")).toMatchObject({ coupon: "EID", items: [{ index: 0 }, { index: 1 }] });
+    expect(sent("add_shipping_info")).toMatchObject({ shipping_tier: "Dhaka city" });
+    expect(sent("add_shipping_info")).not.toHaveProperty("coupon");
+    expect(sent("view_item_list")).toMatchObject({ item_list_id: "offers", item_list_name: "/offers" });
+  });
+
+  it("says store as the source of every event", () => {
+    history.replaceState(null, "", "/lp/eid-offer?utm_source=facebook");
+    track("view_item", [item], { key: "src" });
+    history.replaceState(null, "", "/");
+    expect((window as W).dataLayer!.find((e) => e.event === "view_item")).toMatchObject({ source: "store" });
+  });
+
+  it("knows a sale by its order number alone, so an order staff changed is not sent again", async () => {
+    const sales = () => (window as W).dataLayer!.filter((e) => e.event === "purchase");
+    track("purchase", [item], { transaction_id: "9001", value: 300, persist: true });
+    track("purchase", [{ ...item, quantity: 5 }], { transaction_id: "9001", value: 750, persist: true, key: "other" });
+    vi.resetModules();
+    const fresh = await import("./data-layer");
+    fresh.track("purchase", [{ ...item, item_id: "p2" }], { transaction_id: "9001", persist: true });
+    expect(sales()).toHaveLength(1);
+    fresh.track("purchase", [item], { transaction_id: "9002", persist: true });
+    expect(sales()).toHaveLength(2);
+  });
+
+  it("carries ready-made product values on every event, so the container needs no script of its own", () => {
+    const two = [
+      { item_id: "101", item_name: "Lamp", item_category: "Home", price: 150, quantity: 2 },
+      { item_id: "102", item_name: "Pan", item_category: "Home", price: 80, quantity: 1 },
+    ];
+    for (const event of ["view_item", "add_to_cart", "begin_checkout", "purchase"] as const) {
+      track(event, two, { key: `ready:${event}`, transaction_id: event === "purchase" ? "9003" : undefined });
+      const sent = (window as W).dataLayer!.findLast((e) => e.event === event)!;
+      expect(sent.ecommerce).toMatchObject({
+        content_ids: ["101", "102"],
+        contents: [
+          { id: "101", quantity: 2, item_price: 150 },
+          { id: "102", quantity: 1, item_price: 80 },
+        ],
+        num_items: 3,
+        content_name: "Lamp, Pan",
+        content_category: "Home",
+      });
+    }
+  });
+
+  it("counts an impatient double press of an order button once, and a later one again", () => {
+    vi.useFakeTimers();
+    const adds = () => (window as W).dataLayer!.filter((e) => e.event === "add_to_cart").length;
+    trackOrderStart(item);
+    vi.advanceTimersByTime(400);
+    trackOrderStart(item);
+    expect(adds()).toBe(1);
+    trackOrderStart({ ...item, item_id: "p2" });
+    expect(adds()).toBe(2);
+    vi.advanceTimersByTime(5000);
+    trackOrderStart({ ...item, item_id: "p2" });
+    expect(adds()).toBe(3);
+    vi.useRealTimers();
   });
 
   it("puts the customer in every purchase, whatever was saved about cookies, and takes them out again", () => {
@@ -113,7 +187,7 @@ describe("consent", () => {
   });
 });
 
-it("gives every event but the purchase its own id, so ad tools can match browser and server", () => {
+it("gives every event its own id, so ad tools can match browser and server", () => {
   (window as W).dataLayer = [];
   track("add_to_cart", [item], { key: "a1" });
   track("add_to_cart", [item], { key: "a2" });

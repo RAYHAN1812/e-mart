@@ -8,7 +8,12 @@ const cart = vi.hoisted(() => ({ addToCart: vi.fn(), setBuyNow: vi.fn() }));
 vi.mock("@/lib/stores/cart", () => cart);
 vi.mock("@/lib/stores/lists", () => ({ rememberViewed: () => undefined }));
 vi.mock("@/lib/stores/toast", () => ({ showToast: () => undefined }));
-vi.mock("@/lib/tracking/data-layer", () => ({ track: () => undefined, takaOf: (n: number) => n / 100 }));
+const orderStart = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/tracking/data-layer", () => ({
+  track: () => undefined,
+  trackOrderStart: orderStart,
+  takaOf: (n: number) => n / 100,
+}));
 
 import { PurchasePanel } from "./purchase-panel";
 
@@ -47,6 +52,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const count = (text: string) => screen.queryAllByText(text).length;
+
+it("reports add_to_cart from the order button with the chosen package, and nothing before one is chosen", () => {
+  orderStart.mockReset();
+  render(panel([variant("a", "One", 49900), variant("b", "Two", 89900)]));
+  const order = () => fireEvent.click(screen.getAllByRole("button", { name: /অর্ডার করুন/ })[0]!);
+  order();
+  expect(orderStart).not.toHaveBeenCalled();
+  fireEvent.click(screen.getAllByRole("radio")[1]!);
+  order();
+  expect(orderStart).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ item_id: "p1", item_name: "Mug", item_variant: "Two", price: 899, quantity: 1 }),
+  );
+  expect(push).toHaveBeenCalledWith("/checkout?now=1");
+});
 
 describe("package selection", () => {
   it("shows no product price and pre-selects nothing, even for a package marked as default", () => {

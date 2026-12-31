@@ -11,21 +11,8 @@ import { OrderSuccess, type Placed } from "./order-success";
 
 const subscribeNoop = () => () => {};
 
-/** Kept for this tab only, so a refresh after ordering still shows the confirmation instead of an empty cart. */
-const LAST_ORDER = "sm.checkout.done";
-
-function lastOrder(): Placed | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(LAST_ORDER) ?? "null") as Placed | null;
-  } catch {
-    return null;
-  }
-}
-
-/** Nothing to order: the order just placed in this tab, or an invitation to shop. */
+/** Nothing to order: an invitation to shop. */
 function NothingToOrder({ buyNow }: { buyNow: boolean }) {
-  const [placed] = useState(lastOrder);
-  if (placed) return <OrderSuccess placed={placed} />;
   return (
     <div className="rounded-lg border bg-card p-8 text-center">
       <p className="text-lg font-medium">{buyNow ? "কোনো পণ্য বেছে নেওয়া হয়নি।" : "আপনার কার্ট খালি।"}</p>
@@ -78,11 +65,6 @@ export function CheckoutClient({
       prefill={prefill ?? undefined}
       source={buyNow ? "buy_now" : "checkout"}
       onPlaced={(placed) => {
-        try {
-          sessionStorage.setItem(LAST_ORDER, JSON.stringify(placed));
-        } catch {
-          // Storage is off: the confirmation is still shown, only a refresh loses it.
-        }
         setPlaced(placed);
         (buyNow ? clearBuyNow : clearCart)();
       }}

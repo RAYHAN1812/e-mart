@@ -10,7 +10,7 @@ import type { ProductVariant } from "@/lib/catalog/types";
 import type { Paisa } from "@/lib/money";
 import { addToCart, setBuyNow } from "@/lib/stores/cart";
 import { rememberViewed } from "@/lib/stores/lists";
-import { takaOf, track } from "@/lib/tracking/data-layer";
+import { takaOf, track, trackOrderStart } from "@/lib/tracking/data-layer";
 import { showToast } from "@/lib/stores/toast";
 import { discountPercent, formatBDT } from "@/lib/money";
 import { buttonColors, buttonShape, defaultUiSettings, type UiSettings } from "@/lib/ui-settings/defaults";
@@ -29,6 +29,7 @@ export function PurchasePanel({
   trackingId,
   name,
   category,
+  brand,
   variants,
   flash,
   image,
@@ -49,8 +50,9 @@ export function PurchasePanel({
   /** Short numeric id for analytics events (defaults to the product id). */
   trackingId?: string;
   name: string;
-  /** Category name, for tracking only. */
+  /** Category and brand name, for tracking only. */
   category?: string;
+  brand?: string;
   variants: ProductVariant[];
   flash: Flash[];
   image?: string;
@@ -126,7 +128,9 @@ export function PurchasePanel({
         {
           item_id: trackingId ?? productId,
           item_name: name,
+          item_brand: brand,
           item_category: category,
+          item_variant: variant?.title,
           price: takaOf(price),
           quantity: 1,
         },
@@ -148,26 +152,23 @@ export function PurchasePanel({
       return;
     }
     if (!variant || available <= 0) return;
+    const item = {
+      item_id: trackingId ?? productId,
+      item_name: name,
+      item_brand: brand,
+      item_category: category,
+      item_variant: variant.title,
+      price: takaOf(price),
+      quantity: 1,
+    };
     if (thenCheckout) {
       setBuyNow({ variantId: variant.id, productId, quantity: 1 });
+      trackOrderStart(item);
       router.push("/checkout?now=1");
       return;
     }
     addToCart({ variantId: variant.id, productId, quantity: 1 });
-    track(
-      "add_to_cart",
-      [
-        {
-          item_id: trackingId ?? productId,
-          item_name: name,
-          item_category: category,
-          item_variant: variant.title,
-          price: takaOf(price),
-          quantity: 1,
-        },
-      ],
-      { key: `add_to_cart:${variant.id}:${Date.now()}` },
-    );
+    track("add_to_cart", [item], { key: `add_to_cart:${variant.id}:${Date.now()}` });
     setAdded(true);
     setTimeout(() => setAdded(false), 2500);
     const opts = packageSelect

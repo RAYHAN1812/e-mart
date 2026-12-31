@@ -22,4 +22,5 @@ Still needs external Google access (not verified, `googletagmanager.com` is bloc
    DebugView and the Monetization reports.
 
 Limits of the website's script rules: Analytics 4 and the Meta Pixel work. Google Ads conversion tags and "Custom JavaScript"
-variables in the container are blocked; the hosts Google Ads needs would have to be added in `next.config.ts` first.
+variables in the container are blocked: such a variable gives `undefined`. Use the ready-made values in `ecommerce` instead
+([INTEGRATIONS.md](INTEGRATIONS.md)). The hosts Google Ads needs would have to be added in `next.config.ts` first.

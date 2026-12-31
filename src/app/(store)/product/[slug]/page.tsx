@@ -191,6 +191,7 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
           trackingId={trackIds[product.id]}
           name={product.name}
           category={product.category.name}
+          brand={product.brand?.name}
           variants={product.variants}
           flash={product.flash}
           image={images[0]?.url}
@@ -321,6 +322,9 @@ async function ProductContent({ params }: Pick<PageProps<"/product/[slug]">, "pa
                   available: product.variants[0].available,
                   variant_count: product.variants.length,
                   image: images[0]?.url ?? null,
+                  tracking_id: trackIds[product.id],
+                  category_name: product.category.name,
+                  brand_name: product.brand?.name ?? null,
                 },
               ],
               ...together.map((t) => ({ ...t, image: mediaUrl(t.image_path) })),

@@ -45,9 +45,11 @@ async function Results({
       {items.length ? (
         <DataLayerEvent
           event="view_item_list"
+          list={{ id: basePath.slice(1).replaceAll("/", "_"), name: basePath }}
           items={items.map((p) => ({
             item_id: trackId(ids, p.id),
             item_name: p.name,
+            item_brand: p.brand_name ?? undefined,
             item_category: p.category_name,
             price: takaOf(p.price),
             quantity: 1,

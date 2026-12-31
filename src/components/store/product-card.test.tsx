@@ -31,11 +31,23 @@ describe("ProductCard", () => {
     expect(screen.getByText("Only 2 left")).toBeInTheDocument();
   });
   it("sends the order button to the checkout page with this one product, without a popup", () => {
-    const one = { ...base, variantId: "v1", variantCount: 1 };
+    const one = { ...base, variantId: "v1", variantCount: 1, trackingId: "104", category: "Kitchen" };
+    const layer = ((window as unknown as { dataLayer: Record<string, unknown>[] }).dataLayer = []);
     const { rerender } = render(<ProductCard product={one} />);
     fireEvent.click(screen.getByRole("button", { name: /^অর্ডার করুন/ }));
     expect(nav.push).toHaveBeenCalledWith("/checkout?now=1");
     expect(buyNowStore.get()).toEqual([{ variantId: "v1", productId: base.id, quantity: 1 }]);
+    expect((layer as { event?: string }[]).filter((e) => e.event)).toEqual([
+      expect.objectContaining({
+        event: "add_to_cart",
+        ecommerce: expect.objectContaining({
+          value: 1650,
+          content_ids: ["104"],
+          content_category: "Kitchen",
+          items: [expect.objectContaining({ item_id: "104", item_name: "Test kettle", price: 1650, quantity: 1 })],
+        }),
+      }),
+    ]);
     expect(screen.queryByRole("dialog")).toBeNull();
     rerender(<ProductCard product={{ ...one, stock: 0 }} />);
     expect(screen.queryByRole("button", { name: /^অর্ডার করুন/ })).toBeNull();
