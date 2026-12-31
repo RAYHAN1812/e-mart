@@ -54,6 +54,17 @@ describe("parseTakaToPaisa", () => {
 });
 
 describe("productSchema validation", () => {
+  it("keeps stock counts whole and never below zero", () => {
+    const withStock = (extra: object) =>
+      productSchema.safeParse({ ...baseProduct, variants: [{ ...baseProduct.variants[0], ...extra }] }).success;
+    expect(withStock({ initial_stock: 0 })).toBe(true);
+    expect(withStock({ stock: { from: 0, to: 40 } })).toBe(true);
+    for (const to of [-1, 1.5, 1_000_001]) {
+      expect(withStock({ initial_stock: to })).toBe(false);
+      expect(withStock({ stock: { from: 0, to } })).toBe(false);
+    }
+  });
+
   it("accepts a valid single-price product", () => {
     expect(productSchema.safeParse(baseProduct).success).toBe(true);
   });

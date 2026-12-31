@@ -1,3 +1,4 @@
+import { RiskCheck } from "./risk-check";
 import { displayOrderNumber } from "@/lib/order-number";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -8,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AlertTriangle, Phone } from "lucide-react";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
 import { getAdminOrder, shipmentStatusLabel } from "@/lib/admin/orders";
-import { can } from "@/lib/auth/permissions";
+import { can, canViewRisk } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { areaLabel, districtLabel } from "@/lib/bd-locations";
 import { bnDateTime, bnNum, countOf } from "@/lib/bn";
@@ -114,8 +115,9 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
         </div>
       </div>
 
-      {/* One column at every width: the customer with their address, then the items and the shipment. Payment, risk checks,
-          refunds (../../refunds/order-refunds.tsx), notes and history are stored but not shown (owner's request, Dec 2026). */}
+      {/* One column at every width: the customer with their address, then the items, the shipment and the delivery risk. Payment,
+          the checkout check, refunds (../../refunds/order-refunds.tsx), notes and history are stored but not shown (owner's
+          request, Dec 2026). */}
       <div className="min-w-0 space-y-5">
         <section className="rounded-lg border bg-card p-4">
           <h2 className="mb-3 text-sm font-medium">Next step</h2>
@@ -339,6 +341,14 @@ async function AdminOrder({ params }: Pick<PageProps<"/admin/orders/[number]">, 
             );
           })()}
         </section>
+
+        {/* Loads by itself once the page is open. Only for staff who can act on orders; others never receive it. */}
+        {canViewRisk(ctx) ? (
+          <section className="rounded-lg border bg-card p-4">
+            <h2 className="mb-2 text-sm font-medium">Delivery risk</h2>
+            <RiskCheck phone={o.phone} />
+          </section>
+        ) : null}
       </div>
     </div>
   );

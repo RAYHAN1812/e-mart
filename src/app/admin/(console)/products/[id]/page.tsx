@@ -47,7 +47,12 @@ async function Editor({ params, searchParams }: PageProps<"/admin/products/[id]"
         ) : null}
       </div>
       {can(ctx, "products.write") ? (
-        <ProductEditor product={product} created={created !== undefined} categories={categories} />
+        <ProductEditor
+          product={product}
+          created={created !== undefined}
+          categories={categories}
+          canSetStock={can(ctx, "inventory.write")}
+        />
       ) : (
         <p className="text-sm text-muted-foreground">You can view products but not edit them.</p>
       )}

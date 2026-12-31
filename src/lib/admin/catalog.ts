@@ -117,6 +117,9 @@ export type EditableVariant = {
   low_stock_threshold: number;
   track_inventory: boolean;
   initial_stock?: number;
+  /** What is in the shop, and how much of it open orders hold. */
+  on_hand?: number;
+  reserved?: number;
 };
 export type EditableProduct = {
   id?: string;
@@ -159,16 +162,16 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
     .from("products")
     .select(
       `id, name, slug, category_id, brand_id, short_description, description, status, is_featured, package_select, text_style, status_line, estimated_delivery_line, warranty, delivery_note, extra_delivery_fee, delivery_fee_inside, delivery_fee_outside, free_delivery_min_qty, seo_title, seo_description,
-      variants:product_variants(id, sku, title, options, price, compare_at_price, is_default, is_active, position, inventory:inventory_levels(low_stock_threshold, track_inventory)),
+      variants:product_variants(id, sku, title, options, price, compare_at_price, is_default, is_active, position, inventory:inventory_levels(on_hand, reserved, low_stock_threshold, track_inventory)),
       images:product_images(id, storage_path, alt, caption, description, width, height, position), specs:product_specs(group_name, label, value, position)`,
     )
     .eq("id", id)
     .maybeSingle()
     .throwOnError();
   if (!data) return null;
-  type V = Omit<EditableVariant, "cost_price" | "low_stock_threshold" | "track_inventory"> & {
+  type V = Omit<EditableVariant, "cost_price" | "low_stock_threshold" | "track_inventory" | "on_hand" | "reserved"> & {
     position: number;
-    inventory: { low_stock_threshold: number; track_inventory: boolean } | null;
+    inventory: { on_hand: number; reserved: number; low_stock_threshold: number; track_inventory: boolean } | null;
   };
   const variants = (data.variants as unknown as V[]).filter((v) => v.is_active).sort((a, b) => a.position - b.position);
   const { data: costs } = await db.rpc("variant_costs", { p_variant_ids: variants.map((v) => v.id) }).throwOnError();
@@ -193,6 +196,8 @@ export async function getProductForEdit(id: string): Promise<EditableProduct | n
       cost_price: cost.get(v.id!) ?? null,
       low_stock_threshold: inventory?.low_stock_threshold ?? 5,
       track_inventory: inventory?.track_inventory ?? true,
+      on_hand: inventory?.on_hand ?? 0,
+      reserved: inventory?.reserved ?? 0,
     })),
     images: (data.images as (EditableProduct["images"][number] & { position: number })[])
       .sort(byPos)
