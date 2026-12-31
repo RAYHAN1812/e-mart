@@ -39,6 +39,23 @@ import { formatBDT } from "@/lib/money";
 import { TickerPause } from "@/components/store/ticker-pause";
 import { cn } from "@/lib/utils";
 
+/** Moves like the shop's announcement bar. The second run makes the loop seamless; without motion only one shows. */
+function MovingText({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <div className="announcement-track flex w-max motion-reduce:w-auto" style={{ animationDuration: "20s" }}>
+        <span className="min-w-[100vw] shrink-0 px-6 whitespace-nowrap motion-reduce:min-w-0 motion-reduce:flex-1 motion-reduce:shrink motion-reduce:whitespace-normal">
+          {children}
+        </span>
+        <span aria-hidden="true" className="min-w-[100vw] shrink-0 px-6 whitespace-nowrap motion-reduce:hidden">
+          {children}
+        </span>
+      </div>
+      <TickerPause />
+    </>
+  );
+}
+
 /** Everything the page shows. The public page and the editor's live preview draw the same component with it. */
 export type LandingViewData = {
   slug: string;
@@ -615,16 +632,23 @@ export function LandingView({
           className="relative overflow-hidden py-2 text-center text-xs font-semibold sm:text-sm"
           style={{ backgroundColor: cfg.header.topper_bg, color: cfg.header.topper_text }}
         >
-          {/* Moves like the shop's announcement bar. The second run makes the loop seamless; without motion only one shows. */}
-          <div className="announcement-track flex w-max motion-reduce:w-auto" style={{ animationDuration: "20s" }}>
-            <span className="min-w-[100vw] shrink-0 px-6 whitespace-nowrap motion-reduce:min-w-0 motion-reduce:flex-1 motion-reduce:shrink motion-reduce:whitespace-normal">
-              {cfg.header.topper_message}
-            </span>
-            <span aria-hidden="true" className="min-w-[100vw] shrink-0 px-6 whitespace-nowrap motion-reduce:hidden">
-              {cfg.header.topper_message}
-            </span>
-          </div>
-          <TickerPause />
+          <MovingText>{cfg.header.topper_message}</MovingText>
+        </aside>
+      ) : null}
+      {hero.enabled && hero.badge_text ? (
+        <aside
+          aria-label="Offer"
+          data-lp="badge"
+          className="relative overflow-hidden py-2 text-center text-xs font-bold tracking-wide sm:text-sm"
+          style={{
+            backgroundColor: `color-mix(in srgb, ${theme.secondary_color ?? theme.accent_color} 10%, ${theme.bg_color})`,
+            color: "var(--lp-secondary)",
+          }}
+        >
+          <MovingText>
+            <Flame className="mr-1.5 inline size-3.5 align-[-0.125em]" aria-hidden />
+            {hero.badge_text}
+          </MovingText>
         </aside>
       ) : null}
 
@@ -667,22 +691,6 @@ export function LandingView({
         {hero.enabled ? (
           <SectionBox section={heroSection} theme={theme}>
             <div className="lp-text space-y-5 text-center">
-              {cfg.hero.badge_text ? (
-                <div className="lp-actions flex justify-center">
-                  <span
-                    data-lp="badge"
-                    className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold tracking-wide shadow-xs sm:text-sm"
-                    style={{
-                      backgroundColor: `${theme.secondary_color ?? theme.accent_color}1A`,
-                      color: "var(--lp-secondary)",
-                    }}
-                  >
-                    <Flame className="size-3.5" aria-hidden />
-                    {cfg.hero.badge_text}
-                  </span>
-                </div>
-              ) : null}
-
               <h1
                 data-lp="headline"
                 className="font-display text-3xl leading-tight font-extrabold sm:text-4xl lg:text-5xl"

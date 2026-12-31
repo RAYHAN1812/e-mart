@@ -49,7 +49,7 @@ export async function checkTagManager(): Promise<TrackingState> {
   if (!gtmId) return { error: "Tag Manager is off. Switch it on and save first." };
   switch (await checkContainer(gtmId)) {
     case "published":
-      return { ok: `Google has ${gtmId} published. Visitors who accept cookies load it.` };
+      return { ok: `Google has ${gtmId} published. Visitors load it on their first visit.` };
     case "missing":
       return {
         error: `Google has nothing published under ${gtmId}. Check the id. If it is right, press Submit in Tag Manager once.`,
