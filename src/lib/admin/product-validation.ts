@@ -25,6 +25,10 @@ export const paisaSchema = z.number().int().min(0).max(MAX_PRICE_PAISA);
 export const deliveryPaisaSchema = z.number().int().min(0).max(MAX_DELIVERY_PAISA);
 const text = (max: number) => z.string().trim().max(max);
 
+/** Units of one package or variant. */
+export const MAX_STOCK = 1_000_000;
+const stockCount = z.number().int().min(0).max(MAX_STOCK, "Stock can be at most 1,000,000");
+
 export const variantSchema = z.object({
   id: z.string().uuid().optional(),
   sku: z
@@ -42,7 +46,10 @@ export const variantSchema = z.object({
   is_active: z.boolean(),
   low_stock_threshold: z.number().int().min(0).max(100000),
   track_inventory: z.boolean(),
-  initial_stock: z.number().int().min(0).max(1_000_000).optional(),
+  /** New package or variant: what it starts with. Left out means 0. */
+  initial_stock: stockCount.optional(),
+  /** Stored package or variant: only when staff typed another count. `from` is the count they saw. */
+  stock: z.object({ from: z.number().int().min(0), to: stockCount }).optional(),
 });
 
 const dots = z.number().int().positive().max(100_000).nullable().optional();

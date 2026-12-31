@@ -54,6 +54,49 @@ test("owner sees the dashboard and moves an order forward", async ({ page, isMob
     await expect(page.locator("main").getByRole("heading", { name: gone })).toHaveCount(0);
 });
 
+test("opening an order loads the delivery history by itself, once per number", async ({ page, request, isMobile }) => {
+  test.skip(isMobile, "Admin is tested on desktop");
+  const phone = `01990${String(Date.now()).slice(-6)}`.replace(/\d{3}$/, "000");
+  const number = await placeTestOrder(phone);
+  const lookups = async () => {
+    const calls: { phone: string | null; path: string; method: string }[] = await (
+      await request.get("http://localhost:4010/calls")
+    ).json();
+    return calls.filter((c) => c.phone === phone || c.path.includes(phone));
+  };
+  await signIn(page, owner);
+  for (let visit = 0; visit < 2; visit++) {
+    await page.goto(`/admin/orders/${number}`);
+    await expect(page.getByRole("heading", { name: "Delivery risk" })).toBeVisible();
+    await expect(page.getByRole("region", { name: /shipment history$/ })).toContainText("Orders: 1");
+    await expect(page.getByRole("region", { name: "Steadfast customer history" })).toContainText("Last checked");
+    await expect(page.getByRole("region", { name: "FraudChecker risk analysis" })).toContainText("Last checked");
+  }
+  // The second visit used the saved answers, and nothing was booked.
+  const made = await lookups();
+  expect(made).toHaveLength(2);
+  expect(made.every((c) => c.method === "GET")).toBe(true);
+  // Staff who can't act on orders don't get it.
+  await page.context().clearCookies();
+  await signIn(page, support);
+  await page.goto(`/admin/orders/${number}`);
+  await expect(page.getByRole("heading", { name: "Customer information" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Delivery risk" })).toHaveCount(0);
+});
+
+test("order buttons work at once while a courier lookup is still loading", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Admin is tested on desktop");
+  // The mock provider answers a number ending in 700 only after 15 seconds.
+  const number = await placeTestOrder("01990999700");
+  await signIn(page, owner);
+  await page.goto(`/admin/orders/${number}`);
+  const loading = page.getByRole("status", { name: "Loading Steadfast history" });
+  await expect(loading).toBeVisible();
+  await page.getByRole("button", { name: "Confirm order" }).click();
+  await expect(page.getByRole("button", { name: "Start processing" })).toBeVisible({ timeout: 4000 });
+  await expect(loading).toBeVisible();
+});
+
 test("owner edits an order, totals follow, and the change is written down", async ({ page, isMobile }) => {
   test.skip(isMobile, "Admin is tested on desktop");
   await signIn(page, owner);
@@ -134,6 +177,126 @@ test("owner creates a draft product, with the next SKU written in, and changes i
   await query("delete from public.product_variants where title = 'E2E taken' and sku = $1", [sku]);
   await page.goto(`/admin/products?q=${encodeURIComponent(name)}`);
   await expect(page.getByRole("link", { name }).first()).toBeVisible();
+});
+
+test("stock is set on the product page, for each package, and the shop follows", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Admin is tested on desktop");
+  test.setTimeout(120_000);
+  const at = Date.now();
+  const slug = `e2e-stock-${at}`;
+  const levels = () =>
+    query(
+      `select l.on_hand, l.reserved, v.price from public.product_variants v join public.inventory_levels l on l.variant_id = v.id
+       join public.products p on p.id = v.product_id where p.slug = $1 order by v.position`,
+      [slug],
+    );
+  const moves = () =>
+    query(
+      `select m.reason::text, m.on_hand_change n from public.stock_movements m join public.product_variants v on v.id = m.variant_id
+       join public.products p on p.id = v.product_id where p.slug = $1 order by m.id`,
+      [slug],
+    );
+  const shown = (name: RegExp | string) => page.getByLabel(name).filter({ visible: true });
+  const save = page.getByRole("button", { name: "Save changes" }).filter({ visible: true });
+  const saved = page.getByText("Saved successfully.").filter({ visible: true }).first();
+  await signIn(page, owner);
+  await page.goto("/admin/products/new");
+  await shown(/^Product name/)
+    .first()
+    .fill(`E2E stock ${at}`);
+  await shown(/^Web address/).fill(slug);
+  await shown("Category *").selectOption({ label: "  Sample Decor" });
+  await page.getByLabel("Status", { exact: true }).selectOption("active");
+  await page.getByRole("radio", { name: /Package-based/ }).click();
+  await page.getByPlaceholder("ফ্যামিলি প্যাক").fill("One");
+  await shown(/^Package price/).fill("100");
+  await expect(shown(/^Stock/)).toHaveValue("");
+  await expect(page.getByText("until you set a number.").filter({ visible: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Add package/ }).click();
+  await page.getByPlaceholder("ফ্যামিলি প্যাক").nth(1).fill("Two");
+  await shown(/^Package price/)
+    .nth(1)
+    .fill("180");
+  await shown(/^Stock/)
+    .nth(1)
+    .fill("7");
+  await page.getByRole("button", { name: "Create product" }).click();
+  await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]{36}/);
+  expect(await levels()).toMatchObject([{ on_hand: 0 }, { on_hand: 7 }]);
+  await expect(shown(/^Stock/).first()).toHaveValue("0");
+
+  // Without any stock the shop says so, and right after a new count it sells again.
+  await shown(/^Stock/)
+    .nth(1)
+    .fill("0");
+  await save.click();
+  await expect(saved).toBeVisible();
+  const shop = await page.context().newPage();
+  const card = shop.getByRole("article").filter({ hasText: `E2E stock ${at}` });
+  await shop.goto(`/search?q=${slug.replaceAll("-", "+")}`);
+  await expect(card).toContainText("Out of stock");
+  await shown(/^Stock/)
+    .first()
+    .fill("25");
+  await save.click();
+  await expect(saved).toBeVisible();
+  await expect.poll(levels).toMatchObject([{ on_hand: 25 }, { on_hand: 0 }]);
+  await shop.reload();
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText("Out of stock");
+  await shop.close();
+
+  // Another change leaves the count alone.
+  const before = await moves();
+  expect(before).toEqual([
+    { reason: "initial", n: 7 },
+    { reason: "adjustment", n: -7 },
+    { reason: "adjustment", n: 25 },
+  ]);
+  await shown(/^Package price/)
+    .first()
+    .fill("110");
+  await save.click();
+  await expect.poll(async () => (await levels())[0]).toMatchObject({ on_hand: 25, price: "11000" });
+  expect(await moves()).toEqual(before);
+
+  // Sold while the page was open, or fewer than open orders hold: refused, and nothing else is saved either.
+  const set = (onHand: number, reserved: number) =>
+    query(
+      `update public.inventory_levels l set on_hand = $2, reserved = $3 from public.product_variants v
+       join public.products p on p.id = v.product_id where l.variant_id = v.id and v.is_default and p.slug = $1`,
+      [slug, onHand, reserved],
+    );
+  await set(24, 0);
+  await shown(/^Stock/)
+    .first()
+    .fill("30");
+  await shown(/^Package price/)
+    .first()
+    .fill("120");
+  await save.click();
+  await expect(
+    page
+      .getByText(/changed to 24 while this page was open/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
+  expect((await levels())[0]).toMatchObject({ on_hand: 24, price: "11000" });
+  await set(24, 4);
+  await page.reload();
+  await expect(page.getByText("4 held for open orders, 20 can be sold.").filter({ visible: true })).toBeVisible();
+  await shown(/^Stock/)
+    .first()
+    .fill("3");
+  await save.click();
+  await expect(
+    page
+      .getByText(/open orders hold 4 of/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
+  expect((await levels())[0]).toMatchObject({ on_hand: 24, reserved: 4 });
+  await query("delete from public.products where slug = $1", [slug]);
 });
 
 test("a price and a delivery charge typed by hand reach the product page, the checkout and the order", async ({
