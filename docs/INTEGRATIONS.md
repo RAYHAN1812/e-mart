@@ -49,6 +49,8 @@ Only staff with `orders.write` see it.
 - Settings > SEO & analytics: switch, container ID (`GTM-…`) and the shopping events switch. With nothing saved there,
   `NEXT_PUBLIC_GTM_ID` is used.
 - The tag loads only after the visitor presses Accept, and never for Do Not Track.
+- The cookie message is hidden (`SHOW_COOKIE_MESSAGE` in `src/config/cookie-message.ts`). Until it is shown again no new
+  visitor can accept, so the tag loads only for visitors who accepted earlier.
 - Events: `view_item`, `view_item_list`, `add_to_cart`, `remove_from_cart`, `begin_checkout`, `add_shipping_info`, `purchase`,
   `checkout_incomplete`. `purchase` is sent once per order, and not for incomplete, cancelled, returned, refunded or
   unpaid online orders.

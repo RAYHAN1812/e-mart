@@ -2,6 +2,7 @@
 import Script from "next/script";
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
+import { SHOW_COOKIE_MESSAGE } from "@/config/cookie-message";
 import { CUSTOMER_CONSENT_KEY, grantConsent, initConsent } from "@/lib/tracking/data-layer";
 
 const PIXEL = process.env.NEXT_PUBLIC_META_PIXEL_ID;
@@ -33,7 +34,10 @@ const read = (): Choice | "pending" => {
   }
 };
 
-/** Footer link that lets visitors change their mind: it clears the saved choice and asks again. */
+/**
+ * Footer link that lets visitors change their mind: it clears the saved choice and asks again. While the message is
+ * hidden it only takes an earlier yes back, and the fresh page load stops the tags.
+ */
 export function CookieSettingsButton({ className, gtmId = "" }: { className?: string; gtmId?: string }) {
   if (!gtmId && !pixelId) return null;
   return (
@@ -46,6 +50,7 @@ export function CookieSettingsButton({ className, gtmId = "" }: { className?: st
           localStorage.removeItem(KEY);
           localStorage.removeItem(CUSTOMER_CONSENT_KEY);
           // Tags that already loaded can't be unloaded, so a fresh page load applies the new choice.
+          if (was === "granted" && !SHOW_COOKIE_MESSAGE) return location.reload();
           if (was === "granted") sessionStorage.setItem("sm_reask", "1");
         } catch {
           // Nothing saved to clear.
@@ -117,7 +122,7 @@ export function TrackingScripts({
           ) : null}
         </>
       ) : null}
-      {ready && choice === null ? (
+      {SHOW_COOKIE_MESSAGE && ready && choice === null ? (
         <div
           role="dialog"
           aria-label="Cookie preferences"
