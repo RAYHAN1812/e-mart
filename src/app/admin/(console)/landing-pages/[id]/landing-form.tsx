@@ -2,11 +2,9 @@
 import {
   ArrowDown,
   ArrowUp,
-  Check,
   ChevronDown,
   ChevronUp,
   Clock,
-  Copy,
   ExternalLink,
   Eye,
   HelpCircle,
@@ -18,7 +16,6 @@ import {
   Palette,
   Plus,
   RotateCcw,
-  Search,
   ShieldCheck,
   ShoppingCart,
   Sparkles,
@@ -33,7 +30,6 @@ import { useMemo, useRef, useState, useTransition, type ReactNode } from "react"
 import { ActionButton } from "@/components/admin/action-button";
 import { CardHead } from "@/components/admin/card-delete";
 import { PictureField, stillUploading, WAIT_FOR_PICTURE } from "@/components/admin/picture-field";
-import { SHAPES as PHOTO_SHAPES } from "@/components/admin/photo-editor";
 import { FEATURE_ICON_LABELS, TRUST_ICON_LABELS } from "@/components/landing/landing-icons";
 import { RichTextEditor } from "@/components/landing/rich-text-editor";
 import { Button } from "@/components/ui/button";
@@ -74,7 +70,6 @@ import {
 import { CreateLandingProduct } from "./create-product";
 import { areaCls, ColorInput, fieldCls, makeId, SectionCard } from "./form-bits";
 import { LandingBannersEditor } from "./landing-banners";
-import { LandingCampaignEditor } from "./landing-campaign";
 import { LandingHistory, type LandingVersion } from "./landing-history";
 import { LandingLayoutEditor } from "./landing-layout";
 import { LandingOffersEditor } from "./landing-offers";
@@ -206,9 +201,6 @@ export function LandingForm({
   const router = useRouter();
   const [pending, startSave] = useTransition();
   const [message, setMessage] = useState<LandingSaveState | null>(null);
-  const [copiedUtm, setCopiedUtm] = useState(false);
-  const [utmSource, setUtmSource] = useState("facebook");
-  const [utmCampaign, setUtmCampaign] = useState("");
 
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -377,20 +369,6 @@ export function LandingForm({
 
   const addFaq = () => {
     setForm((prev) => ({ ...prev, faqs: [...prev.faqs, { q: "", a: "" }].slice(0, 20) }));
-  };
-
-  const copyUtmLink = async () => {
-    const base = typeof window !== "undefined" ? window.location.origin : "";
-    const params = new URLSearchParams();
-    if (utmSource.trim()) params.set("utm_source", utmSource.trim());
-    if (utmCampaign.trim()) params.set("utm_campaign", utmCampaign.trim());
-    const qs = params.toString();
-    const url = `${base}/lp/${form.slug || "your-slug"}${qs ? `?${qs}` : ""}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedUtm(true);
-      setTimeout(() => setCopiedUtm(false), 2000);
-    } catch {}
   };
 
   /** Stores the form as a draft. Returns the page id and draft time to publish, or null when it was refused. */
@@ -760,121 +738,23 @@ export function LandingForm({
                   />
                 </div>
               </div>
-
-              {/* Ad Link + UTM Generator */}
-              {form.slug ? (
-                <div className="rounded-lg border bg-secondary/25 p-3">
-                  <p className="mb-2 text-xs font-semibold">Ad Campaign Link Generator (UTM)</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Input
-                      value={utmSource}
-                      onChange={(e) => setUtmSource(e.target.value)}
-                      placeholder="utm_source (e.g. facebook)"
-                      className="h-8 w-36 text-xs"
-                    />
-                    <Input
-                      value={utmCampaign}
-                      onChange={(e) => setUtmCampaign(e.target.value)}
-                      placeholder="utm_campaign (optional)"
-                      className="h-8 flex-1 text-xs"
-                    />
-                    <Button type="button" variant="outline" size="sm" onClick={copyUtmLink} className="h-8 text-xs">
-                      {copiedUtm ? (
-                        <Check className="mr-1 size-3.5 text-emerald-600" />
-                      ) : (
-                        <Copy className="mr-1 size-3.5" />
-                      )}
-                      {copiedUtm ? "Copied" : "Copy Ad Link"}
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
             </SectionCard>
 
+            {/* Landing-only prices. Not on this form, but stored values still count (owner's request, Dec 2026): the ad link
+                builder, search and sharing, hero description, own product text and campaign dates (landing-campaign.tsx). */}
             <SectionCard
-              icon={Search}
-              title="Search and sharing"
-              subtitle="How the page looks on Google, Facebook and WhatsApp"
-              action={<PanelActions name="Search and sharing" />}
+              icon={Tag}
+              title="নির্বাচিত মূল্য"
+              subtitle="A price for this page only. The store product price is not changed"
+              action={<PanelActions name="নির্বাচিত মূল্য" preview="#order" />}
             >
-              <div className="space-y-1">
-                <Label htmlFor="lp-seo-desc">Description (optional)</Label>
-                <textarea
-                  id="lp-seo-desc"
-                  rows={2}
-                  className={areaCls}
-                  value={form.config.seo.meta_description}
-                  onChange={(e) => updateCfg("seo", { meta_description: e.target.value })}
-                  disabled={!canWrite}
-                  maxLength={300}
-                  placeholder="Empty uses the hero subtitle"
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  {form.config.seo.meta_description.length} characters. Google usually shows about 155.
-                </p>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="lp-og-title">Title when shared (optional)</Label>
-                <Input
-                  id="lp-og-title"
-                  value={form.config.seo.og_title}
-                  onChange={(e) => updateCfg("seo", { og_title: e.target.value })}
-                  disabled={!canWrite}
-                  maxLength={120}
-                  placeholder="Empty uses the hero title"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="lp-og-desc">Description when shared (optional)</Label>
-                <textarea
-                  id="lp-og-desc"
-                  rows={2}
-                  className={areaCls}
-                  value={form.config.seo.og_description}
-                  onChange={(e) => updateCfg("seo", { og_description: e.target.value })}
-                  disabled={!canWrite}
-                  maxLength={300}
-                  placeholder="Empty uses the description above"
-                />
-              </div>
-              <PictureField
-                area="landing"
-                label="Picture when shared"
-                hint="Best at 1200 × 630. Empty uses the banner picture."
-                value={form.config.seo.og_image_path}
-                shapes={[...PHOTO_SHAPES, { label: "Share picture 1.91:1", value: 1200 / 630 }]}
-                disabled={!canWrite}
-                onChange={(p) => updateCfg("seo", { og_image_path: p.path })}
+              <LandingOffersEditor
+                key={`${round}:${form.product_id}`}
+                variants={selectedProduct?.variants ?? []}
+                items={form.config.offers.items}
+                canWrite={canWrite}
+                onChange={(items) => updateCfg("offers", { items })}
               />
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={form.config.seo.index}
-                  disabled={!canWrite}
-                  onChange={(e) => updateCfg("seo", { index: e.target.checked })}
-                />
-                <span>
-                  Let Google list this page
-                  <span className="block text-xs text-muted-foreground">
-                    Leave this off for ad pages that repeat a product page, so the two don&apos;t compete.
-                  </span>
-                </span>
-              </label>
-              {form.config.seo.index ? (
-                <label className="grid gap-1 text-xs">
-                  Main address for search engines
-                  <select
-                    className={fieldCls}
-                    value={form.config.seo.canonical}
-                    disabled={!canWrite}
-                    onChange={(e) => updateCfg("seo", { canonical: e.target.value as "self" | "product" })}
-                  >
-                    <option value="self">This landing page</option>
-                    <option value="product">The product page in the shop</option>
-                  </select>
-                </label>
-              ) : null}
             </SectionCard>
 
             {/* 📢 Top Header Section */}
@@ -1024,19 +904,6 @@ export function LandingForm({
                 canWrite={canWrite}
               >
                 {pageStyle("subheadline", "Hero subtitle")}
-              </RichField>
-
-              <RichField
-                key={`desc-${round}`}
-                id="lp-hero-desc"
-                title="Hero Description (Rich Text)"
-                label="Hero description"
-                value={form.config.hero.description_html}
-                onChange={(html) => updateCfg("hero", { description_html: html })}
-                minHeight="min-h-24"
-                canWrite={canWrite}
-              >
-                {heroStyle("body", "Hero description")}
               </RichField>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1428,78 +1295,6 @@ export function LandingForm({
                 items={form.config.banners.items}
                 onChange={(items) => updateCfg("banners", { items })}
                 canWrite={canWrite}
-              />
-            </SectionCard>
-
-            {/* Landing-only product text */}
-            <SectionCard
-              id="card-description"
-              icon={Tag}
-              title="Product text for this page only"
-              subtitle="Replaces the product name and description on this landing page. The store product is not changed"
-              action={sectionActions("description")}
-            >
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <Label htmlFor="ov-name" className="text-xs font-medium">
-                    Display name
-                  </Label>
-                  <Input
-                    id="ov-name"
-                    value={form.config.overrides.product_name}
-                    maxLength={160}
-                    disabled={!canWrite}
-                    placeholder={selectedProduct?.name ?? "Product name"}
-                    onChange={(e) => updateCfg("overrides", { product_name: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="ov-desc" className="text-xs font-medium">
-                    Description
-                  </Label>
-                  <textarea
-                    id="ov-desc"
-                    rows={4}
-                    maxLength={4000}
-                    className={areaCls}
-                    disabled={!canWrite}
-                    value={form.config.overrides.short_description}
-                    placeholder="Empty uses the product's own description"
-                    onChange={(e) => updateCfg("overrides", { short_description: e.target.value })}
-                  />
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Orders still record the real product name, price and variant.
-                </p>
-              </div>
-            </SectionCard>
-
-            <SectionCard
-              icon={Clock}
-              title="Campaign dates"
-              subtitle="When the landing prices, offer text and page countdown are on. Afterwards normal prices return by themselves"
-              action={<PanelActions name="Campaign dates" />}
-            >
-              <LandingCampaignEditor
-                value={form.config.campaign}
-                canWrite={canWrite}
-                onChange={(p) => updateCfg("campaign", p)}
-              />
-            </SectionCard>
-
-            {/* Landing-only prices */}
-            <SectionCard
-              icon={Tag}
-              title="Landing-page prices"
-              subtitle="A price for this page only. The store product price is not changed"
-              action={<PanelActions name="Landing-page prices" preview="#order" />}
-            >
-              <LandingOffersEditor
-                key={`${round}:${form.product_id}`}
-                variants={selectedProduct?.variants ?? []}
-                items={form.config.offers.items}
-                canWrite={canWrite}
-                onChange={(items) => updateCfg("offers", { items })}
               />
             </SectionCard>
 

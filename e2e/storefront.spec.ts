@@ -22,6 +22,18 @@ test("shopper finds a product from the homepage and adds a size to the cart", as
   if (!isMobile) await expect(page.getByRole("link", { name: "Cart (1 item)" })).toBeVisible();
 });
 
+test("the shop's name stands on its own line at the top of the home page, on phones only", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/");
+  const line = page.locator('[data-home="shop-name"]');
+  if (!isMobile) return expect(line).toBeHidden();
+  await expect(line).toBeVisible();
+  await expect(line).not.toBeEmpty();
+  await expect(line).toBeInViewport();
+});
+
 test("page 2 of the home page's product list shows other products, straight in view", async ({ page }) => {
   await page.goto("/");
   const list = page.locator("#all-products");
@@ -40,6 +52,17 @@ test("page 2 of the home page's product list shows other products, straight in v
   await expect(last).toBeInViewport();
   await page.goBack();
   await expect(names).toHaveText(first);
+});
+
+test("no product picture carries a New mark, while discounts and flash sales keep theirs", async ({ page }) => {
+  for (const path of ["/", "/products", "/c/sample-decor", "/search?q=sample", shirt]) {
+    await page.goto(path);
+    await expect(page.locator("[data-card-image]").first()).toBeAttached();
+    await expect(page.locator("[data-card-image]").getByText("New", { exact: true })).toHaveCount(0);
+  }
+  await page.goto("/products");
+  await expect(page.locator("[data-card-discount]").first()).toBeVisible();
+  await expect(page.locator("[data-card-image]").getByText("Flash sale").first()).toBeVisible();
 });
 
 test("product page has Product and Breadcrumb structured data", async ({ page }) => {

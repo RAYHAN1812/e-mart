@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { ActionForm, SubmitButton } from "@/components/admin/action-form";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,15 +39,6 @@ async function Body() {
             </a>
           ) : null}
         </div>
-        {can(ctx, "reports.read") ? (
-          <p className="text-sm text-muted-foreground">
-            For another period, or for sales, products and couriers, open{" "}
-            <Link href="/admin/reports" className="font-medium text-primary hover:underline">
-              Reports
-            </Link>
-            .
-          </p>
-        ) : null}
       </section>
       {can(ctx, "products.write") ? (
         <section className="space-y-3 rounded-lg border bg-card p-4">

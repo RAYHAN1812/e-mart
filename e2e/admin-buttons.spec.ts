@@ -48,7 +48,6 @@ const PAGES = [
   "/admin/video-studio",
   "/admin/reviews",
   "/admin/content",
-  "/admin/reports",
   "/admin/analytics",
   "/admin/import-export",
   "/admin/staff",
@@ -108,42 +107,6 @@ test("every admin page: buttons have a name, are inside a form or do something, 
     problems.push(...found.map((f) => `${path}: ${f}`));
   }
   expect(problems).toEqual([]);
-});
-
-test("order: a note survives a lost connection, is saved once, and can be changed and deleted", async ({ page }) => {
-  const number = await placeTestOrder(phone());
-  const count = async (body: string) =>
-    (await query("select 1 from public.order_notes where body = $1", [body])).length;
-  await signIn(page, "orders");
-  await page.goto(`/admin/orders/${number}`);
-  const note = page.getByLabel("Internal note");
-  await note.fill(`Note for ${number}`);
-  const back = await loseConnection(page);
-  await page.getByRole("button", { name: "Add note" }).click();
-  await expect(page.getByText(NO_ANSWER)).toBeVisible();
-  await expect(note).toHaveValue(`Note for ${number}`);
-  await back();
-  await page.getByRole("button", { name: "Add note" }).dblclick();
-  await expect(page.locator("li").getByText(`Note for ${number}`)).toBeVisible();
-  await expect(note).toHaveValue("");
-  await expect(page.getByText(NO_ANSWER)).toHaveCount(0);
-  expect(await count(`Note for ${number}`)).toBe(1);
-
-  const row = page.locator("li").filter({ hasText: `Note for ${number}` });
-  await row.getByRole("button", { name: "Edit" }).click();
-  await page.getByLabel("Edit comment").fill(`Changed for ${number}`);
-  await page.getByRole("button", { name: "Save comment" }).click();
-  const changed = page.locator("li").filter({ hasText: `Changed for ${number}` });
-  await expect(changed).toBeVisible();
-  await changed.getByRole("button", { name: "Delete" }).click();
-  await confirm(page, "Cancel");
-  await expect(changed).toBeVisible();
-  await changed.getByRole("button", { name: "Delete" }).click();
-  await confirm(page, "Delete");
-  await expect(changed).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByLabel("Internal note")).toBeVisible();
-  await expect(changed).toHaveCount(0);
 });
 
 test("order: status buttons move it once, editing keeps what was typed, cancelling needs a reason", async ({
@@ -359,7 +322,7 @@ test("landing pages: copying opens the copy, deleting asks first", async ({ page
   await query("delete from public.landing_pages where id = $1", [id]);
 });
 
-test("refunds: requested on the order, then settled or rejected", async ({ page }) => {
+test("refunds: a request is settled or rejected", async ({ page }) => {
   const number = await placeTestOrder(phone());
   await query("update public.orders set status = 'delivered' where number = $1", [number]);
   const refunds = () =>
@@ -368,13 +331,12 @@ test("refunds: requested on the order, then settled or rejected", async ({ page 
       [number],
     );
   await signIn(page, "orders");
-  await page.goto(`/admin/orders/${number}`);
-  for (const reason of ["Broken cup", "Wrong colour"]) {
-    await page.getByLabel("Amount (৳)").fill("10");
-    await page.getByLabel("Reason", { exact: true }).fill(reason);
-    await page.getByRole("button", { name: "Add refund request" }).click();
-    await expect(page.getByLabel("Reason", { exact: true })).toHaveValue("");
-  }
+  // The order page no longer has the request form, so the requests are put in directly.
+  for (const reason of ["Broken cup", "Wrong colour"])
+    await query(
+      "insert into public.refunds (order_id, amount, reason, status) select id, 1000, $2, 'requested' from public.orders where number = $1",
+      [number, reason],
+    );
   await page.goto("/admin/refunds");
   const row = (reason: string) =>
     page
@@ -410,7 +372,7 @@ test("each role only opens its own pages", async ({ page }) => {
   test.setTimeout(90_000);
   const closed = {
     orders: ["/admin/staff", "/admin/settings", "/admin/content", "/admin/products/new", "/admin/audit"],
-    support: ["/admin/staff", "/admin/settings", "/admin/content", "/admin/reports", "/admin/coupons"],
+    support: ["/admin/staff", "/admin/settings", "/admin/content", "/admin/products/new", "/admin/coupons"],
     marketing: ["/admin/staff", "/admin/settings", "/admin/refunds", "/admin/products/new", "/admin/suppliers"],
     products: ["/admin/staff", "/admin/settings", "/admin/content", "/admin/customers", "/admin/orders"],
   };

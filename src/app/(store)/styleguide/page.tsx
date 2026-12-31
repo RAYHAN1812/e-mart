@@ -37,7 +37,6 @@ const samples: ProductCardData[] = [
     price: toPaisa(2190),
     rating: { value: 4, count: 4 },
     stock: 20,
-    badge: "new",
   },
   {
     id: "00000000-0000-4000-8000-000000000003",

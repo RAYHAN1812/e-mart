@@ -36,6 +36,7 @@ import { stripRichText } from "@/lib/landing/rich-text";
 import { textOf } from "@/lib/landing/texts";
 import { mediaUrl } from "@/lib/media";
 import { formatBDT } from "@/lib/money";
+import { TickerPause } from "@/components/store/ticker-pause";
 import { cn } from "@/lib/utils";
 
 /** Everything the page shows. The public page and the editor's live preview draw the same component with it. */
@@ -608,13 +609,23 @@ export function LandingView({
     >
       <style>{`${landingStyleCss(theme, [heroSection, ...shown])}\n${typoCss}\n${landingCheckoutCss(cfg.checkout)}`}</style>
       {cfg.header.show_topper && cfg.header.topper_message ? (
-        <div
+        <aside
+          aria-label="Announcement"
           data-lp="topper"
-          className="px-4 py-2 text-center text-xs font-semibold sm:text-sm"
+          className="relative overflow-hidden py-2 text-center text-xs font-semibold sm:text-sm"
           style={{ backgroundColor: cfg.header.topper_bg, color: cfg.header.topper_text }}
         >
-          {cfg.header.topper_message}
-        </div>
+          {/* Moves like the shop's announcement bar. The second run makes the loop seamless; without motion only one shows. */}
+          <div className="announcement-track flex w-max motion-reduce:w-auto" style={{ animationDuration: "20s" }}>
+            <span className="min-w-[100vw] shrink-0 px-6 whitespace-nowrap motion-reduce:min-w-0 motion-reduce:flex-1 motion-reduce:shrink motion-reduce:whitespace-normal">
+              {cfg.header.topper_message}
+            </span>
+            <span aria-hidden="true" className="min-w-[100vw] shrink-0 px-6 whitespace-nowrap motion-reduce:hidden">
+              {cfg.header.topper_message}
+            </span>
+          </div>
+          <TickerPause />
+        </aside>
       ) : null}
 
       {cfg.header.show_logo || showCall ? (
@@ -830,7 +841,7 @@ export function LandingView({
         >
           <div className="min-w-0">
             {cfg.bar.show_name ? (
-              <p data-lp="bar_name" className="truncate text-[11px]" style={muted}>
+              <p data-lp="bar_name" className="text-[11px] leading-tight break-words" style={muted}>
                 {productName}
               </p>
             ) : null}

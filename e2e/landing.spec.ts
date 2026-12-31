@@ -11,6 +11,13 @@ const OWNER = "e2e-landing-owner@pasara.local";
 const SUPPORT = "e2e-landing-support@pasara.local";
 const pageId = async () =>
   (await query("select id from public.landing_pages where slug = $1", [SLUG]))[0]?.id as string;
+/** Changes a stored value that has no box in the editor any more. Publishing from the editor has to keep it. */
+const store = (path: string[], value: unknown) =>
+  query("update public.landing_pages set config = jsonb_set(config, $2, $3::jsonb, true) where slug = $1", [
+    SLUG,
+    path,
+    JSON.stringify(value),
+  ]);
 const bar = (page: Page) => page.locator("form", { has: page.locator("#lp-title") });
 const button = (page: Page, name: string) => bar(page).getByRole("button", { name, exact: true });
 const preview = (page: Page) => page.frameLocator('iframe[title="Live preview of the page"]');
@@ -186,10 +193,11 @@ test("hero and sections: own texts, sizes, colours, buttons and pictures, and wh
   test.setTimeout(120_000);
   const asked: string[] = [];
   page.on("dialog", (d) => asked.push(d.message()));
+  await store(["hero", "description_html"], "<p>E2E hero description</p>");
   await page.goto(`/admin/landing-pages/${await pageId()}`);
   await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
 
-  // Hero: formatted subtitle and description, each with its own size on a phone and on a computer.
+  // Hero: a formatted subtitle with its own size on a phone and on a computer.
   const size = async (label: string, mobile: string, desktop: string) => {
     const box = page.locator("details[data-text-style]", { has: page.getByLabel(`${label} mobile size`) }).first();
     await box.evaluate((d: HTMLDetailsElement) => (d.open = true));
@@ -205,9 +213,6 @@ test("hero and sections: own texts, sizes, colours, buttons and pictures, and wh
       .getByRole("button", { name, exact: true })
       .click();
   await size("Hero subtitle", "17", "27");
-  await page.locator("#lp-hero-desc").fill("E2E hero description");
-  const desc = await size("Hero description", "13", "19");
-  await desc.locator("input[type=color], [id$=-color]").first().fill("#aa3300");
   await page.locator("#lp-cta-url").fill("/products");
   await page.getByLabel("Own colour for the hero button").first().check();
 
@@ -247,8 +252,7 @@ test("hero and sections: own texts, sizes, colours, buttons and pictures, and wh
   for (const look of ["strong", "em", ".underline"])
     await expect(hero.locator(look, { hasText: "E2E subtitle" })).toBeVisible();
   await expect(hero.locator("[data-lp=subheadline]")).toHaveCSS("font-size", "27px");
-  await expect(hero.locator("[data-part=body]")).toHaveCSS("font-size", "19px");
-  await expect(hero.locator("[data-part=body]")).toHaveCSS("color", "rgb(170, 51, 0)");
+  await expect(hero).toContainText("E2E hero description");
   await expect(hero.locator('[data-part=button][href="/products"]')).toBeVisible();
   await expect(g.getByRole("heading", { name: "E2E order heading" })).toHaveCSS("font-size", "31px");
   await expect(g.locator("[data-sec=features] [data-part=title]")).toHaveCSS("font-size", "23px");
@@ -256,13 +260,13 @@ test("hero and sections: own texts, sizes, colours, buttons and pictures, and wh
   await expect(g.locator("[data-sec=order]")).toHaveAttribute("data-section", "order");
   await g.setViewportSize({ width: 390, height: 844 });
   await expect(hero.locator("[data-lp=subheadline]")).toHaveCSS("font-size", "17px");
-  await expect(hero.locator("[data-part=body]")).toHaveCSS("font-size", "13px");
   await v.close();
 
   // Delete buttons sit on top of the text, ask first, and what they delete stays away after a refresh.
   await page.getByRole("button", { name: "Delete hero subtitle" }).click();
-  await page.getByRole("button", { name: "Delete hero description" }).click();
-  expect(asked.filter((m) => /Delete this text/.test(m))).toHaveLength(2);
+  expect(asked.filter((m) => /Delete this text/.test(m))).toHaveLength(1);
+  // The description has no box in the editor any more; what a page already has stays on it.
+  await expect(page.locator("#lp-hero-desc")).toHaveCount(0);
   await order.getByRole("textbox", { name: /heading$/ }).fill("");
   await order.getByRole("textbox", { name: /subtitle$/ }).fill("");
   await page.getByLabel("Show the order button in the hero").uncheck();
@@ -275,14 +279,13 @@ test("hero and sections: own texts, sizes, colours, buttons and pictures, and wh
   await page.reload();
   await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
   await expect(page.locator("#lp-hero-sub")).toBeEmpty();
-  await expect(page.locator("#lp-hero-desc")).toBeEmpty();
   await button(page, "Publish").click();
   await expect(page.getByText("Draft not published")).toBeHidden();
   v = await visit(page);
   const later = v.guest.locator("[data-sec=hero]");
   await expect(later.getByRole("heading", { level: 1 })).toBeVisible();
-  for (const gone of ["[data-lp=subheadline]", "[data-part=body]", "[data-part=button]"])
-    await expect(later.locator(gone)).toHaveCount(0);
+  await expect(later).toContainText("E2E hero description");
+  for (const gone of ["[data-lp=subheadline]", "[data-part=button]"]) await expect(later.locator(gone)).toHaveCount(0);
   for (const gone of ["title", "subtitle"])
     await expect(v.guest.locator(`[data-sec=order] [data-part=${gone}]`)).toHaveCount(0);
   await v.close();
@@ -426,14 +429,12 @@ test("campaign prices and expiry dates: visitors pay the price shown", async ({ 
   await v.close();
 
   // The campaign has ended: normal price on the page and at checkout.
+  await store(["campaign"], { name: "", starts_at: "2026-01-01T00:00", ends_at: "2026-01-02T00:00" });
+  await page.reload();
   await page
-    .getByLabel(/^(Starts|Start)/)
+    .getByLabel(/landing price$/)
     .first()
-    .fill("2026-01-01T00:00");
-  await page
-    .getByLabel(/^(Ends|End)/)
-    .first()
-    .fill("2026-01-02T00:00");
+    .fill(String(lower - 1));
   await button(page, "Publish").click();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
   await expect.poll(quote).toBe(Number(variant.price));
@@ -640,6 +641,7 @@ test("packages, reviews and questions: visitors see what staff show, in their or
 test("banners, chosen products, words and letters reach visitors, on the screens and dates staff chose", async ({
   page,
 }) => {
+  await store(["overrides"], { product_name: "E2E own name", short_description: "E2E নিজের বিবরণ" });
   await page.goto(`/admin/landing-pages/${await pageId()}`);
   await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
   /** A Dhaka time so many hours from now, as the date boxes take it. */
@@ -667,8 +669,6 @@ test("banners, chosen products, words and letters reach visitors, on the screens
   for (const label of ["Sample table lamp", "Sample jute tote bag"])
     await page.getByLabel("Add a product to this block").selectOption({ label });
 
-  await page.locator("#ov-name").fill("E2E own name");
-  await page.locator("#ov-desc").fill("E2E নিজের বিবরণ");
   const title = page.locator("[data-typo=headline]");
   await title.locator("summary").click();
   await title.getByLabel("Hero title mobile size").fill("22");
@@ -710,11 +710,9 @@ test("banners, chosen products, words and letters reach visitors, on the screens
   await later.close();
 });
 
-test("search and sharing: staff's words are on the page, and Google may list it only when staff allow it", async ({
+test("search and sharing: stored words and the choice for Google stay, though the editor no longer shows them", async ({
   page,
 }) => {
-  await page.goto(`/admin/landing-pages/${await pageId()}`);
-  await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
   /** What a search engine reads: may it list the page, under which address, and is the page in the sitemap. */
   const found = async () => {
     const v = await visit(page);
@@ -727,18 +725,29 @@ test("search and sharing: staff's words are on the page, and Google may list it 
   };
   expect(await found()).toEqual({ robots: "noindex, follow", canonical: null, listed: false });
 
-  await page.locator("#lp-seo-desc").fill("E2E words for Google");
-  await page.locator("#lp-og-title").fill("E2E title when shared");
-  await page.getByLabel("Let Google list this page").check();
-  await publish(page);
+  /** Stores the words, then publishes another change from the editor, which has no boxes for them. */
+  const publishWith = async (title: string, seo: object) => {
+    const [{ stored }] = await query("select config->'seo' stored from public.landing_pages where slug = $1", [SLUG]);
+    await store(["seo"], { ...stored, ...seo });
+    await page.goto(`/admin/landing-pages/${await pageId()}`);
+    await expect(page.locator("#lp-hero-title")).not.toBeEmpty();
+    for (const gone of ["Let Google list this page", "Campaign dates", "Search and sharing", "Ad Campaign Link"])
+      await expect(page.getByText(gone)).toHaveCount(0);
+    await page.locator("#lp-title").fill(title);
+    await publish(page);
+  };
+  await publishWith("E2E first title", {
+    index: true,
+    meta_description: "E2E words for Google",
+    og_title: "E2E title when shared",
+  });
   expect(await found()).toEqual({ robots: "index, follow", canonical: `/lp/${SLUG}`, listed: true });
   const v = await visit(page);
   await expect(v.guest.locator("meta[name=description]")).toHaveAttribute("content", "E2E words for Google");
   await expect(v.guest.locator('meta[property="og:title"]')).toHaveAttribute("content", "E2E title when shared");
   await v.close();
 
-  await page.getByLabel("Main address for search engines").selectOption("product");
-  await publish(page);
+  await publishWith("E2E second title", { canonical: "product" });
   expect(await found()).toEqual({
     robots: "index, follow",
     canonical: "/product/sample-portable-speaker",
@@ -756,6 +765,27 @@ test("fits a phone, for visitors and for staff", async ({ page }) => {
   const picture = v.guest.locator("[data-section=showcase]").getByRole("button", { name: /^View image 1/ });
   expect((await picture.boundingBox())!.width).toBeGreaterThan(300);
   expect(await wide(v.guest)).toBeLessThanOrEqual(0);
+  await v.close();
+});
+
+test("the announcement moves, and stands still for visitors who asked for less motion", async ({ page }) => {
+  await page.goto(`/admin/landing-pages/${await pageId()}`);
+  await page.locator("#lp-topper").fill("E2E ঘোষণা");
+  await page.locator("#lp-title").fill("E2E moving title");
+  await publish(page);
+  const v = await visit(page);
+  const track = v.guest.locator("[data-lp=topper] .announcement-track");
+  const left = async () => (await track.boundingBox())!.x;
+  const start = await left();
+  await expect.poll(left).toBeLessThan(start - 5);
+  await v.guest.getByRole("button", { name: "Stop the moving announcement" }).click();
+  await expect(track).toHaveCSS("animation-play-state", "paused");
+  await v.guest.emulateMedia({ reducedMotion: "reduce" });
+  await expect(track).toHaveCSS("animation-name", "none");
+  await expect(track.locator("span").last()).toBeHidden();
+  const bar = (await v.guest.locator("[data-lp=topper]").boundingBox())!;
+  const words = (await track.locator("span").first().boundingBox())!;
+  expect(Math.abs(words.x + words.width / 2 - (bar.x + bar.width / 2))).toBeLessThan(2);
   await v.close();
 });
 

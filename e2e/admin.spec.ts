@@ -43,36 +43,25 @@ test("owner sees the dashboard and moves an order forward", async ({ page, isMob
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(number) })).toBeVisible();
   await page.getByRole("button", { name: "Confirm order" }).click();
   await expect(page.getByRole("button", { name: "Start processing" })).toBeVisible();
-  await expect(page.getByText("Pending to Confirmed")).toBeVisible();
-  await page.getByLabel("Internal note").fill("Called the customer, confirmed address.");
-  await page.getByRole("button", { name: "Add note" }).click();
-  await expect(page.getByText("Called the customer, confirmed address.").last()).toBeVisible();
+  // Taken off the order page at the owner's request.
+  for (const gone of [
+    "Order history",
+    "Order edit history",
+    "Order comments",
+    "Message to the customer",
+    "Returns & refunds",
+  ])
+    await expect(page.locator("main").getByRole("heading", { name: gone })).toHaveCount(0);
 });
 
-test("order buttons work at once while a courier lookup is still loading", async ({ page, isMobile }) => {
-  test.skip(isMobile, "Admin is tested on desktop");
-  // The mock provider answers a number ending in 700 only after 15 seconds.
-  const number = await placeTestOrder("01990999700");
-  await signIn(page, owner);
-  await page.goto(`/admin/orders/${number}`);
-  const loading = page.getByRole("status", { name: "Loading Steadfast history" });
-  await expect(loading).toBeVisible();
-  await page.getByRole("button", { name: "Confirm order" }).click();
-  await expect(page.getByRole("button", { name: "Start processing" })).toBeVisible({ timeout: 4000 });
-  await expect(loading).toBeVisible();
-});
-
-test("owner edits an order, totals follow, history is kept, comments can be edited and deleted", async ({
-  page,
-  isMobile,
-}) => {
+test("owner edits an order, totals follow, and the change is written down", async ({ page, isMobile }) => {
   test.skip(isMobile, "Admin is tested on desktop");
   await signIn(page, owner);
   await page.goto("/admin/orders");
   const row = page.getByRole("row").nth(1);
   const number = (await row.getByRole("cell").first().textContent())!.trim();
   await row.getByRole("link", { name: `View order ${number}` }).click();
-  await page.locator("section", { hasText: "Edit order" }).getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   const address = `E2E edited address ${Date.now()}`;
   await page.getByLabel("Full address").fill(address);
   await page.getByLabel("Delivery charge").fill("123");
@@ -82,38 +71,68 @@ test("owner edits an order, totals follow, history is kept, comments can be edit
   await page.getByRole("button", { name: "Confirm and save" }).click();
   await expect(page.getByText("Order updated.")).toBeVisible();
   await expect(page.getByText(address).first()).toBeVisible();
-  await expect(page.getByText("Order edited.").first()).toBeVisible();
-  // Comments: add, edit, delete.
-  await page.getByLabel("Internal note").fill("E2E first comment");
-  await page.getByRole("button", { name: "Add note" }).click();
-  await expect(page.getByText("E2E first comment")).toBeVisible();
-  await page.locator("li").getByRole("button", { name: "Edit", exact: true }).last().click();
-  await page.getByLabel("Edit comment").fill("E2E changed comment");
-  await page.getByRole("button", { name: "Save comment" }).click();
-  await expect(page.getByText("E2E changed comment")).toBeVisible();
-  await page.getByRole("button", { name: "Delete", exact: true }).last().click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByText("E2E changed comment")).toHaveCount(0);
+  const [note] = await query(
+    "select n.body from public.order_notes n join public.orders o on o.id = n.order_id where o.number = $1 order by n.created_at desc limit 1",
+    [number.replace("#", "")],
+  );
+  expect(note.body).toContain("Order edited.");
 });
 
-test("owner creates a draft product with opening stock", async ({ page, isMobile }) => {
+test("owner creates a draft product, with the next SKU written in, and changes its extra text", async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, "Admin is tested on desktop");
   await signIn(page, owner);
   await page.goto("/admin/products/new");
-  const sku = `E2E-${Date.now()}`;
-  const name = `E2E test lamp ${sku}`;
+  const name = `E2E test lamp ${Date.now()}`;
   await page
     .getByLabel(/^Product name/)
     .first()
     .fill(name);
   await page.getByLabel("Category *").selectOption({ label: "  Sample Decor" });
-  await page.getByLabel("SKU *", { exact: true }).fill(sku);
+  // The empty form stays in the document, hidden, once the product's own page is open.
+  const field = page.getByLabel("SKU *", { exact: true }).filter({ visible: true });
+  const sku = await field.inputValue();
+  expect(sku).toMatch(/^[A-Z]+-?\d+$/);
+  // A colleague takes the number while this form is open: the product gets the next one.
+  const letters = sku.replace(/\d+$/, "");
+  await query(
+    `insert into public.product_variants (product_id, sku, title, price, is_active)
+     select id, $1, 'E2E taken', 100, false from public.products where slug = 'sample-table-lamp'`,
+    [sku],
+  );
+  for (const gone of ["Short description", "Opening stock", "Track stock", "Low stock alert at", "Brand"])
+    await expect(page.getByLabel(gone, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: /Quantity-based/ })).toHaveCount(0);
   await page.getByLabel("Price (৳) *", { exact: true }).fill("999");
-  await page.getByLabel("Opening stock").fill("12");
   await page.getByRole("button", { name: "Create product" }).click();
   await expect(page).toHaveURL(/\/admin\/products\/[0-9a-f-]{36}/);
-  await expect(page.getByText("In stock: 12")).toBeVisible();
-  await page.goto(`/admin/products?q=${encodeURIComponent(sku)}`);
+  await expect(field).toHaveValue(`${letters}${Number(sku.slice(letters.length)) + 1}`);
+
+  await page
+    .getByLabel(/^Additional information/)
+    .filter({ visible: true })
+    .fill("E2E extra words");
+  await page
+    .getByLabel(/^Highlight badge/)
+    .filter({ visible: true })
+    .fill("E2E badge");
+  await field.fill(`E2E-${Date.now()}`);
+  await page.getByRole("button", { name: "Save changes" }).filter({ visible: true }).click();
+  await expect(page.getByText("Saved successfully.").filter({ visible: true }).first()).toBeVisible();
+  const [v] = await query(
+    `select v.sku, v.options, i.track_inventory from public.product_variants v join public.products p on p.id = v.product_id
+     join public.inventory_levels i on i.variant_id = v.id where p.name = $1`,
+    [name],
+  );
+  expect(v).toEqual({
+    sku: await field.inputValue(),
+    options: { _note: "E2E extra words", _badge: "E2E badge" },
+    track_inventory: true,
+  });
+  await query("delete from public.product_variants where title = 'E2E taken' and sku = $1", [sku]);
+  await page.goto(`/admin/products?q=${encodeURIComponent(name)}`);
   await expect(page.getByRole("link", { name }).first()).toBeVisible();
 });
 

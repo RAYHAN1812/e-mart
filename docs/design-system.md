@@ -16,7 +16,7 @@ Both systems share brand colours from settings (`--brand-*` CSS variables) and d
 | Role                    | Hex       | Use                                                                                      |
 | ----------------------- | --------- | ---------------------------------------------------------------------------------------- |
 | Primary (Jamdani Green) | `#0F3D3E` | Buttons, header band, links, active nav                                                  |
-| Accent (Saffron Gold)   | `#E3A335` | Ratings, "New" badges, secondary call to action                                          |
+| Accent (Saffron Gold)   | `#E3A335` | Ratings, secondary call to action                                                        |
 | Surface (Ivory)         | `#FAF6EE` | Image wells, search field, panels                                                        |
 | Ink                     | `#1A1A1A` | Text                                                                                     |
 | Sale (Terracotta)       | `#BD5038` | Flash sales, discounts. Darkened from `#C4553B` to pass WCAG AA with white text (4.8:1). |

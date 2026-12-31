@@ -60,13 +60,12 @@ Only staff with `orders.write` see it.
 
 ## Messages to customers
 
-No sending service is connected, so nothing is sent by itself. On an order, staff open the message that fits its status in
-WhatsApp (`wa.me`) or in their phone's SMS app, with the text ready, and press Send there. Opening it saves a row in
-`notifications`; the database refuses a second one of the same kind, and "It wasn't sent" takes it back. Texts are edited in
-Admin > Settings > Notifications (`src/lib/messages`).
+No sending service is connected, so the shop sends nothing by itself. The message box on the order page and its texts in
+Settings were removed at the owner's request (Dec 2026). What was sent before stays in `notifications`, and the texts stay in
+the `customer_messages` setting.
 
 To send automatically later: choose an SMS or email service (it costs money and needs the owner's approval), keep its key in a
-server variable, and send from the same place with the same `dedupe_key`.
+server variable, and give every row in `notifications` a `dedupe_key` so no customer gets a message twice.
 
 ## Testing without the real services
 
