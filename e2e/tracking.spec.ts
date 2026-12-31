@@ -185,3 +185,18 @@ test("Google Tag Assistant can stay in touch with the shop's window, any other s
   expect(await connected("/")).toBe(false);
   expect(await connected("/admin/login?gtm_debug=1")).toBe(false);
 });
+
+test("the cookie message is hidden, and without it no tag loads and no choice is saved", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => void (/googletagmanager\.com|facebook\.net/.test(r.url()) && asked.push(r.url())));
+  for (const path of ["/", "/product/sample-silicone-phone-case", "/checkout"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("dialog", { name: "Cookie preferences" })).toHaveCount(0);
+  }
+  expect(await page.evaluate(() => ["sm_consent", "sm_consent_customer"].map((k) => localStorage.getItem(k)))).toEqual([
+    null,
+    null,
+  ]);
+  expect(asked).toEqual([]);
+});
