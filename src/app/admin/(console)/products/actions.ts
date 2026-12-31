@@ -5,6 +5,7 @@ import { productSchema, type PictureInput, type ProductInput } from "@/lib/admin
 import { moveSkus } from "@/lib/admin/sku";
 import { revalidatePath } from "next/cache";
 import { getNextSku, getProductForEdit, type EditableProduct } from "@/lib/admin/catalog";
+import { can } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/catalog/queries";
 import { noteProblem } from "@/lib/monitor";
@@ -12,7 +13,10 @@ import { missingPictures, removeUnusedPictures } from "@/lib/stored-media";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type { ProductInput };
-/** `product` is what is stored after the save, with the ids of new packages and pictures. */
+/**
+ * `product` is what is stored after the save, with the ids of new packages and pictures. With an `error` beside it, the
+ * product was saved but a stock count was not.
+ */
 export type SaveState = { error?: string; savedId?: string; product?: EditableProduct };
 
 const friendly = (msg: string) =>
@@ -34,16 +38,48 @@ async function pictureProblem(pictures: PictureInput[], before: string[]): Promi
   return `Picture ${n} isn't in the shop's storage any more. Replace it or delete it, then save again.`;
 }
 
+type Level = { variant_id: string; on_hand: number; reserved: number };
+
+/** Why these stock counts can't be saved, or null. Checked before anything is stored. */
+async function stockProblem(
+  db: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  variants: ProductInput["variants"],
+): Promise<string | null> {
+  const { data, error } = await db
+    .from("inventory_levels")
+    .select("variant_id, on_hand, reserved")
+    .in(
+      "variant_id",
+      variants.map((v) => v.id!),
+    )
+    .returns<Level[]>();
+  if (error) return "Nothing was saved: the stock couldn't be read. Try again in a minute.";
+  for (const v of variants) {
+    const now = data.find((l) => l.variant_id === v.id) ?? { on_hand: 0, reserved: 0 };
+    if (now.on_hand !== v.stock!.from)
+      return `Nothing was saved: the stock of ${v.sku} changed to ${now.on_hand} while this page was open. Refresh the page and enter the stock again.`;
+    if (v.stock!.to < now.reserved)
+      return `Nothing was saved: open orders hold ${now.reserved} of ${v.sku}, so its stock can't be less than that.`;
+  }
+  return null;
+}
+
 /**
  * Saves a product and answers with what is stored now. Everything in the database happens in one step, or not at all. Files
  * of pictures that were deleted or replaced are removed afterwards, unless something else, such as an order, uses them.
  */
 export async function saveProduct(input: ProductInput): Promise<SaveState> {
-  await requirePermission("products.write");
+  const ctx = await requirePermission("products.write");
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const { unused_files = [], text_style, auto_sku, ...p } = parsed.data;
   const db = await createSupabaseServerClient();
+  const restocked = p.variants.filter((v) => v.id && v.stock && v.stock.to !== v.stock.from);
+  if (restocked.length) {
+    if (!can(ctx, "inventory.write")) return { error: "You don't have permission to change stock." };
+    const problem = await stockProblem(db, restocked);
+    if (problem) return { error: problem };
+  }
   let before: string[] = [];
   if (p.images) {
     try {
@@ -69,9 +105,27 @@ export async function saveProduct(input: ProductInput): Promise<SaveState> {
   }
   if (error) return { error: friendly(error.message) };
   const savedId = data as string;
+  // The same logged step that Import & export and the Inventory page use.
+  const notSet: string[] = [];
+  for (const v of restocked) {
+    const { error: failed } = await db.rpc("adjust_stock", {
+      p_variant_id: v.id,
+      p_change: v.stock!.to - v.stock!.from,
+      p_reason: "adjustment",
+      p_note: "Product page",
+    });
+    if (failed) notSet.push(v.sku);
+  }
   refreshShop(CATALOG_TAG);
   await removeUnusedPictures("product", [...before, ...unused_files]);
-  return { savedId, product: (await getProductForEdit(savedId).catch(() => null)) ?? undefined };
+  const product = (await getProductForEdit(savedId).catch(() => null)) ?? undefined;
+  if (notSet.length)
+    return {
+      savedId,
+      product,
+      error: `The product was saved, but not the stock of ${notSet.join(", ")}. Enter it again.`,
+    };
+  return { savedId, product };
 }
 
 /**
