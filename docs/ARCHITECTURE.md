@@ -46,7 +46,7 @@ Browser ──► Vercel (Next.js 16, App Router, cache components)
 | FraudChecker   | `src/lib/admin/fraudchecker.ts`                            | Asked from the server only, at most 30 times an hour; the answer is advice for staff                  |
 | Checkout check | `src/lib/checkout/verify-server.ts`                        | Off by default. May hold an order for review, never refuses a customer for good                       |
 | Payments       | not built                                                  | Order is marked paid only after the gateway's validation API confirms amount and transaction ID       |
-| Marketing      | `src/lib/tracking/*`, `src/components/tracking/*`          | Google Tag Manager or Meta Pixel, only after consent; no personal details in events                   |
+| Marketing      | `src/lib/tracking/*`, `src/components/tracking/*`          | Google Tag Manager or Meta Pixel; personal details in the purchase event only                         |
 
 ## Directory map
 

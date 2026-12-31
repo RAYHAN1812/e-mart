@@ -780,6 +780,28 @@ test("seo: title, share picture and Tag Manager are in the page the visitor gets
   await expect(shop).toHaveTitle("Settings test title");
   await expect(shop.locator('meta[property="og:image"]')).toHaveAttribute("content", /site-media/);
   await visitor.close();
+
+  // Nobody is asked: the tag loads on the first visit, and Cookie settings stops it. Google itself is never reached.
+  const first = await page.context().browser()!.newContext();
+  const asked: string[] = [];
+  await first.route(/googletagmanager\.com/, (r) => {
+    asked.push(r.request().url());
+    return r.abort();
+  });
+  const guest = await first.newPage();
+  const saved = () => guest.evaluate(() => ["sm_consent", "sm_consent_customer"].map((k) => localStorage.getItem(k)));
+  await guest.goto("/");
+  await expect.poll(() => asked.some((u) => u.endsWith("id=GTM-TEST123"))).toBe(true);
+  await expect(guest.getByRole("dialog")).toHaveCount(0);
+  expect(await saved()).toEqual(["granted", "granted"]);
+  await guest.getByRole("button", { name: "Cookie settings" }).click();
+  await expect.poll(saved).toEqual(["denied", "denied"]);
+  await guest.waitForLoadState("load");
+  asked.length = 0;
+  await guest.goto("/products");
+  await guest.waitForLoadState("networkidle");
+  expect(asked).toEqual([]);
+  await first.close();
 });
 
 test("status sections open, and never show a secret", async ({ page }) => {

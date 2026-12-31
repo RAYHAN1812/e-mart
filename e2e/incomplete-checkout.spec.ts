@@ -161,8 +161,15 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
   const sent = await purchases(page);
   expect(sent).toHaveLength(1);
   // GTM adds its own bookkeeping field to entries it has read; everything else must match to the letter.
-  const { event, source, ecommerce, ...rest } = sent[0] as Entry & Record<string, unknown>;
+  const { event, source, ecommerce, user_data, ...rest } = sent[0] as Entry & Record<string, unknown>;
   expect(Object.keys(rest).filter((k) => !k.startsWith("gtm."))).toEqual([]);
+  expect(user_data).toEqual({
+    first_name: "E2E",
+    last_name: "Buyer",
+    phone: `+88${phone}`,
+    country: "bd",
+    address: expect.stringContaining("Road 4"),
+  });
   expect({ event, source, ecommerce }).toEqual({
     event: "purchase",
     source: "store",
@@ -186,8 +193,12 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
     },
   });
   console.log(`purchase sent: ${JSON.stringify(sent[0])}\nsaved order:   ${JSON.stringify(o)}`);
-  // No personal detail anywhere in the layer.
-  const layer = await page.evaluate(() => JSON.stringify((window as unknown as { dataLayer: unknown[] }).dataLayer));
+  // The customer stands in the purchase alone.
+  const layer = await page.evaluate(() =>
+    JSON.stringify(
+      (window as unknown as { dataLayer: { event?: string }[] }).dataLayer.filter((e) => e.event !== "purchase"),
+    ),
+  );
   for (const secret of [phone, "E2E Buyer", "Road 4", "Khulna"]) expect(layer).not.toContain(secret);
 
   const closed = await drafts("phone", phone);

@@ -2,7 +2,7 @@
  * One place for every storefront tracking event. Events go to window.dataLayer (read by Google Tag Manager
  * and the Data Layer Checker) and, when the Meta Pixel is loaded, to its matching standard event.
  * Never pass names, phones, addresses or emails here: only products, prices and order numbers. The one exception is
- * `customer`, which only a purchase carries, and only after the visitor accepted that in the cookie message.
+ * `customer`, which only a purchase carries, every time (owner's request, Dec 2026).
  */
 export type TrackedItem = {
   item_id: string;
@@ -77,25 +77,15 @@ export function trafficSource(): string {
 }
 
 const CONSENT_KEY = "sm_consent";
-/**
- * Set when the visitor accepted the cookie message that names their order details. Someone who accepted the older
- * message was told that no names, phone numbers or addresses are shared, so theirs stay out until they accept again.
- */
+/** Saved next to CONSENT_KEY since the shop first named order details in its cookie message. */
 export const CUSTOMER_CONSENT_KEY = "sm_consent_customer";
-const customerAllowed = () => {
-  try {
-    return (window as W).__smConsent === "granted" && localStorage.getItem(CUSTOMER_CONSENT_KEY) === "granted";
-  } catch {
-    return false;
-  }
-};
 /** Ids the shop counts (6257) go out as numbers in a purchase; older ones with letters stay text. */
 const numberId = (id: string) => (/^[1-9]\d{0,14}$/.test(id) ? Number(id) : id);
 const CONSENT_TYPES = ["ad_storage", "analytics_storage", "ad_user_data", "ad_personalization"] as const;
 
 /**
  * Google's tags read consent commands only when they arrive as the `arguments` object of a gtag() call. A plain array
- * (["consent", "update", …]) is ignored, which would leave consent at "denied" after the visitor accepted.
+ * (["consent", "update", …]) is ignored, which would leave consent at "denied".
  */
 function gtag(..._args: unknown[]) {
   const w = window as W;
@@ -106,8 +96,8 @@ function gtag(..._args: unknown[]) {
 const consentState = (v: "granted" | "denied") => Object.fromEntries(CONSENT_TYPES.map((k) => [k, v]));
 
 /**
- * Puts the consent default on the dataLayer once, before the first event: "denied" until the visitor accepts, or
- * "granted" straight away for someone who accepted on an earlier visit, so the first event of a page isn't lost.
+ * Puts the consent default on the dataLayer once, before the first event: "granted" once that is saved in the browser,
+ * so the first event of a page isn't lost, otherwise "denied".
  */
 export function initConsent() {
   const w = window as W;
@@ -122,7 +112,7 @@ export function initConsent() {
   gtag("consent", "default", consentState(w.__smConsent));
 }
 
-/** Tells already-queued and future tags that the visitor accepted. */
+/** Tells already-queued and future tags that consent is given. */
 export function grantConsent() {
   initConsent();
   const w = window as W;
@@ -135,7 +125,7 @@ const seen = new Set<string>();
 
 const cookie = (name: string) => document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]+)`))?.[1];
 
-/** Has the shop's server report the same event, under the same id. Only after the visitor accepted tracking. */
+/** Has the shop's server report the same event, under the same id. Only with consent. */
 function tellServer(event: TrackEvent, id: string, items: TrackedItem[], token?: string) {
   const w = window as W;
   if (!w.__smCapi || w.__smConsent !== "granted") return;
@@ -180,7 +170,7 @@ export function track(
     step?: string;
     /** For purchases: the order's own secret, so the server can look the sale up. It is never put on the dataLayer. */
     token?: string;
-    /** For purchases: left out of every other event, and unless the visitor agreed. */
+    /** For purchases: left out of every other event. */
     customer?: TrackedCustomer | null;
   } = {},
 ) {
@@ -208,7 +198,7 @@ export function track(
   // order number, which already stands in transaction_id.
   const eventId = extra.transaction_id ?? newId();
   initConsent();
-  const customer = event === "purchase" && extra.customer && customerAllowed() ? extra.customer : null;
+  const customer = event === "purchase" ? (extra.customer ?? null) : null;
   w.dataLayer = w.dataLayer || [];
   w.dataLayer.push({ ecommerce: null }); // clear the previous ecommerce object, as GTM expects
   w.dataLayer.push({

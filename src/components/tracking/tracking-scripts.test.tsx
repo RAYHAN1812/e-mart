@@ -5,61 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const tags = () =>
   [...document.querySelectorAll("script")].filter((s) => /googletagmanager|fbevents/.test(s.src + s.innerHTML));
 
-describe("TrackingScripts consent", () => {
+describe("TrackingScripts, with no cookie message", () => {
   beforeEach(() => {
     vi.resetModules();
-    vi.doMock("@/config/cookie-message", () => ({ SHOW_COOKIE_MESSAGE: true }));
-    vi.stubEnv("NEXT_PUBLIC_GTM_ID", "GTM-TEST123");
-    localStorage.clear();
-    sessionStorage.clear();
-  });
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllEnvs();
-  });
-
-  it("asks first and loads no tag before consent", async () => {
-    const { TrackingScripts } = await import("./tracking-scripts");
-    render(<TrackingScripts gtmId="GTM-TEST123" />);
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(tags()).toHaveLength(0);
-  });
-
-  it("remembers a rejection and never loads tags", async () => {
-    const { TrackingScripts } = await import("./tracking-scripts");
-    render(<TrackingScripts gtmId="GTM-TEST123" />);
-    fireEvent.click(screen.getByText("Decline"));
-    expect(localStorage.getItem("sm_consent")).toBe("denied");
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(tags()).toHaveLength(0);
-  });
-
-  it("shows the question again from Cookie settings", async () => {
-    localStorage.setItem("sm_consent", "denied");
-    const { TrackingScripts, CookieSettingsButton } = await import("./tracking-scripts");
-    render(
-      <>
-        <TrackingScripts gtmId="GTM-TEST123" />
-        <CookieSettingsButton gtmId="GTM-TEST123" />
-      </>,
-    );
-    expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByText("Cookie settings"));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-  });
-
-  it("renders nothing when no ids are configured", async () => {
-    vi.stubEnv("NEXT_PUBLIC_GTM_ID", "");
-    const { TrackingScripts } = await import("./tracking-scripts");
-    const { container } = render(<TrackingScripts />);
-    expect(container.innerHTML).toBe("");
-  });
-});
-
-describe("with the cookie message hidden", () => {
-  beforeEach(() => {
-    vi.resetModules();
-    vi.doUnmock("@/config/cookie-message");
     tags().forEach((s) => s.remove());
     localStorage.clear();
     sessionStorage.clear();
@@ -97,11 +45,10 @@ describe("with the cookie message hidden", () => {
     await waitFor(() => expect(tags().length).toBeGreaterThan(0));
   });
 
-  it("keeps an earlier no", async () => {
+  it("loads no tag after an earlier no", async () => {
     localStorage.setItem("sm_consent", "denied");
     const w = await shown();
     expect(w.__smConsent).toBe("denied");
-    expect(w.dataLayer!.some((e) => "user_data" in e)).toBe(false);
     expect(tags()).toHaveLength(0);
   });
 
@@ -120,5 +67,11 @@ describe("with the cookie message hidden", () => {
     } finally {
       Object.defineProperty(navigator, "doNotTrack", { value: null, configurable: true });
     }
+  });
+
+  it("renders nothing when no ids are configured", async () => {
+    const { TrackingScripts } = await import("./tracking-scripts");
+    const { container } = render(<TrackingScripts />);
+    expect(container.innerHTML).toBe("");
   });
 });
