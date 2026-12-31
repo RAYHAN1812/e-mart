@@ -34,8 +34,8 @@ recently viewed list and unsent checkout (what was typed, `sm.form.v1`: forgotte
 - **Supabase** (database, Singapore) and **Vercel** (website) keep and carry the data for the shop.
 - **Google Tag Manager and Meta:** on the first visit, without a question, unless the visitor declined
   before, pressed Cookie settings or sends Do Not Track: product, price and order number, plus the browser
-  name and Meta's own cookie ids when the server reports to Meta. The purchase event in the browser also
-  holds the customer's name, phone and address for ads tags, under the same rule.
+  name and Meta's own cookie ids when the server reports to Meta. The purchase event in the browser always
+  holds the customer's name, phone and address for ads tags. It leaves the browser only where a tag is loaded.
   Never use them in a Google Analytics tag.
 
 ## Rules for staff

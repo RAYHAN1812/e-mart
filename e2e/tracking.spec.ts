@@ -22,7 +22,7 @@ const eventNamed = async (page: Page, name: string) => {
   return (await events(page)).filter((e) => e.event === name);
 };
 
-test("view, cart, checkout and purchase events carry the right numbers, once, with no personal data after a no", async ({
+test("view, cart, checkout and purchase events carry the right numbers, once; the customer stands in the purchase alone", async ({
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem("sm_consent", "denied"));
@@ -81,7 +81,13 @@ test("view, cart, checkout and purchase events carry the right numbers, once, wi
       quantity: rows[0].quantity,
     },
   ]);
-  const all = await page.evaluate(() => JSON.stringify((window as unknown as { dataLayer: unknown[] }).dataLayer));
+  // Also for someone who declined cookies earlier: no tag is loaded for them, so it stays in their browser.
+  expect((bought[0] as unknown as { user_data: { phone: string } }).user_data.phone).toBe(`+88${phone}`);
+  const all = await page.evaluate(() =>
+    JSON.stringify(
+      (window as unknown as { dataLayer: { event?: string }[] }).dataLayer.filter((e) => e.event !== "purchase"),
+    ),
+  );
   for (const secret of [phone, "Tracking Person", "Secret House"]) expect(all).not.toContain(secret);
 
   // Refreshing the confirmation page must not count the sale again.
@@ -183,26 +189,12 @@ test("Google Tag Assistant can stay in touch with the shop's window, any other s
   expect(await connected("/admin/login?gtm_debug=1")).toBe(false);
 });
 
-test("no cookie message: tags load on the first visit, and Cookie settings stops them", async ({ page }) => {
-  const asked: string[] = [];
-  await page.route(/googletagmanager\.com|facebook\.net/, (r) => {
-    asked.push(r.request().url());
-    return r.abort();
-  });
-  const saved = () => page.evaluate(() => ["sm_consent", "sm_consent_customer"].map((k) => localStorage.getItem(k)));
+test("no visitor is asked about cookies", async ({ page }) => {
+  await page.route(/googletagmanager\.com|facebook\.net/, (r) => r.abort());
   for (const path of ["/", "/product/sample-silicone-phone-case", "/checkout"]) {
-    asked.length = 0;
     await page.goto(path);
-    await expect.poll(() => asked.length).toBeGreaterThan(0);
-    await expect(page.getByRole("dialog", { name: "Cookie preferences" })).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(Accept|Decline)$/ })).toHaveCount(0);
   }
-  expect(await saved()).toEqual(["granted", "granted"]);
-  await page.goto("/");
-  await page.getByRole("button", { name: "Cookie settings" }).click();
-  await expect.poll(saved).toEqual(["denied", "denied"]);
-  await page.waitForLoadState("load");
-  asked.length = 0;
-  await page.goto("/product/sample-silicone-phone-case");
-  await page.waitForLoadState("networkidle");
-  expect(asked).toEqual([]);
 });

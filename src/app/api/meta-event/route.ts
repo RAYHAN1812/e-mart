@@ -29,7 +29,7 @@ const body = z.discriminatedUnion("event", [
 ]);
 
 /**
- * The server's half of Meta tracking. The browser calls it only after the visitor accepted tracking. A purchase is
+ * The server's half of Meta tracking. The browser calls it only with consent, which is granted by default. A purchase is
  * looked up in the database with the order's own secret, so nobody can report a sale that did not happen or an amount
  * of their own. Every problem is answered with 204: tracking never disturbs a shopper.
  */
