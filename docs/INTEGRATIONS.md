@@ -53,6 +53,16 @@ Only staff with `orders.write` see it.
 - Events: `view_item`, `view_item_list`, `add_to_cart`, `remove_from_cart`, `begin_checkout`, `add_shipping_info`, `purchase`,
   `checkout_incomplete`. `purchase` is sent once per order, and not for incomplete, cancelled, returned, refunded or
   unpaid online orders.
+- `add_to_cart` is sent by the cart buttons and by every order button: product page, product cards, "Add all" and, once per
+  visit, when a shopper turns to the form of a landing page.
+- After an order the shopper is taken to `/order-success/<order number>`, the only page that sends `purchase`. The order's
+  secret is in the cookie `sm_order`, not in the address. The browser remembers the order number, so a refresh or an order
+  staff changed never sends it again.
+- Every event has `event_id` (a random id; `order_<order number>` for a sale), `event_time` in seconds and `source` (`store`),
+  and ready-made values inside `ecommerce`: `content_type`, `content_ids`, `contents`, `num_items`, `content_name`,
+  `content_category`. Read them with plain Data Layer Variables, for example `ecommerce.content_ids`.
+- Items carry `item_brand`, `item_category`, `item_variant` and `index` where known. Also in `ecommerce`: `coupon`,
+  `shipping_tier` (`add_shipping_info`), `item_list_id` and `item_list_name` (`view_item_list`).
 - Only `purchase` holds customer data (`user_data`: name, phone as +880…, country, address), on every purchase. In the container use it in ads tags only, never in a Google Analytics tag, and don't add
   tags that read form fields.
 - Put the Meta Pixel inside GTM. `NEXT_PUBLIC_META_PIXEL_ID` works only when GTM is off, so nothing is counted twice.

@@ -1,6 +1,7 @@
 "use server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getCheckoutPrefill } from "@/lib/account/prefill";
+import { rememberOrder } from "@/lib/checkout/order-cookie";
 import { getReceipt } from "@/lib/checkout/receipt";
 import {
   deliveryFees,
@@ -78,11 +79,17 @@ export async function checkoutSetupAction() {
   return { methods, fees, prefill, terms };
 }
 
-/** A saved order with the message for its customer. Without that message the order still counts as placed. */
+/**
+ * A saved order with the message for its customer. Without that message the order still counts as placed. The order's
+ * secret goes into a cookie scripts can't read, never to the page or an address; the sale is reported by the order's own
+ * page (/order-success), so its details are left out here.
+ */
 async function withReceipt(result: PlaceResult) {
   if (!result.ok) return result;
-  const found = await getReceipt(result.number, result.token).catch(() => null);
-  return { ...result, receipt: found?.receipt ?? null };
+  const { number, token, total } = result;
+  await rememberOrder(number, token);
+  const found = await getReceipt(number, token).catch(() => null);
+  return { ok: true as const, number, total, receipt: found ? { ...found.receipt, purchase: null } : null };
 }
 
 /** Places an order. Rate limits stop bots from flooding the shop with fake cash-on-delivery orders. */

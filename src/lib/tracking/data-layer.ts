@@ -7,10 +7,13 @@
 export type TrackedItem = {
   item_id: string;
   item_name: string;
+  item_brand?: string;
   item_category?: string;
   item_variant?: string;
   price: number; // taka, for reporting only; the database decides real totals
   quantity: number;
+  /** Place in the event's list, from 0. Filled in by track(). */
+  index?: number;
   /** Purchases only: taka taken off each piece by a coupon. */
   discount?: number;
 };
@@ -56,6 +59,23 @@ export const takaOf = (paisa: number) => Math.round(paisa) / 100;
 export const sumValue = (items: TrackedItem[]) =>
   Math.round(items.reduce((n, i) => n + i.price * i.quantity * 100, 0)) / 100;
 
+/**
+ * The products of an event as ready-made values. The shop's script rules block Tag Manager's Custom JavaScript
+ * variables, so a container can't work these out from `items`; it reads them as plain Data Layer Variables, for example
+ * `ecommerce.content_ids`. Ids are text here, the form Meta's catalogue uses.
+ */
+export function readyValues(items: TrackedItem[]) {
+  const list = (all: (string | undefined)[]) => [...new Set(all.filter(Boolean))].join(", ");
+  return {
+    content_type: "product",
+    content_ids: items.map((i) => String(i.item_id)),
+    contents: items.map((i) => ({ id: String(i.item_id), quantity: i.quantity, item_price: i.price })),
+    num_items: items.reduce((n, i) => n + i.quantity, 0),
+    content_name: list(items.map((i) => i.item_name)),
+    content_category: list(items.map((i) => i.item_category)),
+  };
+}
+
 const META: Partial<Record<TrackEvent, string>> = {
   view_item: "ViewContent",
   add_to_cart: "AddToCart",
@@ -63,18 +83,8 @@ const META: Partial<Record<TrackEvent, string>> = {
   purchase: "Purchase",
 };
 
-/** Where the visitor came from: a landing page slug, a utm_source, or the plain store. */
-export function trafficSource(): string {
-  try {
-    const lp = location.pathname.match(/^\/lp\/([^/]+)/);
-    if (lp) return `landing:${lp[1]}`;
-    const utm = new URLSearchParams(location.search).get("utm_source");
-    if (utm) sessionStorage.setItem("sm_src", utm.slice(0, 40));
-    return sessionStorage.getItem("sm_src") || "store";
-  } catch {
-    return "store";
-  }
-}
+/** The id of a sale in every report of it, so ad tools count one order once. */
+export const saleEventId = (orderNumber: string) => `order_${orderNumber}`;
 
 const CONSENT_KEY = "sm_consent";
 /** Saved next to CONSENT_KEY since the shop first named order details in its cookie message. */
@@ -156,15 +166,24 @@ const newId = () =>
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
-/** Pushes an event once per `key` (page lifetime), or once ever when `persist` is set (e.g. a purchase). */
+/**
+ * Pushes an event once per `key` (page lifetime), or once ever when `persist` is set (e.g. a purchase). A sale is known
+ * by its order number alone, so an order staff changed in the meantime is still the same sale.
+ */
 export function track(
   event: TrackEvent,
-  items: TrackedItem[],
+  products: TrackedItem[],
   extra: {
     value?: number;
     transaction_id?: string;
     /** Taka, for purchases: the delivery charge. It is not part of `value`. */
     shipping?: number;
+    /** The coupon code, once one is accepted. */
+    coupon?: string;
+    /** add_shipping_info: the delivery zone the shopper chose. */
+    shipping_tier?: string;
+    /** view_item_list: which list was seen. */
+    list?: { id: string; name: string };
     key?: string;
     persist?: boolean;
     step?: string;
@@ -177,8 +196,12 @@ export function track(
   if (typeof window === "undefined") return;
   const w = window as W;
   if (w.__smEcom === false) return;
+  const items = products.map((i, index) => ({ ...i, index }));
   const key =
-    extra.key ?? `${event}:${items.map((i) => `${i.item_id}x${i.quantity}`).join(",")}:${extra.transaction_id ?? ""}`;
+    event === "purchase" && extra.transaction_id
+      ? `purchase:${extra.transaction_id}`
+      : (extra.key ??
+        `${event}:${items.map((i) => `${i.item_id}x${i.quantity}`).join(",")}:${extra.transaction_id ?? ""}`);
   if (seen.has(key)) return;
   seen.add(key);
   try {
@@ -194,18 +217,20 @@ export function track(
     // Storage blocked: the in-page guard above still prevents repeats.
   }
   const value = extra.value ?? sumValue(items);
-  // The same id goes to the browser's Pixel and to the server's report, so Meta counts them once. A sale's id is its
-  // order number, which already stands in transaction_id.
-  const eventId = extra.transaction_id ?? newId();
+  const ready = readyValues(items);
+  // The same id goes to the browser's Pixel and to the server's report, so Meta counts them once.
+  const eventId = event === "purchase" && extra.transaction_id ? saleEventId(extra.transaction_id) : newId();
   initConsent();
   const customer = event === "purchase" ? (extra.customer ?? null) : null;
   w.dataLayer = w.dataLayer || [];
   w.dataLayer.push({ ecommerce: null }); // clear the previous ecommerce object, as GTM expects
   w.dataLayer.push({
     event,
-    // Every sale is the shop's own; the page or campaign it came from stands on the events before it and on the order.
-    source: event === "purchase" ? "store" : trafficSource(),
-    ...(event === "purchase" ? {} : { event_id: eventId }),
+    event_id: eventId,
+    // Seconds, the form Meta expects.
+    event_time: Math.floor(Date.now() / 1000),
+    // The page or campaign an order came from is saved with the order itself.
+    source: "store",
     ...(extra.step ? { checkout_step: extra.step } : {}),
     ecommerce: {
       currency: "BDT",
@@ -214,9 +239,13 @@ export function track(
         ? { transaction_id: event === "purchase" ? numberId(extra.transaction_id) : extra.transaction_id }
         : {}),
       ...(extra.shipping != null ? { shipping: extra.shipping } : {}),
+      ...(extra.coupon ? { coupon: extra.coupon } : {}),
+      ...(extra.shipping_tier ? { shipping_tier: extra.shipping_tier } : {}),
+      ...(extra.list ? { item_list_id: extra.list.id, item_list_name: extra.list.name } : {}),
       // Prices already hold any tax, and the client's structure asks for the field.
       ...(event === "purchase" ? { tax: 0 } : {}),
       items: event === "purchase" ? items.map((i) => ({ ...i, item_id: numberId(i.item_id) })) : items,
+      ...ready,
     },
     ...(customer ? { user_data: customer } : {}),
   });
@@ -229,14 +258,29 @@ export function track(
       "track",
       meta,
       {
-        content_ids: items.map((i) => i.item_id),
+        content_ids: ready.content_ids,
         content_type: "product",
         value,
         currency: "BDT",
-        num_items: items.reduce((n, i) => n + i.quantity, 0),
+        num_items: ready.num_items,
       },
       { eventID: eventId },
     );
   }
-  if (meta) tellServer(event, eventId, items, extra.token);
+  // The server looks a sale up by its order number and works out the same id.
+  if (meta) tellServer(event, event === "purchase" ? (extra.transaction_id ?? "") : eventId, items, extra.token);
+}
+
+let lastStart = { item: "", at: 0 };
+
+/**
+ * An order button that skips the cart: the product counts as added when it is pressed. Pressing the same button again
+ * while the checkout is still opening is one press.
+ */
+export function trackOrderStart(item: TrackedItem) {
+  const now = Date.now();
+  const key = `${item.item_id}:${item.item_variant ?? ""}`;
+  if (lastStart.item === key && now - lastStart.at < 3000) return;
+  lastStart = { item: key, at: now };
+  track("add_to_cart", [item], { key: `add_to_cart:${key}:${now}` });
 }

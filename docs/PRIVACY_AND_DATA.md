@@ -20,7 +20,8 @@ is in `src/lib/content/default-pages.ts`. Keep the two in agreement. This is a d
 | Counters per network, phone, email or browser                              | `rate_limits`, `device_order_locks`               | Stops misuse                      | Nobody in the admin             | 1 day after they end                                                                         |
 
 In the browser: `sm_dev` (a random number in a cookie for one year, used to spot repeated orders from one browser; the
-database keeps only a scrambled form), the sign-in cookies, `sm_consent` (the cookie choice), `sm_vid` and `sm_sid` (random
+database keeps only a scrambled form), `sm_order` (the last order's number and secret in a cookie for seven days, so its
+confirmation opens in the browser that ordered; scripts can't read it), the sign-in cookies, `sm_consent` (the cookie choice), `sm_vid` and `sm_sid` (random
 numbers for page views, in the browser's storage, not set for visitors who send Do Not Track), and the cart, wishlist,
 recently viewed list and unsent checkout (what was typed, `sm.form.v1`: forgotten after a day and when an order is placed).
 

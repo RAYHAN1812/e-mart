@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
 import { useUiText } from "@/components/ui-settings-provider";
 import { langOf } from "@/lib/bn";
+import type { Paisa } from "@/lib/money";
 import { setBuyNow } from "@/lib/stores/cart";
+import { takaOf, trackOrderStart } from "@/lib/tracking/data-layer";
 
 const base =
   "t-btn relative z-10 flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-accent px-2 text-[13px] leading-tight font-semibold whitespace-nowrap text-accent-foreground transition-[background-color,transform] duration-150 hover:bg-accent/90 active:scale-[0.98] sm:text-sm";
@@ -18,6 +20,10 @@ export function QuickAdd({
   variantId,
   slug,
   name,
+  price,
+  trackingId,
+  category,
+  brand,
   hasOptions,
   soldOut,
   style,
@@ -27,6 +33,11 @@ export function QuickAdd({
   variantId?: string;
   slug: string;
   name: string;
+  price: Paisa;
+  /** For the event of the button: short id (defaults to the product id), category and brand name. */
+  trackingId?: string;
+  category?: string;
+  brand?: string | null;
   hasOptions: boolean;
   soldOut: boolean;
   /** Owner-set button look (Settings → Product Card & Grid). */
@@ -60,6 +71,14 @@ export function QuickAdd({
       style={style}
       onClick={() => {
         setBuyNow({ variantId, productId, quantity: 1 });
+        trackOrderStart({
+          item_id: trackingId ?? productId,
+          item_name: name,
+          item_brand: brand ?? undefined,
+          item_category: category,
+          price: takaOf(price),
+          quantity: 1,
+        });
         router.push("/checkout?now=1");
       }}
     >

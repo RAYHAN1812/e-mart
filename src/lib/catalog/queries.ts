@@ -3,10 +3,19 @@ import { cacheLife, cacheTag } from "next/cache";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cleanStyles } from "./text-style";
+import { getTrackingIds } from "./tracking-ids";
 import type { Category, ProductCardRow, ProductDetail, ProductFilters, Review } from "./types";
 
 export const CATALOG_TAG = "catalog";
 export const CONTENT_TAG = "content";
+
+/** Card rows with the short id ads know each product by, for the card's order button. */
+async function cardRows(data: unknown): Promise<ProductCardRow[]> {
+  const rows = (data ?? []) as ProductCardRow[];
+  if (!rows.length) return rows;
+  const ids = await getTrackingIds();
+  return rows.map((r) => ({ ...r, tracking_id: ids[r.id] }));
+}
 
 const CARD_COLUMNS =
   "id,slug,name,category_id,category_slug,category_name,brand_name,brand_slug,is_featured,rating_avg,rating_count,sold_count,published_at,is_new,variant_id,price,regular_price,compare_at_price,flash_ends_at,variant_count,available,image_path,image_alt,discount_pct";
@@ -110,7 +119,7 @@ export async function listProducts(f: ProductFilters): Promise<{ items: ProductC
   const { data, count, error } = await query;
   if (error && !UNANSWERABLE.has(error.code))
     throw new Error(`Product list: ${error.message || "no answer from the database"}`);
-  return { items: (data ?? []) as ProductCardRow[], total: count ?? 0 };
+  return { items: await cardRows(data), total: count ?? 0 };
 }
 
 export async function getProductCardsByIds(ids: string[]): Promise<ProductCardRow[]> {
@@ -120,7 +129,7 @@ export async function getProductCardsByIds(ids: string[]): Promise<ProductCardRo
   const db = createSupabasePublicClient();
   if (!db || ids.length === 0) return [];
   const { data } = await db.from("product_cards").select(CARD_COLUMNS).in("id", ids.slice(0, 48)).throwOnError();
-  const rows = (data ?? []) as ProductCardRow[];
+  const rows = await cardRows(data);
   return ids.map((id) => rows.find((r) => r.id === id)).filter((r): r is ProductCardRow => !!r);
 }
 
@@ -248,7 +257,7 @@ export async function getRelatedProducts(productId: string, categoryId: string):
     .limit(8)
     .throwOnError();
   const seen = new Set(manual.map((m) => m.id));
-  return [...manual, ...((data ?? []) as ProductCardRow[]).filter((r) => !seen.has(r.id))].slice(0, 8);
+  return [...manual, ...(await cardRows(data)).filter((r) => !seen.has(r.id))].slice(0, 8);
 }
 
 export async function getBoughtTogether(productId: string): Promise<ProductCardRow[]> {

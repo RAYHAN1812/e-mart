@@ -6,6 +6,7 @@ describe("analytics helpers", () => {
     expect(classifyPath("/")).toEqual({ kind: "home", path: "/" });
     expect(classifyPath("/product/shirt?utm_source=x")).toEqual({ kind: "product", path: "/product/shirt" });
     expect(classifyPath("/order/SM-261217-00001")).toEqual({ kind: "order_complete", path: "/order/*" });
+    expect(classifyPath("/order-success/10021")).toEqual({ kind: "order_complete", path: "/order-success/*" });
     expect(classifyPath("/checkout")?.kind).toBe("checkout");
     expect(classifyPath("/search?q=phone")).toEqual({ kind: "search", path: "/search" });
   });

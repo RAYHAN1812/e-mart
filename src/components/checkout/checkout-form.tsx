@@ -1,5 +1,6 @@
 "use client";
 import { Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { takaOf, track, type TrackedItem } from "@/lib/tracking/data-layer";
 import { deliveryFeesAction, placeOrderAction } from "@/app/(store)/checkout/actions";
@@ -149,6 +150,7 @@ export function CheckoutForm({
    */
   preview?: (district: string) => Quote;
 }) {
+  const router = useRouter();
   const uiText = useUiText();
   const [contact, setContact] = useState({
     name: prefill?.name ?? "",
@@ -223,6 +225,8 @@ export function CheckoutForm({
       (quote?.lines ?? []).map((l) => ({
         item_id: l.tracking_id ?? l.product_id,
         item_name: l.name,
+        item_brand: l.brand,
+        item_category: l.category,
         item_variant: l.variant_title || undefined,
         price: takaOf(l.unit_price),
         quantity: l.quantity,
@@ -235,11 +239,15 @@ export function CheckoutForm({
   }, [tracked]);
   useEffect(() => {
     if (started && !inert && tracked.length && !quote?.errors.length)
-      track("begin_checkout", tracked, { key: `begin_checkout:${source}` });
+      track("begin_checkout", tracked, { key: `begin_checkout:${source}`, coupon: quote?.coupon?.code });
   }, [tracked, quote, source, started, inert]);
   useEffect(() => {
     if (started && !inert && tracked.length && quote?.zone && address.district)
-      track("add_shipping_info", tracked, { key: `add_shipping_info:${source}` });
+      track("add_shipping_info", tracked, {
+        key: `add_shipping_info:${source}`,
+        coupon: quote.coupon?.code,
+        shipping_tier: quote.zone.name,
+      });
   }, [tracked, quote, address.district, source, started, inert]);
   const removeLine = onRemove
     ? (variantId: string) => {
@@ -251,6 +259,8 @@ export function CheckoutForm({
               {
                 item_id: gone.tracking_id ?? gone.product_id,
                 item_name: gone.name,
+                item_brand: gone.brand,
+                item_category: gone.category,
                 price: takaOf(gone.unit_price),
                 quantity: gone.quantity,
               },
@@ -427,6 +437,9 @@ export function CheckoutForm({
         closeDraft();
         setPlaced(res);
         onPlaced?.(res);
+        // On to the order's own page, which reports the sale. Until it opens, the confirmation already stands here. That
+        // page knows its visitor by a cookie, so a browser that refuses cookies stays here.
+        if (navigator.cookieEnabled !== false) router.replace(`/order-success/${encodeURIComponent(res.number)}`);
         return;
       }
       if (res.pending) {

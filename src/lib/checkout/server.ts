@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { getTrackingIds } from "@/lib/catalog/tracking-ids";
+import { getTrackingIds, getTrackingNames } from "@/lib/catalog/tracking-ids";
 import "server-only";
 import { getSiteContent, slotText } from "@/lib/content/get";
 import { slotCss } from "@/lib/content/slots";
@@ -57,9 +57,9 @@ export async function getQuote(
   }
   // A place was chosen, but nobody delivers there now: not the same as "choose your area".
   if (district) for (const e of quote.errors ?? []) if (e.code === "no_delivery_zone") e.code = "area_closed";
-  // The short ids are only for ads; without them the uuid is sent and the total still shows.
-  const ids = await getTrackingIds().catch((): Record<string, string> => ({}));
-  for (const l of quote.lines ?? []) l.tracking_id = ids[l.product_id];
+  // Only for ads: without them the uuid is sent, with no category or brand, and the total still shows.
+  const [ids, names] = await Promise.all([getTrackingIds().catch(() => null), getTrackingNames().catch(() => null)]);
+  for (const l of quote.lines ?? []) Object.assign(l, { tracking_id: ids?.[l.product_id], ...names?.[l.product_id] });
   return quote;
 }
 

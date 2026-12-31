@@ -144,24 +144,26 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
   expect(await purchases(page)).toEqual([]);
   cut = false;
   await confirm.dblclick();
-  await expect(page.locator("[data-order-success]")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("[data-order-success]:visible")).toBeVisible({ timeout: 20_000 });
 
   const rows = await query(
     `select o.id, o.number, o.subtotal::int subtotal, o.discount_total::int discount, o.tax_total::int tax,
        o.delivery_fee::int fee, o.grand_total::int total, i.product_name, i.variant_title, i.unit_price::int price,
-       i.quantity, i.line_total::int line, p.public_id::int item, c.name category
+       i.quantity, i.line_total::int line, p.public_id::int item, c.name category, b.name brand
      from public.orders o join public.order_items i on i.order_id = o.id join public.products p on p.id = i.product_id
-       join public.categories c on c.id = p.category_id
+       join public.categories c on c.id = p.category_id left join public.brands b on b.id = p.brand_id
      where o.phone = $1`,
     [phone],
   );
   expect(rows).toHaveLength(1);
   const o = rows[0];
   expect(o.total).toBe(o.subtotal - o.discount + o.fee + o.tax);
+  await expect.poll(async () => (await purchases(page)).length).toBe(1);
   const sent = await purchases(page);
   expect(sent).toHaveLength(1);
   // GTM adds its own bookkeeping field to entries it has read; everything else must match to the letter.
-  const { event, source, ecommerce, user_data, ...rest } = sent[0] as Entry & Record<string, unknown>;
+  const { event, event_id, event_time, source, ecommerce, user_data, ...rest } = sent[0] as Entry &
+    Record<string, unknown>;
   expect(Object.keys(rest).filter((k) => !k.startsWith("gtm."))).toEqual([]);
   expect(user_data).toEqual({
     first_name: "E2E",
@@ -170,8 +172,10 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
     country: "bd",
     address: expect.stringContaining("Road 4"),
   });
-  expect({ event, source, ecommerce }).toEqual({
+  expect(event_time).toBeGreaterThan(1_700_000_000);
+  expect({ event, event_id, source, ecommerce }).toEqual({
     event: "purchase",
+    event_id: `order_${o.number}`,
     source: "store",
     ecommerce: {
       currency: "BDT",
@@ -185,11 +189,19 @@ test("completed: the record is closed and exactly one purchase, equal to the sav
           item_name: o.product_name,
           item_variant: o.variant_title || "Default",
           item_category: o.category,
+          ...(o.brand ? { item_brand: o.brand } : {}),
+          index: 0,
           price: o.price / 100,
           quantity: 2,
           discount: 0,
         },
       ],
+      content_type: "product",
+      content_ids: [String(o.item)],
+      contents: [{ id: String(o.item), quantity: 2, item_price: o.price / 100 }],
+      num_items: 2,
+      content_name: o.product_name,
+      content_category: o.category,
     },
   });
   console.log(`purchase sent: ${JSON.stringify(sent[0])}\nsaved order:   ${JSON.stringify(o)}`);

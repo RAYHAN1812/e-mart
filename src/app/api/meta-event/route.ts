@@ -4,6 +4,7 @@ import { isBot } from "@/lib/analytics";
 import { getReceipt } from "@/lib/checkout/receipt";
 import { within, clientIp } from "@/lib/rate-limit";
 import { metaPayload, metaServerSetup, sendToMeta } from "@/lib/tracking/meta-server";
+import { saleEventId } from "@/lib/tracking/data-layer";
 
 const cookieId = z
   .string()
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
   const ip = await clientIp();
   if (ip && !(await within("meta-ip", ip))) return done;
   const seen = {
-    eventId: e.id,
+    eventId: e.event === "purchase" ? saleEventId(e.id) : e.id,
     url: `${req.nextUrl.origin}${e.path}`,
     userAgent: ua.slice(0, 500),
     fbp: e.fbp,

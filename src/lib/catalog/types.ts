@@ -39,6 +39,8 @@ export type ProductCardRow = {
   image_path: string | null;
   image_alt: string | null;
   discount_pct?: number;
+  /** Short numeric id for analytics events, when the product has one. */
+  tracking_id?: string;
 };
 
 export type ProductVariant = {

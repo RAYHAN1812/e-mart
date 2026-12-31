@@ -16,6 +16,9 @@ export type QuoteLine = {
   product_id: string;
   /** Short numeric tracking id (101-999) used in analytics events. */
   tracking_id?: string;
+  /** Category and brand name, for analytics events only. */
+  category?: string;
+  brand?: string;
   name: string;
   variant_title: string;
   sku: string;
@@ -67,6 +70,7 @@ export type Receipt = {
     /** The products only, without the delivery charge. */
     value: number;
     shipping: number;
+    coupon?: string;
     items: TrackedItem[];
     customer: TrackedCustomer | null;
   } | null;
