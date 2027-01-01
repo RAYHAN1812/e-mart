@@ -3,7 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const tags = () =>
-  [...document.querySelectorAll("script")].filter((s) => /googletagmanager|fbevents/.test(s.src + s.innerHTML));
+  [...document.querySelectorAll("script")].filter((s) =>
+    /googletagmanager|fbevents|trackbridge/.test(s.src + s.innerHTML),
+  );
 
 describe("TrackingScripts, with no cookie message", () => {
   beforeEach(() => {
@@ -66,6 +68,22 @@ describe("TrackingScripts, with no cookie message", () => {
       expect(saved()).toEqual([null, null]);
     } finally {
       Object.defineProperty(navigator, "doNotTrack", { value: null, configurable: true });
+    }
+  });
+
+  it("loads TrackBridge only with consent", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TRACKBRIDGE_SITE_ID", "test-1");
+    const ours = () => tags().filter((s) => s.src === "https://trackbridge-api.vercel.app/s/test-1.js");
+    try {
+      localStorage.setItem("sm_consent", "denied");
+      await shown();
+      expect(ours()).toHaveLength(0);
+      cleanup();
+      localStorage.clear();
+      await shown();
+      await waitFor(() => expect(ours()).toHaveLength(1));
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 
