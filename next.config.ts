@@ -1,6 +1,7 @@
 import { networkInterfaces } from "node:os";
 import type { NextConfig } from "next";
 import { listingParams } from "./src/lib/catalog/listing-params";
+import { TRACKBRIDGE_ORIGIN } from "./src/lib/tracking/trackbridge";
 
 /** This computer's network (Wi-Fi/LAN) IPv4 addresses, so a phone on the same network can open the dev server. */
 const lanAddresses = Object.values(networkInterfaces())
@@ -20,11 +21,11 @@ const https = (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://");
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://tagmanager.google.com https://connect.facebook.net`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://tagmanager.google.com https://connect.facebook.net ${TRACKBRIDGE_ORIGIN}`,
   "style-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://tagmanager.google.com https://fonts.googleapis.com",
   `img-src 'self' data: blob: ${supabase} https://www.facebook.com https://*.google-analytics.com https://*.googletagmanager.com https://ssl.gstatic.com https://www.gstatic.com https://i.ytimg.com`,
   "font-src 'self' data: https://fonts.gstatic.com",
-  `connect-src 'self' ${supabase} ${supabase.replace(/^http/, "ws")} https://*.google-analytics.com https://*.google.com https://*.googletagmanager.com https://www.facebook.com`,
+  `connect-src 'self' ${supabase} ${supabase.replace(/^http/, "ws")} https://*.google-analytics.com https://*.google.com https://*.googletagmanager.com https://www.facebook.com ${TRACKBRIDGE_ORIGIN}`,
   "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com",
   "form-action 'self' https://*.sslcommerz.com https://*.bka.sh https://*.mynagad.com",
   "frame-ancestors 'none'",

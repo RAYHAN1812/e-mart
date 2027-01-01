@@ -66,6 +66,8 @@ Only staff with `orders.write` see it.
 - Only `purchase` holds customer data (`user_data`: name, phone as +880…, country, address), on every purchase. In the container use it in ads tags only, never in a Google Analytics tag, and don't add
   tags that read form fields.
 - Put the Meta Pixel inside GTM. `NEXT_PUBLIC_META_PIXEL_ID` works only when GTM is off, so nothing is counted twice.
+- TrackBridge (`src/lib/tracking/trackbridge.ts`) loads next to GTM on sadidmartbd.com only and reports to its own Meta dataset.
+  Never give it the Pixel that GTM uses. `NEXT_PUBLIC_TRACKBRIDGE_SITE_ID=off` turns it off. It obeys Cookie settings and Do Not Track.
 - What still has to be checked with a real Google account: [GTM_VERIFICATION.md](GTM_VERIFICATION.md).
 
 ## Messages to customers

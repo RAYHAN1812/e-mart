@@ -38,6 +38,9 @@ recently viewed list and unsent checkout (what was typed, `sm.form.v1`: forgotte
   name and Meta's own cookie ids when the server reports to Meta. The purchase event in the browser always
   holds the customer's name, phone and address for ads tags. It leaves the browser only where a tag is loaded.
   Never use them in a Google Analytics tag.
+- **TrackBridge** (the owner's own tracking service, on Vercel and Supabase), under the same conditions: pages opened,
+  products seen, added and ordered, scrolling, time on a page and clicks on contact links, with the browser name, internet
+  address and Meta's cookie ids. It passes them to Meta. It doesn't read the name, phone or address of an order.
 
 ## Rules for staff
 
